@@ -1334,14 +1334,18 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
 //     plan's lines: Fly shows the simple F-4C on the numbers, wheels within 1 in, flaps "1/2"; tilted right on the runway
 //     the rudder moves on the model and the ailerons do not; in the air the ailerons do; full afterburner and full back
 //     tilt, eased after liftoff: off between 150 and 190 knots; plumes lit; 0 console errors.
-//     How it is flown: parked on the brakes, the device is turned 20 degrees clockwise and back (the rudder, with no
-//     speed at all); then Brakes off and the throttle to the top; at 100 knots it is turned 20 degrees clockwise again
+//     How it is flown: parked on the brakes, the device is turned 26 degrees clockwise and back (the rudder, with no
+//     speed at all); then Brakes off and the throttle to the top; at 100 knots it is turned 26 degrees clockwise again
 //     for a moment (the rudder on the roll), and from then on the made-up pilot steers for the runway's heading with
 //     the tilt, as a pilot does, and tips the device full back (27 degrees; 25 is all of the stick) until every wheel
 //     is off; then eased to 4.3 degrees back (a tenth of the stick), the wings held level with the tilt; half a second
-//     later it is turned 10 degrees clockwise for a moment (the ailerons). Its pictures are taken at two device
+//     later it is turned 20 degrees clockwise for a moment (the ailerons). Its pictures are taken at two device
 //     pixels to the point, as part 10's plumes are; the one on the roll is from a second roll, after a Restart, flown
 //     for the picture alone.
+//     (Feel round 1, version 0.0.26, docs/milestones/3-feel-round-1.md: the roll stick now goes through the softer middle,
+//     so the same turn of the device moves the rudder and the ailerons less. The device is turned further, 26 degrees
+//     where it was 20 and 20 where it was 10, so that the surfaces still go as far over as these lines look for; what
+//     the lines look for is as it was.)
 //     (First written with the pictures taken in the one takeoff: this browser, drawing in software, takes three or
 //     four seconds over a picture at two pixels to the point, so the tilt meant for a moment at 100 knots was held to
 //     135 or 158 and the full back tilt went in at 186: off at 193 and 196 knots. The airplane was not at fault: a
@@ -1396,8 +1400,8 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check(numbers.surfaces.rudder === 0.5 && numbers.surfaces.aileron === 0.5 && drawnAs(numbers, 'rudder') && drawnAs(numbers, 'aileron'), 'phone level, parked: the rudder and the ailerons are neutral', parts(numbers));
   await shot('simple-f4c-numbers.png');
 
-  // Parked on the brakes, the device turned 20 degrees clockwise: the rudder goes over, the ailerons stay where they are.
-  await hold(0, 20);
+  // Parked on the brakes, the device turned 26 degrees clockwise: the rudder goes over, the ailerons stay where they are.
+  await hold(0, 26);
   const overParked = await until(() => { const p = window.fsg.picture; return p.surfaces.rudder > 0.8 && p.drawn && p.drawn.rudder > 0.8 && Math.abs(p.model.rudder - p.drawn.rudder) < 1e-5; }, null, 5000);
   const standing = await now();
   await hold(0, 0);
@@ -1416,8 +1420,8 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   }
   const lit = await until(() => window.fsg.picture.engines.afterburner.every((x) => x === 1) && window.fsg.picture.plumes.every((p) => p.lit), null, 20000);
   await until(() => window.fsg.picture.knots >= 100, null, 60000);
-  // On the roll at 100 knots, turned 20 degrees clockwise for a moment.
-  await hold(0, 20);
+  // On the roll at 100 knots, turned 26 degrees clockwise for a moment.
+  await hold(0, 26);
   const overRolling = await until(() => { const p = window.fsg.picture; return p.surfaces.rudder > 0.8 && p.drawn.rudder > 0.8 && Math.abs(p.model.rudder - p.drawn.rudder) < 1e-5; }, null, 5000);
   const rolling = await now();
   await s.waitForTimeout(300);
@@ -1437,10 +1441,10 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     'steered with the tilt to the liftoff: the nose within 3 degrees of the runway\'s heading, the airplane over the runway', `heading ${liftoff.headingDeg.toFixed(2)}, ${Math.abs(liftoff.northFt).toFixed(0)} ft from the centreline (the runway is 75 ft either side); ${parts(liftoff)}`);
   check(off && lit && backAt.stick.pitch === 1 && backAt.wheelsDown === 3 && backAt.knots < 150 && liftoff.pilot.throttle === 1 && liftoff.surfaces.flaps === 0.5 && liftoff.knots >= 150 && liftoff.knots <= 190,
     'full afterburner and full back tilt, eased after liftoff: off between 150 and 190 knots', `full back from ${backAt.knots.toFixed(0)} kt (stick ${backAt.stick.pitch.toFixed(2)} back); every wheel off at ${liftoff.knots.toFixed(1)} kt, the nose ${liftoff.reading.pitch.toFixed(1)} degrees up, heading ${liftoff.headingDeg.toFixed(1)}, flaps ${liftoff.surfaces.flaps}`);
-  // In the air, half a second on, turned 10 degrees clockwise for a moment: the ailerons move on the model.
+  // In the air, half a second on, turned 20 degrees clockwise for a moment: the ailerons move on the model.
   await s.waitForTimeout(600);
   const levelled = await now();
-  await hold(4.3, 10);
+  await hold(4.3, 20);
   const rollingRight = await until(() => { const p = window.fsg.picture; return p.wheelsDown === 0 && p.surfaces.aileron > 0.6 && p.drawn.aileron > 0.6 && Math.abs(p.model.aileron - p.drawn.aileron) < 1e-5; }, null, 5000);
   const air = await now();
   await hold(4.3, 'level');
@@ -1459,7 +1463,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c-simple' && pausedPicker.names.join(' | ') === 'F-4C | F-4C (NASA data) | Cessna 172 (JSBSim\'s)',
     'paused: the picker reads "F-4C", first of the list\'s three', pausedPicker.names.join(', '));
   await shot('simple-f4c-pause-picker.png');
-  // For the picture alone: a second roll after a Restart, the device turned 20 degrees clockwise at 100 knots.
+  // For the picture alone: a second roll after a Restart, the device turned 26 degrees clockwise at 100 knots.
   if (shots) {
     const flightBefore = (await now()).flight;
     await hold(0, 0);
@@ -1473,7 +1477,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     await s.mouse.move(knob.x + knob.width / 2, 2, { steps: 10 });
     await s.mouse.up();
     await until(() => window.fsg.picture.knots >= 100, null, 60000);
-    await hold(0, 20);
+    await hold(0, 26);
     await until(() => window.fsg.picture.drawn.rudder > 0.8, null, 5000);
     const before = await now();
     await shot('simple-f4c-roll-tilt-right.png', 300);

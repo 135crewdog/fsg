@@ -5,7 +5,7 @@
 // tests/checkride/simple-reference.js and f4c-reference.js. The owner judges these by flying.
 //
 // A degree of tilt is one twenty-third of the stick: the tilt is nothing for 2 degrees and then a straight
-// line to full stick at 25 (Wings' tilt, which the simple airplanes take straight: the owner, 28 November 2026).
+// line to full stick at 25 (Wings' tilt, which the simple airplanes take straight in pitch: the owner, 28 November 2026).
 // So a stick position is 2 degrees and 23 more for all of it.
 //
 // Everything printed is kept in jsbsim/build/results/checkride-simple-f4c-reported.txt.

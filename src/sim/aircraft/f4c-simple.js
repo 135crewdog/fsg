@@ -4,7 +4,8 @@
 // wherever the two airplanes are the same: the picture, the buttons, the plumes, the limits, the contact points.
 //
 // Since pull request 4 it is the airplane of the app: first in the picker's list (src/sim/aircraft/list.js) and
-// what a new install flies, with tilt steering on the ground (in the shared control run) and the straight stick.
+// what a new install flies, with tilt steering on the ground (in the shared control run), the pitch stick sent
+// straight and the roll stick through the softer middle (feel round 1).
 import { F4C } from './f4c.js';
 
 const DEG = Math.PI / 180;
@@ -44,10 +45,14 @@ export const F4C_SIMPLE = {
    */
   controls: F4C.controls,
   /**
-   * The tilt goes to the stick as a straight line, as Wings did (the owner, 28 November 2026): no softer middle
-   * (src/input/pilot.js, controlsFrom). The speed curve in the control run is what makes it gentle when fast.
+   * How the tilt's stick is sent (src/input/pilot.js, controlsFrom). Pitch as a straight line, as Wings did (the
+   * owner, 28 November 2026): the speed curve in the control run is what makes it gentle when fast. Roll through
+   * the softer middle the data-built F-4C has (half tilt sends a quarter, full tilt sends all): the owner's choice
+   * after flying 0.0.24, where roll was straight too and a small tilt rolled it seven times as fast as the
+   * data-built jet (feel round 1, docs/milestones/3-feel-round-1.md). On the ground the tilt is the pedals, so the
+   * steering has the softer middle too.
    */
-  straightStick: true,
+  stick: { pitch: 'straight', roll: 'gentle' },
   /** Its flap settings, Up, 1/2 and Full, starting at 1/2: the data-built F-4C's (the flight manual's switch). */
   flaps: F4C.flaps,
   /** Where MIL is on the game's throttle. The aircraft file's throttle system has the same number (fcs/mil-throttle-norm); tests/simple-f4c.test.js holds the two together. */

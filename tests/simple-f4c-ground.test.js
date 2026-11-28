@@ -1,5 +1,5 @@
 // The simple F-4C on the ground and round the pattern: tilt steers on the ground, the swap between pedals and
-// ailerons as the wheels leave and touch, the straight stick, and the circuit. Milestone 3 re-planned, pull
+// ailerons as the wheels leave and touch, how the stick is sent, and the circuit. Milestone 3 re-planned, pull
 // request 4 (docs/milestones/3-replan.md, "PR 4. Tilt steers on the ground; the simple F-4C in the picker: first
 // flight"). The "done" lines were written in the plan before any of this was built; each test that holds one is
 // named for it, in the plan's words, and asserts what the line says. The swap itself is in the shared control
@@ -8,10 +8,14 @@
 // How each line is read, where the plan's words leave a choice. Each is the plain reading, written down after the
 // throwaway runs (which tried every line before this file existed) and before these tests were first run; none
 // was changed after a result:
-//   "a 10 degree tilt"   the phone turned 10 degrees from neutral. Through the tilt's own mapping
-//                     (src/input/tilt.js: nothing for 1.5 degrees, then a straight line to full stick at 30)
-//                     that is 8.5 / 28.5 = 0.298 of the roll stick, and on the straight stick that is what is
-//                     sent. Full aileron and full rudder are 30 degrees each, so it asks 8.95 degrees of either.
+//   "a 10 degree tilt"   the phone turned 10 degrees from neutral, read through the stick as the app sends it.
+//                     Through the tilt's own mapping (src/input/tilt.js: nothing for 1.5 degrees, then a straight
+//                     line to full stick at 30) that is 8.5 / 28.5 = 0.298 of the roll stick as held. Until feel
+//                     round 1 (docs/milestones/3-feel-round-1.md; version 0.0.26) that was what was sent, and it
+//                     asked 8.95 degrees of aileron or rudder. Since then the roll stick goes through the softer
+//                     middle (src/input/pilot.js, gentle: the owner, 28 November 2026), so 0.117 is sent and it
+//                     asks 3.51 degrees of either (their travel is 30 degrees). The lines are as they were
+//                     written; only what a 10 degree tilt sends has changed. Full tilt still sends all of it.
 //   "half a second after any wheel touches"   a wheel has been on the ground for half a second without a break.
 //                     (A bounce shorter than that is neither on the ground nor in the air by these lines.)
 //   "half a second after the last wheel leaves"   no wheel has touched for half a second.
@@ -73,8 +77,9 @@ const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const f0 = (x) => x.toFixed(0), f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2), f3 = (x) => x.toFixed(3), f0pc = (x) => `${(x * 100).toFixed(0)}%`;
 /** Any seven controls: only the names of the commands they drive are wanted. */
 const flyingControls = { pitch: 0, roll: 0, throttle: 0, gear: true, flaps: 0.5, speedbrake: false, brake: false };
-/** A 10 degree tilt of the phone, as the roll stick (src/input/tilt.js). */
-const TEN = shape(10, MAPPING.rollDeadband, MAPPING.rollFull);
+/** A 10 degree tilt of the phone, as the roll stick held (src/input/tilt.js) and as the app sends it for this airplane (src/input/pilot.js). */
+const TEN_HELD = shape(10, MAPPING.rollDeadband, MAPPING.rollFull);
+const TEN = controlsFrom({}, { pitch: 0, roll: TEN_HELD }, A).roll;
 /** The travels in the airplane's file, degrees: each aileron, the rudder, the nosewheel. */
 const file = bytesOf(A, A.files[0]).toString();
 const number = (name) => Number(file.match(new RegExp(`<property value="([^"]+)"> ${name} </property>`))[1]);
@@ -112,26 +117,32 @@ function spells() {
 const copilotRudder = (flight) => flight.inputs[flight.inputNames.indexOf(A.assists.feet.to)];
 const step = (flight) => assert.equal(flight.step(1), 0, 'JSBSim stepped');
 
-// ---- the settings, and the straight stick ----
+// ---- the settings, and how the stick is sent ----
 
-test('simple f4c ground: the straight stick: for an airplane whose settings ask for it the tilt\'s stick is sent as it is; the data-built F-4C and the Cessna keep the softer middle; no airplane but the simple one asks', () => {
+// Pull request 4 had the simple F-4C's stick straight in pitch and in roll ("The straight stick for an airplane whose
+// settings ask for it"). Feel round 1 (docs/milestones/3-feel-round-1.md; the owner, 28 November 2026, after flying
+// 0.0.24) keeps the pitch straight and sends the roll through the softer middle. tests/simple-f4c-feel.test.js holds
+// that round's own lines.
+test('simple f4c ground: how the stick is sent: on the simple F-4C the pitch stick is sent as it is held and the roll stick through the softer middle; the data-built F-4C and the Cessna keep the softer middle on both; no airplane but the simple one says', () => {
   const pilot = { throttle: 0.4, gear: true, flaps: 0.5, speedbrake: false, brake: false };
-  for (const held of [-1, -0.75, -TEN, -0.1, 0, 0.1, TEN, 0.5, 0.75, 1]) {
+  for (const held of [-1, -0.75, -TEN_HELD, -0.1, 0, 0.1, TEN_HELD, 0.5, 0.75, 1]) {
     const simple = controlsFrom(pilot, { pitch: held, roll: -held }, A);
-    assert.deepEqual([simple.pitch, simple.roll], [held, -held], `the simple F-4C at ${held}: straight`);
+    assert.deepEqual([simple.pitch, simple.roll], [held, gentle(-held)], `the simple F-4C at ${held}: pitch straight, roll through the softer middle`);
     for (const other of [F4C, C172P, null]) {
       const sent = controlsFrom(pilot, { pitch: held, roll: -held }, other);
       assert.deepEqual([sent.pitch, sent.roll], [gentle(held), gentle(-held)], `${other?.model ?? 'no airplane'} at ${held}: the softer middle`);
     }
   }
-  assert.equal(A.straightStick, true);
-  assert.equal(F4C.straightStick, undefined);
-  assert.equal(C172P.straightStick, undefined);
+  assert.deepEqual(A.stick, { pitch: 'straight', roll: 'gentle' });
+  assert.equal(F4C.stick, undefined);
+  assert.equal(C172P.stick, undefined);
+  for (const aircraft of [A, F4C, C172P]) assert.equal(aircraft.straightStick, undefined, 'the bare flag of 0.0.24 is gone');
   // Whatever comes in, what goes out is still a number from -1 to 1.
   for (const bad of [NaN, Infinity, undefined, null, 'x']) assert.deepEqual([controlsFrom(pilot, { pitch: bad, roll: bad }, A).pitch, controlsFrom(pilot, { pitch: bad, roll: bad }, A).roll].map(Number.isFinite), [true, true]);
   assert.deepEqual([controlsFrom(pilot, { pitch: 3, roll: -3 }, A).pitch, controlsFrom(pilot, { pitch: 3, roll: -3 }, A).roll], [1, -1]);
-  assert.ok(Math.abs(TEN - 8.5 / 28.5) < 1e-12, 'a 10 degree tilt is 8.5 / 28.5 of the roll stick');
-  report.line(`simple f4c ground: the straight stick: a 10 degree tilt sends ${f3(controlsFrom(pilot, { pitch: 0, roll: TEN }, A).roll)} of the roll stick on the simple F-4C (${f2(TEN * AILERON)} degrees of aileron in the air, of rudder on the ground) and ${f3(controlsFrom(pilot, { pitch: 0, roll: TEN }, F4C).roll)} on the data-built one`);
+  assert.ok(Math.abs(TEN_HELD - 8.5 / 28.5) < 1e-12, 'a 10 degree tilt is 8.5 / 28.5 of the roll stick as held');
+  assert.equal(TEN, gentle(TEN_HELD), 'and what is sent is that through the softer middle');
+  report.line(`simple f4c ground: how the stick is sent: a 10 degree tilt holds ${f3(TEN_HELD)} of the roll stick and sends ${f3(TEN)} on the simple F-4C (${f2(TEN * AILERON)} degrees of aileron in the air, of rudder on the ground; in 0.0.24 it sent ${f3(TEN_HELD)}, ${f2(TEN_HELD * AILERON)} degrees) and ${f3(controlsFrom(pilot, { pitch: 0, roll: TEN_HELD }, F4C).roll)} on the data-built one; the pitch stick is sent as it is held`);
 });
 
 test('simple f4c ground: the nosewheel\'s share in the control run is FSG\'s curve (src/sim/assists.js, wheelShare: a half at 28 knots, power 3), read back from JSBSim from standing to 150 knots; nothing in the game steers', async () => {
