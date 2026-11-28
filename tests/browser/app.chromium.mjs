@@ -296,6 +296,47 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
   check(Math.abs(swung.yaw - 15) < 1 && Math.abs(swung.centre - (plain.centre - 15)) < 2 && swung.ticksDrawn === swung.marks && swung.gapsClear === swung.gaps && swung.gaps >= 4,
     'with the view swung, the tape\'s middle reads the heading the view looks along, within 2 degrees', `swung ${swung.yaw} deg left: the tape is centred on ${swung.centre.toFixed(1)} (${plain.centre.toFixed(1)} not swung); ${swung.ticksDrawn} of ${swung.marks} marks in place, ${swung.gapsClear} of ${swung.gaps} gaps between them clear`);
   check(swung.pointer > 90 && swung.pointer < 115 && swung.pointerDrawn && swung.middleClear, 'and the pointer has moved with the nose', `${swung.pointer.toFixed(0)} px right of the middle`);
+  // The bank scale (issue #55): parked wings level, the pointer is on the 0 tick from behind and with the view dragged
+  // well to the side and up. Read from the lines the HUD strokes over one frame (its canvas's own context, listened
+  // to and then let go): the pointer is the last small triangle drawn, the arc's 13 ticks the lines just before it.
+  const bankRead = () => page.evaluate(() => new Promise((done) => {
+    const ctx = document.getElementById('hud').getContext('2d'), names = ['clearRect', 'beginPath', 'moveTo', 'lineTo', 'closePath', 'stroke'];
+    let frames = [], paths = [], path = [];
+    const own = Object.fromEntries(names.map((k) => [k, ctx[k]]));
+    ctx.clearRect = function (...a) { if (paths.length) frames.push(paths); paths = []; return own.clearRect.apply(this, a); };
+    ctx.beginPath = function () { path = []; return own.beginPath.call(this); };
+    ctx.moveTo = function (x, y) { path.push([x, y]); return own.moveTo.call(this, x, y); };
+    ctx.lineTo = function (x, y) { path.push([x, y]); return own.lineTo.call(this, x, y); };
+    ctx.closePath = function () { path.closed = true; return own.closePath.call(this); };
+    ctx.stroke = function (...a) { paths.push(path); return own.stroke.apply(this, a); };
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const k of names) delete ctx[k];
+      const frame = frames.at(-1) ?? [], { reading, look } = window.fsg.picture;
+      const triangles = frame.flatMap((p, k) => (p.length === 3 && p.closed ? [k] : []));
+      const at = triangles.at(-2), ticks = frame.slice(at - 26, at);
+      if (at === undefined || ticks.length !== 26 || ticks.some((p) => p.length !== 2 || p.closed)) { done({ drawn: false, roll: reading.roll, look }); return; }
+      const top = document.getElementById('safe').getBoundingClientRect().top + 8, radius = Math.min(140, innerHeight / 2 - top - 60);
+      const [inner, outer] = ticks[12], len = Math.hypot(outer[0] - inner[0], outer[1] - inner[1]);
+      const c = [inner[0] - (radius * (outer[0] - inner[0])) / len, inner[1] - (radius * (outer[1] - inner[1])) / len];
+      const onArc = ticks.every((p) => Math.abs(Math.hypot(p[0][0] - c[0], p[0][1] - c[1]) - radius) < 0.01);
+      const glass = (p) => (Math.atan2(p[0] - c[0], -(p[1] - c[1])) * 180) / Math.PI;
+      const read = ((((glass(frame[at][0]) - glass(inner)) % 360) + 540) % 360) - 180;
+      done({ drawn: onArc, read, zero: glass(inner), roll: reading.roll, look });
+    })));
+  }));
+  const behind = await bankRead();
+  if (shots) await page.screenshot({ path: join(shots, 'bank-behind.png') });
+  await page.mouse.move(450, 200);
+  await page.mouse.down();
+  await page.mouse.move(290, 260, { steps: 6 });
+  await page.waitForTimeout(300);
+  const side = await bankRead();
+  if (shots) await page.screenshot({ path: join(shots, 'bank-side.png') });
+  await page.mouse.up();
+  await page.waitForFunction(() => window.fsg.picture.look.yaw === 0 && window.fsg.picture.look.pitch === 0, null, { timeout: 5000 }).catch(() => {});
+  check(behind.drawn && side.drawn && Math.abs(side.look.yaw + 40) < 1 && Math.abs(side.look.pitch - 15) < 1 && Math.abs(behind.read - behind.roll) < 1 && Math.abs(side.read - side.roll) < 1,
+    'parked, the bank pointer reads the bank, from behind and with the view dragged to the side and up',
+    `bank ${behind.roll.toFixed(2)}: the pointer reads ${behind.read?.toFixed(2)} from behind, ${side.read?.toFixed(2)} with the view swung ${(-side.look.yaw).toFixed(0)} deg right and ${side.look.pitch.toFixed(0)} up (the arc's zero turned ${side.zero?.toFixed(1)} deg on the glass)`);
   // Off: only the airspeed and altitude, in the same places. The choice is kept as fsg.hud.
   await page.click('#pause');
   await page.click('#hud-switch');
