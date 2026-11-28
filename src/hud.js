@@ -1,7 +1,9 @@
-// After 135crewdog/wings, src/hud.js, commit 6d689b7 (Wings 0.0.62). Changed for FSG in two places, both
-// marked "FSG": the power's text for an airplane with no MIL or afterburner, and the readings it is drawn from
-// come from a JSBSim state (src/instruments.js). The steerpoint is Wings' and is fed nothing until Hawaii
-// (milestone 4), so it is not drawn.
+// After 135crewdog/wings, src/hud.js, commit 6d689b7 (Wings 0.0.62). Changed for FSG in three places, all
+// marked "FSG": the power's text for an airplane with no MIL or afterburner, the readings it is drawn from
+// come from a JSBSim state (src/instruments.js), and the bank pointer. The steerpoint is Wings' and is fed
+// nothing until Hawaii (milestone 4), so it is not drawn. The bank pointer is FSG's own change (issue #55,
+// version 0.0.25): it is set from the jet's bank against the arc, not from the jet's up as the camera sees it,
+// so it reads the true bank however the view is dragged. Wings has the same fault; FSG never changes Wings.
 //
 // The head-up display: thin green symbols over the view, the way a fighter
 // HUD looks. From 135crewdog/rage, src/hud/hud.js, without the F-16's
@@ -381,18 +383,23 @@ export function createHud(canvas, safe) {
     // projection as the pitch ladder; from the bank alone when the horizon
     // can't be projected), long at 0, 30, 45, 60 and 90 and unnumbered, as
     // on the attitude indicator; the pointer, the heading pointer's
-    // triangle, belongs to the jet, so it points along the jet's own up as
-    // the view sees it. Drawn only while the nose is in view. The radius
-    // brings the long ticks to 8 px under the heading readout in the plain
-    // chase view, where the waterline sits 9 px above the middle.
+    // triangle, belongs to the jet: it stands the jet's bank round the arc
+    // from the arc's zero, so it reads the true bank on the arc. Drawn only
+    // while the nose is in view. The radius brings the long ticks to 8 px
+    // under the heading readout in the plain chase view, where the waterline
+    // sits 9 px above the middle.
+    // FSG (issue #55): Wings turns the pointer by the jet's own up as the
+    // camera sees it. From straight behind that is the same, but with the
+    // view dragged to the side, up or down, perspective tilts the jet's up
+    // and the horizon by different amounts, so parked wings level, the view
+    // dragged 40 degrees right and 20 up, it read 13 degrees of bank. The arc stays with the horizon, where the
+    // ladder is; the pointer is set from the bank.
     if (n.visible) {
       const bx = n.x, by = n.y, br = Math.min(140, cy - top - 60);
-      let horizonDeg = -reading.roll, jetDeg = 0;
+      let horizonDeg = -reading.roll;
       const hc = project(direction(hdg, reading.pitch)), hr = project(rightOf(hdg, reading.pitch));
       if (hc.visible && hr.visible) horizonDeg = Math.atan2(hr.y - hc.y, hr.x - hc.x) / D2R;
-      const nose = reading.nose, up = reading.up;
-      const u = project([nose[0] + 0.05 * up[0], nose[1] + 0.05 * up[1], nose[2] + 0.05 * up[2]]);   // a little above the nose, the jet's way up
-      if (u.visible) jetDeg = Math.atan2(u.x - n.x, -(u.y - n.y)) / D2R;                           // clockwise from screen-up
+      const jetDeg = bankTickAngle(reading.roll, horizonDeg);   // the pointer, clockwise from screen-up: over the bank's own tick
       for (const t of BANK_TICKS) {
         const a = (bankTickAngle(t, horizonDeg) - 90) * D2R;   // from straight up, positive clockwise
         const r0 = br, r1 = br + (longBankTick(t) ? 12 : 6);

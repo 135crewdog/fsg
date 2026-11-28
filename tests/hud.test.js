@@ -3,7 +3,8 @@
 // FSG's HUD keeps: the heading's text and the apex symbols, the magnetic tape, the tape over the horizon and
 // following the view, the mirrored numbers, the bank scale and the VSI's text. Not kept: the steerpoint's
 // (milestone 4), and the two that flew Wings' own flight model. In their place the readings are taken from
-// JSBSim's states (src/instruments.js), to the lines of docs/milestones/2.md, pull request 6.
+// JSBSim's states (src/instruments.js), to the lines of docs/milestones/2.md, pull request 6. FSG's own: the bank
+// scale drawn through the chase camera with the view dragged about (issue #55).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -13,6 +14,7 @@ import { readouts } from '../src/readouts.js';
 import { C172P } from '../src/sim/aircraft/c172p.js';
 import { DT, Flight, STATE } from '../src/sim/game.js';
 import { VARIANTS, loadVariant } from '../jsbsim/tests/lib/node.js';
+import { three } from './three.js';
 
 test('the HUD writes heading and the apex symbols as a fighter HUD does', () => {
   assert.equal(headingText(0), '000');
@@ -111,6 +113,115 @@ test('the bank scale reads the Boeing way, on the banked side', () => {
   assert.equal(bankTickAngle(30, -30), 0);
   assert.equal(bankTickAngle(0, -30), -30, 'the zero tick has gone 30 degrees to the left');
   assert.equal(bankTickAngle(-45, 45), 0, 'a 45-degree left bank: the left-hand 45 tick under the pointer');
+});
+
+// ---- the bank scale as it is drawn, through the chase camera, with the view dragged about (issue #55) ----
+// The HUD draws on a made-up canvas that keeps every line it strokes; the camera is the game's own chase camera
+// (src/render/camera.js) and the view's directions are put on the glass as src/flight.js does.
+async function bankScale() {
+  const THREE = await three();
+  const { createHud } = await import('../src/hud.js');
+  const { createChaseCamera } = await import('../src/render/camera.js');
+  const { attitude, toPicture } = await import('../src/render/frames.js');
+  globalThis.window ??= { devicePixelRatio: 1 };
+  const D = Math.PI / 180, { w: W, h: H } = IPHONE;
+  let paths = [], path = [];
+  const ctx = new Proxy({
+    beginPath() { path = []; }, moveTo(x, y) { path.push([x, y]); }, lineTo(x, y) { path.push([x, y]); },
+    closePath() { path.closed = true; }, stroke() { paths.push(path); },
+  }, { get: (t, k) => (k in t ? t[k] : () => {}), set: () => true });
+  const hud = createHud({ clientWidth: W, clientHeight: H, width: 0, height: 0, getContext: () => ctx }, () => ({ left: 0, right: W, top: 0, bottom: H }));
+  const chase = createChaseCamera(20000);
+  chase.camera.aspect = W / H;
+  chase.camera.updateProjectionMatrix();
+  const v = new THREE.Vector3();
+  const project = (ned) => {
+    const [x, y, z] = toPicture(ned), from = chase.camera.position;
+    v.set(from.x + x * 10000, from.y + y * 10000, from.z + z * 10000).project(chase.camera);
+    return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H, visible: v.z < 1 };
+  };
+  const glass = (from, to) => Math.atan2(to.x - from.x, -(to.y - from.y)) / D;   // clockwise from screen-up
+  /**
+   * One frame: the jet at a heading, pitch and bank; the view dragged `yaw` and `look` (degrees, left and up);
+   * the camera still trailing by `trail` (degrees of heading, pitch and bank it has yet to catch up); `parked`
+   * on the ground, where the camera is held clear of it. Returns null when the scale is not drawn or falls
+   * wholly off the screen (the nose beside the view), else the
+   * pointer's and the zero tick's angles on the glass, the bank read under the pointer, and, for comparison,
+   * the horizon's and the jet's own up's angles on the glass as the camera sees them.
+   */
+  return ({ heading = 90, pitch = 0, roll = 0, yaw = 0, look = 0, trail = [0, 0, 0], parked = false }) => {
+    const height = parked ? 3 : 1000;
+    chase.reset();
+    chase.update(new THREE.Vector3(0, height, 0), new THREE.Quaternion(...attitude((heading + trail[0]) * D, (pitch + trail[1]) * D, (roll + trail[2]) * D)), 0, 0, 0, { yaw, pitch: look });
+    chase.update(new THREE.Vector3(0, height, 0), new THREE.Quaternion(...attitude(heading * D, pitch * D, roll * D)), 0, 0, 0, { yaw, pitch: look });
+    chase.camera.updateMatrixWorld();
+    const f = roll * D, t = pitch * D, h = heading * D;
+    const nose = [Math.cos(t) * Math.cos(h), Math.cos(t) * Math.sin(h), -Math.sin(t)];
+    const up = [-(Math.cos(f) * Math.sin(t) * Math.cos(h) + Math.sin(f) * Math.sin(h)), -(Math.cos(f) * Math.sin(t) * Math.sin(h) - Math.sin(f) * Math.cos(h)), -Math.cos(f) * Math.cos(t)];
+    paths = [];
+    hud.draw({ airspeed: '0', altitude: '0', heading, pitch, roll, g: 1, alpha: 0, mach: 0, vsi: 0, power: 0, velocity: nose, nose, up },
+      project, { looking: yaw !== 0 || look !== 0, yaw, pitch: look, focal: FOCAL });
+    const n = project(nose);
+    const radius0 = Math.min(140, H / 2 - 8 - 60) + 12;
+    if (!n.visible || n.x < -radius0 || n.x > W + radius0 || n.y < -radius0 || n.y > H + radius0) return null;   // not drawn, or nowhere a tick could show
+    const radius = Math.min(140, H / 2 - 8 - 60), onArc = (p, out = 0) => Math.abs(Math.hypot(p[0] - n.x, p[1] - n.y) - radius - out) < 1e-6;
+    const ticks = paths.filter((p) => p.length === 2 && !p.closed && onArc(p[0]) && (onArc(p[1], 6) || onArc(p[1], 12)));
+    const pointer = paths.find((p) => p.length === 3 && p.closed && onArc(p[0]));
+    if (!ticks.length) return null;
+    assert.equal(ticks.length, 2 * BANK_TICKS.length, 'every tick drawn, outline and green');
+    const at = (p) => glass(n, { x: p[0], y: p[1] });
+    const zero = at(ticks[2 * BANK_TICKS.indexOf(0)][0]), pointed = at(pointer[0]);
+    const wrap = (a) => ((a % 360) + 540) % 360 - 180;
+    const lift = project(nose.map((x, k) => x + 0.05 * up[k]));
+    const e = 0.03, side = [nose[0] - e * Math.sin(h), nose[1] + e * Math.cos(h), nose[2]], right = project(side);
+    return { pointer: pointed, zero, read: wrap(pointed - zero), horizon: Math.atan2(right.y - n.y, right.x - n.x) / D, up: glass(n, lift) };
+  };
+}
+
+test('the bank pointer reads the jet\'s true bank on the arc, however the view is dragged or trails (issue #55)', async () => {
+  const { YAW_MAX, PITCH_MAX } = await import('../src/input/look.js');
+  const frame = await bankScale();
+  const wrap = (a) => ((a % 360) + 540) % 360 - 180;
+  let drawn = 0, worst = { off: 0 };
+  for (const pitch of [0, 10]) {
+    for (const roll of [0, 10, -10, 30, -30, 45, -45, 60, -60]) {
+      for (const trail of [[0, 0, 0], [5, -3, -15], [-5, 3, 15]]) {
+        for (let yaw = -YAW_MAX; yaw <= YAW_MAX; yaw += 10) {
+          for (let look = -PITCH_MAX; look <= PITCH_MAX; look += 10) {
+            for (const parked of roll === 0 && pitch === 0 ? [false, true] : [false]) {
+              const x = frame({ pitch, roll, yaw, look, trail, parked });
+              if (!x) continue;
+              drawn++;
+              const off = Math.abs(wrap(x.read - roll));
+              if (off > worst.off) worst = { off, pitch, roll, yaw, look, trail, read: x.read };
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.ok(drawn > 1000, `the scale was drawn in ${drawn} of the views tried`);
+  assert.ok(worst.off < 1, `the pointer reads within 1 degree of the bank wherever the scale is drawn: worst ${worst.off.toFixed(3)} (${JSON.stringify(worst)})`);
+  // Parked wings level, the view dragged well to the side and up (before the fix it read 13 degrees of bank here):
+  // the pointer on the 0 tick.
+  const parked = frame({ parked: true, yaw: -40, look: 20 });
+  assert.ok(Math.abs(parked.read) < 1, `parked, dragged 40 degrees right and 20 up: ${parked.read.toFixed(2)} degrees from the 0 tick`);
+  console.log(`  the scale drawn in ${drawn} views; the pointer at worst ${worst.off.toFixed(4)} degrees off the bank`);
+});
+
+test('seen from straight behind, the bank scale sits where it always did: the arc with the horizon, the pointer with the jet', async () => {
+  const frame = await bankScale();
+  const wrap = (a) => ((a % 360) + 540) % 360 - 180;
+  for (const pitch of [0, 10]) {
+    for (const roll of [0, 10, -10, 30, -30, 45, -45, 60, -60]) {
+      for (const parked of roll === 0 && pitch === 0 ? [false, true] : [false]) {
+        const x = frame({ pitch, roll, parked });
+        // As before the fix: the zero tick square to the horizon through the nose, the pointer along the jet's own up.
+        assert.ok(Math.abs(wrap(x.zero - x.horizon)) < 0.1, `pitch ${pitch}, bank ${roll}: the arc ${x.zero.toFixed(3)}, the horizon ${x.horizon.toFixed(3)}`);
+        assert.ok(Math.abs(wrap(x.pointer - x.up)) < 0.1, `pitch ${pitch}, bank ${roll}: the pointer ${x.pointer.toFixed(3)}, the jet's up ${x.up.toFixed(3)}`);
+      }
+    }
+  }
 });
 
 test('the VSI reads feet per minute to the nearest 50, signed, with a true minus sign and "0" near level', () => {

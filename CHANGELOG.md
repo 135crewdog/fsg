@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.25
+
+- The HUD's bank scale now reads the airplane's real bank however you drag the view. Parked wings level, the pointer stays on the 0 tick wherever you look; before, looking off to the side, up or down made it read a bank that wasn't there. Seen from straight behind it looks as it did.
+
 ## 0.0.24
 
 - A new F-4C, first in the Airplane picker and what a new install flies: a simpler Phantom, set up to be fun on a tilting phone. Phone level holds 350 knots, full back tilt is the g limit when fast and the stall when slow, and the tilt goes to the stick as a straight line. The one built from NASA data is still in the picker, as "F-4C (NASA data)", to fly beside it. If you picked an airplane before, it is still your airplane: pick "F-4C" on the pause screen to fly the new one.
