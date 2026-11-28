@@ -20,6 +20,12 @@
             the roll rate holds instead of growing.
     Yaw     The rudder goes where it is asked. The simple airplanes have no pedals: in the air the copilot's
             feet ask (src/sim/assists.js), and on the ground the tilt does (below).
+    Trim    The stick's neutral follows the flaps (feel round 1; the owner, 28 November 2026: "Full: 150. 1/2: about
+            200"): each flap setting has a trim speed, the airplane's own, and with the stick at neutral the
+            stabilator holds the nose at the angle of attack that holds it (aero.xml works out the angle). It is
+            the airplane's rigging, as a real flap lever that re-trims the tail is: the copilot does no trimming
+            and writes nothing for it. It is added to the stick before the curve and before the stops, so full
+            back stick is the same stabilator whatever the flaps, and forward stick takes it out again.
   The trim and the stick are summed before the curve. So they add one for one, which is what the tests'
   airborne start assumes when it turns JSBSim's own trim into a stick position (src/sim/game.js,
   Flight.start); and the trim, like the stick, moves the stabilator less the faster the airplane goes.
@@ -133,6 +139,20 @@
  </function>
 
  <!--
+  The trim the flaps add: the share of the back stick that holds the nose at the angle of attack of the flaps'
+  trim speed (aero.xml: simple/trim-angle-now-rad). The way from the trim angle to there, over the way from the
+  trim angle to the full-back angle, which is what all of the back stick holds when slow (aero.xml, the nose's
+  stiffness). Nothing with the flaps up. (Never less than a hundredth below the line: before the physics has run
+  once, both ways read nothing.)
+ -->
+ <function name="simple/flap-trim">
+  <quotient>
+   <difference> <sin> <property> simple/trim-angle-now-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference>
+   <max> <value> 0.01 </value> <difference> <sin> <property> simple/full-back-angle-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference> </max>
+  </quotient>
+ </function>
+
+ <!--
   The speed curve in roll: 1 up to the roll rate's speed, then falling as one over the airspeed (Wings: the
   square root of the dynamic pressure at that speed over the dynamic pressure now).
  -->
@@ -192,10 +212,11 @@
  </channel>
 
  <channel name="Pitch">
-  <!-- The stick and the trim, summed before the curve: -1 full back to 1 full forward (JSBSim's sense). -->
+  <!-- The stick, the trim and the trim the flaps add (a share of the back stick, so taken off), summed before the curve: -1 full back to 1 full forward (JSBSim's sense). -->
   <summer name="simple/pitch-asked">
    <input> fcs/elevator-cmd-norm </input>
    <input> fcs/pitch-trim-cmd-norm </input>
+   <input> -simple/flap-trim </input>
    <clipto>
     <min> -1 </min>
     <max> 1 </max>

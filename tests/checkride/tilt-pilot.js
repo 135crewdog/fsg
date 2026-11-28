@@ -16,9 +16,18 @@
 //   The tilt becomes the stick as the app makes it: the dead zone and straight line of src/input/tilt.js, then
 //   `sent`, the stick as the app sends it for that airplane (src/input/pilot.js, controlsFrom).
 // The pitch stick and the throttle are flown by steady hands (tests/checkride/simple-pilot.js): the task is the roll.
+//
+// On final the same pilot flies the pitch task instead (`finalPilot`, `flyFinal`): the 3 degree path with the tilt,
+// the power left where steady hands had it, the wings held level by steady hands. He sees the path's angle, how
+// far he is off the line and the nose's rate 0.3 s late; he tilts a degree for each degree the path is off (and
+// steepens or shallows the path he wants by 2 degrees for each 100 ft off the line, 2 degrees at most), less a
+// tenth of a degree for each degree a second the nose is moving, on top of the tilt he is holding, which he
+// corrects slowly. The same hand: the lag and the wander above.
 import { DT } from '../../src/sim/game.js';
 import { MAPPING, shape } from '../../src/input/tilt.js';
-import { clamp, fly, inTheAir, levelPilot, seen } from './simple-pilot.js';
+import { clamp, fly, inTheAir, levelPilot, seen, wingsLevel } from './simple-pilot.js';
+
+const DEG = 180 / Math.PI;
 
 /** The pilot's own numbers. */
 export const PILOT = { reactionSeconds: 0.3, handLagSeconds: 0.15, errorGoneInSeconds: 1, leadSeconds: 0.3, mostRateDps: 30, handRmsDeg: 1, handSlowSeconds: 0.4, hands: [1007, 2007, 3007] };
@@ -139,4 +148,75 @@ export function holdBankByHands(module, aircraft, options) {
   const hands = PILOT.hands.map((seed) => holdBank(module, aircraft, { ...options, seed, learned }));
   const mean = (key) => hands.reduce((sum, h) => sum + h[key], 0) / hands.length;
   return { hands, learned, rms: mean('rms'), low: mean('low'), high: mean('high'), swings: mean('swings'), overshoot: mean('overshoot') };
+}
+
+// ---- final ----
+
+/** The pitch stick held at a tilt (degrees, back positive), and the tilt that holds a pitch stick: the phone's own mapping. */
+export const pitchStickHeld = (tiltDeg) => shape(tiltDeg, MAPPING.pitchDeadband, MAPPING.pitchFull);
+export const tiltForPitchStick = (stick) => Math.sign(stick) * (MAPPING.pitchDeadband + Math.abs(stick) * (MAPPING.pitchFull - MAPPING.pitchDeadband));
+
+/** The flight path's angle, degrees, down negative. */
+export const pathOf = (flight, r) => Math.atan2(r.fpm / 60, flight.value('velocities/vg-fps')) * DEG;
+
+/**
+ * Steady hands on a path (degrees: -3 a final, 0 level) at a speed, with the gear and flaps as asked: the stick
+ * for the path and the throttle for the speed (the loops of simple-pilot.js, onFinal), for `seconds`. Returns the
+ * flight, still flying and settled, and the stick and throttle that hold it.
+ */
+export function settledOnPath(module, aircraft, { knots, slopeDeg = -3, gear = true, flaps = 1, heightFt = 5000, seconds = 50 }) {
+  const flight = inTheAir(module, aircraft, heightFt, knots, { controls: { gear, flaps } });
+  let trim = flight.trimmed.pitch, power = flight.trimmed.throttle, nose = seen(flight).pitch + slopeDeg;
+  fly(flight, seconds, (r) => {
+    const high = slopeDeg - pathOf(flight, r);
+    nose = clamp(nose + 0.5 * DT * high, -15, 25);
+    const off = nose + high - r.pitch;
+    trim = clamp(trim + 0.03 * DT * off, -1, 1);
+    power = clamp(power + 0.006 * DT * (knots - r.kt), 0, 1);
+    return { throttle: clamp(power + 0.03 * (knots - r.kt), 0, 1), pitch: clamp(trim + 0.06 * off - 0.025 * r.pitchRate, -1, 1), roll: wingsLevel(r) };
+  });
+  return { flight, stick: flight.controls.pitch, throttle: flight.controls.throttle };
+}
+
+/** The pitch pilot on a path: returns pilot(r) giving the pitch stick; `pilot.tilt` is the phone's tilt and `pilot.high` how far above the line he is, ft. */
+export function finalPilot({ flight, heldTiltDeg, slopeDeg = -3, seed, handRmsDeg = PILOT.handRmsDeg }) {
+  const history = [], noise = wander(handRmsDeg, PILOT.handSlowSeconds, seed), late = Math.round(PILOT.reactionSeconds / DT);
+  let hold = heldTiltDeg, tilt = heldTiltDeg, line = null;
+  const pilot = (r) => {
+    line ??= { ft: r.ft, along: 0 };
+    line.along += flight.value('velocities/vg-fps') * DT;
+    const high = r.ft - (line.ft + line.along * Math.tan(slopeDeg / DEG));
+    history.push({ path: pathOf(flight, r), pitchRate: r.pitchRate, high });
+    const saw = history[Math.max(0, history.length - 1 - late)];
+    const error = slopeDeg - clamp(0.02 * saw.high, -2, 2) - saw.path;
+    hold = clamp(hold + 0.3 * error * DT, -MAPPING.pitchFull, MAPPING.pitchFull);
+    tilt += (clamp(hold + error - 0.1 * saw.pitchRate, -MAPPING.pitchFull, MAPPING.pitchFull) - tilt) * Math.min(1, DT / PILOT.handLagSeconds);
+    pilot.tilt = tilt + noise();
+    pilot.high = high;
+    return pitchStickHeld(pilot.tilt);
+  };
+  return pilot;
+}
+
+/**
+ * The task on final: gear and full flaps, a 3 degree path at a speed, set up by steady hands; then the pilot has
+ * the pitch stick for 40 s with the power left where it was, and the last 35 are scored. Flown by each of three
+ * hands; returns their mean: how far the path's angle is off (rms, degrees), how far off the line (rms, ft), and
+ * the range of the speed and the angle of attack.
+ */
+export function flyFinal(module, aircraft, { knots = 150, slopeDeg = -3, handRmsDeg = PILOT.handRmsDeg }) {
+  const hands = [77, 154, 231].map((seed) => {
+    const { flight, stick, throttle } = settledOnPath(module, aircraft, { knots, slopeDeg }), heldTiltDeg = tiltForPitchStick(stick);
+    const pilot = finalPilot({ flight, heldTiltDeg, slopeDeg, seed, handRmsDeg }), high = [], path = [], kt = [], alpha = [];
+    fly(flight, 40, (r, t) => {
+      const pitch = pilot(r);
+      if (t > 5) { high.push(pilot.high); path.push(pathOf(flight, r) - slopeDeg); kt.push(r.kt); alpha.push(r.alpha); }
+      return { throttle, pitch, roll: wingsLevel(r) };
+    });
+    flight.dispose();
+    const rms = (list) => Math.sqrt(list.reduce((sum, x) => sum + x * x, 0) / list.length);
+    return { heldTiltDeg, pathRms: rms(path), highRms: rms(high), slowest: Math.min(...kt), fastest: Math.max(...kt), alphaLow: Math.min(...alpha), alphaHigh: Math.max(...alpha) };
+  });
+  const mean = (key) => hands.reduce((sum, h) => sum + h[key], 0) / hands.length;
+  return { hands, heldTiltDeg: mean('heldTiltDeg'), pathRms: mean('pathRms'), highRms: mean('highRms'), slowest: mean('slowest'), fastest: mean('fastest'), alphaLow: mean('alphaLow'), alphaHigh: mean('alphaHigh') };
 }

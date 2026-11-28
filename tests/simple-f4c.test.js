@@ -23,8 +23,17 @@
 //   "hands off"       the stick at neutral in pitch and roll; the throttle where level flight at the start had it.
 //   "still within 35 knots"   through the whole minute, not only at its end.
 //   "the nose rises within 3 s"   half a degree or more higher 3 s after the stick is let go.
-//   "it settles"      over the last 30 s of three minutes with the gear and full flaps down, the stick let go and
-//                     the throttle where level flight at 200 knots in that state has it.
+//   "Gear and flaps down: it settles between 180 and 220 knots"   REPLACED BY THE OWNER'S WORD (28 November 2026,
+//                     after flying 0.0.24: "Full: 150. 1/2: about 200"), not failed. It was met as written from
+//                     pull request 3 to version 0.0.26: over the last 30 s of three minutes with the gear and full
+//                     flaps down, the stick let go and the throttle where level flight at 200 knots in that state
+//                     has it, 197.3 to 202.2 knots. The owner then chose a trim speed for each flap setting (feel
+//                     round 1, docs/milestones/3-feel-round-1.md; version 0.0.27), and with gear and full flaps the
+//                     phone level now holds about 150. The line is kept here as it was written. The lines that
+//                     replace it, written before the change was built: "gear down and flaps Full, phone level: it
+//                     settles between 135 and 165 knots (150 within 10%); gear down and flaps 1/2: between 180 and
+//                     220; clean: PR 3's line unchanged". tests/simple-f4c-feel.test.js holds them, read the same
+//                     way. The rest of this line (clean, 350, the nose rising from 450) stands and is asserted below.
 //   "8.5 g within 10%"   the most g in a 4 s wings-level pull with the stick full back from level flight at 5,000 ft,
 //                     and the g it holds from 1 to 2 s in: both.
 //   "stalled before it reaches 8.5 g"   it stalls in that pull, and the most g up to then is under 8.5.
@@ -266,7 +275,7 @@ test('simple f4c: "Top speed, full afterburner: 750 knots at sea level within 10
   assert.ok(within(high.mach, TOP_SPEED_HIGH.value[0]), `Mach ${high.mach}`);
 });
 
-test('simple f4c: "Phone level, clean: from 350 knots, hands off for 60 s, still within 35 knots; started level at 450 the nose rises within 3 s. Gear and flaps down: it settles between 180 and 220 knots"', async () => {
+test('simple f4c: "Phone level, clean: from 350 knots, hands off for 60 s, still within 35 knots; started level at 450 the nose rises within 3 s." (The line\'s last sentence, "Gear and flaps down: it settles between 180 and 220 knots", is replaced by the owner\'s word of 28 November 2026: tests/simple-f4c-feel.test.js)', async () => {
   const m = await module(), trim = A.assists.trim;
   assert.equal(trim.knots, WINGS_NEUTRAL_SPEED.value);
   const minute = P.handsOff(m, A, { heightFt: trim.heightFt, knots: trim.knots, seconds: 60 });
@@ -276,16 +285,12 @@ test('simple f4c: "Phone level, clean: from 350 knots, hands off for 60 s, still
   const fast = P.handsOff(m, A, { heightFt: trim.heightFt, knots: 450, seconds: 3 });
   say(`started level at 450 kt and let go: the nose goes from ${f2(fast.start.pitch)} to ${f2(fast.end.pitch)} degrees up in 3 s (${f2(Math.max(...fast.rows.map((r) => r.g)))} g at most; level flight there needs ${f0(-fast.trimmedStick * 100)}% forward stick)`);
   assert.ok(fast.end.pitch - fast.start.pitch >= 0.5, 'the nose rises within 3 s');
-  // Gear and full flaps down from level flight at 250 knots clean, the stick let go; the throttle where level flight at 200 knots with them down has it.
+  // "Gear and flaps down: it settles between 180 and 220 knots": replaced (this file's header). Flown as it always was, and printed, not asserted:
+  // gear and full flaps down from level flight at 250 knots clean, the stick let go; the throttle where level flight at 200 knots with them down has it.
   const level = P.inTheAir(m, A, 10000, 200, { controls: { gear: true, flaps: 1 } }), power = level.trimmed.throttle;
   level.dispose();
   const down = P.handsOff(m, A, { heightFt: 10000, knots: 250, seconds: 180, throttle: power, controls: { gear: true, flaps: 1 } }), settled = down.last(30);
-  say(`gear and full flaps put down at 250 kt and 10,000 ft, phone level, the throttle at ${f0(power * 100)}% (level flight at 200 kt with them down): ${f0(down.slow)} to ${f0(down.fast)} kt on the way; over the last 30 s of 3 minutes ${f1(settled.slow)} to ${f1(settled.fast)} kt, ${f0(settled.fpm)} ft/min; the line: between 180 and 220 (Wings: ${WINGS_HANDS_OFF.value[1]} kt, ${WINGS_HANDS_OFF.where})`);
-  assert.ok(down.end.ft > 1000, 'it did not reach the ground');
-  assert.ok(settled.slow >= 180 && settled.fast <= 220, 'it settles between 180 and 220 kt');
-  // Reported: the same at idle, from 20,000 ft (it comes down about 5,000 ft a minute), over the last 30 s of 2 minutes.
-  const idle = P.handsOff(m, A, { heightFt: 20000, knots: 250, seconds: 120, throttle: 0, controls: { gear: true, flaps: 1 } }), gliding = idle.last(30);
-  say(`reported: the same at idle from 20,000 ft: over the last 30 s of 2 minutes ${f1(gliding.slow)} to ${f1(gliding.fast)} kt, ${f0(gliding.fpm)} ft/min, down to ${f0(idle.end.ft)} ft`);
+  say(`the replaced line, flown as it was: gear and full flaps put down at 250 kt and 10,000 ft, phone level, the throttle at ${f0(power * 100)}% (level flight at 200 kt with them down): over the last 30 s of 3 minutes ${f1(settled.slow)} to ${f1(settled.fast)} kt, ${f0(settled.fpm)} ft/min (it read "between 180 and 220", and 197.3 to 202.2 was flown through version 0.0.26; Wings: ${WINGS_HANDS_OFF.value[1]} kt, ${WINGS_HANDS_OFF.where}). Replaced by the owner's word, 28 November 2026: full flaps now hold about 150 (tests/simple-f4c-feel.test.js)`);
 });
 
 // ---- 4. Common sense on energy ----
