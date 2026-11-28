@@ -174,3 +174,59 @@ Reported, no pass or fail:
 | Hands off to the liftoff (the line: within 10 ft) | 0.26 ft | 0.26 |
 
 A 10 degree tilt held 0.298 of the roll stick in both; 0.0.24 sent that, and 0.0.26 sends 0.117 of it. The circuit's test pilot gives the stick as it is sent, so its flight is the same.
+
+### (b) The trim follows the flaps. Version 0.0.27
+
+Each flap setting has a trim speed, the airplane's own. With gear and full flaps the phone level holds about 150 knots; with flaps 1/2 about 200; clean, 350 as before.
+
+**How it is built.** In the shared control run, not in the air's forces:
+- The airplane's file declares two more numbers beside its clean trim speed: the speed the phone level holds with the flaps half down (203.3 knots) and fully down (153.7), each gliding at idle. With power on, the thrust carries a little of the weight and it holds a few knots less, so the two were set by flying: level flight at 200 knots on 1/2 flaps takes no tilt, and a 3 degree final at 150 with gear and full flaps takes no back tilt. The landing one is set on purpose a hair to the slow side (153.9 needed 0.1% of the stick back on that final; 153.7 needs 0.1% forward), so that the final never needs back tilt.
+- `aircraft/simple/aero.xml` works out the trim speed for where the flaps are now (straight lines between the three as they travel) and the angle of attack that holds it with the lift the flaps give.
+- `aircraft/simple/controls.xml` adds, to the stick, the share of back stick that holds the nose at that angle: 17% at 1/2 and 37% at Full on the F-4C, nothing with the flaps up. It is added before the speed curve and before the stops, so full back tilt is the same stabilator whatever the flaps, and forward tilt takes it out again.
+- The copilot writes nothing for it and still holds its pitch trim at zero. Clean, a flight is the same to the last digit.
+
+**A line of the plan is replaced by the owner's word,** not failed: PR 3's "Gear and flaps down: it settles between 180 and 220 knots" (met as written, 197 to 202, through 0.0.26). The rest of that line stands. The owner's answer 1 of the re-plan, "Flaps and trim: like Wings", is replaced with it. `tests/simple-f4c.test.js` keeps the record.
+
+The lines, written before it was built (`tests/simple-f4c-feel.test.js`), and what was measured:
+
+| Line | 0.0.24 | 0.0.27 | |
+|---|---|---|---|
+| Gear down and flaps Full, phone level: it settles between 135 and 165 knots | 197 to 202 | 147.2 to 150.6 | Met |
+| Gear down and flaps 1/2: between 180 and 220 | 245 to 246 | 196.2 to 204.0 | Met |
+| Clean: PR 3's line unchanged (within 35 knots of 350 for a minute) | 346.7 to 350.0 | the same flight, to the last digit | Met |
+| On a 3 degree final at 150 knots with gear and full flaps, the back tilt needed is 2 degrees or less either side of phone level | 10.6 degrees back | no back tilt; the stick needed is 0.116% forward, which reads as 2.03 degrees of forward tilt | **Not met as written,** by 0.03 of a degree. Replaced by the owner's word, below |
+| The owner's line (28 November 2026): on a 3 degree final with gear and full flaps, the phone left level holds 150 knots within 5 | | 149.9 knots | Met |
+| The takeoff as Wings' pilot flies it: liftoff within 1 knot and 0.5 degree of 177.9 knots and 10.3 degrees; PR 3's rotation line as written | 177.9, 10.3; nosewheel off at 148.3 | 177.9, 10.3; 148.3 | Met |
+| Both stalls with gear and full flaps within 10% of 125 knots | 121.3 descending, 124.0 held level | 121.3, 124.0 | Met |
+| Flying again within 5 s of letting go, upright | 0.71 s | 0.88 s, upright | Met |
+| PR 4's circuit line as written; its tape replays in native JSBSim | | it does | Met |
+| Every other line of PR 3 and PR 4 as written | | they do | Met |
+
+**The line that could not be met as written.** The tilt has a 2 degree dead zone, so any stick at all, however small, reads as more than 2 degrees of tilt: "2 degrees or less either side of phone level" asked for a stick of exactly nothing. Hands that hold exactly 150 knots always hold some last digit of stick. The airplane's number was set so that digit falls forward (no back tilt is needed at all), and it is 0.116% of the stick, which reads as 2.03 degrees of forward tilt: 0.03 past the line. It is kept on record as not met. The owner's new line, in his answer of 28 November 2026 to "what should the line be": the phone left level holds 150 knots within 5 on that final. It holds 149.9.
+
+**The cost, plainly.** Full flaps put down at 250 knots with the tilt left alone zoom it about 1,800 ft and stall it at about 70 knots before it settles at 150. In 0.0.24 the same thing slowed it to 128 knots, not stalled. In steps it still balloons if the tilt is not eased forward: flaps to 1/2 at 250 knots, 1,670 ft higher and a slowest 124 knots; then 1/2 to Full at 200 knots, 870 ft higher and a slowest 119. The trim for 150 knots, asked for at 250, is a hard pull.
+
+Reported, no pass or fail:
+
+| | 0.0.24 | 0.0.27 |
+|---|---|---|
+| After liftoff, the phone let go level 3 s on, flaps left at 1/2: the nose 13 s after the liftoff | 17 degrees up, 321 knots | 36 degrees up, 280 knots |
+| The tilt that holds 250 knots on 1/2 flaps, gear up | 2.7 degrees forward | 6.5 forward |
+| The tilt that holds 200 knots with gear and full flaps | phone level | 10.7 degrees forward |
+| The tilt that holds 250 knots with gear and full flaps | 11.8 degrees forward | 20.4 forward |
+| Full flaps put down at 250 knots, the tilt held: 12 s later | 650 ft higher, 1.5 g | 930 ft higher, 1.9 g |
+| The same, over the minute after | slowest 128 knots, not stalled | 1,800 ft higher, slowest 70 knots, stalled |
+| Flaps to 1/2 at 250 knots, the tilt held: over the minute after | 1,120 ft higher, slowest 170 knots | 1,670 ft higher, slowest 124 |
+| Flaps from 1/2 to Full at 200 knots, the tilt held: over the minute after | 500 ft higher, slowest 154 knots | 870 ft higher, slowest 119 |
+| A go-around from final at 150 (full afterburner, gear up, flaps Full to 1/2), the tilt held: 12 s later | nose 42 degrees up, 780 ft higher | nose 22 up, 280 ft higher |
+| The same: the lowest it gets | 27 ft below where it began | 45 ft below |
+| The same final with the phone left level and the power left alone | settles at 200 | 149.9 knots, 2.8 degrees down |
+| The test pilot on final (0.3 s late, a hand unsteady by 1 degree): the path's angle off | 0.49 degrees rms | 0.19 |
+| At 100 knots on the roll, a 10 degree tilt for 3 s (PR 4's line: 1 to 10 degrees) | 4.36 degrees (1.72 in 0.0.26) | 1.42 |
+| Takeoff as Wings' pilot flies it: 5 s after the liftoff | 1,580 ft/min, nose 9 degrees up | 2,190 ft/min, nose 11 up |
+
+**What a pilot should know of it.**
+- **Bring the flaps down in steps,** and ease the tilt forward as they travel: the cost above. Full flaps at 250 knots with the tilt left where it was pitch the nose 42 degrees up in 12 s.
+- **After takeoff, hold forward tilt or raise the flaps.** With flaps 1/2 the nose now rises above about 200 knots: 36 degrees up 13 s after the liftoff if the phone is let go level.
+- **The steering on the roll has less to spare.** With flaps 1/2 the stabilator sits 3.5 degrees nose up on the roll, which takes weight off the nosewheel. PR 4's line still passes, at 1.42 degrees against its 1; it was 4.36 before this round.
+

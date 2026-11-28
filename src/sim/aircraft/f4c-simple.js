@@ -65,7 +65,10 @@ export const F4C_SIMPLE = {
    *   trim   Held at zero: the copilot does no trimming. The trim speed is the airplane's rigging, a number in
    *          its file (simple/trim-speed-kt, 350 knots): with the stick at neutral the stabilator is at zero and
    *          the nose settles at the angle of attack that holds 350 knots. `knots` and `heightFt` say where
-   *          that is checked (tests/simple-f4c.test.js flies it hands off for a minute).
+   *          that is checked (tests/simple-f4c.test.js flies it hands off for a minute). With the flaps down
+   *          the stabilator moves with them, in the shared control run, to hold the flap setting's own trim
+   *          speed (feel round 1: about 200 knots at 1/2 and 150 at Full; tests/simple-f4c-feel.test.js). That
+   *          too is the airplane's: the copilot writes nothing for it.
    *   feet   Wings' feet (src/sim/assists.js, wingsFeet): the rudder against sideslip, and the nose's swing
    *          damped. JSBSim's rudder command is positive nose left. They count only in the air: on the ground
    *          the control run leaves the copilot's rudder out, and the pedals are the pilot's tilt alone.

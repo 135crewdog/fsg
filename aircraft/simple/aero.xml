@@ -6,7 +6,7 @@
       <aerodynamics file="../simple/aero.xml"/>
   and declares the numbers below. Nothing here belongs to one airplane.
 
-  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-four
+  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-six
   numbers of the kind a spec sheet has (stall speeds, trim speed, g limit, roll rate) and a few set by
   feel. It stalls, it bleeds speed in a hard turn, and it comes back to its trim speed. Nothing is scripted.
 
@@ -28,7 +28,11 @@
                "Stick neutral, the airplane balances at the lift it needs at the neutral speed"), with
                Wings' two kinds of damping. The tail's push is in proportion to the stabilator's angle.
                How stiff the nose is follows from the tail: full back stick, when slow, holds a little past
-               the stall angle (Wings: 1.2 times). Flaps lift without pitching (Wings). Simpler than Wings:
+               the stall angle (Wings: 1.2 times). Flaps lift without pitching (Wings). Not Wings', since
+               feel round 1 (the owner, 28 November 2026, docs/milestones/3-feel-round-1.md): each flap
+               setting has its own trim speed. The air's part is as it was; the control run moves the
+               stabilator with the flaps (aircraft/simple/controls.xml), and this file works out the angle
+               of attack that holds the flaps' trim speed, for it. Simpler than Wings:
                no extra bite on the runway (card.js, rotateBite): one tail power lifts the nosewheel and
                stops the pull in the air, and the nose is about twice as stiff as Wings' for it.
     Roll, yaw  Wings' plain numbers for the wing's and the fin's effects (card.js: CYb, Clb, Cnb, Cnr), the
@@ -54,6 +58,8 @@
       simple/boards-pitch          how the open speedbrakes pitch the nose (negative: down)
     Pitch
       simple/trim-speed-kt         the speed it holds with the stick at neutral, clean, knots
+      simple/trim-speed-half-flaps-kt   the same with the flaps half down, knots, gliding at idle (with power on, a few knots less)
+      simple/trim-speed-landing-kt      the same with the flaps fully down: the trim follows the flaps as they travel
       simple/g-limit               the g that full back stick asks for above corner speed
       simple/g-limit-push          the negative g that full forward stick asks for when fast
       simple/full-back-over-stall  full back stick, slow, holds this many times the stall angle (Wings: 1.2)
@@ -82,6 +88,8 @@
   What this file gives back, for the control run, the tests and the game's settings:
       simple/stall-angle-rad   the stall angle (the tests' "stalled" is an angle of attack beyond it)
       simple/trim-angle-rad    the angle of attack that holds the trim speed
+      simple/trim-speed-now-kt the trim speed with the flaps where they are now
+      simple/trim-angle-now-rad   the angle of attack that holds it, with the lift the flaps give now
       simple/nose-stiffness    how hard the nose is pulled back to that angle (negative)
       simple/stalled           0 flying, 1 fully stalled
       simple/corner-speed-kt   the stall speed times the square root of the g limit
@@ -149,6 +157,37 @@
  </function>
  <function name="simple/trim-angle-rad">
   <quotient> <property> simple/lift-trim </property> <property> simple/lift-slope </property> </quotient>
+ </function>
+ <!--
+  The trim speed follows the flaps (feel round 1): the clean one with them up, the airplane's half-flap one
+  with them half down and its landing one with them fully down, on straight lines between as they travel.
+  And the angle of attack that holds that speed in a glide, with the lift the flaps give now. With the flaps
+  up it is the trim angle, to the last digit. The control run holds the nose there with the stabilator.
+ -->
+ <function name="simple/trim-speed-now-kt">
+  <sum>
+   <property> simple/trim-speed-kt </property>
+   <product>
+    <min> <value> 1 </value> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> </min>
+    <difference> <property> simple/trim-speed-half-flaps-kt </property> <property> simple/trim-speed-kt </property> </difference>
+   </product>
+   <product>
+    <max> <value> 0 </value> <difference> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> <value> 1 </value> </difference> </max>
+    <difference> <property> simple/trim-speed-landing-kt </property> <property> simple/trim-speed-half-flaps-kt </property> </difference>
+   </product>
+  </sum>
+ </function>
+ <function name="simple/trim-angle-now-rad">
+  <quotient>
+   <difference>
+    <quotient>
+     <property> inertia/weight-lbs </property>
+     <product> <property> simple/q-per-kt2 </property> <property> simple/trim-speed-now-kt </property> <property> simple/trim-speed-now-kt </property> <property> metrics/Sw-sqft </property> </product>
+    </quotient>
+    <property> simple/lift-flaps </property>
+   </difference>
+   <property> simple/lift-slope </property>
+  </quotient>
  </function>
  <function name="simple/corner-speed-kt">
   <product> <property> simple/stall-clean-kt </property> <pow> <property> simple/g-limit </property> <value> 0.5 </value> </pow> </product>

@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.27
+
+- The F-4C's trim follows the flaps. With gear and full flaps the phone level now holds about 150 knots, and with flaps 1/2 about 200; clean it still holds 350. Final is flown near phone level: tilt for small corrections, and the throttle sets the glidepath. Before, 150 took about 10 degrees of back tilt held all the way down.
+- After takeoff, hold a little forward tilt until the flaps are up: with flaps 1/2 the nose rises above about 200 knots. And bring the flaps down in steps in the pattern: 1/2 first, Full once you are below about 200. Full flaps at 250 knots with the phone level pitch it up hard and it runs out of speed.
+
 ## 0.0.26
 
 - The F-4C is steadier in roll. A small tilt now rolls it a third as fast as before, so holding the wings level or a steady bank takes less work. Full tilt still gives the full roll rate; a brisk roll takes more tilt than it did (a 45 degrees a second roll at 400 knots: about 16 degrees of tilt, where it was 9). Pitch is unchanged. On the runway the steering is gentler in the middle the same way; full tilt still steers all the way.
