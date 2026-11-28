@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.26
+
+- The F-4C is steadier in roll. A small tilt now rolls it a third as fast as before, so holding the wings level or a steady bank takes less work. Full tilt still gives the full roll rate; a brisk roll takes more tilt than it did (a 45 degrees a second roll at 400 knots: about 16 degrees of tilt, where it was 9). Pitch is unchanged. On the runway the steering is gentler in the middle the same way; full tilt still steers all the way.
+
 ## 0.0.25
 
 - The HUD's bank scale now reads the airplane's real bank however you drag the view. Parked wings level, the pointer stays on the 0 tick wherever you look; before, looking off to the side, up or down made it read a bank that wasn't there. Seen from straight behind it looks as it did.

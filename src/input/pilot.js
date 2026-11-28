@@ -78,14 +78,18 @@ export function flapLever(settings, flaps) {
  * ends a JSBSim flight. For an `aircraft` with a flap lever the flaps are not true or false but one of its
  * settings, a number from 0 to 1.
  *
- * An airplane whose settings ask for the straight stick (`straightStick`: the simple airplanes; milestone 3
- * re-planned, pull request 4) takes the tilt's stick as it is, as Wings did: its control run's curve against
- * speed does the gentling. Any other keeps the softer middle it was flown with.
+ * An airplane's settings may say how each half of the stick is sent (`stick`: { pitch, roll }, each 'straight' or
+ * 'gentle'). 'straight' takes the tilt's stick as it is, as Wings did: the control run's curve against speed does
+ * the gentling. 'gentle' is the softer middle above. An airplane that does not say keeps the softer middle on both,
+ * as the data-built F-4C and JSBSim's Cessna were flown. The simple airplanes (milestone 3 re-planned, pull request 4;
+ * feel round 1, docs/milestones/3-feel-round-1.md) are straight in pitch and gentle in roll: the owner's choice
+ * after flying 0.0.24 with both straight, when holding the wings level was "a constant balancing act".
  */
 export function controlsFrom(pilot, stick, aircraft = null) {
-  const settings = aircraft && flapSettings(aircraft), sent = aircraft?.straightStick ? (x) => x : gentle;
+  const settings = aircraft && flapSettings(aircraft);
+  const sent = (axis) => (aircraft?.stick?.[axis] === 'straight' ? (x) => x : gentle);
   return {
-    pitch: sent(clamp(stick?.pitch, -1, 1)), roll: sent(clamp(stick?.roll, -1, 1)), throttle: clamp(pilot.throttle, 0, 1),
+    pitch: sent('pitch')(clamp(stick?.pitch, -1, 1)), roll: sent('roll')(clamp(stick?.roll, -1, 1)), throttle: clamp(pilot.throttle, 0, 1),
     gear: Boolean(pilot.gear), flaps: settings ? flapLever(settings, pilot.flaps).at : Boolean(pilot.flaps), speedbrake: Boolean(pilot.speedbrake), brake: Boolean(pilot.brake),
   };
 }
