@@ -21,6 +21,14 @@ const DEG = 180 / Math.PI;
 export const PARKED = { pitch: 0, roll: 0, throttle: 0, gear: true, flaps: true, speedbrake: false, brake: true };
 
 /**
+ * The controls `aircraft` is parked with. An airplane with flap settings (`flaps` in its settings file, as
+ * src/sim/aircraft/c172p.js has) starts at its takeoff setting, not fully down: the real F-4C takes off on half
+ * flaps (milestone 3, PR F). Its flaps control is then a number, 0 to 1: the setting's `at`. An airplane
+ * with none starts as it always has, flaps down.
+ */
+export const parkedFor = (aircraft) => (aircraft.flaps ? { ...PARKED, flaps: aircraft.flaps.settings[aircraft.flaps.takeoff].at } : PARKED);
+
+/**
  * How long a new flight is run before it is handed over, seconds of its own time (a few thousandths of a
  * second of ours). JSBSim starts a running engine at full power: the Cessna's takes 8 seconds to come down
  * to idle and dips the nose 1.7 degrees on the way (measured, docs/milestones/1.md). Flaps travel in this time too.
@@ -70,7 +78,10 @@ export const STATE = [
   ['propulsion/total-fuel-lbs', 'lb', 'fuel on board'],
 ];
 
-/** The value JSBSim gets for each command the seven controls drive, as [name, value] pairs, in a fixed order. */
+/**
+ * The value JSBSim gets for each command the seven controls drive, as [name, value] pairs, in a fixed order.
+ * A control that is true or false sends 1 or 0; a number goes as it is (the stick, the throttle, a flap setting).
+ */
 export function commandsFor(aircraft, controls) {
   const out = [];
   for (const [control, { to, sign = 1 }] of Object.entries(aircraft.controls)) {
@@ -127,7 +138,8 @@ export class Flight {
 
   /**
    * Starts a flight: `aircraft` (src/sim/aircraft/) parked at `at` (metres north and east, heading in degrees
-   * true), on its wheels, engine running at idle, brakes on, gear and flaps down, and settled.
+   * true), on its wheels, engine running at idle, brakes on, gear down, flaps down or at its takeoff setting
+   * if it has settings (parkedFor), and settled.
    * `terrain` is the ground it is over, a terrain source (src/sim/ground.js; the flat test field if left out);
    * `module` is a loaded FdmModule holding the aircraft's files. Returns null if the ground at the start has
    * not loaded: a flight never starts over ground that is not there.
@@ -141,6 +153,9 @@ export class Flight {
    * `crashOverride` is the pause screen's switch, on unless told otherwise: with it on no touch ends the
    * flight. For tests, `controls` changes the controls it starts with and `sets` adds values set before
    * JSBSim's first step (an arrival just above the ground, say); they are part of the start, so of the tape.
+   *
+   * An aircraft's settings may name JSBSim's stepping rules (`stepping`: see src/sim/aircraft/f4c.js); with
+   * none JSBSim keeps its defaults. They are part of the tape, so native JSBSim steps a replay the same way.
    *
    * `record: true` keeps the tape: every step's inputs and the state after it (tape()). The start and the tape
    * are the whole flight, so native JSBSim can fly it again. A flight trimmed into the air is not one: JSBSim's
@@ -156,11 +171,11 @@ export class Flight {
     const flight = new Flight();
     flight.aircraft = aircraft;
     Object.assign(flight, { terrain, patch, patchPosts, patchMargin, ground });
-    const fdm = flight.fdm = Fdm.create(module, { dt: DT, ground, onEvent });
+    const fdm = flight.fdm = Fdm.create(module, { dt: DT, ground, onEvent, integrators: aircraft.stepping });
     try {
       fdm.loadModel(aircraft.model);
       const { lat, lon } = toLatLon(at.north, at.east);
-      flight.controls = { ...PARKED, ...(airborne ? { gear: false, flaps: false, brake: false } : null), ...controls };
+      flight.controls = { ...parkedFor(aircraft), ...(airborne ? { gear: false, flaps: false, brake: false } : null), ...controls };
       const commands = commandsFor(aircraft, flight.controls);
       // The inputs: the commands the seven controls drive, then any the assists alone write.
       flight.inputNames = [...new Set([...commands.map(([name]) => name), ...(assists ? assistWrites(assists) : [])])];
@@ -177,7 +192,7 @@ export class Flight {
       flight.stateNames.forEach((name, i) => flight.#at.set(name, i));
       flight.#lat = flight.#at.get('position/lat-geod-rad');
       flight.#lon = flight.#at.get('position/long-gc-rad');
-      if (assists) flight.assists = new Assists(assists, (name) => flight.#at.get(name), inputAt, wheels);
+      if (assists) flight.assists = new Assists(assists, (name) => flight.#at.get(name), inputAt, wheels, DT);
       flight.rules = new Rules(aircraft, (name) => flight.#at.get(name), flight.stateNames, DT);
       flight.rules.crashOverride = crashOverride;
       flight.startSets = [
@@ -209,18 +224,32 @@ export class Flight {
         // one that goes with that. Its pitch trim is replaced by the game's at the first step, and the stick
         // that then holds the same flight is the difference: in both aircraft files the trim adds to the
         // stick, one for one (tests/assists.test.js flies it to show it).
+        //
+        // An airplane whose pitch stick is a force (`airborneTrim` in its settings: the F-4C's feel system)
+        // is different: its trim and its stick do not add. There the aircraft file's own switch holds the
+        // feel system still while JSBSim trims (JSBSim settles its filters for only a few steps), and
+        // afterwards the trim JSBSim found is the one the copilot holds, with no force on the stick.
         const held = new Map(flight.assists ? flight.assists.startSets : []);
         const [pitchTo, rollTo] = [aircraft.controls.pitch, aircraft.controls.roll];
         const [pitchTrimName, rollTrimName] = ['fcs/pitch-trim-cmd-norm', 'fcs/roll-trim-cmd-norm'];
         for (const name of held.keys()) if (name !== pitchTrimName && name !== rollTrimName) throw new Error(`an airborne start does not know the trim ${name}`);
+        const keeps = aircraft.airborneTrim;
+        if (keeps) fdm.setByName(keeps.holding, 1);
         fdm.setByName('simulation/do_simple_trim', 1);
+        if (keeps) fdm.setByName(keeps.holding, 0);
         const pitchTrim = fdm.getByName(pitchTrimName), rollStick = fdm.getByName(rollTo.to[0]);
         flight.trimmed = {
           throttle: fdm.getByName(aircraft.controls.throttle.to[0]),
-          pitch: (pitchTo.sign ?? 1) * (fdm.getByName(pitchTo.to[0]) + pitchTrim - (held.get(pitchTrimName) ?? pitchTrim)),
+          pitch: keeps ? 0 : (pitchTo.sign ?? 1) * (fdm.getByName(pitchTo.to[0]) + pitchTrim - (held.get(pitchTrimName) ?? pitchTrim)),
           roll: (rollTo.sign ?? 1) * rollStick,
           jsbsim: { pitchTrim, rollStick: rollStick + (held.get(rollTrimName) ?? 0) },
+          /** The pitch trim the copilot holds from here on. */
+          heldPitchTrim: keeps ? pitchTrim : held.get(pitchTrimName) ?? pitchTrim,
         };
+        if (keeps && flight.assists) {
+          const settings = { ...assists, trim: { ...assists.trim, sets: assists.trim.sets.map(([name, value]) => [name, name === pitchTrimName ? pitchTrim : value]) } };
+          flight.assists = new Assists(settings, (name) => flight.#at.get(name), inputAt, wheels, DT);
+        }
         Object.assign(flight.controls, { throttle: flight.trimmed.throttle, pitch: flight.trimmed.pitch, roll: flight.trimmed.roll });
         // The state was read at the start, before the trim changed it: read it again, without a step.
         fdm.bindOutputs(flight.stateNames);
@@ -273,6 +302,8 @@ export class Flight {
     this.stepsRun = 0;
     for (let k = 0; k < n; k++) {
       if (this.ended || !this.#groundReady()) return 0;
+      // The copilot's memory moves on here, once a step, and nowhere else: a control sent twice changes nothing.
+      this.assists?.advance(this.state, this.controls);
       this.#write();
       const inputs = this.recorded ? Float64Array.from(this.inputs) : null;
       const result = this.fdm.step(1);
@@ -340,7 +371,10 @@ export class Flight {
     if (!this.recorded) throw new Error('this flight was not started with record: true');
     const pack = (rows, width) => { const all = new Float64Array(rows.length * width); rows.forEach((row, i) => all.set(row, i * width)); return all; };
     return {
-      model: this.aircraft.model, dt: DT, ground: this.ground, sets: this.startSets,
+      // `own`: the aircraft is FSG's own, in the repo's aircraft/ folder (milestone 3): whoever flies the tape again must look there.
+      // `home` (since version 0.0.28, only for an aircraft whose settings name one): where in the repo its files are.
+      ...(this.aircraft.home ? { home: this.aircraft.home } : null),
+      model: this.aircraft.model, own: Boolean(this.aircraft.own), stepping: this.aircraft.stepping, dt: DT, ground: this.ground, sets: this.startSets,
       ins: this.inputNames, inputs: pack(this.recorded.inputs, this.inputNames.length), steps: this.recorded.inputs.length,
       states: { columns: this.stateNames, rows: this.recorded.states.length, data: pack(this.recorded.states, this.stateNames.length) },
     };

@@ -33,18 +33,44 @@ export const SOURCES = {
 //                       the original's hash is recorded here. What guards the bytes now is
 //                       jsbsim/dist-wasm/build-info.json, jsbsim/tests/build.test.js and the rebuild workflow
 const copy = (source, from, to = from) => ({ source, from, to, how: 'byte for byte' });
-const adapted = (source, from, to = from) => ({ source, from, to, how: 'adapted' });
+// A file brought up to a later commit of its source than the one above carries that commit itself (`at`):
+// an adapted file names it at its top too; a byte-for-byte copy cannot, and is the original at that commit.
+const adapted = (source, from, to = from, at) => ({ source, from, to, how: 'adapted', ...(at ? { at } : {}) });
 const rebuilt = (source, from, to = from) => ({ source, from, to, how: 'rebuilt' });
 const typesRemoved = (from, to, extra = {}) => ({ source: 'FDM', from, to, how: 'types removed', ...extra });
 
+const WINGS_0_0_62 = '6d689b789fedb783d7ad6ae8cc990904a12fe32e';
+const AT_WINGS_0_0_62 = ['index.html', 'manifest.webmanifest', 'src/main.js', '.github/workflows/test.yml', '.github/workflows/pages.yml', '.github/dependabot.yml'];
+
 export const FILES = [
   // The app shell, from Wings. (Wings' four icons were copied here too until the owner's own icon replaced them, 23 November 2026.)
+  // Wings is not frozen (CLAUDE.md): before anything more is copied from it, the file is brought up to
+  // Wings' main as it then is, and that commit is recorded with the file. Brought up to 6d689b7 (Wings
+  // 0.0.62) on 26 November 2026: the page, the app, the manifest, the workflows, and Dependabot's file.
   ...['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'src/main.js', 'src/version.js', 'tests/app.test.js',
-    '.github/workflows/test.yml', '.github/workflows/pages.yml'].map((f) => adapted('wings', f)),
-  // The model handoff and the reader its test uses, from Wings (milestone 2). Both files are the same at Wings' later commits.
-  ...['docs/models.md', 'models/glb.mjs'].map((f) => adapted('wings', f)),
+    '.github/workflows/test.yml', '.github/workflows/pages.yml', '.github/dependabot.yml']
+    .map((f) => adapted('wings', f, f, AT_WINGS_0_0_62.includes(f) ? WINGS_0_0_62 : undefined)),
+  // The reader the model tools and tests use, from Wings (milestone 2). It is the same at Wings' later commits.
+  adapted('wings', 'models/glb.mjs'),
+  // The owner's F-4C, from Wings' main at 0.0.62 (milestone 3, pull request 4): his model as it is, bit for bit (it
+  // last changed in Wings at 9006d56); the handoff a model is built to (FSG's own version since milestone 2,
+  // brought up to that commit); the script that measures a model; and the test that checks every model.
+  { ...copy('wings', 'models/f4c.glb'), at: WINGS_0_0_62 },
+  ...['docs/models.md', 'models/measure.mjs', 'tests/model.test.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
+  // The afterburner plumes, from the same commit (milestone 3, pull request 9): Wings' plume, and the airplane on
+  // screen that puts one at each engine's exit (FSG's own version since milestone 2, brought up to that commit).
+  ...['src/render/plume.js', 'src/render/aircraft.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
+  // The chase camera and its buffet shake, from the same commit (milestone 3, pull request 10; FSG's own version since
+  // milestone 2, brought up to that commit: Wings' file is the same there as at 557a8d0).
+  adapted('wings', 'src/render/camera.js', 'src/render/camera.js', WINGS_0_0_62),
   // The look-around, from Wings (itself from Rage, as it is), with a line at its top saying so.
   adapted('wings', 'src/input/look.js'),
+  // The HUD, its readouts and their tests, from Wings' main at 0.0.62 (milestone 2, pull request 6).
+  ...['src/hud.js', 'src/readouts.js', 'tests/hud.test.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
+  // Tilt, the throttle and their tests, from the same commit (milestone 2, pull request 7).
+  adapted('wings', 'src/input/tilt.js', 'src/input/tilt.js', WINGS_0_0_62),
+  adapted('wings', 'src/ui/throttle.js', 'src/ui/throttle.js', WINGS_0_0_62),
+  adapted('wings', 'tests/controls.test.js', 'tests/tilt.test.js', WINGS_0_0_62),
   adapted('FDM', 'tests/page.chromium.mjs', 'tests/browser/app.chromium.mjs'),
   adapted('FDM', 'web/page.ts', 'src/fdm.js'),   // how the page starts the Worker, and the fallback marker
 
@@ -270,8 +296,8 @@ function main() {
     if (i < 0 || !args[i + 1]) throw new Error(`give --${name.toLowerCase()} <path to a clone of ${SOURCES[name].repo}>`);
     repos[name] = args[i + 1];
   }
-  const original = (entry) => git(repos[entry.source], ['show', `${SOURCES[entry.source].commit}:${entry.from}`]);
-  const mode = (entry) => git(repos[entry.source], ['ls-tree', SOURCES[entry.source].commit, entry.from], { encoding: 'utf8' }).split(' ')[0];
+  const original = (entry) => git(repos[entry.source], ['show', `${entry.at ?? SOURCES[entry.source].commit}:${entry.from}`]);
+  const mode = (entry) => git(repos[entry.source], ['ls-tree', entry.at ?? SOURCES[entry.source].commit, entry.from], { encoding: 'utf8' }).split(' ')[0];
 
   const record = { sources: SOURCES, files: {}, trees: {} };
   let bad = 0;
@@ -281,6 +307,7 @@ function main() {
     const from = `${entry.source}:${entry.from}`;
     const bytes = original(entry);
     const item = { from, how: entry.how, original: sha256(bytes) };
+    if (entry.at) item.commit = entry.at;
     if (entry.why) item.why = entry.why;
     const path = join(ROOT, entry.to);
     if (entry.how === 'adapted' || entry.how === 'rebuilt') {

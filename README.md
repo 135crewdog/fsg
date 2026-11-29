@@ -5,14 +5,16 @@ A flight sim game for the iPhone: a home-screen web app at <https://135crewdog.g
 ## Where things are
 
 - `CLAUDE.md`: the project's rules. Read it first.
-- `docs/models.md`: what the app needs from a 3D model. `models/`: the models, whose they are (`CREDITS.md`), and the script that made the stand-in Cessna from FlightGear's (`convert-c172p.py`; it needs Python with Pillow, and is run by hand).
-- `docs/milestones/`: each milestone's approved plan, its "done" lines and its results. Milestone 0 (setup) is done: `docs/milestones/0.md`. Milestone 1 (JSBSim as the game's core, headless) is done: `docs/milestones/1.md`. Milestone 2 (first flight) is under way: its approved plan is `docs/milestones/2.md`.
+- `docs/models.md`: what the app needs from a 3D model. `models/`: the models, whose they are (`CREDITS.md`), the script that made the stand-in Cessna from FlightGear's (`convert-c172p.py`; it needs Python with Pillow, and is run by hand), and the script that measures where a model has its wheels, engine exits and speedbrakes, for its aircraft file (`node models/measure.mjs models/f4c.glb`).
+- `docs/milestones/`: each milestone's approved plan, its "done" lines and its results. Milestone 0 (setup) is done: `docs/milestones/0.md`. Milestone 1 (JSBSim as the game's core, headless) is done: `docs/milestones/1.md`. Milestone 2 (first flight) is done: `docs/milestones/2.md`. Milestone 3 (the F-4C) is done: `docs/milestones/3-replan.md` is its plan and results, with `3-feel-findings.md`, `3-feel-round-1.md`, and `3.md`, the record of the NASA F-4C. Milestone 4 (Hawaii) is next.
 - `docs/ideas.md`: ideas, not built until the owner picks one.
 - `index.html`, `style.css`, `sw.js`, `manifest.webmanifest`, `icons/`, `src/`: the app. Plain HTML, CSS and JavaScript; nothing is built.
 - `jsbsim/`: everything about JSBSim, copied from `135crewdog/FDM`. Its `README.md` says where each piece came from.
 - `tools/from-fdm.mjs` and `provenance.json`: the script that copied pieces in from FDM and Wings, and the record of what it copied.
 - `src/sim/`: the simulation code: the JSBSim wrapper, the fixed-step loop and the Worker. No DOM code, so it runs in Node too.
-- `src/sim/aircraft/`: the game's settings for each JSBSim aircraft. `c172p.js` is the Cessna the game flies in milestone 2; `c172x.js` and `f16.js` are flown by the tests against native JSBSim.
+- `aircraft/`: FSG's own aircraft files. `aircraft/simple/` is the one physics and control run every airplane of the fleet flies on, and `aircraft/f4c/` is the F-4C, a file of its own numbers on it.
+- `src/sim/aircraft/`: the game's settings for each JSBSim aircraft. `list.js` is the list the pause screen's Airplane picker offers, kept between visits: since version 0.0.28 one airplane, `f4c.js`, the F-4C, what every install flies. `c172p.js` (JSBSim's Cessna, which the game flew in milestone 2), `c172x.js` and `f16.js` are flown by the tests only.
+- `archive/f4c-nasa/`: the F-4C built from NASA data in milestone 3, set aside whole in version 0.0.28, with its own tests (`npm run test:f4c-nasa`). Its `README.md` says what is there and how to run it.
 - `src/flight.js` and `src/render/`: the picture. `world.js` is the test field and the sky, `aircraft.js` the airplane's model with its moving parts, `camera.js` the chase camera. Two files there are plain sums with no DOM and no Three.js, tested in Node: `between.js`, the picture's clock, which will draw between the Worker's physics steps, and `frames.js`, which puts JSBSim's position and attitude into the picture's axes.
 - `vendor/three/`: Three.js 0.187.0, the one runtime library, byte for byte as Wings vendored it from npm (`vendor/three/VERSION`).
 - `tests/`, `jsbsim/tests/`: the tests.
@@ -28,7 +30,9 @@ npm test
 
 The same command runs in GitHub Actions on every push and pull request (`.github/workflows/test.yml`).
 
-One check is not part of `npm test` because it needs a browser: `node tests/browser/app.chromium.mjs` runs the app in headless Chromium (start screen, service worker, offline reload, rotate screen, the update offer). Claude Code runs it before each pull request that changes the app and puts its output in the pull request.
+The NASA F-4C's tests, set aside with it in `archive/f4c-nasa/`, are not part of `npm test`. They run on demand, with the same native JSBSim: `npm run test:f4c-nasa`.
+
+One more check is not part of `npm test`, because it needs a browser: `node tests/browser/app.chromium.mjs` runs the app in headless Chromium (start screen, service worker, offline reload, rotate screen, the update offer). Claude Code runs it before each pull request that changes the app and puts its output in the pull request.
 
 ## Running it locally
 
@@ -42,12 +46,12 @@ Then open <http://localhost:8000/>.
 
 ## How JSBSim runs in the app
 
-- `src/fdm.js`, on the page, starts a module Worker, `src/sim/worker.js`, when the app opens, and posts it the three JSBSim files the Cessna needs (`src/sim/aircraft/c172p.js`), fetched as they are from `jsbsim/jsbsim-data/`.
-- The Worker imports the Emscripten file `jsbsim/dist-wasm/fdm-weh.mjs`, which fetches `fdm-weh.wasm` from beside itself. If that build doesn't start, a fresh Worker tries the fallback build, `fdm-jseh`, and the developer overlay says why.
+- `src/fdm.js`, on the page, starts a module Worker, `src/sim/worker.js`, when the app opens, and posts it the JSBSim files the chosen airplane needs (its settings in `src/sim/aircraft/`), fetched as they are from FSG's own `aircraft/` (the F-4C) or, for an airplane of JSBSim's, its own data.
+- The Worker imports the Emscripten file `jsbsim/dist-wasm/fdm-weh.mjs`, which fetches `fdm-weh.wasm` from beside itself. If that build doesn't start, a fresh Worker tries the fallback build, `fdm-jseh`, and the debug overlay says why.
 - Every one of those files is in `sw.js`, so it all works offline.
-- The Worker holds one flight at a time (`src/sim/flight-run.js`): the Cessna parked on the runway of the test field, held until Fly is tapped, then stepped 120 times a second by the Worker's own clock (`src/sim/clock.js`), with the state posted to the page after every batch of steps. Paused, the Worker's timer is stopped. Restart is a new flight.
+- The Worker holds one flight at a time (`src/sim/flight-run.js`): the chosen airplane parked on the runway of the test field, held until Fly is tapped, then stepped 120 times a second by the Worker's own clock (`src/sim/clock.js`), with the state posted to the page after every batch of steps. Paused, the Worker's timer is stopped. Restart is a new flight.
 - The page draws it (`src/flight.js`): the picture's clock (`src/render/between.js`) trails the newest state by two steps, and the airplane is drawn between the two states either side of it.
-- With Developer on (Settings), the overlay shows how the flight is running: frames a second, steps a second, time dropped, how far the picture is behind, and where the airplane is.
+- With the debug overlay on (Settings), the overlay shows how the flight is running: frames a second, steps a second, time dropped, how far the picture is behind, and where the airplane is.
 - The Worker's own clock was chosen over ticks from the page on the owner's phone (`docs/milestones/1.md`): it kept 120.0 steps a second, in Low Power Mode too.
 
 ## The one build

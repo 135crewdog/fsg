@@ -11,8 +11,10 @@ import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { APP_VERSION } from '../src/version.js';
-import { BUILDS, DATA } from '../src/fdm.js';
-import { C172P } from '../src/sim/aircraft/c172p.js';
+import { BUILDS, homeOf } from '../src/fdm.js';
+import { AIRCRAFT } from '../src/sim/flight-run.js';
+import { BY_MODEL, LIST } from '../src/sim/aircraft/list.js';
+import { F4C } from '../src/sim/aircraft/f4c.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
@@ -56,11 +58,16 @@ function sources(dir = 'src') {
   });
 }
 const listed = [...sw.matchAll(/['"](\.\/[^'"]*)['"]/g)].map((m) => m[1]);
-// What the app fetches that is not code it imports: JSBSim's two builds and the test aircraft's data.
-// src/fdm.js names them relative to src/.
+// What the app fetches that is not code it imports: JSBSim's two builds, and each airplane's files and its model.
+// src/fdm.js names them relative to src/. FSG's own airplane, the F-4C, has its files in aircraft/; an airplane of
+// JSBSim's would have them in JSBSim's data (src/fdm.js, homeOf). Since milestone 3 re-planned, pull request 2, the airplanes are the picker's
+// list (src/sim/aircraft/list.js): the page flies one of it (src/main.js), and the Worker's list of what it can
+// fly (src/sim/flight-run.js) is the same one.
 const fromSrc = (path) => './' + posix.normalize(posix.join('src', path));
-const assets = Object.values(BUILDS).flatMap((build) => [build.module, build.wasm]).map(fromSrc).concat(C172P.files.map((file) => fromSrc(DATA + file)))
-  .concat([C172P.glb]);   // and the airplane's model, which the page finds from its own address
+const flown = LIST.map(({ aircraft }) => aircraft);
+const assets = Object.values(BUILDS).flatMap((build) => [build.module, build.wasm]).map(fromSrc)
+  .concat(flown.flatMap((aircraft) => aircraft.files.map((file) => fromSrc(homeOf(aircraft) + file))))
+  .concat(flown.map((aircraft) => aircraft.glb));   // and the airplane's model, which the page finds from its own address
 
 // ---- Wings' tests ----
 
@@ -86,12 +93,48 @@ test('sw.js caches every file the app loads, and lists only files that exist', (
   const named = [...html.matchAll(/\b(?:href|src)="([^"]+)"/g)].map((m) => m[1]).concat(manifest.icons.map((icon) => icon.src));
   assert.deepEqual(named.filter((f) => !files.includes(f)), [], 'named by index.html or the manifest but not in sw.js');
   assert.equal(new Set(files).size, files.length, 'no file listed twice');
-  console.log(`  ${files.length} files cached: ${modules.length} loaded by the app's code, ${assets.length} JSBSim files`);
+  console.log(`  ${files.length} files cached: ${modules.length} loaded by the app's code, ${assets.length} JSBSim files and models`);
 });
 
-test('sw.js lists no code or data the app does not load', () => {
-  const loaded = filesLoaded('./src/main.js').concat(assets);
-  assert.deepEqual(listed.filter((f) => (f.startsWith('./src/') || f.startsWith('./jsbsim/')) && !loaded.includes(f)), [], 'cached but never loaded');
+test('the app flies the airplane picked from the one list, and the Worker\'s list is that list', () => {
+  // Milestone 3 re-planned, pull request 2: the pause screen's Airplane picker. The page's airplane is the saved
+  // choice (fsg.aircraft) from the one list, and its picker is filled from that list; the Worker's list is that
+  // list. (From milestone 3's pull request 8 until then the app flew the F-4C alone: "const AIRCRAFT = F4C".)
+  const main = code(read('src/main.js'));
+  assert.match(main, /^import \{ LIST, aircraftFor \} from '\.\/sim\/aircraft\/list\.js';$/m, 'the page takes its airplanes from the list');
+  assert.deepEqual([...main.matchAll(/from '\.\/sim\/aircraft\/([^']+)'/g)].map((m) => m[1]), ['list.js'], 'and from nowhere else');
+  assert.match(main, /const AIRCRAFT_KEY = 'fsg\.aircraft';/);
+  assert.match(main, /try \{ savedAircraft = localStorage\.getItem\(AIRCRAFT_KEY\); \} catch/);
+  assert.match(main, /const AIRCRAFT = aircraftFor\(savedAircraft\);/, 'the saved choice, or the first in the list');
+  assert.match(main, /for \(const \{ aircraft, name \} of LIST\) picker\.add\(new Option\(name, aircraft\.model\)\);/, 'the picker shows the list');
+  assert.match(code(read('src/sim/flight-run.js')), /^import \{ BY_MODEL \} from "\.\/aircraft\/list\.js";$/m);
+  assert.equal(AIRCRAFT, BY_MODEL, 'the Worker\'s list is the list');
+  assert.deepEqual(Object.keys(AIRCRAFT), LIST.map(({ aircraft }) => aircraft.model));
+  // Pull request 4 (docs/milestones/3-replan.md) put the simple F-4C first: ['f4c-simple', 'f4c', 'c172p'] (it was
+  // ['f4c', 'c172p']). Version 0.0.28, the owner's decision of 28 November 2026: the F-4C alone, by its plain name.
+  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c']);
+  assert.equal(AIRCRAFT.f4c, F4C);
+  assert.equal(F4C.glb, './models/f4c.glb', 'the F-4C wears the owner\'s model');
+  // Its own file and engine, and both shared files: with the shared physics missing JSBSim does not fail the load cleanly, it dies (tests/f4c.test.js).
+  assert.deepEqual(F4C.files.map((file) => fromSrc(homeOf(F4C) + file)),
+    ['./aircraft/f4c/f4c.xml', './aircraft/f4c/Engines/J79.xml', './aircraft/f4c/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
+});
+
+test('sw.js lists exactly what the app loads: every airplane in the list, its files and model, and nothing it does not load', () => {
+  // Since milestone 3's pull request 8 this holds for every file listed, not only the code and JSBSim: the
+  // airplanes' own folder and the models too. What the page and the manifest name are loaded by the browser.
+  // Since milestone 3 re-planned, pull request 2, that is every airplane in the picker's list (the F-4C alone
+  // before it, when nothing of the Cessna was downloaded; and since version 0.0.28 the F-4C alone again: nothing of
+  // JSBSim's C172 or of the NASA F-4C is downloaded).
+  const named = [...html.matchAll(/\b(?:href|src)="([^"]+)"/g)].map((m) => m[1]).concat(manifest.icons.map((icon) => icon.src));
+  const loaded = filesLoaded('./src/main.js').concat(assets, named, ['./', './index.html']);
+  assert.deepEqual(listed.filter((f) => !loaded.includes(f)), [], 'cached but never loaded');
+  const airplanes = LIST.flatMap(({ aircraft }) => aircraft.files.map((file) => fromSrc(homeOf(aircraft) + file)).concat([aircraft.glb]));
+  // (Each once: from pull request 4 to version 0.0.27 two airplanes in the list, the two F-4Cs, wore one model.)
+  assert.deepEqual(listed.filter((f) => /^\.\/(aircraft|models|jsbsim\/jsbsim-data)\//.test(f)).sort(), [...new Set(airplanes)].sort(), 'the airplanes\' files and models in sw.js are exactly the list\'s');
+  assert.ok(LIST.every(({ aircraft }) => listed.includes(`./src/sim/aircraft/${aircraft.model}.js`)), 'and each airplane\'s settings are cached');
+  const bytes = listed.filter((f) => f !== './').reduce((sum, f) => sum + statSync(join(root, f)).size, 0);
+  console.log(`  the app's download: ${listed.length - 1} files, ${bytes.toLocaleString('en-US')} bytes`);
 });
 
 test('each JSBSim build is an Emscripten file with its .wasm beside it, and both are cached', () => {
@@ -105,9 +148,18 @@ test('each JSBSim build is an Emscripten file with its .wasm beside it, and both
   assert.deepEqual(Object.keys(BUILDS), ['weh', 'jseh'], 'the fast build and the fallback');
 });
 
-test('the credit on the pause screen names the JSBSim that is pinned', () => {
+test('the credit on the pause screen names the JSBSim that is pinned, and only that', () => {
   const tag = read('jsbsim/pins.env').match(/^JSBSIM_TAG=v(.+)$/m)[1];
-  assert.ok(html.includes(`<p class="about">Flight model: JSBSim ${tag}, LGPL 2.1</p>`), `JSBSim ${tag}`);
+  // The credits are the small print at the pause screen's foot (they left its menu so the menu fits a phone's screen).
+  // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8), came back with it
+  // in the picker (milestone 3 re-planned, pull request 2) on JSBSim's line, and left again with it in version 0.0.28
+  // (the owner, 28 November 2026: "I think the C172 has served its purpose"). The model stays in the repo for the
+  // headless tests, with its credit beside it.
+  const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
+  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1</p>`), `JSBSim ${tag}, on one line`);
+  assert.doesNotMatch(html, /Cessna|c172p|FlightGear/, 'nothing of the Cessna on the page');
+  assert.equal([...html.matchAll(/class="about credits"/g)].length, 1, 'one line of credits');
+  assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');
   assert.match(read('jsbsim/jsbsim-data/COPYING'), /GNU LESSER GENERAL PUBLIC LICENSE\s+Version 2\.1/, 'and its licence is in the repo');
 });
 
@@ -192,4 +244,41 @@ test('every icon is a square, opaque PNG of the size its page names', () => {
     if (file !== './icons/icon-1024.png') assert.equal(file, `./icons/icon-${width}.png`, `${file} is named for its size`);
   }
   for (const icon of manifest.icons) assert.equal(icon.type, 'image/png');
+});
+
+// ---- caught up with Wings (docs/milestones/2.md, "Wings catch-up"; Wings commits 1ced0e8, c9ded4f, 4e7745b, 2eb7b98, 6542a06, b0485bc, 3fdad59) ----
+const main = read('src/main.js');
+// What a player reads: the page's own text, the manifest's description, and every string the app's page code writes.
+const pageText = html.replace(/<!--[^]*?-->/g, '').replace(/<script[^]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+const written = ['src/main.js', 'src/flight.js', 'src/fdm.js'].map((f) => code(read(f))).join('\n');
+
+test('the debug overlay: its switch says so, and nothing a player reads says "Developer"', () => {
+  assert.match(html, /<span id="dev-label">Debug overlay<\/span>/);
+  assert.doesNotMatch(pageText, /developer/i);
+  for (const file of ['CLAUDE.md', 'README.md', 'src/main.js', 'src/flight.js', 'src/fdm.js', 'style.css', 'index.html']) assert.doesNotMatch(read(file), /developer overlay/i, file);
+  assert.match(main, /const DEV_KEY = 'fsg\.dev';/, 'the choice is kept where it was, so an overlay that was on stays on');
+});
+
+test('device wording: nothing a player reads says "phone" or "iPhone"', () => {
+  assert.doesNotMatch(pageText, /phone/i, 'index.html');
+  assert.doesNotMatch(manifest.description, /phone/i, 'the manifest');
+  assert.doesNotMatch(written, /phone/i, 'what the app writes on a screen');
+});
+
+test('the rotate screen says it in few words', () => {
+  assert.match(html, /<section id="rotate">\s*<h1>Rotate your device<\/h1>\s*<p>If it won't turn, turn off rotation lock\.<\/p>\s*<\/section>/);
+});
+
+test('losing focus pauses, as leaving the app does', () => {
+  assert.match(code(main), /window\.addEventListener\('blur', pause\);/);
+  assert.match(code(main), /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(document\.hidden\) pause\(\);/);
+});
+
+test('Dependabot keeps the workflow tools current, and they are at least where Wings has them', () => {
+  const dependabot = read('.github/dependabot.yml').replace(/^#.*\n/gm, '');
+  assert.equal(dependabot, 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n    schedule:\n      interval: monthly\n    groups:\n      workflow-tools:\n        patterns: ["*"]\n    commit-message:\n      prefix: "Workflow tools"\n');
+  const wings = { checkout: 7, 'setup-node': 7, 'configure-pages': 6, 'upload-pages-artifact': 5, 'deploy-pages': 5 };   // Wings at 3fdad59
+  const used = readdirSync(join(root, '.github/workflows')).flatMap((f) => [...read(`.github/workflows/${f}`).matchAll(/uses: actions\/([\w-]+)@v(\d+)/g)].map((m) => [f, m[1], Number(m[2])]));
+  for (const [name, least] of Object.entries(wings)) assert.ok(used.some(([, n]) => n === name), `${name} is used`);
+  for (const [file, name, version] of used) if (name in wings) assert.ok(version >= wings[name], `${file}: ${name} v${version}, Wings has v${wings[name]}`);
 });

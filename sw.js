@@ -7,7 +7,7 @@
 // skips waiting on its own; the app offers the update and posts
 // "skip-waiting" when the pilot accepts.
 
-const VERSION = '0.0.12';   // the same value as APP_VERSION in src/version.js
+const VERSION = '0.0.28';   // the same value as APP_VERSION in src/version.js
 const CACHE = `fsg-${VERSION}`;
 const FILES = [
   './',
@@ -22,17 +22,24 @@ const FILES = [
   './src/version.js',
   './src/fdm.js',
   './src/flight.js',
+  './src/hud.js',
+  './src/instruments.js',
+  './src/readouts.js',
   './src/input/look.js',
+  './src/input/pilot.js',
+  './src/input/tilt.js',
   './src/render/aircraft.js',
   './src/render/between.js',
   './src/render/camera.js',
   './src/render/frames.js',
+  './src/render/plume.js',
   './src/render/surfaces.js',
   './src/render/world.js',
-  './src/sim/aircraft/c172p.js',
-  './src/sim/aircraft/c172x.js',
+  './src/sim/aircraft/f4c.js',
+  './src/sim/aircraft/list.js',
   './src/sim/assists.js',
   './src/sim/bench.js',
+  './src/sim/buffet.js',
   './src/sim/clock.js',
   './src/sim/codes.js',
   './src/sim/core.js',
@@ -45,23 +52,29 @@ const FILES = [
   './src/sim/world.js',
   './src/sim/worker-handler.js',
   './src/sim/worker.js',
+  './src/ui/throttle.js',
   // Three.js, and the loader for the airplane's model with the two files it imports.
   './vendor/three/build/three.module.js',
   './vendor/three/build/three.core.js',
   './vendor/three/examples/jsm/loaders/GLTFLoader.js',
   './vendor/three/examples/jsm/utils/BufferGeometryUtils.js',
   './vendor/three/examples/jsm/utils/SkeletonUtils.js',
-  // The Cessna's model (models/CREDITS.md).
-  './models/c172p.glb',
+  // The airplane's model (models/CREDITS.md): the F-4C's, the owner's own.
+  './models/f4c.glb',
   // JSBSim: two builds of it, each an Emscripten file and the .wasm it loads from beside itself.
   './jsbsim/dist-wasm/fdm-weh.mjs',
   './jsbsim/dist-wasm/fdm-weh.wasm',
   './jsbsim/dist-wasm/fdm-jseh.mjs',
   './jsbsim/dist-wasm/fdm-jseh.wasm',
-  // The three files JSBSim reads to load the Cessna the game flies (src/sim/aircraft/c172p.js).
-  './jsbsim/jsbsim-data/aircraft/c172p/c172p.xml',
-  './jsbsim/jsbsim-data/engine/eng_io320.xml',
-  './jsbsim/jsbsim-data/engine/prop_75in2f.xml',
+  // The files JSBSim reads to load each airplane in the picker's list (src/sim/aircraft/list.js): the F-4C's
+  // (src/sim/aircraft/f4c.js), FSG's own, in aircraft/: its own file and engine and the two shared files every
+  // simple airplane flies on, aircraft/simple/. With the shared physics missing JSBSim does not fail the load
+  // cleanly, it dies.
+  './aircraft/f4c/f4c.xml',
+  './aircraft/f4c/Engines/J79.xml',
+  './aircraft/f4c/Engines/direct.xml',
+  './aircraft/simple/aero.xml',
+  './aircraft/simple/controls.xml',
 ];
 
 self.addEventListener('install', (event) => {

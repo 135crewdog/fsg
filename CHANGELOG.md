@@ -2,6 +2,84 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.28
+
+- The F-4C is the one airplane. The Airplane picker on the pause screen has only it for now, as "F-4C". JSBSim's Cessna and the F-4C built from NASA data have left the app, so its download is smaller; if you had picked either, you now fly the F-4C. How the F-4C flies is unchanged.
+
+## 0.0.27
+
+- The F-4C's trim follows the flaps. With gear and full flaps the phone level now holds about 150 knots, and with flaps 1/2 about 200; clean it still holds 350. Final is flown near phone level: tilt for small corrections, and the throttle sets the glidepath. Before, 150 took about 10 degrees of back tilt held all the way down.
+- After takeoff, hold a little forward tilt until the flaps are up: with flaps 1/2 the nose rises above about 200 knots. And bring the flaps down in steps in the pattern: 1/2 first, Full once you are below about 200. Full flaps at 250 knots with the phone level pitch it up hard and it runs out of speed.
+
+## 0.0.26
+
+- The F-4C is steadier in roll. A small tilt now rolls it a third as fast as before, so holding the wings level or a steady bank takes less work. Full tilt still gives the full roll rate; a brisk roll takes more tilt than it did (a 45 degrees a second roll at 400 knots: about 16 degrees of tilt, where it was 9). Pitch is unchanged. On the runway the steering is gentler in the middle the same way; full tilt still steers all the way.
+
+## 0.0.25
+
+- The HUD's bank scale now reads the airplane's real bank however you drag the view. Parked wings level, the pointer stays on the 0 tick wherever you look; before, looking off to the side, up or down made it read a bank that wasn't there. Seen from straight behind it looks as it did.
+
+## 0.0.24
+
+- A new F-4C, first in the Airplane picker and what a new install flies: a simpler Phantom, set up to be fun on a tilting phone. Phone level holds 350 knots, full back tilt is the g limit when fast and the stall when slow, and the tilt goes to the stick as a straight line. The one built from NASA data is still in the picker, as "F-4C (NASA data)", to fly beside it. If you picked an airplane before, it is still your airplane: pick "F-4C" on the pause screen to fly the new one.
+- On the runway, tilt steers: the rudder and the nosewheel, the nosewheel less the faster you roll. The wings stay level there: the ailerons do not move until the wheels leave, and then they come in over a third of a second.
+- Takeoff: full back tilt to rotate (the nosewheel lifts at about 150 knots), then ease it once it flies, to hold the climb. Held full back, it pitches up steeply and stalls.
+
+## 0.0.23
+
+- An Airplane picker on the pause screen, under the switches, before a flight and when paused: the F-4C (NASA data) or JSBSim's Cessna 172, back for comparison with its propeller, its four flap settings and its Flaps and Brakes buttons. Picking one takes you back to the start screen with that airplane on the numbers, and it stays your airplane next time you open the app.
+
+## 0.0.22
+
+- Speed and roll: the F-4C's engines now take it level to Mach 2.2 high up and about 750 knots on the deck, as NASA's data has it; and at high speed down low it rolls a little slower (about 225 degrees a second at 600 knots, from 260).
+
+## 0.0.21
+
+- Buffet: the view shakes as the F-4C nears the stall, from about 40 knots above it, and hardest at the stall.
+
+## 0.0.20
+
+- Afterburner plumes: a short orange flame behind each engine, which lights only once that engine's afterburner does, grows with it, and goes out at MIL or below.
+
+## 0.0.19
+
+- The F-4C Phantom II takes the Cessna's place: it starts on the numbers with the gear down, flaps at 1/2 and the brakes on, with Gear, Boards and Brakes buttons, flaps that read Up, 1/2 and Full, and a throttle that stops at MIL and turns the knob orange in afterburner.
+
+## 0.0.18
+
+- Flaps you can set. The Cessna has four flap settings, so where the Flaps button was there are now two, Flaps Up and Flaps Down, pushed together, with a small pill between them that reads the setting: 0°, 10°, 20° or 30°. Each press moves the flaps one setting. At the last setting that button goes dim.
+- Every flight now starts with the flaps at the takeoff setting, 10°, not fully down. Restart puts them back there.
+
+## 0.0.17
+
+- The takeoff roll, after the owner's Cessna notes: tilt is always the ailerons, so your hands hold the wings. The copilot's feet do the rest. They turn the airplane with the nosewheel as the tilt asks, less and less as the speed builds, and they hold the nose straight against the engine's pull. Picking up a wing at 60 knots no longer swings the nose off the centreline.
+- The debug overlay stays in one place, bottom left, on every screen.
+
+## 0.0.16
+
+- A gentler middle to the stick, after the first flight: small and medium tilts now roll and pull about half as much. Full tilt still gives everything the airplane has. At 100 knots, half tilt rolls about 16 degrees a second and pulls 2 g, where it rolled 32 and pulled 3. On takeoff it wants a little more back tilt than before to fly off at the same speed.
+
+## 0.0.15
+
+- The controls: the first flight. Tilt the device to fly, held in landscape like a steering wheel: top edge toward you is back stick, turning it clockwise is right stick. Wherever you hold it when you tap Fly is neutral, and with it there the Cessna holds 100 knots. The first Fly tap asks for motion access.
+- A throttle on the left edge: a knob in a narrow groove, idle at the bottom, full at the top.
+- Two buttons on the right, Flaps and Brakes, as the Cessna has those two. Every flight starts with the flaps down and the brakes on. On the ground, tilt steers the nosewheel.
+- On the pause screen: Recenter makes the way you are holding the device the new neutral, and a Crash override switch, on to begin with. Off, a hard arrival ends the flight.
+- With the debug overlay on, it also shows the tilt, the stick and the last touchdown.
+
+## 0.0.14
+
+- The HUD, in green, as in Wings: the heading on a tape across the top (magnetic, so the runway reads 080), a bank scale under it, the pitch ladder, the flight path marker and the waterline, airspeed on the left and altitude on the right, a VSI just above the altitude, and g, angle of attack, Mach and power in the lower left. Below 2,000 feet above the ground the altitude is the radar altitude, with an R. Drag a finger to look around and the heading tape slides with the view.
+- A HUD switch on the pause screen, on to begin with. Off, only the airspeed and altitude show.
+- With the debug overlay on, it sits top left in flight, clear of the HUD.
+
+## 0.0.13
+
+- Caught up with Wings. The Developer switch is now called Debug overlay; if yours was on, it stays on.
+- The rotate screen says less: "Rotate your device. If it won't turn, turn off rotation lock." Nothing on screen says "phone" any more.
+- The flight pauses when anything takes focus from the app, as it already did when you left it. Control Center and its screen-recording menu can't pause it, because iOS tells the app nothing when they come down: tap Pause first. For a recording, start it, close Control Center and tap Resume.
+- If the flight model fails, the screen now says "Something went wrong. Tap Restart. If it happens again, reopen FSG." The error's own words are on the debug overlay.
+
 ## 0.0.12
 
 - Fly. The start screen has a Fly button: tap it and the Cessna's engine is idling on the runway, propeller turning, brakes on. Drag a finger across the picture to look around the airplane; let go and the view comes back. A small pause button, top right, opens the pause screen, with Resume and Restart. The game pauses by itself when the app is hidden or the phone is turned upright. There are no flight controls yet, so it does not move.

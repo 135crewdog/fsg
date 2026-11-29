@@ -6,13 +6,15 @@
 // (src/render/between.js).
 
 import * as THREE from 'three';
-import { C172P } from './sim/aircraft/c172p.js';
 import { FIELD, FT, toWorld } from './sim/world.js';
+import { focalLength } from './hud.js';
+import { createVsi, instrumentReader } from './instruments.js';
 import { attachLook, createLook } from './input/look.js';
 import { createAircraft } from './render/aircraft.js';
 import { createBetween } from './render/between.js';
 import { createChaseCamera } from './render/camera.js';
 import { attitude, blend, poseReader, toPicture } from './render/frames.js';
+import { buffetOf } from './sim/buffet.js';
 import { surfaceReader } from './render/surfaces.js';
 import { FAR, createWorld } from './render/world.js';
 
@@ -29,14 +31,19 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  *   state(message)    a state from the Worker; one of an earlier flight is dropped
  *   fly()             time runs: the picture moves, and every frame is drawn
  *   hold()            time stands still (the pause screen): the picture stays as it is
- *   status()          what is on screen and how it is running, for the developer overlay and the browser checks
+ *   redraw()          something outside the flight changed what is drawn (the HUD's switch): draw again
+ *   status()          what is on screen and how it is running, for the debug overlay and the browser checks
  * }
+ * `onReadout(reading, project, view)` is called every frame drawn once a flight has begun, for the HUD (as in
+ * Wings): the newest state's readings (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`);
+ * `project`, which puts a north, east, down direction on the screen as the camera sees it; and the view:
+ * { looking, yaw, pitch, focal }, how far it is swung and the camera's focal length in px.
  */
-export function startFlight(canvas, aircraft = C172P, field = FIELD) {
+export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new THREE.Scene();
   const world = createWorld(scene, renderer, field);
-  const airplane = createAircraft(aircraft.glb);
+  const airplane = createAircraft(aircraft);
   scene.add(airplane);
   const chase = createChaseCamera(FAR);
   const look = createLook();   // a finger dragged across the view looks around; let go and the view comes back
@@ -44,14 +51,16 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
   const groundY = field.heightFt * FT;
 
   // Before any flight: parked on the numbers, on the runway's heading, its centre of gravity as high and its
-  // nose as far up as JSBSim stands it (tests/c172p.test.js holds the settings to JSBSim's own figures).
+  // nose as far up as JSBSim stands it (tests/c172p.test.js and tests/f4c.test.js hold the settings to JSBSim's own figures).
   const { north, east, headingDeg } = field.start;
   airplane.position.set(...toPicture([north, east, -(field.heightFt + aircraft.standingFt) * FT]));
   airplane.quaternion.set(...attitude(headingDeg * DEG, aircraft.standingPitchDeg * DEG, 0));
 
   // ---- the flight being shown ----
   let flight = 0, read = null, surfaces = null, at = null, newest = null, flying = false, loaded = false;
-  // How it is running, over the whole flight: for the developer overlay. The worst of each number is kept
+  let instruments = null, reading = null, drawnParts = null;   // drawnParts: where the moving parts were set at the last frame drawn
+  const vsi = createVsi();
+  // How it is running, over the whole flight: for the debug overlay. The worst of each number is kept
   // from Fly until a new flight begins, across any pause, so a slow stretch cannot be lost from a screenshot.
   // `warm` counts the half seconds since time was last let go: the first second after that is not counted.
   const fresh = () => ({ states: 0, missing: 0, outOfOrder: 0, lastN: 0, steps: 0, seconds: 0, lastSeconds: null, dropped: 0,
@@ -62,11 +71,13 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
     flight = start.flight;
     read = poseReader(start.stateNames);
     surfaces = surfaceReader(aircraft.surfaces, start.stateNames);
+    instruments = instrumentReader(start.stateNames, aircraft.standingFt);
+    vsi.set(instruments(start.state).climb);
     const index = (name) => start.stateNames.indexOf(name);
     at = { time: index('simulation/sim-time-sec'), lat: index('position/lat-geod-rad'), lon: index('position/long-gc-rad'), agl: index('position/h-agl-ft'),
-      heading: index('attitude/psi-rad'), knots: index('velocities/vc-kts'), vn: index('velocities/v-north-fps'), ve: index('velocities/v-east-fps'),
+      heading: index('attitude/psi-rad'), knots: index('velocities/vc-kts'), alpha: index('aero/alpha-rad'), flaps: index('fcs/flap-pos-norm'), vn: index('velocities/v-north-fps'), ve: index('velocities/v-east-fps'),
       wheels: start.stateNames.map((name, i) => (/^gear\/unit\[\d+\]\/WOW$/.test(name) ? i : -1)).filter((i) => i >= 0) };
-    newest = { state: start.state, propellerRpm: start.propellerRpm, ended: null, totalSteps: 0 };
+    newest = { state: start.state, propellerRpm: start.propellerRpm, engines: start.engines ?? null, ended: null, totalSteps: 0 };
     between.reset();
     between.push(start.state[at.time], start.state);
     between.hold(true);
@@ -87,6 +98,15 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
     run.dropped = message.droppedSeconds;
     newest = message;
     between.push(message.state[at.time], message.state);
+  };
+
+  // Where a north, east, down direction falls on the screen, as the camera sees it: for the HUD's conformal
+  // symbols (Wings' way).
+  const projected = new THREE.Vector3();
+  const project = (ned) => {
+    const [x, y, z] = toPicture(ned), from = chase.camera.position;
+    projected.set(from.x + x * 10000, from.y + y * 10000, from.z + z * 10000).project(chase.camera);
+    return { x: ((projected.x + 1) / 2) * canvas.clientWidth, y: ((1 - projected.y) / 2) * canvas.clientHeight, visible: projected.z < 1 };
   };
 
   const fit = () => {
@@ -117,9 +137,12 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
       pose.position = shown.position; pose.quaternion = shown.quaternion;
       airplane.position.set(...shown.position);
       airplane.quaternion.set(...shown.quaternion);
-      // Its moving parts and its propeller are the newest state's: they are not blended.
-      airplane.set(surfaces(newest.state));
+      // Its moving parts, its propeller and its plumes are the newest state's: they are not blended. The plumes
+      // show what each engine's afterburner gives, from JSBSim, not the throttle (as in Wings).
+      drawnParts = surfaces(newest.state);
+      airplane.set(drawnParts);
       airplane.propeller(newest.propellerRpm ?? 0, flying ? elapsed : 0);
+      airplane.burner(newest.engines?.afterburner, flying ? elapsed : 0);
       if (flying) {
         // For the overlay: frames a second by the half second, and how far the picture is behind the newest state.
         run.frameSince ??= time;
@@ -136,9 +159,19 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
     }
     fit();   // every frame: iOS can report the new size late after a rotation
     look.update(elapsed);
-    chase.update(airplane.position, airplane.quaternion, elapsed, groundY, 0, look);
+    // The buffet shakes the camera near the stall (milestone 3, pull request 10): from the newest state, as the moving parts
+    // are, through the aircraft's own band (src/sim/buffet.js). Only while time runs: a paused picture stands still.
+    const buffet = read && flying ? buffetOf(aircraft.buffet, newest.state[at.alpha] * 180 / Math.PI, newest.state[at.knots], newest.state[at.flaps]) : 0;
+    chase.update(airplane.position, airplane.quaternion, elapsed, groundY, buffet, look);
     world.follow(chase.camera);
     renderer.render(scene, chase.camera);
+    if (instruments) {
+      // The HUD reads the newest state, like the moving parts; its symbols are laid on the view just drawn.
+      reading = instruments(newest.state);
+      reading.vsi = vsi.toward(reading.climb, flying ? elapsed : 0);
+      reading.jet = aircraft.jet === true;
+      onReadout?.(reading, project, { looking: look.active, yaw: look.yaw, pitch: look.pitch, focal: focalLength(chase.camera.fov, canvas.clientHeight) });
+    }
     frames++;
     if (loaded) withModel++;
     settle = flying ? SETTLE : settle - 1;
@@ -171,6 +204,7 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
   const box = new THREE.Box3(), nose = new THREE.Vector3();
   return {
     ready, began, state,
+    redraw: wake,
     fly() {
       flying = true;
       between.hold(false);
@@ -186,7 +220,7 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
       look.release();
       wake();
     },
-    /** For the developer overlay and the browser checks. Angles in degrees, distances in feet. */
+    /** For the debug overlay and the browser checks. Angles in degrees, distances in feet. */
     status() {
       // `frames` counts every frame drawn; `withModel`, those drawn since the airplane's model arrived.
       const out = { loaded, frames, withModel, resting: waiting === null, flying, flight, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles };
@@ -199,6 +233,10 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
         out.camera = chase.camera.position.toArray();
         out.propellerTurn = airplane.getObjectByName('propeller')?.rotation.z ?? null;
         out.discShown = airplane.getObjectByName('propeller_disc')?.visible ?? null;
+        out.model = airplane.shown();   // where the model's own motions stand, 0 to 1: its flaps, elevator, ailerons and rudder as drawn
+        out.drawn = drawnParts;         // and where JSBSim had those parts in the state that frame was drawn from
+        out.plumes = airplane.plumes.map((plume) => plume.shown());   // each engine's plume as drawn: lit or not, where it starts, how long
+        out.shake = { ...chase.shaking };   // the camera's buffet shake at the last frame drawn: the buffet (0 to 1) and how far it moved the camera, metres
       }
       if (newest) {
         const s = newest.state, place = toWorld(s[at.lat], s[at.lon]);
@@ -206,10 +244,12 @@ export function startFlight(canvas, aircraft = C172P, field = FIELD) {
         for (; within <= MOST_MS; within++) { count += run.behind[within]; if (count >= run.behindCount * 0.99) break; }
         Object.assign(out, {
           time: s[at.time], pictureTime: between.time, northFt: place.north / FT, eastFt: place.east / FT, aboveGroundFt: s[at.agl], headingDeg: s[at.heading] / DEG, knots: s[at.knots],
-          groundKt: Math.hypot(s[at.vn], s[at.ve]) / KT, wheelsDown: at.wheels.filter((i) => s[i] === 1).length, propellerRpm: newest.propellerRpm, surfaces: surfaces(s), ended: newest.ended,
+          groundKt: Math.hypot(s[at.vn], s[at.ve]) / KT, wheelsDown: at.wheels.filter((i) => s[i] === 1).length, propellerRpm: newest.propellerRpm,
+          engines: newest.engines, surfaces: surfaces(s), ended: newest.ended,
           states: run.states, missing: run.missing, outOfOrder: run.outOfOrder, steps: run.steps, seconds: run.seconds, stepsPerSecond: run.seconds > 0 ? run.steps / run.seconds : 0, droppedSeconds: run.dropped,
           fps: run.fps, leastFps: Number.isFinite(run.leastFps) ? run.leastFps : 0, behindMs: run.behindNow, behindWithinMs: run.behindCount ? within : 0, behindMostMs: run.behindMost,
           look: { yaw: look.yaw, pitch: look.pitch },
+          reading,
         });
       }
       return out;

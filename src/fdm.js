@@ -8,7 +8,7 @@
 //
 // Milestone 2: the Worker is started when the app opens and lives as long as the page does. It holds one
 // flight at a time (src/sim/flight-run.js). The timing runs of milestones 0 and 1 are gone from the app:
-// their numbers are in docs/milestones/, and the developer overlay now shows the flight's own.
+// their numbers are in docs/milestones/, and the debug overlay now shows the flight's own.
 //
 // Nothing here runs until startGame() is called.
 import { buildPack } from './sim/files.js';
@@ -21,6 +21,12 @@ export const BUILDS = {
   jseh: { name: 'fallback build', module: '../jsbsim/dist-wasm/fdm-jseh.mjs', wasm: '../jsbsim/dist-wasm/fdm-jseh.wasm' },
 };
 export const DATA = '../jsbsim/jsbsim-data/';
+// FSG's own aircraft (milestone 3): an aircraft whose settings say `own: true` has its files in the repo's
+// aircraft/ folder, not in JSBSim's data, which is never edited. Its file paths are from the repo's root.
+// Either way the Worker gets them under /data, where JSBSim's usual layout finds them.
+export const OWN = '../';
+/** Where an aircraft's files are fetched from, relative to this folder. */
+export const homeOf = (aircraft) => (aircraft.own ? OWN : DATA);
 export const DT = 1 / 120;
 
 // Set while the fast build is starting. If the app dies there (Safari 26.0
@@ -32,7 +38,7 @@ export const DT = 1 / 120;
 // (Found on the owner's phone at 0.0.5: the marker was held for a whole
 // run, he took an update during one, and the next launch used the fallback.)
 const STARTING_KEY = 'fsg.fdmStarting';
-/** Why a launch is on the fallback build: the two causes there are. The developer overlay shows the one it was. */
+/** Why a launch is on the fallback build: the two causes there are. The debug overlay shows the one it was. */
 export const WHY = {
   marker: 'the launch before this stopped while the fast build was starting',
   failed: 'the fast build did not start',
@@ -71,7 +77,7 @@ async function open(build, aircraft, why, { onState, onFailure }) {
   const request = (body, transfer) => (dead ? Promise.reject(dead) : client.request(body, transfer));
   try {
     const files = new Map();
-    for (const path of aircraft.files) files.set(path, await fetchBytes(DATA + path));
+    for (const path of aircraft.files) files.set(path, await fetchBytes(homeOf(aircraft) + path));
     const pack = buildPack(files);
     const init = await request({ type: 'init', moduleUrl: new URL(BUILDS[build].module, import.meta.url).href, packs: [['/data', pack]] }, [pack.buffer]);
     const fly = (options = {}) => request({ type: 'fly', aircraft: aircraft.model, ...options });
@@ -79,7 +85,7 @@ async function open(build, aircraft, why, { onState, onFailure }) {
     started = true;
     return {
       build, why,
-      /** JSBSim's own version text, and the line the developer overlay shows for this build. */
+      /** JSBSim's own version text, and the line the debug overlay shows for this build. */
       version: init.version,
       says: `${init.version.match(/^JSBSim [\d.]+/)?.[0] ?? init.version}   ${BUILDS[build].name}${why ? `: ${why}` : ''}`,
       /** The first flight's start: the reply to "fly" (its number, the state's names, its first state). */

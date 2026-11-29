@@ -1,12 +1,18 @@
-// The app: the flight on screen, the game in its Worker, the screens, the developer overlay, and the update offer.
-// After 135crewdog/wings, src/main.js, commit 557a8d0: the screens, the pause and restart logic, the wake
+// The app: the flight on screen, the game in its Worker, the screens, the debug overlay, and the update offer.
+// After 135crewdog/wings, src/main.js, commit 6d689b7 (first copied at 557a8d0): the screens, the pause and restart logic, the wake
 // lock and the update offer are Wings'. The platform rules and the update logic are Rage's
 // (135crewdog/rage, src/main.js), by way of Wings. FSG's flight is not on the page: it is JSBSim in a Worker
 // (src/fdm.js), which this file starts when the app opens and speaks to with a few messages.
 import { APP_VERSION } from './version.js';
 import { startGame } from './fdm.js';
 import { startFlight } from './flight.js';
-import { C172P } from './sim/aircraft/c172p.js';
+import { createHud } from './hud.js';
+import { buttonText, buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot.js';
+import { createTilt } from './input/tilt.js';
+import { createThrottle } from './ui/throttle.js';
+import { parkedFor } from './sim/game.js';
+import { readouts } from './readouts.js';
+import { LIST, aircraftFor } from './sim/aircraft/list.js';
 
 const $ = (id) => document.getElementById(id);
 for (const el of document.querySelectorAll('.version')) el.textContent = APP_VERSION;
@@ -19,20 +25,100 @@ const show = (name) => {
 };
 
 // ---- the flight on screen, and the game in its Worker ----
-const AIRCRAFT = C172P;
+// The airplane is the pilot's choice on the pause screen's Airplane picker, kept between visits as its model
+// name (milestone 3 re-planned, pull request 2): one of the picker's list (src/sim/aircraft/list.js), and the
+// first in it if nothing is saved or the saved one is no longer there. It is chosen once, as the page opens:
+// another pick reloads the page. (The F-4C alone from milestone 3's pull request 8; the Cessna, c172p, before it.)
+const AIRCRAFT_KEY = 'fsg.aircraft';
+let savedAircraft = null;
+try { savedAircraft = localStorage.getItem(AIRCRAFT_KEY); } catch { /* storage may be blocked: the first in the list */ }
+const AIRCRAFT = aircraftFor(savedAircraft);
 let mode = 'start';   // start, flying, paused or crashed
-const flight = startFlight($('view'), AIRCRAFT);
+// The HUD (Wings', Rage's before it), or with it off just its airspeed and altitude. Altitude reads at the
+// wheels, and below 2,000 ft above the ground it is the radar altitude, with an R.
+const hud = createHud($('hud'), () => $('safe').getBoundingClientRect());
+let hudOn = true;
+const flight = startFlight($('view'), AIRCRAFT, undefined, {
+  onReadout(reading, project, view) {
+    if (mode !== 'flying') return;   // the HUD is in flight only: its canvas is hidden with the controls
+    const text = readouts(reading.knots, reading.feet, reading.aboveGround);
+    hud.draw({ ...reading, airspeed: text.airspeed, altitude: text.radar || text.altitude }, project, view, hudOn);
+  },
+});
 // The game: JSBSim in its Worker, with the airplane parked on the numbers and held. It is started when the
-// app opens, so that Fly has nothing to wait for; held, the Worker rests. `jsbsim` is what the developer
+// app opens, so that Fly has nothing to wait for; held, the Worker rests. `jsbsim` is what the debug
 // overlay says about it: null while it starts, then which build (and why, for the fallback), or the error.
 let game = null, jsbsim = null;
+
+// ---- the pilot's controls (after Wings) ----
+// The throttle and the buttons live here; the stick comes from tilt. They go to the Worker as each sensor
+// reading and each touch arrives, not once a frame, so a slow screen adds no delay to the hands.
+// `flaps` is down or up (true or false), or for an airplane with a flap lever the setting chosen, 0 to 1.
+const PARKED = parkedFor(AIRCRAFT);
+const pilot = { throttle: PARKED.throttle, gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake };
+const send = () => { if (mode === 'flying' && game) game.controls(controlsFrom(pilot, tilt.stick, AIRCRAFT)).catch(() => {}); };
+const recenterButton = $('recenter');
+let recenterTimer = null;
+const tilt = createTilt({
+  // Recenter happened: the button says so for a second.
+  onNeutral() {
+    recenterButton.textContent = 'Recentered ✓';
+    clearTimeout(recenterTimer);
+    recenterTimer = setTimeout(() => { recenterButton.textContent = 'Recenter'; }, 1200);
+  },
+  onStick: send,
+});
+const throttle = createThrottle($('throttle'), (value) => { pilot.throttle = value; send(); }, { mil: AIRCRAFT.mil ?? null });
+// A button shows only if the airplane has the thing: the Cessna has flaps and brakes. An airplane with more
+// than one flap setting has the flap lever in the Flaps button's place: Flaps Up, Flaps Down, and between them
+// what the setting is (milestone 3, PR F).
+const flapStops = flapSettings(AIRCRAFT);
+const buttons = buttonsFor(AIRCRAFT).filter(([control]) => !(flapStops && control === 'flaps'));
+for (const el of $('toggles').children) el.hidden = el.id === 'flap-lever' ? !flapStops : !buttons.some(([control]) => control === el.id);
+const showButtons = () => {
+  for (const button of buttons) {
+    $(button[0]).textContent = buttonText(button, pilot[button[0]]);
+    $(button[0]).setAttribute('aria-pressed', String(Boolean(pilot[button[0]])));   // on or off, also when a parked setting came as a number
+  }
+  if (flapStops) {
+    // The indicator reads the setting chosen: while the flaps travel, the one they are going to.
+    const lever = flapLever(flapStops, pilot.flaps);
+    $('flaps-reads').textContent = lever.reads;
+    $('flaps-up').disabled = lever.up === null;
+    $('flaps-down').disabled = lever.down === null;
+  }
+};
+for (const [control] of buttons) $(control).addEventListener('click', () => { pilot[control] = !pilot[control]; showButtons(); send(); });
+// Each press of Flaps Up or Flaps Down moves one setting; at the last one the button does nothing.
+for (const way of flapStops ? ['up', 'down'] : []) {
+  $(`flaps-${way}`).addEventListener('click', () => {
+    const next = flapLever(flapStops, pilot.flaps)[way];
+    if (next === null) return;
+    pilot.flaps = next;
+    showButtons();
+    send();
+  });
+}
+// As every flight starts: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap lever), speedbrakes in, brakes on.
+const parkControls = () => {
+  Object.assign(pilot, { gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake });
+  throttle.set(PARKED.throttle);
+  showButtons();
+};
+parkControls();
+// The last touchdown, for the debug overlay: how hard, how fast, how much g.
+let touchdown = null;
+
 const openGame = () => {
   game = null;
   jsbsim = null;
+  stopped = null;
+  pickerLive();
   showDev();
   return startGame(AIRCRAFT, {
     onState(message) {
       flight.state(message);
+      for (const event of message.events ?? []) if (event.type === 'touchdown') touchdown = event;
       if (message.ended && mode === 'flying') crashed(message.ended);
     },
     // The Worker has failed: whatever was going on is over. Restart opens a fresh one.
@@ -40,15 +126,18 @@ const openGame = () => {
   }).then((opened) => {
     game = opened;
     jsbsim = { build: opened.build, why: opened.why, version: opened.version, says: opened.says };
+    pickerLive();
     flight.began(opened.first);
+    touchdown = null;
+    if (!overrideOn) game.override(false).catch(() => {});   // a new Worker starts with the override on
     showDev();
   }, (error) => {
     jsbsim = { error: String(error?.message ?? error) };
-    crashed({ reason: `JSBSim did not start: ${jsbsim.error}` });
+    crashed({ reason: 'JSBSim did not start' });
   });
 };
 
-// ---- the developer overlay ----
+// ---- the debug overlay ----
 // A small box of plain facts, for troubleshooting and for screenshots sent to
 // Claude Code. Switched on and off on the pause screen, off until the pilot
 // turns it on, and the choice is kept between visits. It is written when
@@ -59,8 +148,10 @@ const DEV_KEY = 'fsg.dev';
 const devSwitch = $('dev-switch');
 let devOn = false, devTimer = null;
 let offline = 'not yet';   // yes once the service worker has every file cached
+let stopped = null;        // the error's own words, when the flight model or its Worker has failed: read here, not on the screen
 // Opened from the home screen, or in a browser tab? iOS says with navigator.standalone.
 const installed = () => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+const fixed = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '-');
 const whole = (x) => (Math.round(x) || 0).toLocaleString('en-US');   // never "-0"
 function showDev() {
   if (!devOn) return;
@@ -70,6 +161,7 @@ function showDev() {
     `offline ready: ${offline}`,
     jsbsim === null ? 'JSBSim: starting' : jsbsim.error ? `JSBSim did not start: ${jsbsim.error}` : jsbsim.says,
   ];
+  if (stopped && !jsbsim?.error) lines.push(`stopped: ${stopped}`);
   const s = flight.status();
   if (s.time !== undefined) {
     lines.push(
@@ -78,12 +170,16 @@ function showDev() {
       `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${whole(s.states)} states, ${s.missing} missing`,
       `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})`,
       `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - AIRCRAFT.standingFt)} ft up, heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
-        (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`),
+        (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
+        (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`),   // a jet: both engines' thrust
+      `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
+      `stick ${fixed(tilt.stick.pitch, 2)} back, ${fixed(tilt.stick.roll, 2)} right   throttle ${fixed(pilot.throttle, 2)}`,   // the stick as held; what is sent has its middle made gentler, or not, as the airplane's settings say (controlsFrom)
+      touchdown ? `last touchdown: ${whole(touchdown.sinkFpm)} ft/min, ${whole(touchdown.knots)} kt, ${fixed(touchdown.g)} g` : 'last touchdown: none yet',
     );
   }
   $('dev').textContent = lines.join('\n');
 }
-// The overlay's clock: only with Developer on, and only in flight.
+// The overlay's clock: only with the debug overlay on, and only in flight.
 const devClock = () => {
   const wanted = devOn && mode === 'flying';
   if (wanted && devTimer === null) devTimer = setInterval(showDev, 250);
@@ -102,9 +198,60 @@ try { savedDev = localStorage.getItem(DEV_KEY); } catch { /* storage may be bloc
 setDev(savedDev === 'on');
 devSwitch.addEventListener('click', () => setDev(devSwitch.getAttribute('aria-checked') !== 'true'));
 
+// The crash override: on, nothing ends a flight but the pilot. It is on until the pilot turns it off, and the
+// choice is kept between visits.
+const OVERRIDE_KEY = 'fsg.crashOverride';
+const overrideSwitch = $('override');
+let overrideOn = true;
+const setOverride = (on) => {
+  overrideOn = on;
+  overrideSwitch.setAttribute('aria-checked', String(on));
+  game?.override(on).catch(() => {});
+  try { localStorage.setItem(OVERRIDE_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked; the choice still holds for this visit */ }
+};
+let savedOverride = null;
+try { savedOverride = localStorage.getItem(OVERRIDE_KEY); } catch { /* storage may be blocked */ }
+setOverride(savedOverride !== 'off');
+overrideSwitch.addEventListener('click', () => setOverride(overrideSwitch.getAttribute('aria-checked') !== 'true'));
+
+// The HUD's switch: on until the pilot turns it off, kept between visits. Off, only its airspeed and altitude
+// show, in their places.
+const HUD_KEY = 'fsg.hud';
+const hudSwitch = $('hud-switch');
+const setHud = (on) => {
+  hudOn = on;
+  hudSwitch.setAttribute('aria-checked', String(on));
+  flight.redraw();
+  try { localStorage.setItem(HUD_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked; the choice still holds for this visit */ }
+};
+let savedHud = null;
+try { savedHud = localStorage.getItem(HUD_KEY); } catch { /* storage may be blocked */ }
+setHud(savedHud !== 'off');
+hudSwitch.addEventListener('click', () => setHud(hudSwitch.getAttribute('aria-checked') !== 'true'));
+
+// The Airplane picker (milestone 3 re-planned, pull request 2; #44): the device's own picker, a <select>, filled
+// from the one list. A pick is kept as fsg.aircraft and reloads the app, to the start screen with that airplane
+// parked on the numbers. It is live only once Fly is, and dead again while a fresh Worker starts: a reload while
+// JSBSim's fast build is still starting would leave its marker set (src/fdm.js, fsg.fdmStarting) and send the
+// next launch to the slow build.
+const picker = $('aircraft');
+for (const { aircraft, name } of LIST) picker.add(new Option(name, aircraft.model));
+picker.value = AIRCRAFT.model;
+let pictureReady = false;   // the airplane's model has loaded: with the game started, Fly is ready
+function pickerLive() { picker.disabled = !(game && pictureReady); }
+picker.addEventListener('change', () => {
+  if (picker.value === AIRCRAFT.model) return;
+  try { localStorage.setItem(AIRCRAFT_KEY, picker.value); } catch { /* storage may be blocked: the reload gives the first in the list */ }
+  location.reload();
+});
+
 // Fly waits for the two things a flight needs: the airplane's model, and the game in its Worker.
 const opened = openGame();
-Promise.all([flight.ready, opened]).then(() => { if (game) $('fly').disabled = false; });
+Promise.all([flight.ready, opened]).then(() => {
+  pictureReady = true;
+  if (game) $('fly').disabled = false;
+  pickerLive();
+});
 
 // A read-only hook for browser tests and troubleshooting (after Wings' window.wings).
 window.fsg = Object.freeze({
@@ -113,9 +260,15 @@ window.fsg = Object.freeze({
   get mode() { return mode; },
   get jsbsim() { return jsbsim; },   // null while JSBSim starts; then { build, why, version, says }, or { error }
   get picture() { return flight.status(); },   // what is on screen and how the flight is running
+  get stick() { return { ...tilt.stick }; },
+  get pilot() { return { ...pilot }; },
+  get touchdown() { return touchdown; },
+  aircraft: AIRCRAFT.model,   // the airplane this visit flies: the picker's choice (fsg.aircraft), or the first in its list
 });
 
 // ---- flying, pausing, restarting (after Wings) ----
+let motionAllowed = false;   // the pilot has allowed motion access on this visit
+let restarting = false, interrupted = false;   // a Restart being made, and whether the app was left or lost focus meanwhile
 const isPortrait = () => window.innerHeight > window.innerWidth;   // read directly: the media query's answer can be stale
 // The screen is kept awake only in flight. On the start, pause and crashed
 // screens it is let go, so a phone put down with the app open can sleep.
@@ -135,18 +288,22 @@ const letSleep = () => {
 // Time runs: the Worker is let go, and the picture with it.
 const takeOff = () => {
   mode = 'flying';
+  stopped = null;
   show(null);
   game.hold(false).catch(() => {});   // a Worker that has failed says so itself (onFailure)
+  send();   // the controls as they stand now
   flight.fly();
   devClock();
 };
 // The pause screen before the first flight (opened with Settings on the start
-// screen): its top button is Fly, and Restart waits for a flight.
+// screen): its top button is Fly, and Restart and Recenter wait for a flight.
 const menu = (beforeFlight) => {
   $('resume').textContent = beforeFlight ? 'Fly' : 'Resume';
   $('restart').hidden = beforeFlight;
+  recenterButton.hidden = beforeFlight;
 };
 const pause = () => {
+  if (restarting) interrupted = true;
   if (mode !== 'flying') return;
   mode = 'paused';
   menu(false);
@@ -158,13 +315,19 @@ const pause = () => {
   showDev();
   checkForUpdate();
 };
-// The flight is over: a hard arrival or water with the crash override off, a broken state, or a Worker that failed.
-const WHY = { 'hard impact': (e) => `Hard impact: ${whole(e.closingFpm)} ft/min`, water: () => 'Water', 'broken state': () => 'The flight model stopped' };
+// The flight is over. A crash (a hard arrival or water, with the crash override off) says which, in a line.
+// Anything else is the flight model or its Worker failing: the screen says so in a few words and what to do
+// (after Wings' motion-access screen, commits c9ded4f, 4e7745b and 2eb7b98: fewer words, no reasons), and the
+// error's own words go to the debug overlay.
+const CRASHES = { 'hard impact': (e) => `Hard impact: ${whole(e.closingFpm)} ft/min`, water: () => 'Water' };
 function crashed(ended) {
   mode = 'crashed';
   letSleep();
   flight.hold();
-  $('crash-why').textContent = WHY[ended.reason]?.(ended) ?? ended.reason;
+  const crash = CRASHES[ended.reason];
+  stopped = crash ? null : ended.reason;
+  $('crash-title').textContent = crash ? 'Crashed' : 'Something went wrong';
+  $('crash-why').textContent = crash ? crash(ended) : 'Tap Restart. If it happens again, reopen FSG.';
   show('crashed');
   devClock();
   showDev();
@@ -174,8 +337,24 @@ function crashed(ended) {
 // The first flight, from Fly on the start screen or on the pause screen opened with Settings.
 const fly = () => {
   if (mode !== 'start' || !game || $('fly').disabled) return;
+  // Asking for motion access must be the first thing in the tap, or iOS refuses it.
+  const allowed = tilt.request();
   keepAwake();
-  takeOff();
+  allowed.then((yes) => {
+    if (!yes) { letSleep(); show('denied'); return; }
+    motionAllowed = true;
+    tilt.recenter();
+    // While iOS was asking, the app may have been left or the device turned upright; pause() could do nothing
+    // then, with no flight running. So look again: if so, the flight waits on the pause screen, held, for
+    // Resume. (The prompt itself takes focus from the app; that alone is not a reason to wait.)
+    if (document.hidden || isPortrait()) {
+      mode = 'paused';
+      menu(false);
+      letSleep();
+      show('pause');
+      showDev();
+    } else takeOff();
+  });
 };
 $('fly').addEventListener('click', fly);
 $('settings').addEventListener('click', () => { menu(true); show('pause'); checkForUpdate(); });
@@ -186,21 +365,29 @@ $('resume').addEventListener('click', () => {
   keepAwake();
   takeOff();
 });
+recenterButton.addEventListener('click', () => tilt.recenter());
 // Restart: a new flight, parked on the numbers, and straight into it. After a Worker has failed, a fresh Worker first.
-let restarting = false;
 for (const id of ['restart', 'crash-restart']) {
   $(id).addEventListener('click', async () => {
     if (restarting || isPortrait() || (mode !== 'paused' && mode !== 'crashed')) return;
     restarting = true;
+    interrupted = false;
+    // If JSBSim failed before the first Fly, this tap is the first to fly: motion access is asked for here,
+    // first thing in the tap, as in Fly.
+    const allowed = motionAllowed ? Promise.resolve(true) : tilt.request();
     keepAwake();
     try {
+      if (!(await allowed)) { mode = 'start'; letSleep(); show('denied'); return; }
+      motionAllowed = true;
       if (!game || game.failed) await openGame();
-      else flight.began(await game.fly({ held: true }));
+      else { flight.began(await game.fly({ held: true, crashOverride: overrideOn })); touchdown = null; }
       if (!game) return;   // it did not start: the crashed screen says so
-      // The new flight is there, held. While it was being made the app may have been hidden or the phone
-      // turned upright; pause() could do nothing then, with no flight running. So look again: if so, the
-      // new flight waits on the pause screen, held, for Resume.
-      if (document.hidden || isPortrait()) {
+      parkControls();
+      tilt.recenter();
+      // The new flight is there, held. While it was being made the app may have been hidden, lost focus, or
+      // the phone been turned upright; pause() could only note it then, with no flight running. So look
+      // again: if so, the new flight waits on the pause screen, held, for Resume.
+      if (interrupted || document.hidden || isPortrait()) {
         mode = 'paused';
         menu(false);
         letSleep();
@@ -215,10 +402,14 @@ for (const id of ['restart', 'crash-restart']) {
   });
 }
 
-// Leaving the app or turning the phone to portrait pauses the flight. It resumes only from the pause screen.
+// Leaving the app, anything that takes focus from it, or turning the phone to portrait pauses the flight. It
+// resumes only from the pause screen. Control Center and its screen-recording menu can't pause it: iOS tells
+// a home-screen app nothing when they cover it (no blur, no visibility change; tested on the owner's phone in
+// Wings, 22 Nov 2026), so there the pilot pauses by hand.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) pause(); else checkForUpdate();   // iOS drops the wake lock when the app is hidden; Resume asks again
 });
+window.addEventListener('blur', pause);   // anything that takes focus from the app
 window.addEventListener('resize', () => { if (isPortrait()) pause(); });
 window.addEventListener('orientationchange', pause);
 screen.orientation?.addEventListener('change', pause);

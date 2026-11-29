@@ -1,0 +1,53 @@
+// The F-4C in the app, headless: both engines' thrust and their afterburners go out beside the state, through the
+// Worker, as the page gets them. New here in version 0.0.28: the test is the NASA F-4C's from milestone 3, pull request 8
+// (docs/milestones/3.md, PR 8; it stays with that airplane in archive/f4c-nasa/tests/f4c-app.test.js), flown here on the
+// F-4C, word for word, since it is about the app: the Worker's list, the page's files and what goes beside the state.
+// That airplane's other two tests there are its own: its six motions' travel (its ailerons only go down; the F-4C's
+// are an ordinary pair) and its parts following JSBSim's as each control is moved (parked at its copilot's trim, and
+// its ailerons moved by the tilt on the ground; on the F-4C the stabilator stands where the flaps' trim puts it and on
+// the ground the tilt is the pedals). The browser test (tests/browser/app.chromium.mjs) holds the F-4C's model to
+// JSBSim's parts in flight.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BUILDS, homeOf as pageHomeOf } from '../src/fdm.js';
+import { F4C } from '../src/sim/aircraft/f4c.js';
+import { buildPack } from '../src/sim/files.js';
+import { flightRun } from '../src/sim/flight-run.js';
+import { WorkerClient, createHandler } from '../src/sim/worker-handler.js';
+import { VARIANTS } from '../jsbsim/tests/lib/node.js';
+import { madeUpTimer } from './made-up-timer.js';
+
+for (const variant of VARIANTS) {
+  test(`${variant}, f4c in the app: both engines' thrust and their afterburners go beside the state, through the Worker, as the page gets them`, async () => {
+    // The app's own Worker list, on a made-up clock (as tests/f4c.test.js's Worker test), with the files as the page fetches them.
+    const inSrc = (path) => new URL(path, new URL('../src/', import.meta.url));
+    const timer = madeUpTimer(), states = [];
+    let handle;
+    const client = new WorkerClient((message) => void handle(message));
+    handle = createHandler((message) => {
+      if (message.type === 'state') states.push(message);
+      else queueMicrotask(() => client.receive(message));
+    }, flightRun(timer));
+    const pack = buildPack(new Map(F4C.files.map((path) => [path, readFileSync(fileURLToPath(inSrc(pageHomeOf(F4C) + path)))])));
+    await client.request({ type: 'init', moduleUrl: inSrc(BUILDS[variant].module).href, packs: [['/data', pack]] });
+    const started = await client.request({ type: 'fly', aircraft: 'f4c' });
+    const at = (name) => started.stateNames.indexOf(name);
+    assert.equal(started.stateNames.length, 34 + F4C.contacts.length, 'the state is milestone 1\'s 34 numbers and the contact points: nothing added to it');
+    assert.equal(started.propellerRpm, null, 'no propeller');
+    assert.ok(started.engines.thrust.length === 2 && started.engines.thrust[0] === started.state[at('propulsion/engine[0]/thrust-lbs')] && started.engines.thrust[1] > 0, `parked, idle: ${started.engines.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb`);
+    assert.deepEqual(started.engines.afterburner, [0, 0], 'no afterburner at idle');
+    const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true } }); timer.fire(); timer.run(ms); return states.at(-1); };
+    const mil = await after(F4C.mil, 8000), full = await after(1, 3000);
+    for (const s of [mil, full]) {
+      assert.ok(s.ended === null && s.engines.thrust[0] === s.state[at('propulsion/engine[0]/thrust-lbs')], 'the first engine\'s is the state\'s own');
+      assert.ok(Math.abs(s.engines.thrust[1] / s.engines.thrust[0] - 1) < 1e-9, 'the one throttle works both engines');
+    }
+    assert.deepEqual(mil.engines.afterburner, [0, 0], 'at MIL, none');
+    assert.deepEqual(full.engines.afterburner, [1, 1], 'full afterburner: both lit, all the way');
+    assert.ok(full.state[at('fcs/throttle-pos-norm')] === 2, 'the HUD\'s power, the engine\'s lever: 2, AB 100%');
+    console.log(`  ${variant}: thrust beside the state, both engines: MIL ${mil.engines.thrust.map((lb) => lb.toFixed(0)).join(' + ')} lb, full afterburner ${full.engines.thrust.map((lb) => lb.toFixed(0)).join(' + ')} lb`);
+    await client.request({ type: 'end' });
+  });
+}
