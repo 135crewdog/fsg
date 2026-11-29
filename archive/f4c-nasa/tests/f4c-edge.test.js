@@ -64,14 +64,14 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { BUFFET_FULL_KT, buffetOf } from '../src/sim/buffet.js';
-import { wingsFeet } from '../src/sim/assists.js';
-import { DT, Flight } from '../src/sim/game.js';
-import { gentle } from '../src/input/pilot.js';
-import { MAPPING, shape } from '../src/input/tilt.js';
-import { RESULTS_DIR as RESULTS, Report } from '../jsbsim/tests/lib/harness.js';
+import { BUFFET_FULL_KT, buffetOf } from '../../../src/sim/buffet.js';
+import { wingsFeet } from '../../../src/sim/assists.js';
+import { DT, Flight } from '../../../src/sim/game.js';
+import { gentle } from '../../../src/input/pilot.js';
+import { MAPPING, shape } from '../../../src/input/tilt.js';
+import { RESULTS_DIR as RESULTS, Report } from '../../../jsbsim/tests/lib/harness.js';
 import { GROUND, NO_FEET, rudderFeet } from './checkride/conditions.js';
-import { moduleWith } from './checkride/files.js';
+import { moduleWith } from '../../../tests/checkride/files.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 
 const { WEIGHT, WING_AREA, THRUST_TILT, NOSE_SLICE_ALPHA, WING_ROCK_ALPHA, POWER_APPROACH_ALPHA, ON_SPEED_UNITS, BUFFET_ONSET_ABOVE_STALL, WING_ROCK_FROM, STALL_UNITS,

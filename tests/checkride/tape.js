@@ -15,6 +15,12 @@ export const JUDGED = [...STATE_COLUMNS, 'velocities/vc-kts', 'velocities/v-down
  * WebAssembly module nothing changes: the test has put the aircraft's files under /data/aircraft already.
  */
 export const OWN_AIRCRAFT = fileURLToPath(new URL('../../aircraft', import.meta.url));
+/**
+ * Since version 0.0.28 an aircraft of FSG's own may live elsewhere in the repo (its settings' `home`, from the
+ * repo's root, which its tape carries): the NASA F-4C, in archive/f4c-nasa/aircraft/. Native JSBSim is told to look
+ * for aircraft there instead.
+ */
+const aircraftFolder = (tape) => (tape.home ? fileURLToPath(new URL(`../../${tape.home}/aircraft`, import.meta.url)) : OWN_AIRCRAFT);
 
 /**
  * The tape as a scenario. `outs` are the columns to record; left out, the flight's own state. `where` is who
@@ -23,7 +29,7 @@ export const OWN_AIRCRAFT = fileURLToPath(new URL('../../aircraft', import.meta.
 export function scenarioOf(tape, name, outs, where = 'wasm') {
   return {
     name, root: '@data', dt: tape.dt, ground: tape.ground, model: tape.model, sets: tape.sets,
-    ...(tape.own && where === 'native' ? { paths: { aircraft: OWN_AIRCRAFT, engine: 'engine', systems: 'systems' } } : null),
+    ...(tape.own && where === 'native' ? { paths: { aircraft: aircraftFolder(tape), engine: 'engine', systems: 'systems' } } : null),
     ...(tape.stepping ? { integrators: tape.stepping } : null),
     ins: tape.ins, inputs: tape.inputs, steps: tape.steps,
     outs: outs ?? tape.states.columns, outGear: outs !== undefined,

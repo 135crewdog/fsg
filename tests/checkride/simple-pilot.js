@@ -1,4 +1,4 @@
-// Test pilots for a simple airplane's checkride (tests/simple-f4c.test.js): each manoeuvre of the plan's
+// Test pilots for a simple airplane's checkride (tests/f4c.test.js): each manoeuvre of the plan's
 // lines, flown headless through the same seven controls the game gives the player, and measured in knots,
 // feet, degrees and g. New in FSG, milestone 3 re-planned (docs/milestones/3-replan.md, pull request 3).
 // Written for any airplane on the shared simple physics (aircraft/simple/): the simple Cessna flies them too.

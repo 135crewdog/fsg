@@ -131,9 +131,6 @@ button:active { opacity: 0.6; }
 /* the pause screen's menu, as compact as Wings': four buttons (with an update offered), three switches and the
    airplane picker fit an iPhone's landscape safe area, 348 points tall */
 #screen-pause .card { padding: 10px 16px; gap: 5px; }
-/* 20 px wider than the other cards since the airplane picker came (milestone 3 re-planned, pull request 2), so the
-   longest airplane's name, "Cessna 172 (JSBSim's)", reads in full beside "Airplane" */
-#screen-pause .card { width: min(340px, 100%); }
 #screen-pause .btn { padding: 9px 8px; white-space: nowrap; }
 #screen-pause .row { padding: 0 4px 0 16px; }
 /* the credits: small print at the pause screen's foot, on the right, as a map's attribution (Wings' are along its map's foot) */

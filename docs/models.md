@@ -94,7 +94,7 @@ Claude Code puts the file in `models/` and runs `tests/model.test.js`. If the te
 
 ### The stand-in Cessna, no longer in the app
 
-`models/c172p.glb` is milestone 2's stand-in, in the app until the F-4C took its place (milestone 3, pull request 8, version 0.0.19); it stays in the repo for the headless tests of `c172p`: FlightGear's Cessna 172P, licence GPL version 2, converted by `models/convert-c172p.py`. It is the one exception to "models are built in a model chat": `models/CREDITS.md` says whose it is and what the script changed. It flies as JSBSim's `c172p`, which came from the same FlightGear airplane, so its wheels are where the flight model's are.
+`models/c172p.glb` is milestone 2's stand-in, in the app until the F-4C took its place (milestone 3, pull request 8, version 0.0.19), and again in the airplane picker from version 0.0.23 to 0.0.27; it stays in the repo for the headless tests of `c172p`: FlightGear's Cessna 172P, licence GPL version 2, converted by `models/convert-c172p.py`. It is the one exception to "models are built in a model chat": `models/CREDITS.md` says whose it is and what the script changed. It flies as JSBSim's `c172p`, which came from the same FlightGear airplane, so its wheels are where the flight model's are.
 
 Two things about it are not as this page asks, and are on record, not fixed:
 - Its gear is drawn hanging free, as FlightGear models it. So that the tyres still stand on the ground, the airplane is sat about 2° more nose-up than FlightGear draws it.
@@ -115,7 +115,9 @@ It has six motions, each one second, measured by `tests/model.test.js` and each 
 | `rudder` | the rudder | 30° each way |
 | `speedbrake` | two panels under the wings | 60° open |
 
-Against its aircraft file, `aircraft/f4c/f4c.xml`, stood in JSBSim:
+Against the F-4C's aircraft file, `aircraft/f4c/f4c.xml`, stood in JSBSim:
 - **Its wheels.** The gear is drawn at its loaded length, so the airplane stands on its tyres at the height JSBSim stands it: the tyres meet the runway 6.40 ft below the origin, the nose wheel 19.75 ft ahead of it and the main wheels 3.52 ft behind and 8.96 ft out. Every tyre is within a quarter of an inch of the file's wheel, fore and aft, sideways and in height.
-- **Its engine exits.** Their middles are 16.16 ft behind the origin, 2.14 ft out and 0.60 ft below it, each opening 2.4 ft across. The file's thrust points are within half an inch of them fore and aft and sideways. In height the thrust line is NASA CR-2144's, which passes 6 in below the model's exits.
-- **Its speedbrake panels.** Open, their middle is 5.99 ft behind the origin and 2.49 ft below it (`tests/checkride/f4c-reference.js`). The aircraft file's speedbrake point is written there (milestone 3, pull request 7), and `tests/model.test.js` holds the two together within an inch.
+- **Its engine exits.** Their middles are 16.16 ft behind the origin, 2.14 ft out and 0.60 ft below it, each opening 2.4 ft across. The file's thrust points are within half an inch of them fore and aft and sideways. In height and direction the thrust is along the body's axis through the centre of gravity (Wings' rule), which passes 7 in above the model's exits.
+- **Its speedbrake panels.** Open, their middle is 5.99 ft behind the origin and 2.49 ft below it. The F-4C's speedbrakes' drag is a number of the simple physics, with no point of its own.
+
+The F-4C built from NASA data (milestone 3), set aside in `archive/f4c-nasa/` in version 0.0.28, wears the same model, with the same wheels. Its file's thrust line is NASA CR-2144's, which passes 6 in below the model's exits, and its speedbrake point is the panels' middle above (its `tests/checkride/f4c-reference.js`); its own row of the model's checks, `archive/f4c-nasa/tests/model.test.js`, holds both within an inch.

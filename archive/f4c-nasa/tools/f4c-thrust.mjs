@@ -60,8 +60,11 @@ import { fileURLToPath } from 'node:url';
 const inRepo = (path) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 const CR = JSON.parse(readFileSync(inRepo('aircraft/f4c/data/cr2144-f4c.json')));
 export const FILE = inRepo('aircraft/f4c/Engines/J79-GE-15.xml');
-/** JSBSim's own generic J79, the tables' starting point. In JSBSim's data, which is never edited. */
-export const JSBSIM_J79 = inRepo('jsbsim/jsbsim-data/engine/J79-GE-11A.xml');
+/**
+ * JSBSim's own generic J79, the tables' starting point. In JSBSim's data, which is never edited: in FSG's own jsbsim/
+ * folder, three levels above this archive's tools/ (version 0.0.28, when this file was set aside in archive/f4c-nasa/).
+ */
+export const JSBSIM_J79 = fileURLToPath(new URL('../../../jsbsim/jsbsim-data/engine/J79-GE-11A.xml', import.meta.url));
 
 /** The figure's weight and CR-2144's wing (Table IV-2). */
 export const WEIGHT_LB = 38924, S = CR.general_arrangement.printed.S_ft2;

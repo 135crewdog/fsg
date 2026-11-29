@@ -13,8 +13,11 @@ import { TMP_DIR } from '../../jsbsim/tests/lib/scenario.js';
 /** The repo's root on disk. */
 export const REPO = fileURLToPath(new URL('../../', import.meta.url));
 
-/** The folder an aircraft's file paths start from, on disk. */
-export const homeOf = (aircraft) => (aircraft.own ? REPO : join(REPO, 'jsbsim', 'jsbsim-data'));
+/**
+ * The folder an aircraft's file paths start from, on disk. Since version 0.0.28 an aircraft of FSG's own may say
+ * it lives elsewhere in the repo (`home`, from the repo's root): the NASA F-4C, set aside in archive/f4c-nasa/.
+ */
+export const homeOf = (aircraft) => (aircraft.own ? join(REPO, aircraft.home ?? '') : join(REPO, 'jsbsim', 'jsbsim-data'));
 
 /** One of an aircraft's files. */
 export const bytesOf = (aircraft, file) => readFileSync(join(homeOf(aircraft), file));

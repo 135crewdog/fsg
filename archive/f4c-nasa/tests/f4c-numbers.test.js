@@ -39,14 +39,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { DT, Flight } from '../src/sim/game.js';
-import { limitsNow } from '../src/sim/rules.js';
-import { Report } from '../jsbsim/tests/lib/harness.js';
-import { VARIANTS } from '../jsbsim/tests/lib/node.js';
+import { DT, Flight } from '../../../src/sim/game.js';
+import { limitsNow } from '../../../src/sim/rules.js';
+import { Report } from '../../../jsbsim/tests/lib/harness.js';
+import { VARIANTS } from '../../../jsbsim/tests/lib/node.js';
 import * as THRUST from '../tools/f4c-thrust.mjs';
 import { conditions } from '../tools/f4c-mach.mjs';
 import { GROUND, NO_FEET, STRAIGHT, startNear, stateOf, trimmed } from './checkride/conditions.js';
-import { moduleWith } from './checkride/files.js';
+import { moduleWith } from '../../../tests/checkride/files.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 
 const { WEIGHT, WING_AREA, CONDITION_DRAG, CONDITION_MACH, CONDITION_HEIGHT, G_LIMIT, AIRSPEED_LIMIT, GEAR_LIMIT, FLAPS_LIMIT,

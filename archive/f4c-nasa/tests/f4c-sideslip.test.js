@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { BETAS, PANELS, RECORD, afwalSlope, asXml, inFile, sideslipTables } from '../tools/f4c-sideslip.mjs';
-import { Report } from '../jsbsim/tests/lib/harness.js';
+import { Report } from '../../../jsbsim/tests/lib/harness.js';
 
 const report = new Report('checkride-f4c-sideslip');
 test.after(() => report.save());

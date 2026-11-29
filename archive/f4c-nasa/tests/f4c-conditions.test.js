@@ -41,19 +41,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { Fdm } from '../src/sim/core.js';
-import { DT, Flight } from '../src/sim/game.js';
-import { bitEqual, classA, classB, classN, describeN, fmt } from '../jsbsim/tests/lib/compare.js';
-import { Report } from '../jsbsim/tests/lib/harness.js';
-import { VARIANTS } from '../jsbsim/tests/lib/node.js';
-import { headTrace } from '../jsbsim/tests/lib/scenario.js';
+import { Fdm } from '../../../src/sim/core.js';
+import { DT, Flight } from '../../../src/sim/game.js';
+import { bitEqual, classA, classB, classN, describeN, fmt } from '../../../jsbsim/tests/lib/compare.js';
+import { Report } from '../../../jsbsim/tests/lib/harness.js';
+import { VARIANTS } from '../../../jsbsim/tests/lib/node.js';
+import { headTrace } from '../../../jsbsim/tests/lib/scenario.js';
 import { FACTORS, FADE_MACH, HEIGHTS, INCREMENTS, LEVELS, LEVEL_FADE_MACH, LEVEL_HEIGHTS, PLOTTED, PLOTTED_MACHS, SHARED, UNCHANGED, asXml, conditions, inFile, lookup, machTables, plottedDerivative, valuesAt } from '../tools/f4c-mach.mjs';
 import { GROUND, STRAIGHT, atCondition as atConditionOf, pitchRate, respond, rollRate, rudderFeet, startNear, stateOf, steadyPull, yawRate } from './checkride/conditions.js';
-import { moduleWith } from './checkride/files.js';
+import { moduleWith } from '../../../tests/checkride/files.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 import { exponential, factorsOf, measures, polynomial, respond as respondLinear, transferFunction, turningPoints, measuresBeside } from './checkride/linear.js';
 import { SIX, snapshot, startAt, table1 } from './checkride/table1.js';
-import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
+import { JUDGED, flyNative, flyWasm } from '../../../tests/checkride/tape.js';
 
 /**
  * Every flight in this file is pull request 5's airplane: the stick and the rudder straight to the surfaces,

@@ -81,7 +81,7 @@ export function flapLever(settings, flaps) {
  * An airplane's settings may say how each half of the stick is sent (`stick`: { pitch, roll }, each 'straight' or
  * 'gentle'). 'straight' takes the tilt's stick as it is, as Wings did: the control run's curve against speed does
  * the gentling. 'gentle' is the softer middle above. An airplane that does not say keeps the softer middle on both,
- * as the data-built F-4C and JSBSim's Cessna were flown. The simple airplanes (milestone 3 re-planned, pull request 4;
+ * as the NASA F-4C and JSBSim's Cessna were flown. The simple airplanes (milestone 3 re-planned, pull request 4;
  * feel round 1, docs/milestones/3-feel-round-1.md) are straight in pitch and gentle in roll: the owner's choice
  * after flying 0.0.24 with both straight, when holding the wings level was "a constant balancing act".
  */

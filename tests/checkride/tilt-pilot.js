@@ -1,8 +1,8 @@
 // A test pilot who flies through a tilting phone: the roll task as a player meets it, with the tilt's dead zone,
 // a reaction time and a hand that is not perfectly steady. New in FSG, feel round 1 of milestone 3 re-planned
 // (docs/milestones/3-feel-round-1.md), where it was first flown as a throwaway on 0.0.24, on Wings' own code and
-// on the data-built F-4C, to find why holding the wings level was "a constant balancing act". It is kept here,
-// unchanged, as the measure a roll change must move (tests/simple-f4c-feel.test.js).
+// on the NASA F-4C, to find why holding the wings level was "a constant balancing act". It is kept here,
+// unchanged, as the measure a roll change must move (tests/f4c-feel.test.js).
 //
 // Like the pitch pilot of docs/milestones/3-feel-findings.md ("A pilot model (0.3 s reaction)"), it is a model:
 // its rules are written down so that the same pilot flies every airplane, not because a person flies like this.

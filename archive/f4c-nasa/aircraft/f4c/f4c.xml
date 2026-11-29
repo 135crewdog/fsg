@@ -1,0 +1,3939 @@
+<?xml version="1.0"?>
+<!--
+  The McDonnell F-4C Phantom II, for JSBSim v1.3.3. FSG's own aircraft file: new in FSG, milestone 3
+  (docs/milestones/3.md, pull request 3). Nothing here is copied from another F-4 model. JSBSim's own files
+  (aircraft/f16/f16.xml, aircraft/c172p/c172p.xml) were read for the format only.
+
+  So far: weight, balance and inertias; the wheels and the airframe's contact points; two J79-GE-15 engines
+  with their afterburners and the throttle system that lights them (pull request 3); and the aerodynamics,
+  gear and flaps up, across the Mach range (pull request 5: at low speed in its first half, 5a; what Mach
+  changes in its second); and the jet's own flight controls: the feel system, the stability augmentation,
+  the aileron-rudder interconnect and the actuators (pull request 6); and the flaps, the gear's drag, the
+  speedbrakes and ground effect (pull request 7).
+
+  Where each number comes from. Every number below names one of these.
+    CR-2144   NASA CR-2144, Heffley and Jewell, "Aircraft Handling Qualities Data", 1972, section IV (the
+              F-4C): table IV-2 (geometry, weight, inertias, thrust line) and figure IV-2; and, for what
+              Mach changes in the aerodynamics, its tables of derivatives and its plots of level flight.
+              Its tables and plots, as read, are in aircraft/f4c/data/.
+              https://ntrs.nasa.gov/citations/19730003312
+    T.O.      T.O. 1F-4C-1, the F-4C flight manual (1 October 1970), section I.
+    AFWAL     AFWAL-TR-80-3141 Part III, Mitchell, Myers, Teper and Johnston, "Investigation of
+              High-Angle-of-Attack Maneuver-Limiting Factors, Part III: Appendices - Aerodynamic Models",
+              December 1980 (DTIC ADA101648), appendix I, "F-4J Extended Angle-of-Attack Simulation
+              Model": the aerodynamics. Its tables, as read, are in aircraft/f4c/data/.
+    Wings     135crewdog/wings, src/sim/cards/f4c.js, commit 6d689b7: where the owner's model
+              (models/f4c.glb) has its wheels, its lowest points and its engine exits, measured from the
+              model in feet from its origin, which is the centre of gravity.
+    Reasoned  an engineering choice with no source; the comment says what would settle it.
+
+  Axes. JSBSim's structural frame, in inches: x aft, y to the right, z up. Its origin is the centre of
+  gravity as loaded, which is the model's origin, so a point "19.75 ft ahead, 6.4 ft below" is
+  x = -237, z = -76.8. The visual reference point is there too. The aerodynamic reference point is a
+  little behind it (see the metrics).
+-->
+<fdm_config name="F-4C Phantom II" version="2.0" release="ALPHA"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+
+ <fileheader>
+  <author> FSG (135crewdog/fsg), written by Claude Code </author>
+  <filecreationdate> 2026-11-26 </filecreationdate>
+  <version> milestone 3, pull request 7 </version>
+  <description> McDonnell F-4C Phantom II: mass, gear, engines, the aerodynamics clean and with its flaps, gear and speedbrakes, ground effect, and its own flight controls. </description>
+  <reference refID="NASA CR-2144" author="R. K. Heffley and W. F. Jewell" title="Aircraft Handling Qualities Data" date="1972"/>
+  <reference refID="T.O. 1F-4C-1" author="USAF" title="Flight Manual, F-4C, F-4D and F-4E" date="1970-10-01"/>
+  <reference refID="AFWAL-TR-80-3141 Part III" author="D. G. Mitchell, T. T. Myers, G. L. Teper and D. E. Johnston" title="Investigation of High-Angle-of-Attack Maneuver-Limiting Factors, Part III: Appendices - Aerodynamic Models" date="1980-12"/>
+ </fileheader>
+
+ <!--
+  CR-2144, table IV-2 and figure IV-2: wing area 530 sq ft, span 38.67 ft, mean chord 16.04 ft. (AFWAL's
+  Table 5 has the same three for its F-4J.)
+
+  The aerodynamic reference point is where the aerodynamic moments are taken about. AFWAL's tables are
+  about a point at 31% of the chord (its Table 5, "Xref"); the F-4C's centre of gravity is at 28.9%
+  (CR-2144, table IV-2). So the point is 2.1% of 16.04 ft behind the centre of gravity, on its waterline:
+  0.021 x 16.04 x 12 = 4.04208 in aft. JSBSim moves the moments from there to the centre of gravity
+  itself; the aerodynamics section says why that is AFWAL's own rule, and tests/f4c-aero.test.js proves it.
+ -->
+ <metrics>
+  <wingarea unit="FT2"> 530 </wingarea>
+  <wingspan unit="FT"> 38.67 </wingspan>
+  <chord unit="FT"> 16.04 </chord>
+  <location name="AERORP" unit="IN">
+   <x> 4.04208 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+  <location name="VRP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </metrics>
+
+ <!--
+  CR-2144, table IV-2: 38,924 lb, with roll, pitch and yaw inertias of 25,002, 122,193 and 139,767 slug-ft2
+  and a cross inertia Ixz of 2,177 slug-ft2, in body axes (clean, about 60% internal fuel).
+
+  The weight is made of two parts so that a test can fly another weight by changing the fuel: 30,000 lb
+  here and 8,924 lb in the one tank (see the propulsion section). Both are at the centre of gravity, and a
+  tank with no size has no inertia of its own, so the inertias written here are the loaded ones.
+  tests/f4c.test.js reads the weight, the centre of gravity and all four inertias back from a run.
+
+  The sign of Ixz. CR-2144's is the usual one: positive when the airplane's long axis of mass points nose
+  down, as the F-4's does under its tall fin. JSBSim v1.3.3 (src/models/FGMassBalance.cpp,
+  ReadInertiaMatrix) by default reads <ixz> as the opposite of the usual one: it puts the number as written
+  into the inertia matrix's corner, where the usual convention has minus Ixz. With
+  negated_crossproduct_inertia="false" it reads the usual one, and the property inertia/ixz-slugs_ft2 then
+  reads back +2,177. (JSBSim's own f16.xml takes the other way round: the default, with -982 written.)
+ -->
+ <mass_balance negated_crossproduct_inertia="false">
+  <ixx unit="SLUG*FT2"> 25002 </ixx>
+  <iyy unit="SLUG*FT2"> 122193 </iyy>
+  <izz unit="SLUG*FT2"> 139767 </izz>
+  <ixz unit="SLUG*FT2"> 2177 </ixz>
+  <emptywt unit="LBS"> 30000 </emptywt>
+  <location name="CG" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </mass_balance>
+
+ <!--
+  The wheels. Wings: with the airplane standing, the tyres meet the runway 6.4 ft below the centre of
+  gravity: the nose wheel 19.75 ft ahead of it, the main wheels 3.52 ft behind and 8.96 ft out. Standing
+  on those, the nose wheel carries 3.52 / 23.27 = 15.1% of the weight: 5,888 lb, and 16,518 lb on each main.
+
+  JSBSim's location is the tyre's lowest point with the leg unloaded, so each is written lower than where
+  it stands by what that leg gives under its load:
+    main legs  33,000 lb/ft: 16,518 lb is 0.5005 ft (6.01 in), so z = -76.8 - 6.01 = -82.81
+    nose leg   15,000 lb/ft:  5,888 lb is 0.3925 ft (4.71 in), so z = -76.8 - 4.71 = -81.51
+  tests/f4c.test.js stands it and measures each tyre within 1 in of Wings' place, and the airplane level.
+
+  Reasoned, all of it engineering choice with no F-4 source: the stiffness (the airplane bounces on its
+  legs a little over once a second), the damping (about half of critical: 4,100 and 1,650), and the
+  friction (JSBSim's usual tyre numbers, as its F-16 and Cessna have: 0.8 braked, 0.5 sliding sideways,
+  0.02 rolling). A landing that feels wrong on the phone would settle them. Pull request 7's circuit
+  stops in about 1,750 ft from a touchdown at 145 knots on the brakes alone (tests/f4c-low.test.js): much
+  shorter than a real F-4 (the F-4E appendix: 7,700 ft wet, at 30,000 lb, without the drag chute). The
+  braked friction, 0.8, is the number to look at first if the roll is too short on the phone.
+
+  The nosewheel steers 70 degrees each way: the flight manual's (section I, "Nose gear steering": "The
+  limit of the nose gear steering system is 70 on each side of center"). It was 30
+  until pull request 7, a guess; with 30 the copilot's taxi turn came to 116 ft across against the plan's
+  84 (the copilot's share of the stick at a taxi is src/sim/aircraft/f4c.js's). The main wheels have the
+  brakes, left and right.
+  All three legs retract.
+ -->
+ <ground_reactions>
+  <contact type="BOGEY" name="NOSE_WHEEL">
+   <location unit="IN">
+    <x> -237.0 </x>
+    <y> 0 </y>
+    <z> -81.51 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1650 </damping_coeff>
+   <max_steer unit="DEG"> 70 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="LEFT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> 42.24 </x>
+    <y> -107.52 </y>
+    <z> -82.81 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 33000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4100 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> LEFT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="RIGHT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> 42.24 </x>
+    <y> 107.52 </y>
+    <z> -82.81 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 33000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4100 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> RIGHT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+
+  <!--
+   The airframe: the points that reach the ground first with the gear up, so that a scrape or a crash
+   registers. Wings (its card's airframe_ft, measured from the model), in feet from the centre of gravity,
+   forward, right and down; ten of its 22 points, the outermost in each direction:
+     the nose             27.84 ahead, 2.61 below (Wings has a pair 0.22 ft either side; one, on the centreline)
+     the belly             5.53 ahead, 6.96 out, 3.35 below: the lowest points of the airframe
+     the tail underside   15.06 behind, 2.14 out, 2.08 below: under the engine exits
+     the wingtips         13.54 behind, 19.2 out, 0.34 below: the tip's rear corner, first down in a nose-up arrival
+     the stabilator tips  28.04 behind, 8.2 out, 0.66 below
+   and the top of the fin, measured from the same model (135crewdog/wings, models/f4c.glb, commit 6d689b7):
+   its flat top is 10.01 ft above the centre of gravity, from 25.9 to 27.9 ft behind it; its middle is used.
+
+   Reasoned: how stiff the airframe is and how it slides. 60,000 lb/ft under the body (the airplane lying
+   on its belly sinks about 3 in), 20,000 at the tips; damping about half of critical; friction 0.4, metal
+   on a paved runway. A belly landing's slide beside a real one would settle the friction.
+  -->
+  <contact type="STRUCTURE" name="NOSE">
+   <location unit="IN">
+    <x> -334.08 </x>
+    <y> 0 </y>
+    <z> -31.32 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_BELLY">
+   <location unit="IN">
+    <x> -66.36 </x>
+    <y> -83.52 </y>
+    <z> -40.2 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_BELLY">
+   <location unit="IN">
+    <x> -66.36 </x>
+    <y> 83.52 </y>
+    <z> -40.2 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_TAIL_UNDERSIDE">
+   <location unit="IN">
+    <x> 180.72 </x>
+    <y> -25.68 </y>
+    <z> -24.96 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_TAIL_UNDERSIDE">
+   <location unit="IN">
+    <x> 180.72 </x>
+    <y> 25.68 </y>
+    <z> -24.96 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_WINGTIP">
+   <location unit="IN">
+    <x> 162.48 </x>
+    <y> -230.4 </y>
+    <z> -4.08 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_WINGTIP">
+   <location unit="IN">
+    <x> 162.48 </x>
+    <y> 230.4 </y>
+    <z> -4.08 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_STABILATOR_TIP">
+   <location unit="IN">
+    <x> 336.48 </x>
+    <y> -98.4 </y>
+    <z> -7.92 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_STABILATOR_TIP">
+   <location unit="IN">
+    <x> 336.48 </x>
+    <y> 98.4 </y>
+    <z> -7.92 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="FIN_TOP">
+   <location unit="IN">
+    <x> 322.8 </x>
+    <y> 0 </y>
+    <z> 120.12 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+ </ground_reactions>
+
+ <!--
+  Two General Electric J79-GE-15 engines (Engines/J79-GE-15.xml), left then right.
+
+  Where each one's thrust acts. Fore and aft and sideways it is the model's engine exit (Wings, nozzles_ft:
+  16.16 ft behind the centre of gravity, 2.17 ft out). In direction and height it is CR-2144's thrust line
+  (table IV-2): tilted 5.25 degrees, so the exhaust goes down and aft and the thrust has a small upward
+  part; and passing 0.37 ft above the centre of gravity, so power pushes the nose down a little.
+  A line through a point 16.16 ft behind and h ft above the centre of gravity, rising forward at 5.25
+  degrees, passes above the centre of gravity by 16.16 sin 5.25 + h cos 5.25. For that to be 0.37 ft,
+  h = (0.37 - 1.4787) / 0.9958 = -1.1133 ft: the thrust point is 13.36 in below the centre of gravity.
+  (The model's exits are 0.61 ft below it; the half foot between is CR-2144's line against the model's shape.)
+  tests/f4c.test.js proves it from a run: at MIL, standing still, the engines' pitching moment is nose down
+  and is the thrust times 0.37 ft.
+
+  JSBSim's pitch of a thruster is positive nose up: the thrust then points forward and up.
+
+  One tank at the centre of gravity holds the fuel that makes up CR-2144's weight: 8,924 lb. The game
+  freezes it (propulsion/fuel_freeze), so the weight never changes. A test can set another amount.
+  Its capacity, 13,000 lb, is about the F-4C's internal fuel (from memory: 1,972 US gallons of JP-4; not
+  checked, and nothing depends on it).
+ -->
+ <propulsion>
+  <engine file="J79-GE-15">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> 193.92 </x>
+     <y> -26.04 </y>
+     <z> -13.36 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 5.25 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <engine file="J79-GE-15">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> 193.92 </x>
+     <y> 26.04 </y>
+     <z> -13.36 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 5.25 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <tank type="FUEL">
+   <location unit="IN">
+    <x> 0 </x>
+    <y> 0 </y>
+    <z> 0 </z>
+   </location>
+   <capacity unit="LBS"> 13000 </capacity>
+   <contents unit="LBS"> 8924 </contents>
+  </tank>
+ </propulsion>
+
+ <!--
+  The airplane's own systems (its FCS, in the owner's words): what the real jet does between the cockpit
+  and the airplane: the throttles, the gear, and (pull request 6) the flight controls, below.
+ -->
+ <flight_control name="F-4C">
+
+  <!--
+   Where MIL is on the throttle: the game's throttle runs 0 to 1, and this much of it is idle to MIL.
+   The rest is the afterburner. The game's settings (src/sim/aircraft/f4c.js, `mil`) say the same number,
+   and a test holds the two together.
+  -->
+  <property value="0.8"> fcs/mil-throttle-norm </property>
+
+  <!--
+   The throttles, one channel for each engine. In: fcs/throttle-cmd-norm, 0 to 1. Out, to the engine:
+   fcs/throttle-pos-norm, which JSBSim's turbine reads as 0 to 1 idle to MIL and 1 to 2 the afterburner
+   (its "augmethod 2"; JSBSim's own f16.xml writes it from a channel the same way).
+
+     dry part            the throttle up to MIL, as 0 to 1
+     afterburner asked   the throttle beyond MIL, as 0 to 1
+     afterburner given   what is asked, but only while the engine turns at 97% or more
+
+   The last line is the real engine's: its afterburner lights only at MIL speed. JSBSim v1.3.3's turbine
+   (src/models/propulsion/FGTurbine.cpp, Run) would give afterburner thrust the instant it is asked,
+   whatever the engine's speed, so the wait is here. 97% is JSBSim's own figure for its other afterburner
+   method (the same file: "N2 > 97.0"); the J79's own light-off speed is not in the sources read. Reasoned.
+   fcs/afterburner-norm, 0 to 1, is the afterburner given: what the plumes will read.
+  -->
+  <channel name="Left throttle">
+   <fcs_function name="fcs/throttle-dry-norm">
+    <function>
+     <quotient>
+      <property> fcs/throttle-cmd-norm </property>
+      <property> fcs/mil-throttle-norm </property>
+     </quotient>
+    </function>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-asked-norm">
+    <function>
+     <quotient>
+      <difference>
+       <property> fcs/throttle-cmd-norm </property>
+       <property> fcs/mil-throttle-norm </property>
+      </difference>
+      <difference>
+       <value> 1 </value>
+       <property> fcs/mil-throttle-norm </property>
+      </difference>
+     </quotient>
+    </function>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </fcs_function>
+   <switch name="fcs/afterburner-norm">
+    <default value="0"/>
+    <test value="fcs/afterburner-asked-norm">
+     propulsion/engine[0]/n2 ge 97
+    </test>
+   </switch>
+   <summer name="fcs/throttle-to-engine">
+    <input> fcs/throttle-dry-norm </input>
+    <input> fcs/afterburner-norm </input>
+    <output> fcs/throttle-pos-norm </output>
+   </summer>
+  </channel>
+
+  <channel name="Right throttle">
+   <fcs_function name="fcs/throttle-dry-norm[1]">
+    <function>
+     <quotient>
+      <property> fcs/throttle-cmd-norm[1] </property>
+      <property> fcs/mil-throttle-norm </property>
+     </quotient>
+    </function>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-asked-norm[1]">
+    <function>
+     <quotient>
+      <difference>
+       <property> fcs/throttle-cmd-norm[1] </property>
+       <property> fcs/mil-throttle-norm </property>
+      </difference>
+      <difference>
+       <value> 1 </value>
+       <property> fcs/mil-throttle-norm </property>
+      </difference>
+     </quotient>
+    </function>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </fcs_function>
+   <switch name="fcs/afterburner-norm[1]">
+    <default value="0"/>
+    <test value="fcs/afterburner-asked-norm[1]">
+     propulsion/engine[1]/n2 ge 97
+    </test>
+   </switch>
+   <summer name="fcs/throttle-to-engine[1]">
+    <input> fcs/throttle-dry-norm[1] </input>
+    <input> fcs/afterburner-norm[1] </input>
+    <output> fcs/throttle-pos-norm[1] </output>
+   </summer>
+  </channel>
+
+  <!--
+   ==== The jet's own flight controls (pull request 6) ====
+
+   What the real F-4C has between the cockpit and its surfaces, from NASA CR-2144's own diagrams of it
+   (aircraft/f4c/data/cr2144-f4c.json: "control_system", figure IV-3, PDF p.71; "feel_system_schematic",
+   figure IV-4, p.72; figure IV-5, its feel parameters, p.73; "stability_augmentation", figure IV-7, p.75),
+   with the flight manual (T.O. 1F-4C-1, section I, "Flight control system", and section IV, "Automatic
+   flight control system") where it says more. All of it is the airplane's (its FCS): the game's copilot
+   only works the cockpit controls (src/sim/aircraft/f4c.js).
+
+     pitch   the stick is a pull in pounds; the feel system (bellows springs, viscous damper, bobweight;
+             the stick's own mass and damping left out, see "The stick itself") turns it into stick travel, the gearing into stabilator, the pitch damper adds to it, and the
+             power actuator moves the stabilator.
+     roll    the stick is a position (the F-4's roll feel is a plain spring: figure IV-3, 2.96 lb/in);
+             the roll damper adds to it; the ailerons and spoilers each have their actuator.
+     yaw     the copilot's feet as before; the yaw damper and, with the flaps down and slow, the
+             aileron-rudder interconnect add to them; the rudder's actuator.
+
+   Signs are JSBSim's, as before: stabilator trailing edge down positive; a positive fcs/elevator-cmd-norm
+   is the stick forward; aileron positive rolls right; rudder trailing edge left (nose left) positive.
+   CR-2144's own signs (its appendix A) are the same for the surfaces; its stick force is aft positive.
+
+   Test-only switches. Each is a property here with the real jet as its default. The game never writes
+   them (tests/f4c-fcs.test.js reads the game's inputs to show it); a test sets them in its start, as
+   CR-2144 itself switches channels out for its tables.
+     fcs/test/straight       1: the stick and pedals straight to the surfaces, as pull request 5 flew
+                             the airplane (no feel system, no augmentation, no actuators): what CR-2144's
+                             tables IV-4, IV-14 and IV-15 assume. Default 0.
+     fcs/test/pitch-damper   0: the pitch damper out. Default 1.
+     fcs/test/roll-damper    0: the roll damper out. Default 1.
+     fcs/test/yaw-damper     0: the yaw damper out (and the interconnect at its augmentation-off gain
+                             and limit, as figure IV-3 and the flight manual have it). Default 1.
+     fcs/test/bobweight      0: the bobweight out. Default 1.
+  -->
+  <property value="0"> fcs/test/straight </property>
+  <property value="1"> fcs/test/pitch-damper </property>
+  <property value="1"> fcs/test/roll-damper </property>
+  <property value="1"> fcs/test/yaw-damper </property>
+  <property value="1"> fcs/test/bobweight </property>
+
+  <!--
+   1 only while JSBSim's own trim runs in an airborne start (src/sim/game.js, `airborneTrim` in
+   src/sim/aircraft/f4c.js; tests only, the game always starts on the runway). JSBSim's trim
+   (src/initialization/FGTrim.cpp, FGTrimAxis.cpp) runs the flight controls once for each of its tries,
+   with the airplane put back each time, so a filter never settles and a loop through the airplane's
+   own motion is a loop through the trim's guesses. Found by trying: with the bobweight in, the trim failed
+   at 350 knots at 2,000 ft and at Mach 1.5 at 45,000 ft; with the dampers in, in condition 3's dive.
+   So while it is 1: the stick stands at the static answer to its force (no stick dynamics), the bobweight
+   is held out and the 1 g it feels at the end is kept as its zero (below), and the three dampers are out.
+   In steady level flight with no force on the stick every one of them gives nothing anyway, so the trim
+   found is the flight controls' own (tests/f4c-fcs.test.js trims all nine conditions and compares).
+  -->
+  <property value="0"> fcs/stick/trimming </property>
+
+  <!--
+   The pilot's pull. The game sends the stick as fcs/elevator-cmd-norm, -1 (full back) to 1 (full
+   forward). Here it becomes a force on the stick, aft positive, pounds:
+     full back      fcs/stick/full-pull-lbs: sized so that full back tilt holds 8.5 g at 480 knots at sea
+                    level (docs/milestones/3.md, pull request 6: "Full back tilt holds 8.5 g within 0.5 at
+                    480 knots at sea level"; the flight manual's limit at this weight). The plan's own
+                    estimate was about 95 lb. tests/f4c-fcs.test.js flies it: 8.5 g is what the pull is
+                    holding as the jet slows through 480 knots, the pitch motion settled.
+     full forward   fcs/stick/full-push-lbs: sized so that full forward tilt holds -3 g there (the same
+                    plan: "-3 g within 0.5 at 480 knots at sea level", Wings' figure). Held: from 2 s to
+                    4 s after the push.
+   Between, the force is in proportion to the tilt. Both are engineering numbers, Supported by the test;
+   they are the one place the game's tilt meets the jet, and a feel round on the phone may change them.
+  -->
+  <property value="103"> fcs/stick/full-pull-lbs </property>
+  <property value="48"> fcs/stick/full-push-lbs </property>
+
+  <channel name="Pitch">
+
+   <!-- Pull request 5's straight path, kept for fcs/test/straight: stick and trim add, and the sum moves the stabilator, 21 degrees up to 9 down (AFWAL Table 6). -->
+   <summer name="fcs/pitch-stick-and-trim">
+    <input> fcs/elevator-cmd-norm </input>
+    <input> fcs/pitch-trim-cmd-norm </input>
+    <clipto>
+     <min> -1 </min>
+     <max> 1 </max>
+    </clipto>
+   </summer>
+   <aerosurface_scale name="fcs/stabilator">
+    <input> fcs/pitch-stick-and-trim </input>
+    <range>
+     <min> -21 </min>
+     <max> 9 </max>
+    </range>
+   </aerosurface_scale>
+
+   <!--
+    The trimmed stabilator, degrees: where the stabilator stands with no force on the stick. The trim
+    actuator moves the feel system's neutral (the flight manual: "Actuating the trim switch causes the
+    stabilator trim actuator to move, balancing the forces ... thereby eliminating force on the control
+    sticks"; CR-2144 counts its stabilator "from trim"). The trim command keeps pull request 5's scale
+    (-1 is 21 degrees up, 1 is 9 down), so the copilot's neutral trim means the same stabilator as before.
+   -->
+   <fcs_function name="fcs/stick/trim-stabilator-deg">
+    <function>
+     <ifthen>
+      <lt>
+       <property> fcs/pitch-trim-cmd-norm </property>
+       <value> 0 </value>
+      </lt>
+      <product>
+       <value> 21 </value>
+       <property> fcs/pitch-trim-cmd-norm </property>
+      </product>
+      <product>
+       <value> 9 </value>
+       <property> fcs/pitch-trim-cmd-norm </property>
+      </product>
+     </ifthen>
+    </function>
+    <clipto>
+     <min> -21 </min>
+     <max> 9 </max>
+    </clipto>
+   </fcs_function>
+
+   <!-- The pilot's force, pounds, aft positive (CR-2144's F_ST). -->
+   <fcs_function name="fcs/stick/pilot-force-lbs">
+    <function>
+     <ifthen>
+      <lt>
+       <property> fcs/elevator-cmd-norm </property>
+       <value> 0 </value>
+      </lt>
+      <product>
+       <value> -1 </value>
+       <property> fcs/stick/full-pull-lbs </property>
+       <property> fcs/elevator-cmd-norm </property>
+      </product>
+      <product>
+       <value> -1 </value>
+       <property> fcs/stick/full-push-lbs </property>
+       <property> fcs/elevator-cmd-norm </property>
+      </product>
+     </ifthen>
+    </function>
+   </fcs_function>
+
+   <!--
+    The bellows: CR-2144's "qB PBF", pounds: the ram-air pressure at the bellows, qB, times the bellows'
+    area through its bellcrank, PBF (figure IV-5). qB/q is one curve against Mach (no height shows on the
+    plot); PBF is three nearly level lines, by height: sea level (on which 15,000 ft's condition 4 is drawn
+    too), 35,000 ft, and 45,000 to 55,000 ft. Read from the record point by point; where a line stops, it
+    is held at its end (Reasoned: the lines are level to within 0.01 ft2 where drawn). Below Mach 0.2 qB/q
+    is held at 0.202, the plot's first point (Reasoned; low and slow is pull request 7's).
+   -->
+   <fcs_function name="fcs/stick/qB-PBF-lbs">
+    <function>
+     <product>
+      <property> aero/qbar-psf </property>
+      <table>
+       <independentVar lookup="row"> velocities/mach </independentVar>
+       <tableData>
+      0.2   0.202
+      0.3   0.285
+      0.4   0.353
+      0.5   0.397
+      0.6   0.427
+      0.7   0.439
+      0.8   0.421
+      0.85  0.41
+      0.9   0.402
+      0.95  0.397
+      1.0   0.397
+      1.05  0.4
+      1.1   0.405
+      1.15  0.416
+      1.2   0.427
+      1.3   0.451
+      1.4   0.474
+      1.5   0.498
+      1.6   0.522
+      1.7   0.545
+      1.8   0.569
+      1.9   0.591
+      1.95  0.602
+       </tableData>
+      </table>
+      <table>
+       <independentVar lookup="row"> velocities/mach </independentVar>
+       <independentVar lookup="column"> position/h-sl-ft </independentVar>
+       <tableData>
+              0      15000  35000  45000
+      0.15  0.92   0.92   0.932  0.92
+      0.2   0.925  0.925  0.932  0.92
+      0.3   0.935  0.935  0.932  0.92
+      0.4   0.944  0.944  0.932  0.92
+      0.5   0.952  0.952  0.932  0.92
+      0.6   0.957  0.957  0.932  0.92
+      0.7   0.96   0.96   0.936  0.92
+      0.8   0.959  0.959  0.94   0.92
+      0.85  0.959  0.959  0.941  0.92
+      0.9   0.957  0.957  0.943  0.92
+      0.95  0.955  0.955  0.947  0.92
+      1.0   0.959  0.959  0.942  0.92
+      1.05  0.959  0.959  0.943  0.922
+      1.1   0.96   0.96   0.943  0.923
+      1.15  0.959  0.959  0.943  0.925
+      1.2   0.96   0.96   0.947  0.927
+      1.3   0.96   0.96   0.947  0.93
+      1.4   0.96   0.96   0.947  0.932
+      1.5   0.962  0.962  0.947  0.936
+      1.6   0.96   0.96   0.947  0.937
+      1.7   0.96   0.96   0.947  0.939
+      1.8   0.96   0.96   0.947  0.94
+      1.9   0.96   0.96   0.947  0.942
+      2.0   0.96   0.96   0.947  0.943
+      2.1   0.96   0.96   0.947  0.943
+      2.2   0.96   0.96   0.947  0.943
+      2.3   0.96   0.96   0.947  0.943
+       </tableData>
+      </table>
+     </product>
+    </function>
+   </fcs_function>
+
+   <!--
+    The viscous damper (figure IV-4: 3.03 lb/in/s, in series with the bellows-pressure spring) is "on its
+    stop" below the boundary curve of figure IV-5 and free above it (the boundary drawn from Mach 0.97 at
+    55,500 ft to Mach 1.6 at 32,100 ft). On its stop it is rigid, and the bellows-pressure spring is a
+    plain spring; free, that spring relaxes through the damper, and a held pull is borne by the bellows
+    spring alone. 1 while free. Below Mach 0.97 the boundary is above any height the jet reaches; beyond
+    Mach 1.6 it is held at 32,100 ft (Reasoned: where the plot stops).
+   -->
+   <fcs_function name="fcs/stick/damper-free">
+    <function>
+     <ifthen>
+      <gt>
+       <property> position/h-sl-ft </property>
+       <table>
+        <independentVar lookup="row"> velocities/mach </independentVar>
+        <tableData>
+      0.969 1000000
+      0.97  55500
+      1.0   51200
+      1.05  45600
+      1.1   42400
+      1.15  40600
+      1.2   38900
+      1.25  37600
+      1.3   36200
+      1.35  35500
+      1.4   34400
+      1.45  33600
+      1.5   33100
+      1.55  32600
+      1.6   32100
+        </tableData>
+       </table>
+      </gt>
+      <value> 1 </value>
+      <value> 0 </value>
+     </ifthen>
+    </function>
+   </fcs_function>
+
+   <!--
+    The feel springs, lb/in (figure IV-4): the bellows spring 0.0157 qB PBF and the bellows-pressure
+    spring 0.0569 qB PBF.
+      quick    both together: what the stick feels in a quick move, and always while the damper is on its stop
+      static   what a held pull feels: both on the stop, the bellows spring alone off it
+    With no air the bellows give nothing (the flight manual: "Stick force on the ground (no bellows air) is
+    very light"). A floor of 0.5 lb/in keeps the arithmetic a number standing still; at 150 knots the
+    springs are about 1 lb/in. Reasoned.
+   -->
+   <fcs_function name="fcs/stick/quick-lbs_in">
+    <function>
+     <max>
+      <product>
+       <sum>
+        <value> 0.0157 </value>
+        <value> 0.0569 </value>
+       </sum>
+       <property> fcs/stick/qB-PBF-lbs </property>
+      </product>
+      <value> 0.5 </value>
+     </max>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/stick/static-lbs_in">
+    <function>
+     <max>
+      <product>
+       <sum>
+        <value> 0.0157 </value>
+        <product>
+         <value> 0.0569 </value>
+         <difference>
+          <value> 1 </value>
+          <property> fcs/stick/damper-free </property>
+         </difference>
+        </product>
+       </sum>
+       <property> fcs/stick/qB-PBF-lbs </property>
+      </product>
+      <value> 0.5 </value>
+     </max>
+    </function>
+   </fcs_function>
+
+   <!--
+    The bobweight (figures IV-3, IV-4): 5.35 lb for each g felt where it is, 39.3 ft ahead of the centre of
+    gravity, pushing the stick forward (fed back with a minus sign). JSBSim's own accelerometer
+    (src/models/flight_control/FGAccelerometer.cpp) gives what is felt there, the pitching acceleration's
+    share included, in ft/s2 along the airplane's z axis (down): minus 32 in level flight. The force is
+    taken from 1 g of the local gravity, so that trimmed level flight needs no force on the stick (the
+    flight manual: "When the aircraft is in trim, the ram air force on the bellows is balanced by the bob
+    weight"). CR-2144's gain is 5.35/32.2 lb per ft/s2. The station: 39.3 ft = 471.6 in ahead (x aft).
+   -->
+   <accelerometer name="fcs/stick/bobweight-accel-fps2">
+    <location unit="IN">
+     <x> -471.6 </x>
+     <y> 0 </y>
+     <z> 0 </z>
+    </location>
+    <axis> Z </axis>
+   </accelerometer>
+   <switch name="fcs/stick/trimmed-one-g-fps2">
+    <default value="fcs/stick/trimmed-one-g-fps2"/>
+    <test value="-fcs/stick/bobweight-accel-fps2">
+     fcs/stick/trimming eq 1
+    </test>
+   </switch>
+   <fcs_function name="fcs/stick/one-g-fps2">
+    <function>
+     <ifthen>
+      <gt>
+       <property> fcs/stick/trimmed-one-g-fps2 </property>
+       <value> 0 </value>
+      </gt>
+      <property> fcs/stick/trimmed-one-g-fps2 </property>
+      <property> accelerations/gravity-ft_sec2 </property>
+     </ifthen>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/stick/bobweight-lbs">
+    <function>
+     <product>
+      <property> fcs/test/bobweight </property>
+      <difference>
+       <value> 1 </value>
+       <property> fcs/stick/trimming </property>
+      </difference>
+      <quotient>
+       <value> 5.35 </value>
+       <value> 32.2 </value>
+      </quotient>
+      <difference>
+       <product>
+        <value> -1 </value>
+        <property> fcs/stick/bobweight-accel-fps2 </property>
+       </product>
+       <property> fcs/stick/one-g-fps2 </property>
+      </difference>
+     </product>
+    </function>
+   </fcs_function>
+
+   <!--
+    The stick's travel is the stabilator's: 3.36 degrees for each inch (figure IV-3's gearing), from the
+    trimmed stabilator to 21 degrees up aft and 9 down forward. The force the stick can be held at is kept
+    to what holds it there against its static spring, so that the feel system never winds up beyond the
+    stops (Reasoned: the real stick meets a stop; the stabilator's own limit catches any overshoot).
+   -->
+   <fcs_function name="fcs/stick/aft-stop-in">
+    <function>
+     <quotient>
+      <sum>
+       <property> fcs/stick/trim-stabilator-deg </property>
+       <value> 21 </value>
+      </sum>
+      <value> 3.36 </value>
+     </quotient>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/stick/forward-stop-in">
+    <function>
+     <quotient>
+      <difference>
+       <property> fcs/stick/trim-stabilator-deg </property>
+       <value> 9 </value>
+      </difference>
+      <value> 3.36 </value>
+     </quotient>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/stick/aft-stop-lbs">
+    <function>
+     <product>
+      <property> fcs/stick/aft-stop-in </property>
+      <property> fcs/stick/static-lbs_in </property>
+     </product>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/stick/forward-stop-lbs">
+    <function>
+     <product>
+      <property> fcs/stick/forward-stop-in </property>
+      <property> fcs/stick/static-lbs_in </property>
+     </product>
+    </function>
+   </fcs_function>
+
+   <!--
+    The bellows-pressure spring's far end, inches, while the damper is free: it follows the stick at the
+    damper's pace, 3.03 lb/in/s against the spring's 0.0569 qB PBF lb/in (a lag of b / k seconds). On the
+    stop it is held where it is, and it settles back to the middle (its input is the stick only while free).
+    It is read a step late (the stick's travel is worked out below), which a lag of a quarter of a second
+    does not notice. The force that spring then gives back to the stick, k times this, is added to the push.
+   -->
+   <fcs_function name="fcs/stick/damper-follows-in">
+    <function>
+     <product>
+      <property> fcs/stick/damper-free </property>
+      <property> fcs/stick/deflection-in </property>
+     </product>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/stick/damper-rate">
+    <function>
+     <quotient>
+      <max>
+       <product>
+        <value> 0.0569 </value>
+        <property> fcs/stick/qB-PBF-lbs </property>
+       </product>
+       <value> 0.01 </value>
+      </max>
+      <value> 3.03 </value>
+     </quotient>
+    </function>
+   </fcs_function>
+   <lag_filter name="fcs/stick/damper-end-in">
+    <input> fcs/stick/damper-follows-in </input>
+    <c1> fcs/stick/damper-rate </c1>
+   </lag_filter>
+
+   <!--
+    What moves the stick, pounds: the pilot's pull, less the bobweight's, kept within the stops; plus,
+    while the damper is free, what the relaxed spring gives back.
+   -->
+   <fcs_function name="fcs/stick/held-lbs">
+    <function>
+     <max>
+      <min>
+       <difference>
+        <property> fcs/stick/pilot-force-lbs </property>
+        <property> fcs/stick/bobweight-lbs </property>
+       </difference>
+       <property> fcs/stick/aft-stop-lbs </property>
+      </min>
+      <property> fcs/stick/forward-stop-lbs </property>
+     </max>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/stick/push-lbs">
+    <function>
+     <sum>
+      <property> fcs/stick/held-lbs </property>
+      <product>
+       <property> fcs/stick/damper-free </property>
+       <value> 0.0569 </value>
+       <property> fcs/stick/qB-PBF-lbs </property>
+       <property> fcs/stick/damper-end-in </property>
+      </product>
+     </sum>
+    </function>
+   </fcs_function>
+
+   <!--
+    The stick itself. CR-2144 gives it 0.0369 lb s2/in of inertia and 0.208 lb s/in of damping (figure IV-3),
+    and those are left out here: the stick stands at once where its springs balance the push. The plan's own
+    fallback (docs/milestones/3.md, Risks: "The feel system is unsteady at 120 steps a second, or with the
+    bobweight ... The stick's own quick dynamics are left out (its stiffness and the bobweight stay)"), for
+    this measured reason. With them in (written as JSBSim's second-order filter), the stick's own swing, a
+    quarter of a second long, is barely damped wherever the air is thick: the bobweight, 39.3 ft ahead,
+    feels the pitching acceleration the stabilator itself makes, and feeds it back to the stick. CR-2144's
+    own model has the same: its table IV-6 gives that swing a damping ratio of 0.019 at sea level and Mach
+    0.8 and 0.0004 at Mach 1.1. JSBSim reads the bobweight's accelerometer a step late (its accelerations
+    are worked out after the flight controls), which takes that little damping away: flown hands-off at
+    condition 3 (Mach 1.1 at sea level) the swing grew about three and a half times every 2 s until the
+    stick hit its stops; reading the accelerometer a step ahead by extrapolating did not cure it. (Supported:
+    a throwaway run of tests/f4c-fcs.test.js during pull request 6; the flight manual tells of the same
+    edge on the real jet: "the bob weight is reduced to 3 pounds per G and the viscous damper is removed.
+    This improves pitch stability in low altitude, high speed, aft CG configurations.") The stick's
+    natural period it would have had is reported by the test.
+   -->
+   <fcs_function name="fcs/stick/deflection-in">
+    <function>
+     <ifthen>
+      <eq>
+       <property> fcs/stick/trimming </property>
+       <value> 1 </value>
+      </eq>
+      <quotient>
+       <property> fcs/stick/held-lbs </property>
+       <property> fcs/stick/static-lbs_in </property>
+      </quotient>
+      <quotient>
+       <property> fcs/stick/push-lbs </property>
+       <property> fcs/stick/quick-lbs_in </property>
+      </quotient>
+     </ifthen>
+    </function>
+   </fcs_function>
+
+   <!--
+    The pitch damper (figure IV-7): the pitch rate through 0.15 s / (s + 1), radians of stabilator for
+    each radian a second, trailing edge down for the nose rising, added in series after the gearing.
+    CR-2144's input is the pitch attitude's rate; a rate gyro feels the pitch rate, which is the same
+    in wings-level flight. Its authority: no source read gives it (CR-2144 gives none; the flight manual
+    gives the yaw damper's alone, 5 degrees of the rudder's 30). Taken the same share of the stabilator's
+    larger travel: 3.5 degrees. Reasoned; the F-4's own servo data would settle it.
+   -->
+   <washout_filter name="fcs/pitch-damper/washout">
+    <input> velocities/q-rad_sec </input>
+    <c1> 1 </c1>
+   </washout_filter>
+   <fcs_function name="fcs/pitch-damper/stabilator-deg">
+    <function>
+     <product>
+      <property> fcs/test/pitch-damper </property>
+      <difference>
+       <value> 1 </value>
+       <property> fcs/stick/trimming </property>
+      </difference>
+      <max>
+       <min>
+        <product>
+         <value> 0.15 </value>
+         <value> 57.29577951308232 </value>
+         <property> fcs/pitch-damper/washout </property>
+        </product>
+        <value> 3.5 </value>
+       </min>
+       <value> -3.5 </value>
+      </max>
+     </product>
+    </function>
+   </fcs_function>
+
+   <!-- The stabilator asked for: trim, the stick through the gearing (-3.36 degrees an inch: aft is trailing edge up), and the damper. -->
+   <fcs_function name="fcs/stabilator-cmd-deg">
+    <function>
+     <sum>
+      <property> fcs/stick/trim-stabilator-deg </property>
+      <product>
+       <value> -3.36 </value>
+       <property> fcs/stick/deflection-in </property>
+      </product>
+      <property> fcs/pitch-damper/stabilator-deg </property>
+     </sum>
+    </function>
+    <clipto>
+     <min> -21 </min>
+     <max> 9 </max>
+    </clipto>
+   </fcs_function>
+
+   <!--
+    The power actuator: 1 / (0.05 s + 1) (figure IV-3; AFWAL's figure 4 has the same lag on every surface).
+    Its rate: no source read gives one for the F-4 (CR-2144 and AFWAL show none). 60 degrees a second,
+    the stabilator's of Stevens and Lewis's F-16 model (Aircraft Control and Simulation, the F-16 of its
+    chapter 3, the model JSBSim's own f16.xml follows): another jet's number. Reasoned; full travel in
+    half a second.
+   -->
+   <actuator name="fcs/stabilator-actuator">
+    <input> fcs/stabilator-cmd-deg </input>
+    <lag> 20 </lag>
+    <rate_limit> 60 </rate_limit>
+    <clipto>
+     <min> -21 </min>
+     <max> 9 </max>
+    </clipto>
+   </actuator>
+
+   <switch name="fcs/stabilator-pos-deg">
+    <default value="fcs/stabilator-actuator"/>
+    <test value="fcs/stabilator">
+     fcs/test/straight eq 1
+    </test>
+    <output> fcs/elevator-pos-deg </output>
+   </switch>
+  </channel>
+
+  <!--
+   The roll control. The stick is a position: fcs/aileron-cmd-norm, 1 full right. Full stick is 30
+   degrees of aileron (AFWAL Table 6; the flight manual: "The ailerons travel downward 30 degrees"). The
+   ailerons go down only and the spoilers up only (AFWAL PDF p.34, as pull request 5 had it): for a roll to
+   the right the left aileron goes down and the right spoiler comes up 1.5 times as far.
+
+   The spoilers. Three sources: AFWAL's F-4J (1.433 times the aileron, 43 degrees at full stick, Table 6
+   and PDF p.34, though its own Figure 4 limits the spoiler at 45); CR-2144's F-4C (figure IV-3: 1.87 times
+   the aileron); the F-4C's flight manual, section I: "The ailerons travel downward 30 degrees from a full
+   trail position. Upward travel is limited to 1 degree. The spoilers travel 45 degrees upward". The
+   travels are the F-4C's own, so full stick is 30 degrees of aileron and 45 of spoiler, and in between
+   the spoiler is 45/30 = 1.5 times the aileron (CR-2144's 1.87 would put the spoiler on its stop at
+   three quarters of the stick). The Mach factors are made with the same 1.5 (tools/f4c-mach.mjs, SPOILER).
+
+   The lateral feel (figure IV-3): a spring of 2.96 lb/in and 6.25 degrees of aileron an inch, so full stick
+   is 4.8 in and 14.2 lb, and the pilot's sideways force is the stick times that.
+  -->
+  <channel name="Roll">
+   <summer name="fcs/roll-stick-and-trim">
+    <input> fcs/aileron-cmd-norm </input>
+    <input> fcs/roll-trim-cmd-norm </input>
+    <clipto>
+     <min> -1 </min>
+     <max> 1 </max>
+    </clipto>
+   </summer>
+   <fcs_function name="fcs/stick/lateral-force-lbs">
+    <function>
+     <product>
+      <property> fcs/aileron-cmd-norm </property>
+      <value> 30 </value>
+      <quotient>
+       <value> 2.96 </value>
+       <value> 6.25 </value>
+      </quotient>
+     </product>
+    </function>
+   </fcs_function>
+
+   <!--
+    The roll damper (figure IV-7): the roll rate times -0.265, radians of aileron for each radian a second
+    (degrees for degrees), in series. CR-2144: "Roll SAS faded out with lateral control out of neutral";
+    the flight manual says how: "A lateral stick force of approximately 1.5 pounds closes a force switch.
+    When a roll force switch closes the roll rate gyro signal in stab aug ... [is] cut out". So it is in
+    while the sideways force is 1.5 lb or less: a tenth of full stick (1.5 / 14.2 = 0.106). Its authority:
+    none read (as the pitch damper's); 5 degrees of the ailerons' 30, the yaw damper's share. Reasoned.
+   -->
+   <fcs_function name="fcs/roll-damper/in">
+    <function>
+     <product>
+      <property> fcs/test/roll-damper </property>
+      <difference>
+       <value> 1 </value>
+       <property> fcs/stick/trimming </property>
+      </difference>
+      <ifthen>
+       <le>
+        <abs>
+         <property> fcs/stick/lateral-force-lbs </property>
+        </abs>
+        <value> 1.5 </value>
+       </le>
+       <value> 1 </value>
+       <value> 0 </value>
+      </ifthen>
+     </product>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/roll-damper/aileron-deg">
+    <function>
+     <product>
+      <property> fcs/roll-damper/in </property>
+      <max>
+       <min>
+        <product>
+         <value> -0.265 </value>
+         <value> 57.29577951308232 </value>
+         <property> velocities/p-rad_sec </property>
+        </product>
+        <value> 5 </value>
+       </min>
+       <value> -5 </value>
+      </max>
+     </product>
+    </function>
+   </fcs_function>
+
+   <!-- The aileron asked for, degrees, positive to roll right (AFWAL's and CR-2144's delta a). -->
+   <fcs_function name="fcs/aileron-cmd-deg">
+    <function>
+     <sum>
+      <product>
+       <value> 30 </value>
+       <property> fcs/roll-stick-and-trim </property>
+      </product>
+      <property> fcs/roll-damper/aileron-deg </property>
+     </sum>
+    </function>
+    <clipto>
+     <min> -30 </min>
+     <max> 30 </max>
+    </clipto>
+   </fcs_function>
+
+   <!-- Each surface asked for: the aileron on the side going down, its spoiler on the other side going up. -->
+   <fcs_function name="fcs/left-aileron-cmd-deg">
+    <function>
+     <max>
+      <property> fcs/aileron-cmd-deg </property>
+      <value> 0 </value>
+     </max>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/right-aileron-cmd-deg">
+    <function>
+     <max>
+      <product>
+       <value> -1 </value>
+       <property> fcs/aileron-cmd-deg </property>
+      </product>
+      <value> 0 </value>
+     </max>
+    </function>
+   </fcs_function>
+   <pure_gain name="fcs/right-spoiler-cmd-deg">
+    <input> fcs/left-aileron-cmd-deg </input>
+    <gain> 1.5 </gain>
+   </pure_gain>
+   <pure_gain name="fcs/left-spoiler-cmd-deg">
+    <input> fcs/right-aileron-cmd-deg </input>
+    <gain> 1.5 </gain>
+   </pure_gain>
+
+   <!--
+    The actuators: 1 / (0.05 s + 1) on every lateral surface (AFWAL Figure 4, PDF p.37; CR-2144 gives none
+    for them). Rate: none read; 80 degrees a second, the aileron's of Stevens and Lewis's F-16 (as the
+    stabilator's). Reasoned.
+   -->
+   <actuator name="fcs/left-aileron-actuator">
+    <input> fcs/left-aileron-cmd-deg </input>
+    <lag> 20 </lag>
+    <rate_limit> 80 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 30 </max>
+    </clipto>
+   </actuator>
+   <actuator name="fcs/right-aileron-actuator">
+    <input> fcs/right-aileron-cmd-deg </input>
+    <lag> 20 </lag>
+    <rate_limit> 80 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 30 </max>
+    </clipto>
+   </actuator>
+   <actuator name="fcs/right-spoiler-actuator">
+    <input> fcs/right-spoiler-cmd-deg </input>
+    <lag> 20 </lag>
+    <rate_limit> 80 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 45 </max>
+    </clipto>
+   </actuator>
+   <actuator name="fcs/left-spoiler-actuator">
+    <input> fcs/left-spoiler-cmd-deg </input>
+    <lag> 20 </lag>
+    <rate_limit> 80 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 45 </max>
+    </clipto>
+   </actuator>
+
+   <!-- Pull request 5's straight path, for fcs/test/straight: the stick and trim straight to the surfaces. -->
+   <fcs_function name="fcs/straight/left-aileron-deg">
+    <function>
+     <product>
+      <value> 30 </value>
+      <max>
+       <property> fcs/roll-stick-and-trim </property>
+       <value> 0 </value>
+      </max>
+     </product>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/straight/right-aileron-deg">
+    <function>
+     <product>
+      <value> -30 </value>
+      <min>
+       <property> fcs/roll-stick-and-trim </property>
+       <value> 0 </value>
+      </min>
+     </product>
+    </function>
+   </fcs_function>
+
+   <switch name="fcs/left-aileron">
+    <default value="fcs/left-aileron-actuator"/>
+    <test value="fcs/straight/left-aileron-deg">
+     fcs/test/straight eq 1
+    </test>
+    <output> fcs/left-aileron-pos-deg </output>
+   </switch>
+   <switch name="fcs/right-aileron">
+    <default value="fcs/right-aileron-actuator"/>
+    <test value="fcs/straight/right-aileron-deg">
+     fcs/test/straight eq 1
+    </test>
+    <output> fcs/right-aileron-pos-deg </output>
+   </switch>
+   <!-- Each spoiler's position, degrees up (this file's own property, as before). -->
+   <pure_gain name="fcs/straight/right-spoiler-deg">
+    <input> fcs/straight/left-aileron-deg </input>
+    <gain> 1.5 </gain>
+   </pure_gain>
+   <pure_gain name="fcs/straight/left-spoiler-deg">
+    <input> fcs/straight/right-aileron-deg </input>
+    <gain> 1.5 </gain>
+   </pure_gain>
+   <switch name="fcs/right-spoiler-pos-deg">
+    <default value="fcs/right-spoiler-actuator"/>
+    <test value="fcs/straight/right-spoiler-deg">
+     fcs/test/straight eq 1
+    </test>
+   </switch>
+   <switch name="fcs/left-spoiler-pos-deg">
+    <default value="fcs/left-spoiler-actuator"/>
+    <test value="fcs/straight/left-spoiler-deg">
+     fcs/test/straight eq 1
+    </test>
+   </switch>
+  </channel>
+
+  <!--
+   The rudder: 30 degrees each way (AFWAL Table 6). The game has no pedals: the copilot's feet send
+   fcs/rudder-cmd-norm, 1 the left pedal full (30 degrees trailing edge left), as before.
+
+   Rudder flexure. CR-2144's figure IV-3 multiplies the summed rudder command (pedals, interconnect and yaw
+   damper together) by a flexure factor, K FLEX (its figure IV-6: 0.71 at sea level and Mach 0.8, falling to
+   0.36 at Mach 1.2), to give the rudder deflection its derivatives (table IV-13) are per: the rudder bends
+   back under its air load. The report's own tables show it is applied there: with the yaw damper in, the
+   rudder's numerators of table IV-17 are table IV-15's over (1 + K), and that K is the damper's feedthrough
+   of figure IV-7 times figure IV-6's factor at each condition (tests/f4c-fcs.test.js works it out). So the
+   factor is here, after the actuator, and the aerodynamics read the flexed rudder (fcs/rudder-pos-deg).
+   The picture reads the same property (the game's state, fcs/rudder-pos-rad): it is where the rudder is.
+    -->
+  <channel name="Yaw">
+   <pure_gain name="fcs/rudder-pedal-deg">
+    <input> fcs/rudder-cmd-norm </input>
+    <gain> 30 </gain>
+    <clipto>
+     <min> -30 </min>
+     <max> 30 </max>
+    </clipto>
+   </pure_gain>
+
+   <!--
+    The yaw damper (figure IV-7): the yaw-rate gyro, tilted 1.5 degrees nose down from the fuselage line
+    (rG = r cos(-1.5 deg) + p sin(-1.5 deg)), through 3 s / (s + 0.5); plus 0.0168 radians of rudder for
+    each ft/s2 of the lateral accelerometer, which is at F.S. 198.0 and W.L. 23.0: 9.9 ft ahead of the
+    centre of gravity (F.S. 316.7) and, by the figure's own a'y = ay + 9.9 r-dot - 0.39 p-dot, 0.39 ft
+    below it. JSBSim's accelerometer there gives exactly that sum. Both paths add rudder trailing edge left
+    (nose left) for a nose swinging right and for a slip to the left. Its authority: 5 degrees (the flight
+    manual, section I, "Aileron rudder interconnect": "the yaw stab aug (5°) rudder authority").
+    The record notes that "3 s" could be ".3 s" on the scan: the rudder pulse against CR-2144's table IV-17
+    (tests/f4c-fcs.test.js) is what settles it.
+   -->
+   <fcs_function name="fcs/yaw-damper/gyro-rad_sec">
+    <function>
+     <sum>
+      <product>
+       <property> velocities/r-rad_sec </property>
+       <cos>
+        <value> -0.02617993877991494 </value>
+       </cos>
+      </product>
+      <product>
+       <property> velocities/p-rad_sec </property>
+       <sin>
+        <value> -0.02617993877991494 </value>
+       </sin>
+      </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <washout_filter name="fcs/yaw-damper/washout">
+    <input> fcs/yaw-damper/gyro-rad_sec </input>
+    <c1> 0.5 </c1>
+   </washout_filter>
+   <accelerometer name="fcs/yaw-damper/lateral-accel-fps2">
+    <location unit="IN">
+     <x> -118.8 </x>
+     <y> 0 </y>
+     <z> -4.68 </z>
+    </location>
+    <axis> Y </axis>
+   </accelerometer>
+   <fcs_function name="fcs/yaw-damper/rudder-deg">
+    <function>
+     <product>
+      <property> fcs/test/yaw-damper </property>
+      <difference>
+       <value> 1 </value>
+       <property> fcs/stick/trimming </property>
+      </difference>
+      <max>
+       <min>
+        <product>
+         <value> 57.29577951308232 </value>
+         <sum>
+          <product>
+           <value> 3 </value>
+           <property> fcs/yaw-damper/washout </property>
+          </product>
+          <product>
+           <value> 0.0168 </value>
+           <property> fcs/yaw-damper/lateral-accel-fps2 </property>
+          </product>
+         </sum>
+        </product>
+        <value> 5 </value>
+       </min>
+       <value> -5 </value>
+      </max>
+     </product>
+    </function>
+   </fcs_function>
+
+   <!--
+    The aileron-rudder interconnect (figure IV-3; the flight manual, section I and section IV): with the
+    flaps down and below about 230 knots ("When the flap control switch is down, and airspeed is below
+    approximately 230 knots"), the rudder follows the aileron, -0.69 radians of rudder for each radian of
+    aileron with the augmentation on and -0.46 with it off (figure IV-3: right aileron, right rudder), up to
+    15 degrees of rudder with the augmentation on and 10 with it off (the flight manual: "The limits of the
+    system are 15° of rudder displacement when the automatic flight control system is in the stability
+    augmentation ... mode, and 10° rudder displacement when the stab aug switch is disengaged"). Here the
+    augmentation is the yaw damper's switch. "Down" is read as the flaps past half (fcs/flap-pos-norm above
+    one half): the switch's DN, not its 1/2 (pull request 7: the flaps, below). Reasoned.
+   -->
+   <fcs_function name="fcs/interconnect/in">
+    <function>
+     <ifthen>
+      <and>
+       <gt>
+        <property> fcs/flap-pos-norm </property>
+        <value> 0.5 </value>
+       </gt>
+       <lt>
+        <property> velocities/vc-kts </property>
+        <value> 230 </value>
+       </lt>
+      </and>
+      <value> 1 </value>
+      <value> 0 </value>
+     </ifthen>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/interconnect/rudder-deg">
+    <function>
+     <product>
+      <property> fcs/interconnect/in </property>
+      <ifthen>
+       <eq>
+        <property> fcs/test/yaw-damper </property>
+        <value> 1 </value>
+       </eq>
+       <max>
+        <min>
+         <product>
+          <value> -0.69 </value>
+          <property> fcs/aileron-cmd-deg </property>
+         </product>
+         <value> 15 </value>
+        </min>
+        <value> -15 </value>
+       </max>
+       <max>
+        <min>
+         <product>
+          <value> -0.46 </value>
+          <property> fcs/aileron-cmd-deg </property>
+         </product>
+         <value> 10 </value>
+        </min>
+        <value> -10 </value>
+       </max>
+      </ifthen>
+     </product>
+    </function>
+   </fcs_function>
+
+   <fcs_function name="fcs/rudder-cmd-deg">
+    <function>
+     <sum>
+      <property> fcs/rudder-pedal-deg </property>
+      <property> fcs/yaw-damper/rudder-deg </property>
+      <property> fcs/interconnect/rudder-deg </property>
+     </sum>
+    </function>
+    <clipto>
+     <min> -30 </min>
+     <max> 30 </max>
+    </clipto>
+   </fcs_function>
+
+   <!-- The actuator: 1 / (0.05 s + 1) (AFWAL Figure 4); rate 120 degrees a second, the rudder's of Stevens and Lewis's F-16. Reasoned. -->
+   <actuator name="fcs/rudder-actuator">
+    <input> fcs/rudder-cmd-deg </input>
+    <lag> 20 </lag>
+    <rate_limit> 120 </rate_limit>
+    <clipto>
+     <min> -30 </min>
+     <max> 30 </max>
+    </clipto>
+   </actuator>
+
+   <!--
+    Figure IV-6, K FLEX against Mach (rows) and height (columns), from the record's points (PDF p.74),
+    straight lines between them; 1 at Mach 0 (no air load). A cell the figure does not plot (its curves
+    stop at different Mach numbers) takes the nearest height's in its row that is plotted there; beyond
+    every curve, its own end is held. tests/f4c-fcs.test.js holds every cell to the record.
+   -->
+   <fcs_function name="fcs/rudder-flexure">
+    <function>
+     <table>
+      <independentVar lookup="row"> velocities/mach </independentVar>
+      <independentVar lookup="column"> position/h-sl-ft </independentVar>
+      <tableData>
+              0       15000   35000   45000   55000
+      0       1.0     1.0     1.0     1.0     1.0   
+      0.45    0.89    0.89    0.965   0.965   0.965 
+      0.5     0.868   0.868   0.955   0.955   0.955 
+      0.6     0.822   0.865   0.939   0.959   0.959 
+      0.7     0.771   0.825   0.917   0.944   0.944 
+      0.8     0.71    0.78    0.895   0.933   0.933 
+      0.85    0.674   0.754   0.879   0.926   0.926 
+      0.9     0.637   0.731   0.869   0.911   0.911 
+      0.95    0.595   0.699   0.849   0.902   0.902 
+      1.0     0.547   0.656   0.826   0.885   0.885 
+      1.05    0.48    0.6     0.793   0.86    0.86  
+      1.1     0.402   0.529   0.738   0.817   0.817 
+      1.15    0.445   0.445   0.642   0.749   0.749 
+      1.2     0.362   0.362   0.6     0.685   0.685 
+      1.3     0.521   0.521   0.521   0.626   0.626 
+      1.4     0.5     0.5     0.5     0.611   0.611 
+      1.5     0.493   0.493   0.493   0.608   0.721 
+      1.6     0.486   0.486   0.486   0.608   0.725 
+      1.7     0.483   0.483   0.483   0.61    0.724 
+      1.8     0.482   0.482   0.482   0.611   0.723 
+      1.9     0.48    0.48    0.48    0.608   0.72  
+      1.95    0.479   0.479   0.479   0.607   0.719 
+      2.0     0.606   0.606   0.606   0.606   0.718 
+      2.1     0.605   0.605   0.605   0.605   0.605 
+      2.2     0.603   0.603   0.603   0.603   0.603
+      </tableData>
+     </table>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/rudder-flexed-deg">
+    <function>
+     <product>
+      <property> fcs/rudder-actuator </property>
+      <property> fcs/rudder-flexure </property>
+     </product>
+    </function>
+   </fcs_function>
+
+   <switch name="fcs/rudder">
+    <default value="fcs/rudder-flexed-deg"/>
+    <test value="fcs/rudder-pedal-deg">
+     fcs/test/straight eq 1
+    </test>
+    <output> fcs/rudder-pos-deg </output>
+   </switch>
+  </channel>
+
+
+  <!--
+   The flaps (pull request 7). The switch has three places, UP, 1/2 and DN (the flight manual, section I,
+   "Wing flaps"), which the game sends as fcs/flap-cmd-norm 0, 0.5 and 1: up; half, the leading edge down
+   and the trailing edge 30 degrees; full, the trailing edge 60 degrees with its blowing (CR-2144: "Boundary
+   layer control is automatically induced when full flap deflection occurs"). The aerodynamics read
+   fcs/flap-pos-norm (the tables "The flaps and the gear").
+   The flight manual (section I, "Wing flaps"): "Normal flap extension will be accomplished within 8 seconds,
+   and retraction will be accomplished within 6 seconds": the whole travel at an even rate, an eighth of it a
+   second going down and a sixth coming up.
+   Not modelled: the real jet's airspeed switch, which "is set to automatically retract the flaps between
+   230 to 244 knots" and lets them down again "between 234 and 210 knots" (the same section). The plan has
+   no line for it; it is a proposal for the owner.
+  -->
+  <channel name="Flaps">
+   <actuator name="fcs/flap-actuator">
+    <input> fcs/flap-cmd-norm </input>
+    <rate_limit sense="incr"> 0.125 </rate_limit>
+    <rate_limit sense="decr"> 0.16666666666666666 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/flap-pos-norm </output>
+   </actuator>
+  </channel>
+
+  <!--
+   The speedbrakes (pull request 7): a panel under each wing, in or out (the game's Boards toggle sends
+   fcs/speedbrake-cmd-norm 0 or 1), 1.5 seconds either way: Wings' time, as the flight manual's text gives
+   none. Reasoned. Their drag is in the external reactions, at the panels.
+  -->
+  <channel name="Speedbrakes">
+   <actuator name="fcs/speedbrake-actuator">
+    <input> fcs/speedbrake-cmd-norm </input>
+    <rate_limit> 0.6666666666666666 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/speedbrake-pos-norm </output>
+   </actuator>
+  </channel>
+
+  <!--
+   The landing gear: up or down in 4 seconds. Wings' time; the flight manual gives none. The way of
+   writing it is JSBSim's own f16.xml's.
+  -->
+  <channel name="Landing gear">
+   <kinematic name="fcs/gear-control">
+    <input> gear/gear-cmd-norm </input>
+    <traverse>
+     <setting>
+      <position> 0 </position>
+      <time> 0 </time>
+     </setting>
+     <setting>
+      <position> 1 </position>
+      <time> 4 </time>
+     </setting>
+    </traverse>
+    <output> gear/gear-pos-norm </output>
+   </kinematic>
+  </channel>
+
+ </flight_control>
+
+ <!--
+  The speedbrakes' drag (pull request 7), as a force where the panels are: the middle of the two panels
+  fully open, on the centreline, 5.989 ft behind the centre of gravity and 2.491 ft below it (the owner's
+  model, models/f4c.glb, measured by models/measure.mjs, speedbrakeAt; tests/model.test.js holds this point
+  to it within an inch). So their drag pitches the nose as the real panels' would: acting below the centre
+  of gravity, nose down. In JSBSim v1.3.3 a WIND-frame force's x is along the airflow's way forward (it is
+  turned into the airplane's axes as the velocity is: src/models/propulsion/FGForce.cpp, Transform, by the wind-to-body matrix), so drag is -1 (read
+  back by tests/f4c-low.test.js: the force is aft, and its moment nose down).
+  How much: 0.06 of the wing's area at the dynamic pressure, fully open. Wings' F-4C (its card's
+  speedbrake_drag in the middle of its range, 0.03 + 0.5 x 0.06 = 0.06; the owner flew it), whose drag acted
+  halfway to the panels by the owner's choice; here it acts at them. No F-4 source read gives it. Reasoned;
+  tests/f4c-low.test.js reports the slow-down and the nose's drop beside Wings'.
+ -->
+ <external_reactions>
+  <force name="speedbrake" frame="WIND">
+   <function name="aero/force/speedbrake-lbs">
+    <product>
+     <property> aero/qbar-psf </property>
+     <property> metrics/Sw-sqft </property>
+     <value> 0.06 </value>
+     <property> fcs/speedbrake-pos-norm </property>
+    </product>
+   </function>
+   <location unit="IN">
+    <x> 71.864 </x>
+    <y> 0 </y>
+    <z> -29.893 </z>
+   </location>
+   <direction>
+    <x> -1 </x>
+    <y> 0 </y>
+    <z> 0 </z>
+   </direction>
+  </force>
+ </external_reactions>
+
+ <!--
+  The aerodynamics, gear and flaps up (pull request 5: AFWAL's model at low speed in its first half, 5a,
+  and what Mach changes, from NASA CR-2144, in its second).
+
+  All of it is one report's model, written out the way that report writes it:
+    AFWAL   AFWAL-TR-80-3141 Part III (Systems Technology, Inc., December 1980; DTIC ADA101648), appendix
+            I, "F-4J Extended Angle-of-Attack Simulation Model": 28 tables in angle of attack (its Table 9,
+            the listing of its data file, PDF p.41 to 43) and the equations that add them up (its Table 1,
+            PDF p.30 and 31), for angles of attack from -10 to 110 degrees. It was made from the NASA
+            wind-tunnel reports on the F-4 (TN D-6425, D-5361, D-6091) and McDonnell's data, and flown
+            by its authors against wing rock and a departure. https://apps.dtic.mil/sti/citations/ADA101648
+  The tables as they were read from the scan (twice, and checked against the report's own plots), with
+  every cell in doubt, are in aircraft/f4c/data/afwal-f4j.json. tests/f4c-aero.test.js holds every table
+  below to that file cell for cell, and holds the six totals JSBSim works out, at a grid of states, to
+  Table 1 worked out again in JavaScript.
+
+  What it is, and is not yet.
+    - The F-4J is an F-4 with the same wing as the F-4C (no slats): AFWAL's wing area, span and chord
+      are CR-2144's for the F-4C (530 sq ft, 38.67 ft, 16.04 ft).
+    - There is no Mach number in AFWAL's tables: one value for each angle of attack, "normalized for
+      trim Mach number" at 15,000 ft, from data at Mach 0.2. What Mach changes is NASA CR-2144's, by a
+      factor on every term and five increments ("What Mach changes", below). At and below Mach 0.5 every
+      factor is 1; at and below Mach 0.3 the three levels are 0 too, and the airplane is AFWAL's model
+      alone.
+    - Clean. AFWAL's airplane carries a centreline tank and one missile, as 0.0037 of drag coefficient
+      (its Table 3, "Delta CD STORES"). The owner's F-4C carries nothing, so that is left out.
+    - The flaps, the gear and ground effect are below ("The flaps and the gear", "Ground effect": pull
+      request 7); the speedbrakes are an external force, after the flight controls.
+    - Where AFWAL gives two sets of a function, this is set 1, the F-4J (its Table 4, configuration A).
+      Set 2 was made up for its study.
+
+  Axes. AFWAL (PDF p.22): lift is at right angles to the velocity, in the airplane's plane of symmetry;
+  drag is along the velocity's shadow on that plane; side force is along the airplane's own y axis, out
+  of the right wing. Moments are about the airplane's own axes. In JSBSim v1.3.3 that is exactly
+  <axis name="X|Y|Z" frame="STABILITY"> (src/models/FGAerodynamics.cpp, Run, "case atStability": X is
+  taken as drag, positive aft, and Z as lift, positive up, both turned into the airplane's axes by the
+  angle of attack alone; Y is left along the airplane's y axis), with ROLL, PITCH and YAW in the airplane's
+  axes, which is their default. JSBSim's commoner LIFT, DRAG and SIDE are wind axes: turned by the
+  sideslip too, which is not AFWAL's and differs when the airplane slips. The test proves it at 20 and 35
+  degrees of sideslip.
+
+  Units. Angles and control deflections are in degrees. A table "per degree" multiplies degrees. The six
+  rate tables are "per radian": they multiply p b/2V, r b/2V, q c/2V and alpha-dot c/2V, the rates in
+  radians a second, V the true airspeed, b the span and c the chord.
+
+  The reference centre. AFWAL's moment tables are about a point at 31% of the chord ("Xref", its Table 5).
+  The F-4C's centre of gravity is at 28.9% (CR-2144, table IV-2). The metrics section above puts JSBSim's
+  aerodynamic reference point 2.1% of the chord behind the centre of gravity, and JSBSim itself then
+  moves the forces' moments to the centre of gravity (the same file: "vMoments = vMomentsMRCBodyXYZ +
+  vDXYZcg*vForces"). That is AFWAL's own two transfer terms, the last lines of its Table 1,
+    Cm = Cm at 31% + (28.9 - 31)/100 (CL cos alpha + CD sin alpha)
+    Cn = Cn at 31% + (28.9 - 31)/100 (c/b) Cy
+  so they are not written here again. The test proves the two are the same.
+
+  The rules outside the tables (Table 1).
+    - Below zero angle of attack every table is read at the angle without its sign. Two terms then
+      change: the basic pitching moment changes sign, and the basic lift is 2 CLBAS(0) - CLBAS(|alpha|).
+    - The tables that stop at 45 degrees hold their last value above it, and those that go to 110 hold
+      theirs beyond. JSBSim's tables hold their end values by themselves (src/math/FGTable.cpp, GetValue).
+    - Sideslip beyond 30 degrees reads the pitching-moment increment at 30.
+    - In the pitching moment the sideslip, the aileron and the spoiler count without their sign.
+
+  How it is written, after Richard Harrison's F-14 (FlightGear, f-14b.xml, read for its shape; no number
+  is from it): each table by itself, named for AFWAL's own name; then one named function for each term
+  of Table 1; then the six sums; then the six forces and moments, each a sum times dynamic pressure, wing
+  area and, for a moment, span or chord.
+ -->
+ <aerodynamics>
+
+  <!-- The angle of attack without its sign, in degrees: what every table is read at. -->
+  <function name="aero/alpha-abs-deg">
+   <abs>
+    <property> aero/alpha-deg </property>
+   </abs>
+  </function>
+
+  <!-- AFWAL's "SGA": 1 at an angle of attack of zero or more, -1 below (Table 1's note). -->
+  <function name="aero/alpha-sign">
+   <ifthen>
+    <ge>
+     <property> aero/alpha-deg </property>
+     <value> 0 </value>
+    </ge>
+    <value> 1 </value>
+    <value> -1 </value>
+   </ifthen>
+  </function>
+
+  <!--
+   b/2V and c/2V, in seconds: what turns a rate in radians a second into the number the rate tables
+   multiply. JSBSim has its own (aero/bi2vel, aero/ci2vel), but it works them out after the functions
+   here have run (FGAerodynamics.cpp, Run), so here they would be a step old, and zero at a flight's first
+   moment. The floor of 1 ft/s under 2V only keeps the division a number when the airplane stands still;
+   below half a foot a second there is no air load to speak of. Reasoned; nothing is measured there.
+  -->
+  <function name="aero/b-over-2v-sec">
+   <quotient>
+    <property> metrics/bw-ft </property>
+    <max>
+     <product>
+      <value> 2 </value>
+      <property> velocities/vt-fps </property>
+     </product>
+     <value> 1 </value>
+    </max>
+   </quotient>
+  </function>
+  <function name="aero/c-over-2v-sec">
+   <quotient>
+    <property> metrics/cbarw-ft </property>
+    <max>
+     <product>
+      <value> 2 </value>
+      <property> velocities/vt-fps </property>
+     </product>
+     <value> 1 </value>
+    </max>
+   </quotient>
+  </function>
+
+  <!--
+   The lateral control as AFWAL counts it (its Table 6), in degrees, positive for a roll to the right:
+   "delta a" is the left aileron down, less the right aileron down; "delta sp" is the right spoiler up,
+   less the left spoiler up. Each surface's own position is the flight controls' (above).
+  -->
+  <function name="aero/aileron-deg">
+   <difference>
+    <property> fcs/left-aileron-pos-deg </property>
+    <property> fcs/right-aileron-pos-deg </property>
+   </difference>
+  </function>
+  <function name="aero/spoiler-deg">
+   <difference>
+    <property> fcs/right-spoiler-pos-deg </property>
+    <property> fcs/left-spoiler-pos-deg </property>
+   </difference>
+  </function>
+
+  <!--
+   AFWAL's four numbers that are not tables.
+     the basic lift at zero angle of attack, CLBAS(0): Table 9's first value, used by the rule for
+       negative angles (Table 1)
+     side force for each degree of aileron and of spoiler, "Cy delta a" and "Cy delta sp" (Table 3, PDF p.33)
+     "K beta": what each degree of sideslip, either way, takes from the stabilator's pitching moment
+       for each degree of stabilator (Table 3)
+   The fifth, the stores' drag (Table 3: 0.0037), is left out: the owner's F-4C is clean.
+  -->
+  <property value="0.122"> aero/constant/CLBAS-at-zero </property>
+  <property value="-0.000167"> aero/constant/Cy-delta-a </property>
+  <property value="-0.00006"> aero/constant/Cy-delta-sp </property>
+  <property value="0.00011"> aero/constant/K-beta </property>
+
+  <!--
+   ==== What Mach changes (pull request 5, second half) ====
+
+   AFWAL's tables are one value for each angle of attack, from low-speed data. What changes with Mach is
+   NASA CR-2144's: the F-4C's stability derivatives at nine clean flight conditions (its numbers 2 to
+   10), flexible airframe, 38,925 lb, centre of gravity at 28.9% of the chord:
+     2  Mach 0.8, sea level      5  Mach 0.6, 35,000 ft      8  Mach 1.5, 45,000 ft
+     3  Mach 1.1, sea level      6  Mach 0.9, 35,000 ft      9  Mach 2.15, 45,000 ft
+     4  Mach 0.9, 15,000 ft      7  Mach 1.2, 35,000 ft     10  Mach 1.8, 55,000 ft
+   and its plots of level flight against Mach at five heights, sea level to 55,000 ft: the trim angle of
+   attack and the trim stabilator (its trim plot), and the trimmed drag (its CL and CD plot).
+   The record of all of it, as read from the scan, is aircraft/f4c/data/cr2144-f4c.json. The arithmetic
+   is tools/f4c-mach.mjs, which says which number makes which cell, and which wrote the tables below.
+   tests/f4c-conditions.test.js works them out again from the two records and holds this file to them
+   cell for cell, then flies the airplane at all nine conditions beside CR-2144's own transfer functions.
+
+   Slopes: a factor on each term (aero/factor/...).
+   Every term of AFWAL's build-up but the drag is multiplied by a factor, a table in Mach: at each of
+   the nine conditions, CR-2144's derivative there (its Tables IV-3 and IV-13, turned into coefficients
+   by its own definitions, with Table IV-2's speeds, pressures and inertias) divided by AFWAL's at the
+   condition's own trim angle of attack. So at each condition the airplane has CR-2144's derivative, and
+   everywhere it has AFWAL's shape in angle of attack and sideslip, scaled. Two derivatives are added
+   instead (aero/increment/yaw-roll-rate and yaw-aileron, CR-2144's less AFWAL's): AFWAL's are small and
+   change sign near the conditions' angles of attack, where a ratio means nothing.
+   The rows are Mach numbers. The first is 0.5, where every factor is 1 and the two increments 0: at
+   and below it the slopes are AFWAL's alone, because AFWAL's high-angle-of-attack data are low-speed
+   data and CR-2144's one low-speed condition (the power approach) has the flaps down. Then CR-2144's
+   eight Mach numbers. Above 2.15 the last row holds. The columns are heights, 15,000 and 35,000 ft, held
+   below and above: CR-2144 has two heights at one Mach number only, 0.9 (conditions 4 and 6), where the
+   flexible airframe's derivatives differ by up to a third; elsewhere both columns carry the one
+   condition CR-2144 has.
+
+   Levels: three increments (aero/increment/lift, drag and pitch).
+   A factor fixes a slope, not a level. The levels are from CR-2144's plots, point by point: at each
+   Mach number and height on them, what must be added to the lift, the drag and the pitching moment for
+   the airplane, with its factors as they are there, to fly level at CR-2144's trim angle of attack,
+   with CR-2144's trim stabilator and CR-2144's drag. So the airplane's trim follows CR-2144's curves at
+   each height, and with them how the stabilator to trim changes with speed, which is its speed
+   stability. (A first try took the levels from the nine conditions alone, one for each Mach number; at
+   sea level it trimmed a degree of stabilator off CR-2144's sea-level curve, and between Mach 0.5 and 0.6
+   its speed slowly ran away by itself.)
+   The rows are the plots' Mach numbers, from 0.3, where the three are 0, to 2.15; the columns the plots'
+   five heights. A cell the curves do not reach takes the nearest height's in its row. The levels do not
+   stop at Mach 0.5, because what they correct is not a Mach effect alone: at small angles of attack
+   AFWAL has about twice CR-2144's drag (0.035 against its minimum of 0.0174) and about 0.06 more lift
+   coefficient (a degree of angle of attack) at every Mach number CR-2144 plots, and CR-2144's are the
+   F-4C's own. Along its curves the drag's difference depends on Mach and hardly on height or angle of
+   attack, which is why it is added and not multiplied. At and below Mach 0.3, the slowest CR-2144
+   plots, the airplane is AFWAL's model alone.
+
+   Reasoned, all of it, away from the nine conditions and the plotted curves:
+     - Between conditions the factors are straight lines in Mach, through conditions flown at different
+       heights. How the flexible airframe's slopes change with height at one Mach number is known only at
+       0.9. CR-2144's plotted derivative curves, by height (in the record), are the data for doing better.
+     - CR-2144's derivatives with speed (its Table IV-3: XU, ZU, MU) are not used: how the levels change
+       with speed is its plotted trim curves', read to about a tenth of a degree. So the airplane's slow
+       speed-and-height swing is near CR-2144's but not it. The real F-4C slowly "tucks" near Mach 0.8 to
+       0.9 (CR-2144: a speed error doubles in 11 to 18 s); here that swing grows or dies far more slowly.
+       The checkride reports both side by side.
+     - Between Mach 0.5 and 0.6 the slopes go from one report's data to the other's, and they do not
+       quite meet: at the same angle of attack AFWAL has about two thirds of CR-2144's rudder power.
+     - Above about 15 degrees angle of attack nothing is known of what Mach does to the shapes. AFWAL's
+       are kept, scaled, and the levels are added whatever the angle. CR-2144's own plot has the most
+       lift falling with Mach (0.96 at Mach 0.2 to 0.48 at Mach 1), which a scaled AFWAL curve does not do.
+     - CR-2144 bends the rudder's command at speed (its "rudder flexure coefficient", figure IV-6: 0.71 at
+       Mach 0.8 at sea level). That is in its control system, not its derivatives: the flight controls
+       apply it (pull request 6, "Rudder flexure"), and the rudder these tables read is the flexed one.
+   Terms CR-2144 has no derivative for keep a factor of 1: the drag's shape, what sideslip adds to the
+   pitching moment, and the aileron's and spoiler's pitching moment. The spoiler shares the aileron's
+   factor: CR-2144's aileron derivatives have the spoiler in them. Left out, as AFWAL leaves them out:
+   CR-2144's lift for pitch rate and for the rate the angle of attack changes at, and the stabilator's drag.
+  -->
+  <property value="1"> aero/factor/drag-basic </property>
+  <property value="1"> aero/factor/pitch-sideslip </property>
+  <property value="1"> aero/factor/pitch-aileron </property>
+  <property value="1"> aero/factor/pitch-spoiler </property>
+  <property value="1"> aero/factor/yaw-roll-rate </property>
+  <property value="1"> aero/factor/yaw-aileron </property>
+  <property value="1"> aero/factor/yaw-spoiler </property>
+
+  <!-- MACH TABLES: made by tools/f4c-mach.mjs from the two records in aircraft/f4c/data/. Not edited by hand. -->
+  <!-- Factor: the lift-curve slope. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/lift-basic">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.9212       0.9212
+        0.8       0.9822       0.9822
+        0.9        1.103        1.133
+        1.1        0.972        0.972
+        1.2        1.133        1.133
+        1.5       0.9825       0.9825
+        1.8       0.8489       0.8489
+       2.15       0.6848       0.6848
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: the stabilator's lift. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/lift-stabilator">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.9782       0.9782
+        0.8       0.8481       0.8481
+        0.9       0.9015        1.004
+        1.1       0.7987       0.7987
+        1.2        1.027        1.027
+        1.5       0.8268       0.8268
+        1.8       0.6526       0.6526
+       2.15       0.4757       0.4757
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: side force for sideslip. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/side-sideslip">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.9501       0.9501
+        0.8        1.143        1.143
+        0.9        1.095        1.033
+        1.1        1.206        1.206
+        1.2        1.269        1.269
+        1.5        1.269        1.269
+        1.8        1.111        1.111
+       2.15       0.9984       0.9984
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: side force for the aileron and the spoiler, which share it. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/side-aileron">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6        1.085        1.085
+        0.8        1.086        1.086
+        0.9        1.088        1.089
+        1.1        1.084        1.084
+        1.2        1.086        1.086
+        1.5        0.916        0.916
+        1.8       0.2038       0.2038
+       2.15        0.543        0.543
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: side force for the rudder. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/side-rudder">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6        1.546        1.546
+        0.8        1.102        1.102
+        0.9        1.049        1.197
+        1.1       0.5571       0.5571
+        1.2       0.8237       0.8237
+        1.5       0.7988       0.7988
+        1.8       0.6738       0.6738
+       2.15       0.4822       0.4822
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: rolling moment for sideslip (the dihedral effect). Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/roll-sideslip">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.8013       0.8013
+        0.8       0.4616       0.4616
+        0.9       0.6553        0.913
+        1.1       0.4837       0.4837
+        1.2       0.4406       0.4406
+        1.5       0.3543       0.3543
+        1.8       0.2801       0.2801
+       2.15       0.1384       0.1384
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: the roll damping. Rows: Mach 0.5, then Mach numbers on CR-2144's plots. Columns: the plots' five heights; conditions 2, 3, 4, 5, 6, 7, 8, 9, 10 their own, 39 cells off CR-2144's Cl_p curves, 22 read across from the heights that have one. -->
+  <function name="aero/factor/roll-roll-rate">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                       0        15000        35000        45000        55000
+        0.5            1            1            1            1            1
+        0.6       0.6255       0.7413       0.8955       0.8955       0.8955
+        0.7       0.6055       0.6726       0.7622       0.7622       0.7622
+        0.8       0.5942        0.658       0.7505       0.7505       0.7505
+       0.85       0.5765         0.66       0.7572       0.7572       0.7572
+        0.9       0.5685       0.6627       0.7993       0.9214        1.044
+       0.95       0.5476       0.6541       0.7695       0.8565       0.9435
+          1       0.5161       0.6302       0.7864       0.8534       0.9204
+       1.05       0.4826       0.6075       0.7553       0.8069       0.8586
+        1.1       0.4429       0.5762       0.7181       0.7635       0.8089
+        1.2       0.4029       0.5262       0.6657        0.741       0.8162
+        1.3       0.3655       0.4821       0.6227       0.6954       0.7827
+        1.5       0.4084       0.4084       0.5666       0.6196        0.722
+        1.8       0.4677       0.4677       0.4677       0.5422       0.6409
+       2.15       0.3804       0.3804       0.3804       0.4669       0.4669
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: rolling moment for yaw rate. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/roll-yaw-rate">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6        0.875        0.875
+        0.8        1.096        1.096
+        0.9        1.239        1.318
+        1.1       0.8199       0.8199
+        1.2       0.9282       0.9282
+        1.5        1.079        1.079
+        1.8       0.8189       0.8189
+       2.15       0.5788       0.5788
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: rolling moment for the aileron and the spoiler, which share it. Rows: Mach 0.5, then Mach numbers on CR-2144's plots. Columns: the plots' five heights; conditions 2, 3, 4, 5, 6, 7, 8, 9, 10 their own, 21 cells off CR-2144's Cl_delta_a curves, 40 read across from the heights that have one. -->
+  <function name="aero/factor/roll-aileron">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                       0        15000        35000        45000        55000
+        0.5            1            1            1            1            1
+        0.6       0.9533        1.128        1.362        1.362        1.362
+        0.7       0.8741        1.008        1.187        1.187        1.187
+        0.8       0.7707       0.9309        1.145        1.145        1.145
+       0.85       0.6969       0.8867         1.14         1.14         1.14
+        0.9        0.616       0.8493        1.144        1.144        1.144
+       0.95       0.5314       0.7867        1.127        1.127        1.127
+          1       0.4443       0.7324        1.117        1.117        1.117
+       1.05       0.3601       0.6654        1.072        1.072        1.072
+        1.1       0.2726        0.555       0.9316       0.9316       0.9316
+        1.2       0.1029       0.3608       0.7046       0.7046       0.7046
+        1.3       0.5528       0.5528       0.5528       0.5528       0.5528
+        1.5       0.3521       0.3521       0.3521       0.4475       0.5476
+        1.8       0.1885       0.1885       0.1885       0.2668       0.3451
+       2.15       0.1538       0.1538       0.1538       0.1735       0.2363
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: rolling moment for the rudder. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/roll-rudder">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6        1.081        1.081
+        0.8       0.9121       0.9121
+        0.9       0.8933       0.9034
+        1.1       0.6048       0.6048
+        1.2       0.7353       0.7353
+        1.5       0.5107       0.5107
+        1.8       0.3662       0.3662
+       2.15       0.3058       0.3058
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: the pitch stiffness: where the lift acts, which moves aft as the airplane goes supersonic. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/pitch-basic">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6        0.917        0.917
+        0.8        1.343        1.343
+        0.9        1.898        2.136
+        1.1        2.762        2.762
+        1.2        5.007        5.007
+        1.5        5.213        5.213
+        1.8         4.72         4.72
+       2.15        3.761        3.761
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: the pitch damping. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/pitch-pitch-rate">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.6827       0.6827
+        0.8       0.7362       0.7362
+        0.9       0.7993       0.8284
+        1.1       0.8664       0.8664
+        1.2       0.9683       0.9683
+        1.5       0.7963       0.7963
+        1.8       0.6197       0.6197
+       2.15       0.4709       0.4709
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: pitching moment for the rate the angle of attack changes at. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/pitch-alpha-rate">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.7584       0.7584
+        0.8       0.7646       0.7646
+        0.9       0.8778       0.9524
+        1.1       0.8411       0.8411
+        1.2       0.8955       0.8955
+        1.5       0.4764       0.4764
+        1.8       0.1447       0.1447
+       2.15      -0.1501      -0.1501
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: the stabilator's pitching moment. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/pitch-stabilator">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.9777       0.9777
+        0.8       0.8343       0.8343
+        0.9       0.9047       0.9891
+        1.1       0.8356       0.8356
+        1.2        1.009        1.009
+        1.5       0.8032       0.8032
+        1.8       0.6311       0.6311
+       2.15       0.3921       0.3921
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: yawing moment for sideslip (the weathercock stability). Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/yaw-sideslip">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6       0.7739       0.7739
+        0.8       0.8639       0.8639
+        0.9       0.9054       0.9596
+        1.1        1.123        1.123
+        1.2        1.291        1.291
+        1.5         1.06         1.06
+        1.8       0.7352       0.7352
+       2.15       0.4148       0.4148
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: the yaw damping. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/yaw-yaw-rate">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6        0.628        0.628
+        0.8       0.6675       0.6675
+        0.9       0.7168       0.7249
+        1.1       0.7832       0.7832
+        1.2       0.8877       0.8877
+        1.5       0.8946       0.8946
+        1.8       0.7092       0.7092
+       2.15       0.5445       0.5445
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor: yawing moment for the rudder. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/factor/yaw-rudder">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            1            1
+        0.6        1.618        1.618
+        0.8        1.091        1.091
+        0.9        1.095        1.246
+        1.1       0.6537       0.6537
+        1.2       0.8513       0.8513
+        1.5       0.5588       0.5588
+        1.8       0.4055       0.4055
+       2.15       0.2464       0.2464
+    </tableData>
+   </table>
+  </function>
+  <!-- Increment: added to the yawing moment for roll rate, for each unit of p b/2V. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/increment/yaw-roll-rate">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            0            0
+        0.6      -0.0134      -0.0134
+        0.8   -0.0004875   -0.0004875
+        0.9     0.001541     -0.02906
+        1.1       0.0123       0.0123
+        1.2     -0.01226     -0.01226
+        1.5     0.003389     0.003389
+        1.8      0.01151      0.01151
+       2.15       0.0238       0.0238
+    </tableData>
+   </table>
+  </function>
+  <!-- Increment: added to the yawing moment for the aileron with its spoiler, for each degree of aileron. Rows: Mach 0.5, then CR-2144's conditions 5, 2, 4 | 6, 3, 7, 8, 10, 9. -->
+  <function name="aero/increment/yaw-aileron">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                   15000        35000
+        0.5            0            0
+        0.6   0.00002144   0.00002144
+        0.8   0.00003805   0.00003805
+        0.9   0.00004962  -0.00001056
+        1.1    0.0001128    0.0001128
+        1.2   0.00008739   0.00008739
+        1.5   0.00003913   0.00003913
+        1.8  -0.00002722  -0.00002722
+       2.15  0.000002758  0.000002758
+    </tableData>
+   </table>
+  </function>
+  <!-- Increment: added to the lift coefficient: what makes the trim angle of attack CR-2144's plotted one. Rows: Mach 0.3, then Mach numbers on CR-2144's plots. Columns: the plots' five heights; 26 cells the curves do not reach take the nearest height's. -->
+  <function name="aero/increment/lift">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                       0        15000        35000        45000        55000
+        0.3            0            0            0            0            0
+        0.4     -0.07308     -0.08012     -0.08012     -0.08012     -0.08012
+        0.5     -0.05994     -0.06388     -0.06388     -0.06388     -0.06388
+        0.6     -0.04916     -0.04056      -0.0121      -0.0121      -0.0121
+        0.7     -0.06116     -0.05319    -0.006947     -0.05803     -0.05803
+        0.8     -0.06385     -0.05176     -0.01014     -0.01365     -0.01365
+       0.85     -0.07017     -0.05721     -0.03303     -0.03389     -0.03389
+        0.9     -0.07567     -0.05918     -0.04182     -0.04867     -0.04867
+       0.95     -0.07024     -0.05124     -0.03796     -0.02877      -0.0755
+          1     -0.06515     -0.06515     -0.03058     -0.01076    -0.007852
+       1.05     -0.06204     -0.06204     -0.03028     -0.00667      0.03105
+        1.1     -0.06133     -0.06133     -0.03078    -0.004664      0.04619
+        1.2     -0.07701     -0.07701     -0.07701     -0.06688     -0.05817
+        1.3      -0.0762      -0.0762      -0.0762     -0.07854     -0.08095
+        1.5     -0.07676     -0.07676     -0.07676     -0.08607     -0.08342
+        1.8     -0.07243     -0.07243     -0.07243     -0.08101     -0.06272
+       2.15     -0.04657     -0.04657     -0.04657     -0.04657     -0.04891
+    </tableData>
+   </table>
+  </function>
+  <!-- Increment: added to the drag coefficient: CR-2144's plotted trimmed drag, less AFWAL's at its plotted trim angle of attack. Rows: Mach 0.3, then Mach numbers on CR-2144's plots. Columns: the plots' five heights; 26 cells the curves do not reach take the nearest height's. -->
+  <function name="aero/increment/drag">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                       0        15000        35000        45000        55000
+        0.3            0            0            0            0            0
+        0.4      -0.0089    -0.001432    -0.001432    -0.001432    -0.001432
+        0.5     -0.01788     -0.01154     -0.01154     -0.01154     -0.01154
+        0.6     -0.02075     -0.02015     -0.03022     -0.03022     -0.03022
+        0.7     -0.02131     -0.02202     -0.02772     -0.02506     -0.02506
+        0.8     -0.01936     -0.02118     -0.02534     -0.01681     -0.01681
+       0.85     -0.01754     -0.02025     -0.02381     -0.01732     -0.01732
+        0.9     -0.01559      -0.0155     -0.01752     -0.01656     -0.01656
+       0.95     -0.01033     -0.01224     -0.01422     -0.01047     0.003204
+          1     -0.00385     -0.00385      -0.0033    -0.002628       0.0106
+       1.05      0.00364      0.00364     0.001492     0.003104      0.01599
+        1.1      0.00454      0.00454     0.003074      0.00584      0.01682
+        1.2      0.00378      0.00378      0.00378        0.006      0.00822
+        1.3     0.003196     0.003196     0.003196     0.001782      0.00224
+        1.5     0.001098     0.001098     0.001098     -0.00342    -0.004252
+        1.8    -0.001838    -0.001838    -0.001838    -0.006068     -0.00786
+       2.15     -0.00558     -0.00558     -0.00558     -0.00558     -0.01267
+    </tableData>
+   </table>
+  </function>
+  <!-- Increment: added to the pitching-moment coefficient: what makes the trim stabilator CR-2144's plotted one. Rows: Mach 0.3, then Mach numbers on CR-2144's plots. Columns: the plots' five heights; 26 cells the curves do not reach take the nearest height's. -->
+  <function name="aero/increment/pitch">
+   <table>
+    <independentVar lookup="row"> velocities/mach </independentVar>
+    <independentVar lookup="column"> position/h-sl-ft </independentVar>
+    <tableData>
+                       0        15000        35000        45000        55000
+        0.3            0            0            0            0            0
+        0.4     0.002469   -0.0002229   -0.0002229   -0.0002229   -0.0002229
+        0.5     0.005527     -0.00129     -0.00129     -0.00129     -0.00129
+        0.6     0.006837     0.001711    -0.004628    -0.004628    -0.004628
+        0.7     0.007583     0.004827     0.001183     0.008901     0.008901
+        0.8     0.006668     0.005216     0.004734     0.008526     0.008526
+       0.85     0.006021     0.004806      0.00491     0.003428     0.003428
+        0.9     0.005117     0.003125    0.0007823      -0.0036      -0.0036
+       0.95     0.003382     0.001326    -0.002144    -0.008256      0.00844
+          1    0.0009237    0.0009237    -0.006093     -0.01275     -0.00357
+       1.05    -0.002335    -0.002335    -0.008674     -0.01514     -0.01326
+        1.1    -0.004633    -0.004633     -0.01094      -0.0168     -0.01945
+        1.2     -0.01362     -0.01362     -0.01362      -0.0175     -0.01829
+        1.3     -0.01596     -0.01596     -0.01596     -0.01954     -0.02204
+        1.5     -0.01473     -0.01473     -0.01473     -0.01631     -0.01819
+        1.8     -0.01328     -0.01328     -0.01328     -0.01261     -0.01578
+       2.15       -0.013       -0.013       -0.013       -0.013    -0.009185
+    </tableData>
+   </table>
+  </function>
+  <!-- END OF MACH TABLES -->
+
+  <!--
+   ==== The flaps and the gear (pull request 7) ====
+
+   NASA CR-2144 has the F-4C with its gear and flaps down at one flight condition, its number 1: the power
+   approach, at sea level and 136 knots (Mach 0.206), 33,197 lb, the centre of gravity at 29.1% of the
+   chord, trimmed at 11.7 degrees angle of attack with the stabilator at -9.1 and a drag coefficient of
+   0.242 (its Tables IV-1 and IV-2), and all its derivatives there (Tables IV-3 and IV-13). The flaps are
+   full: the trailing edge 60 degrees with its blowing, and the leading edge down. The tables below make the
+   airplane, with full flaps and the gear down, CR-2144's at that condition, by the same arithmetic as the
+   Mach tables: a factor on each of 17 terms of AFWAL's build-up, two increments on the yawing moment, and
+   the lift, the drag and the pitching moment of trimmed level flight. tools/f4c-flaps.mjs works them out
+   and says how; tests/f4c-low.test.js holds them to it and flies the airplane at condition 1 beside
+   CR-2144's own responses.
+   Matched at condition 1: the trim (lift, drag and pitching moment, with CR-2144's own thrust line and
+   centre of gravity) and every derivative but the three AFWAL leaves out (the lift for pitch rate and for
+   the rate the angle of attack changes at, and the stabilator's drag).
+   Reasoned, and said in the tool:
+     - the split between the gear and the flaps: the gear has drag only (0.025, Wings' F-4C card), and the
+       nose-down moment of that drag 4.5 ft below the centre of gravity; the flaps have the rest;
+     - half flaps (the trailing edge 30 degrees, the leading edge down): halfway between up and full, in
+       every factor and increment. No source read gives them;
+     - above 12 degrees angle of attack, extra flap lift sized so that the full-flap stall at 38,000 lb comes
+       at the flight manual's 126 knots at the nose slice's onset (figure 6-1);
+     - part of each factor is CR-2144's F-4C against AFWAL's F-4J at low speed, not the flaps alone: the clean
+       airplane below Mach 0.5 is AFWAL's (see "What Mach changes"), and with no clean low-speed data for
+       the F-4C the difference cannot be taken apart.
+   Every term's factor is the Mach factor times the flaps' (multiplied in each named term below). The flaps
+   are for slow flight; the real jet's blow up at speed. At Mach 0.5 and above with flaps down the two are
+   simply multiplied (Reasoned; nothing is known there).
+  -->
+  <!-- FLAP AND GEAR TABLES: made by tools/f4c-flaps.mjs. Not edited by hand. -->
+  <!-- Factor on the term lift-basic, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/lift-basic">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.046
+          1        1.092
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term lift-stabilator, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, an eighth of the way at half (the owner's choice: tools/f4c-flaps.mjs, HALF_FLAP_TAIL_SHARE). -->
+  <function name="aero/flaps/factor/lift-stabilator">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5       0.9541
+          1       0.6326
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term side-sideslip, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/side-sideslip">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.021
+          1        1.042
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term side-aileron, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/side-aileron">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        3.657
+          1        6.315
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term side-rudder, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/side-rudder">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.319
+          1        1.638
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term roll-sideslip, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/roll-sideslip">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.234
+          1        1.468
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term roll-roll-rate, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/roll-roll-rate">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.272
+          1        1.544
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term roll-yaw-rate, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/roll-yaw-rate">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.302
+          1        1.604
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term roll-aileron, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/roll-aileron">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.297
+          1        1.594
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term roll-rudder, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/roll-rudder">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.431
+          1        1.863
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term pitch-basic, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/pitch-basic">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5       0.5497
+          1      0.09937
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term pitch-pitch-rate, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/pitch-pitch-rate">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5       0.7622
+          1       0.5244
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term pitch-alpha-rate, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/pitch-alpha-rate">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5       0.7927
+          1       0.5855
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term pitch-stabilator, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, an eighth of the way at half (the owner's choice: tools/f4c-flaps.mjs, HALF_FLAP_TAIL_SHARE). -->
+  <function name="aero/flaps/factor/pitch-stabilator">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5       0.9471
+          1       0.5766
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term yaw-sideslip, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/yaw-sideslip">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.253
+          1        1.506
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term yaw-yaw-rate, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/yaw-yaw-rate">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5       0.8848
+          1       0.7695
+    </tableData>
+   </table>
+  </function>
+  <!-- Factor on the term yaw-rudder, by flap position: 1 up, condition 1's (CR-2144 over AFWAL at 11.7 degrees) full, halfway at half. -->
+  <function name="aero/flaps/factor/yaw-rudder">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            1
+        0.5        1.297
+          1        1.595
+    </tableData>
+   </table>
+  </function>
+  <!-- Added to the yawing moment for roll rate, for each unit of p b/2V, by flap position: condition 1's full (CR-2144's less AFWAL's), halfway at half. -->
+  <function name="aero/flaps/increment/yaw-roll-rate">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            0
+        0.5      -0.0119
+          1      -0.0238
+    </tableData>
+   </table>
+  </function>
+  <!-- Added to the yawing moment for the aileron with its spoiler, for each degree of aileron, by flap position: condition 1's full, halfway at half. -->
+  <function name="aero/flaps/increment/yaw-aileron">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            0
+        0.5    0.0003549
+          1    0.0007098
+    </tableData>
+   </table>
+  </function>
+  <!-- Added to the drag coefficient, by flap position: condition 1's level less the gear's drag, halfway at half. -->
+  <function name="aero/flaps/increment/drag">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            0
+        0.5      0.02361
+          1      0.04722
+    </tableData>
+   </table>
+  </function>
+  <!-- Added to the pitching-moment coefficient, by flap position: condition 1's level less the gear's drag's moment, halfway at half. -->
+  <function name="aero/flaps/increment/pitch">
+   <table>
+    <independentVar lookup="row"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+          0            0
+        0.5    -0.006713
+          1     -0.01343
+    </tableData>
+   </table>
+  </function>
+  <!-- Added to the lift coefficient. Rows: the angle of attack; columns: the flap position. Condition 1's level to 12 degrees, the extra for the stall added by 22 and held to 30, none by 50; halfway at half flaps. -->
+  <function name="aero/flaps/increment/lift">
+   <table>
+    <independentVar lookup="row"> aero/alpha-deg </independentVar>
+    <independentVar lookup="column"> fcs/flap-pos-norm </independentVar>
+    <tableData>
+                       0          0.5            1
+         12            0      0.06799        0.136
+         22            0       0.1596       0.3191
+         30            0       0.1596       0.3191
+         50            0            0            0
+    </tableData>
+   </table>
+  </function>
+  <!-- Added to the drag coefficient, by gear position: GEAR_DRAG. -->
+  <function name="aero/gear/increment/drag">
+   <table>
+    <independentVar lookup="row"> gear/gear-pos-norm </independentVar>
+    <tableData>
+          0            0
+          1        0.025
+    </tableData>
+   </table>
+  </function>
+  <!-- Added to the pitching-moment coefficient, by gear position: the gear's drag acting GEAR_ARM_FT below the centre of gravity, -GEAR_DRAG x GEAR_ARM_FT / chord (nose down). -->
+  <function name="aero/gear/increment/pitch">
+   <table>
+    <independentVar lookup="row"> gear/gear-pos-norm </independentVar>
+    <tableData>
+          0            0
+          1    -0.007014
+    </tableData>
+   </table>
+  </function>
+  <!-- END OF FLAP AND GEAR TABLES -->
+
+  <!--
+   ==== Ground effect (pull request 7) ====
+
+   Near the ground the wing's downwash is held back: more lift and less drag at the same angle of attack.
+   As a factor on the lift and on the drag, each a table in the height over the span (JSBSim's
+   aero/h_b-mac-ft: the aerodynamic reference point's height above the ground over the wingspan). The
+   numbers are JSBSim's own F-15's (jsbsim-data/aircraft/f15/f15.xml, aero/function/kCLge and kCDge,
+   JSBSim v1.3.3, read, not edited): a fighter's wing of about the F-4's shape (aspect ratio 3.0 against the
+   F-4's 2.82); the F-14 file of Richard Harrison's that the plan names has none. Standing, the F-4C's
+   reference point is 6.4 ft up: 0.166 of the span, where the lift is 3.2% more and the drag 4.0% less.
+   Left out: what ground effect does to the pitching moment (the tail's downwash), which the F-15's file
+   gives as a factor on the whole moment of under 1%. Reasoned, all of it: no F-4 source read gives ground
+   effect. A landing that floats or drops wrong on the phone would settle it.
+  -->
+  <function name="aero/ground-effect/lift-factor">
+   <table>
+    <independentVar lookup="row"> aero/h_b-mac-ft </independentVar>
+    <tableData>
+     0.0  1.061
+     0.1  1.033
+     0.15 1.031
+     0.2  1.033
+     0.3  1.028
+     0.4  1.011
+     0.5  1.009
+     0.6  1.005
+     0.7  1.002
+     0.8  1.0
+    </tableData>
+   </table>
+  </function>
+  <function name="aero/ground-effect/drag-factor">
+   <table>
+    <independentVar lookup="row"> aero/h_b-mac-ft </independentVar>
+    <tableData>
+     0.0  0.81
+     0.1  0.99
+     0.15 0.95
+     0.2  0.98
+     0.3  0.99
+     0.4  1.0
+     0.5  1.04
+     0.6  1.01
+     0.7  0.99
+     0.8  1.01
+     0.9  1.0
+    </tableData>
+   </table>
+  </function>
+
+  <!-- The spoiler's side force and rolling moment change with Mach as the aileron's do. -->
+  <function name="aero/factor/side-spoiler">
+   <property> aero/factor/side-aileron </property>
+  </function>
+  <function name="aero/factor/roll-spoiler">
+   <property> aero/factor/roll-aileron </property>
+  </function>
+  <!-- And as the flaps change the aileron's. -->
+  <function name="aero/flaps/factor/side-spoiler">
+   <property> aero/flaps/factor/side-aileron </property>
+  </function>
+  <function name="aero/flaps/factor/roll-spoiler">
+   <property> aero/flaps/factor/roll-aileron </property>
+  </function>
+
+  <!-- ==== The tables, each as AFWAL's listing has it ==== -->
+
+  <!--
+   CLBAS, "CL BASIC": the lift with the controls at rest; no units.
+   AFWAL Table 9, lines 2-8 of its listing, PDF p.41 (printed 25); plotted in its figure 5.
+  -->
+  <function name="aero/table/CLBAS">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.122
+         5  0.4146
+        10  0.6834
+        15  0.9053
+        20  0.9396
+        25  1.01
+        30  1.067
+        35  1.049
+        40  1.024
+        45  0.969
+        50  0.927
+        55  0.872
+        60  0.798
+        65  0.677
+        70  0.546
+        75  0.418
+        80  0.289
+        85  0.157
+        90  0.025
+        95  -0.116
+       100  -0.257
+       105  -0.402
+       110  -0.547
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CLSTAB, "CL delta STAB": lift for each degree of stabilator; per degree.
+   AFWAL Table 9, lines 9-15 of its listing, PDF p.41 (printed 25); plotted in its figure 6.
+  -->
+  <function name="aero/table/CLSTAB">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.00699
+         5  0.00694
+        10  0.00676
+        15  0.00637
+        20  0.00571
+        25  0.00513
+        30  0.00508
+        35  0.00486
+        40  0.00463
+        45  0.00438
+        50  0.00416
+        55  0.00393
+        60  0.00371
+        65  0.00348
+        70  0.00324
+        75  0.003
+        80  0.003
+        85  0.003
+        90  0.003
+        95  0.003
+       100  0.003
+       105  0.003
+       110  0.003
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CDBAS, "CD BASIC": the drag; no units.
+   AFWAL Table 9, lines 16-22 of its listing, PDF p.41 (printed 25); plotted in its figure 7.
+  -->
+  <function name="aero/table/CDBAS">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.035
+         5  0.066
+        10  0.13
+        15  0.247
+        20  0.382
+        25  0.51
+        30  0.655
+        35  0.786
+        40  0.911
+        45  1.011
+        50  1.128
+        55  1.245
+        60  1.352
+        65  1.405
+        70  1.451
+        75  1.493
+        80  1.523
+        85  1.542
+        90  1.57
+        95  1.585
+       100  1.6
+       105  1.583
+       110  1.567
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CYB, "Cy beta": side force for each degree of sideslip; per degree.
+   AFWAL Table 9, lines 23-29 of its listing, PDF p.41 (printed 25); plotted in its figure 8.
+  -->
+  <function name="aero/table/CYB">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.011
+         5  -0.011
+        10  -0.011
+        15  -0.011
+        20  -0.011
+        25  -0.011
+        30  -0.011
+        35  -0.0092
+        40  -0.0079
+        45  -0.0065
+        50  -0.005
+        55  -0.0036
+        60  -0.0023
+        65  -0.0008
+        70  0.0006
+        75  0.002
+        80  0.003
+        85  0.003
+        90  0.003
+        95  0.003
+       100  0.003
+       105  0.003
+       110  0.003
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CYDR, "Cy delta r": side force for each degree of rudder; per degree.
+   AFWAL Table 9, lines 30-33 of its listing, PDF p.41 (printed 25); plotted in its figure 9.
+  -->
+  <function name="aero/table/CYDR">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.00151
+         5  0.00142
+        10  0.00134
+        15  0.0013
+        20  0.00124
+        25  0.00098
+        30  0.00073
+        35  0.00048
+        40  0.00024
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CRB1, "Cl beta 1": rolling moment for each degree of sideslip (the dihedral effect); per degree.
+   AFWAL Table 9, lines 34-40 of its listing, PDF p.41 (printed 25); plotted in its figure 10.
+   The first of AFWAL's two sets (its Table 4: set 1 is the F-4J; set 2 was made up for its study).
+   Three cells are in doubt. At 25, 30 and 35 degrees the listing prints -0.00006, 0.00025 and -0.0001,
+   clearly, and its figure 10 plots about -0.00003, 0.00036 and 0.0000; everywhere else the figure lies on
+   the listing. The listing's first line says "CRB1 & CRB2 CHANGED 11/20/78", so the two are probably
+   different revisions (Reasoned). The listing's values are used. Either way the dihedral effect changes
+   sign near 30 degrees; pull request 10 flies the wing rock and the nose slice, which is where it shows.
+  -->
+  <function name="aero/table/CRB1">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.00132
+         5  -0.00175
+        10  -0.00236
+        15  -0.00219
+        20  -0.00118
+        25  -0.00006
+        30  0.00025
+        35  -0.0001
+        40  -0.00108
+        45  -0.0018
+        50  -0.00222
+        55  -0.00241
+        60  -0.00255
+        65  -0.00268
+        70  -0.00279
+        75  -0.00291
+        80  -0.003
+        85  -0.003
+        90  -0.003
+        95  -0.003
+       100  -0.003
+       105  -0.003
+       110  -0.003
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CRP1, "Cl p 1": rolling moment for roll rate (the roll damping); per radian of p b/2V.
+   AFWAL Table 9, lines 48-51 of its listing, PDF p.41 (printed 25); plotted in its figure 11.
+   The first of AFWAL's two sets.
+  -->
+  <function name="aero/table/CRP1">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.304
+         5  -0.3
+        10  -0.255
+        15  -0.102
+        20  -0.1
+        25  -0.28
+        30  -0.304
+        35  -0.25
+        40  -0.164
+        45  -0.1
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CRR, "Cl r": rolling moment for yaw rate; per radian of r b/2V.
+   AFWAL Table 9, lines 56-59 of its listing, PDF p.41 and 42 (printed 25 and 26); plotted in its figure 12.
+  -->
+  <function name="aero/table/CRR">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.046
+         5  0.076
+        10  0.108
+        15  0.17
+        20  0.318
+        25  0.387
+        30  0.341
+        35  0.204
+        40  0.086
+        45  0.05
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CRDA, "Cl delta a": rolling moment for each degree of aileron; per degree.
+   AFWAL Table 9, lines 60-63 of its listing, PDF p.42 (printed 26); plotted in its figure 13.
+  -->
+  <function name="aero/table/CRDA">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.000448
+         5  0.000459
+        10  0.000431
+        15  0.000405
+        20  0.000379
+        25  0.000354
+        30  0.000312
+        35  0.00021
+        40  0.000105
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CRDSP, "Cl delta sp": rolling moment for each degree of spoiler; per degree.
+   AFWAL Table 9, lines 64-67 of its listing, PDF p.42 (printed 26); plotted in its figure 14.
+  -->
+  <function name="aero/table/CRDSP">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.00013
+         5  0.00014
+        10  0.000093
+        15  0.000066
+        20  0.000054
+        25  0.00004
+        30  0.00003
+        35  0.00002
+        40  0.00001
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CRDR, "Cl delta r": rolling moment for each degree of rudder; per degree.
+   AFWAL Table 9, lines 68-71 of its listing, PDF p.42 (printed 26); plotted in its figure 15.
+  -->
+  <function name="aero/table/CRDR">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.000199
+         5  0.000165
+        10  0.000135
+        15  0.000116
+        20  0.000092
+        25  0.000069
+        30  0.000052
+        35  0.000035
+        40  0.000017
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CMBAS, "Cm BASIC": the pitching moment with the controls at rest; no units.
+   AFWAL Table 9, lines 72-78 of its listing, PDF p.42 (printed 26); plotted in its figure 16.
+  -->
+  <function name="aero/table/CMBAS">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0
+         5  -0.013
+        10  -0.027
+        15  -0.033
+        20  -0.05
+        25  -0.068
+        30  -0.093
+        35  -0.144
+        40  -0.196
+        45  -0.242
+        50  -0.263
+        55  -0.285
+        60  -0.318
+        65  -0.381
+        70  -0.43
+        75  -0.475
+        80  -0.501
+        85  -0.532
+        90  -0.571
+        95  -0.616
+       100  -0.658
+       105  -0.695
+       110  -0.729
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   DCM1, "Delta Cm 1": what sideslip adds to the pitching moment; no units.
+   AFWAL Table 9, lines 79-95 of its listing, PDF p.42 (printed 26); plotted in its figure 17.
+   The first of AFWAL's two sets. Rows are the angle of attack, columns the sideslip, both without their sign.
+   Beyond 30 degrees of sideslip the 30-degree column holds (Table 1's note; JSBSim holds a table's last column).
+  -->
+  <function name="aero/table/DCM1">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <independentVar lookup="column"> aero/mag-beta-deg </independentVar>
+    <tableData>
+                   0        5       10       15       20       25       30
+         0         0   -0.008   -0.017  -0.0312  -0.0455  -0.0565  -0.0674
+         5         0   -0.008   -0.017  -0.0312  -0.0455  -0.0565  -0.0674
+        10         0   -0.008   -0.017  -0.0312  -0.0455  -0.0565  -0.0674
+        15         0  -0.0138  -0.0235   -0.045  -0.0705  -0.0888  -0.1071
+        20         0  -0.0099  -0.0306   -0.058    -0.08     -0.1    -0.12
+        25         0   0.0018  -0.0204  -0.0465  -0.0768  -0.0953  -0.1138
+        30         0   0.0005   -0.016  -0.0428  -0.0755  -0.0944  -0.1133
+        35         0        0        0  -0.0025  -0.0087  -0.0106  -0.0125
+        40         0        0        0        0        0        0        0
+        45         0        0        0        0        0        0        0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CMQ, "Cm q": pitching moment for pitch rate (the pitch damping); per radian of q c/2V.
+   AFWAL Table 9, lines 113-116 of its listing, PDF p.43 (printed 27); plotted in its figure 18.
+  -->
+  <function name="aero/table/CMQ">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -3.1
+         5  -3.41
+        10  -3.78
+        15  -3.92
+        20  -3.8
+        25  -3.62
+        30  -3.15
+        35  -3.15
+        40  -3.15
+        45  -3.15
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CMAD, "Cm alpha dot": pitching moment for the rate the angle of attack changes at; per radian of alpha-dot c/2V.
+   AFWAL Table 9, lines 117-120 of its listing, PDF p.43 (printed 27); plotted in its figure 19.
+  -->
+  <function name="aero/table/CMAD">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -1.3
+         5  -1.42
+        10  -1.58
+        15  -1.63
+        20  -1.59
+        25  -1.52
+        30  -1.32
+        35  -1.32
+        40  -1.32
+        45  -1.32
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CMSTAB, "Cm delta STAB": pitching moment for each degree of stabilator; per degree.
+   AFWAL Table 9, lines 121-127 of its listing, PDF p.43 (printed 27); plotted in its figure 20.
+   Two last digits are in doubt, neither worth 2%: -0.00308 at 70 degrees may be -0.00309, and -0.00097 at 90 may be -0.00099.
+  -->
+  <function name="aero/table/CMSTAB">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.0101
+         5  -0.01004
+        10  -0.00981
+        15  -0.00926
+        20  -0.00828
+        25  -0.00745
+        30  -0.00733
+        35  -0.00677
+        40  -0.00627
+        45  -0.00572
+        50  -0.00519
+        55  -0.00466
+        60  -0.00414
+        65  -0.00361
+        70  -0.00308
+        75  -0.00256
+        80  -0.00202
+        85  -0.0015
+        90  -0.00097
+        95  -0.00052
+       100  0
+       105  0
+       110  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CMDA, "Cm delta a": pitching moment for each degree of aileron, either way; per degree.
+   AFWAL Table 9, lines 128-131 of its listing, PDF p.43 (printed 27); plotted in its figure 21.
+  -->
+  <function name="aero/table/CMDA">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.00105
+         5  -0.00092
+        10  -0.00079
+        15  -0.00068
+        20  -0.00066
+        25  -0.00066
+        30  -0.00066
+        35  -0.00066
+        40  -0.00066
+        45  -0.00066
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CMDSP, "Cm delta sp": pitching moment for each degree of spoiler, either way; per degree.
+   AFWAL Table 9, lines 132-135 of its listing, PDF p.43 (printed 27); plotted in its figure 22.
+  -->
+  <function name="aero/table/CMDSP">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.00013
+         5  0.000079
+        10  0.000035
+        15  0.000007
+        20  0
+        25  0
+        30  0
+        35  0
+        40  0
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CNB1, "Cn beta 1": yawing moment for each degree of sideslip (the weathercock stability); per degree.
+   AFWAL Table 9, lines 136-139 of its listing, PDF p.43 (printed 27); plotted in its figure 23.
+   The first of AFWAL's two sets.
+  -->
+  <function name="aero/table/CNB1">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.0022
+         5  0.0022
+        10  0.0021
+        15  0.0013
+        20  -0.0006
+        25  -0.0033
+        30  -0.004
+        35  -0.0038
+        40  -0.0026
+        45  -0.002
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CNP, "Cn p": yawing moment for roll rate; per radian of p b/2V.
+   AFWAL Table 9, lines 144-147 of its listing, PDF p.43 (printed 27); plotted in its figure 24.
+  -->
+  <function name="aero/table/CNP">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.005
+         5  -0.014
+        10  0.007
+        15  0.023
+        20  -0.002
+        25  0.055
+        30  0.122
+        35  0.08
+        40  0.041
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CNR, "Cn r": yawing moment for yaw rate (the yaw damping); per radian of r b/2V.
+   AFWAL Table 9, lines 148-151 of its listing, PDF p.43 (printed 27); plotted in its figure 25.
+   One last digit is in doubt: -0.375 at 0 degrees may be -0.373.
+  -->
+  <function name="aero/table/CNR">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.375
+         5  -0.361
+        10  -0.361
+        15  -0.37
+        20  -0.502
+        25  -0.66
+        30  -0.56
+        35  -0.372
+        40  -0.19
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CNDA, "Cn delta a": yawing moment for each degree of aileron; per degree.
+   AFWAL Table 9, lines 152-155 of its listing, PDF p.43 (printed 27); plotted in its figure 26.
+  -->
+  <function name="aero/table/CNDA">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.000047
+         5  -0.000048
+        10  -0.000056
+        15  -0.000067
+        20  -0.000068
+        25  -0.000068
+        30  -0.000069
+        35  -0.00007
+        40  -0.00007
+        45  -0.00007
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CNDSP, "Cn delta sp": yawing moment for each degree of spoiler; per degree.
+   AFWAL Table 9, lines 156-159 of its listing, PDF p.43 (printed 27); plotted in its figure 27.
+   One last digit is in doubt: 0.0000533 at 0 degrees may be 0.0000532.
+  -->
+  <function name="aero/table/CNDSP">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  0.0000533
+         5  0.0000433
+        10  0.0000288
+        15  0.0000132
+        20  0.000009
+        25  0.0000044
+        30  0.0000009
+        35  0
+        40  0
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!--
+   CNDR, "Cn delta r": yawing moment for each degree of rudder; per degree.
+   AFWAL Table 9, lines 160-163 of its listing, PDF p.43 (printed 27); plotted in its figure 28.
+  -->
+  <function name="aero/table/CNDR">
+   <table>
+    <independentVar lookup="row"> aero/alpha-abs-deg </independentVar>
+    <tableData>
+         0  -0.0009
+         5  -0.00086
+        10  -0.00078
+        15  -0.00073
+        20  -0.00065
+        25  -0.0005
+        30  -0.00032
+        35  -0.00023
+        40  -0.00014
+        45  0
+    </tableData>
+   </table>
+  </function>
+
+  <!-- ==== The terms of Table 1, each one named ==== -->
+
+  <!-- Lift (Table 1a). The basic lift, with the rule for negative angles: 2 CLBAS(0) - CLBAS(|alpha|). -->
+  <function name="aero/coefficient/lift-basic">
+   <product>
+    <property> aero/factor/lift-basic </property>
+    <property> aero/flaps/factor/lift-basic </property>
+    <sum>
+     <property> aero/constant/CLBAS-at-zero </property>
+     <product>
+      <property> aero/alpha-sign </property>
+      <difference>
+       <property> aero/table/CLBAS </property>
+       <property> aero/constant/CLBAS-at-zero </property>
+      </difference>
+     </product>
+    </sum>
+   </product>
+  </function>
+  <function name="aero/coefficient/lift-stabilator">
+   <product>
+    <property> aero/factor/lift-stabilator </property>
+    <property> aero/flaps/factor/lift-stabilator </property>
+    <property> aero/table/CLSTAB </property>
+    <property> fcs/elevator-pos-deg </property>
+   </product>
+  </function>
+
+  <!-- Drag (Table 1a): the one table, and nothing for controls, sideslip or stores. -->
+  <function name="aero/coefficient/drag-basic">
+   <product>
+    <property> aero/factor/drag-basic </property>
+    <property> aero/table/CDBAS </property>
+   </product>
+  </function>
+
+  <!-- Side force (Table 1a): sideslip, aileron, spoiler and rudder. No rate terms. -->
+  <function name="aero/coefficient/side-sideslip">
+   <product>
+    <property> aero/factor/side-sideslip </property>
+    <property> aero/flaps/factor/side-sideslip </property>
+    <property> aero/table/CYB </property>
+    <property> aero/beta-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/side-aileron">
+   <product>
+    <property> aero/factor/side-aileron </property>
+    <property> aero/flaps/factor/side-aileron </property>
+    <property> aero/constant/Cy-delta-a </property>
+    <property> aero/aileron-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/side-spoiler">
+   <product>
+    <property> aero/factor/side-spoiler </property>
+    <property> aero/flaps/factor/side-spoiler </property>
+    <property> aero/constant/Cy-delta-sp </property>
+    <property> aero/spoiler-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/side-rudder">
+   <product>
+    <property> aero/factor/side-rudder </property>
+    <property> aero/flaps/factor/side-rudder </property>
+    <property> aero/table/CYDR </property>
+    <property> fcs/rudder-pos-deg </property>
+   </product>
+  </function>
+
+  <!-- Rolling moment (Table 1b): sideslip, roll rate, yaw rate, aileron, spoiler and rudder. -->
+  <function name="aero/coefficient/roll-sideslip">
+   <product>
+    <property> aero/factor/roll-sideslip </property>
+    <property> aero/flaps/factor/roll-sideslip </property>
+    <property> aero/table/CRB1 </property>
+    <property> aero/beta-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/roll-roll-rate">
+   <product>
+    <property> aero/factor/roll-roll-rate </property>
+    <property> aero/flaps/factor/roll-roll-rate </property>
+    <property> aero/table/CRP1 </property>
+    <property> aero/b-over-2v-sec </property>
+    <property> velocities/p-aero-rad_sec </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/roll-yaw-rate">
+   <product>
+    <property> aero/factor/roll-yaw-rate </property>
+    <property> aero/flaps/factor/roll-yaw-rate </property>
+    <property> aero/table/CRR </property>
+    <property> aero/b-over-2v-sec </property>
+    <property> velocities/r-aero-rad_sec </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/roll-aileron">
+   <product>
+    <property> aero/factor/roll-aileron </property>
+    <property> aero/flaps/factor/roll-aileron </property>
+    <property> aero/table/CRDA </property>
+    <property> aero/aileron-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/roll-spoiler">
+   <product>
+    <property> aero/factor/roll-spoiler </property>
+    <property> aero/flaps/factor/roll-spoiler </property>
+    <property> aero/table/CRDSP </property>
+    <property> aero/spoiler-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/roll-rudder">
+   <product>
+    <property> aero/factor/roll-rudder </property>
+    <property> aero/flaps/factor/roll-rudder </property>
+    <property> aero/table/CRDR </property>
+    <property> fcs/rudder-pos-deg </property>
+   </product>
+  </function>
+
+  <!--
+   Pitching moment about the reference centre (Table 1b): the basic moment, which changes sign with the
+   angle of attack; what sideslip adds; pitch rate; the rate the angle of attack changes at; the
+   stabilator, whose bite the sideslip changes ("K beta", for each degree either way); and the aileron and
+   the spoiler, each counted without its sign.
+  -->
+  <function name="aero/coefficient/pitch-basic">
+   <product>
+    <property> aero/factor/pitch-basic </property>
+    <property> aero/flaps/factor/pitch-basic </property>
+    <property> aero/alpha-sign </property>
+    <property> aero/table/CMBAS </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/pitch-sideslip">
+   <product>
+    <property> aero/factor/pitch-sideslip </property>
+    <property> aero/table/DCM1 </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/pitch-pitch-rate">
+   <product>
+    <property> aero/factor/pitch-pitch-rate </property>
+    <property> aero/flaps/factor/pitch-pitch-rate </property>
+    <property> aero/table/CMQ </property>
+    <property> aero/c-over-2v-sec </property>
+    <property> velocities/q-aero-rad_sec </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/pitch-alpha-rate">
+   <product>
+    <property> aero/factor/pitch-alpha-rate </property>
+    <property> aero/flaps/factor/pitch-alpha-rate </property>
+    <property> aero/table/CMAD </property>
+    <property> aero/c-over-2v-sec </property>
+    <property> aero/alphadot-rad_sec </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/pitch-stabilator">
+   <product>
+    <property> aero/factor/pitch-stabilator </property>
+    <property> aero/flaps/factor/pitch-stabilator </property>
+    <sum>
+     <property> aero/table/CMSTAB </property>
+     <product>
+      <property> aero/constant/K-beta </property>
+      <property> aero/mag-beta-deg </property>
+     </product>
+    </sum>
+    <property> fcs/elevator-pos-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/pitch-aileron">
+   <product>
+    <property> aero/factor/pitch-aileron </property>
+    <property> aero/table/CMDA </property>
+    <abs>
+     <property> aero/aileron-deg </property>
+    </abs>
+   </product>
+  </function>
+  <function name="aero/coefficient/pitch-spoiler">
+   <product>
+    <property> aero/factor/pitch-spoiler </property>
+    <property> aero/table/CMDSP </property>
+    <abs>
+     <property> aero/spoiler-deg </property>
+    </abs>
+   </product>
+  </function>
+
+  <!-- Yawing moment about the reference centre (Table 1b): sideslip, roll rate, yaw rate, aileron, spoiler and rudder. -->
+  <function name="aero/coefficient/yaw-sideslip">
+   <product>
+    <property> aero/factor/yaw-sideslip </property>
+    <property> aero/flaps/factor/yaw-sideslip </property>
+    <property> aero/table/CNB1 </property>
+    <property> aero/beta-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/yaw-roll-rate">
+   <product>
+    <property> aero/factor/yaw-roll-rate </property>
+    <property> aero/table/CNP </property>
+    <property> aero/b-over-2v-sec </property>
+    <property> velocities/p-aero-rad_sec </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/yaw-yaw-rate">
+   <product>
+    <property> aero/factor/yaw-yaw-rate </property>
+    <property> aero/flaps/factor/yaw-yaw-rate </property>
+    <property> aero/table/CNR </property>
+    <property> aero/b-over-2v-sec </property>
+    <property> velocities/r-aero-rad_sec </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/yaw-aileron">
+   <product>
+    <property> aero/factor/yaw-aileron </property>
+    <property> aero/table/CNDA </property>
+    <property> aero/aileron-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/yaw-spoiler">
+   <product>
+    <property> aero/factor/yaw-spoiler </property>
+    <property> aero/table/CNDSP </property>
+    <property> aero/spoiler-deg </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/yaw-rudder">
+   <product>
+    <property> aero/factor/yaw-rudder </property>
+    <property> aero/flaps/factor/yaw-rudder </property>
+    <property> aero/table/CNDR </property>
+    <property> fcs/rudder-pos-deg </property>
+   </product>
+  </function>
+
+  <!--
+   Two terms that are not in AFWAL's Table 1: what Mach adds to the yawing moment for roll rate and for
+   the aileron with its spoiler ("What Mach changes", above), and what the flaps add ("The flaps and the
+   gear"). Nothing at and below Mach 0.5 with the flaps up.
+  -->
+  <function name="aero/coefficient/yaw-roll-rate-mach">
+   <product>
+    <sum>
+     <property> aero/increment/yaw-roll-rate </property>
+     <property> aero/flaps/increment/yaw-roll-rate </property>
+    </sum>
+    <property> aero/b-over-2v-sec </property>
+    <property> velocities/p-aero-rad_sec </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/yaw-aileron-mach">
+   <product>
+    <sum>
+     <property> aero/increment/yaw-aileron </property>
+     <property> aero/flaps/increment/yaw-aileron </property>
+    </sum>
+    <property> aero/aileron-deg </property>
+   </product>
+  </function>
+
+  <!--
+   ==== Large sideslip: the bend of NASA TN D-6425 (pull request 10, round 3) ====
+   AFWAL's Table 1 has the side force, rolling moment and yawing moment from sideslip as straight lines at every
+   sideslip; its base data cover 10 degrees each way (AFWAL-TR-80-3141 Part III, PDF p.39), and TN D-6425, which
+   measured the F-4 model to 40, says the coefficients bend away from straight lines past 10 to 15 degrees near the
+   stall and past 20 in a spin (its p.9). Each term keeps AFWAL's straight line and adds D, the report's departure
+   from its own straight line, which is 0 within 10 degrees: nothing in that band changes. Past the last sideslip
+   the report gives (20 degrees below 25 degrees of angle of attack, 40 from 25 up) the term's total is held
+   (Reasoned). Below zero angle of attack the rolling moment from sideslip follows the report (it measured -5 and
+   -10 degrees) instead of Table 1's |alpha| rule. All of it is made by tools/f4c-sideslip.mjs from the record,
+   aircraft/f4c/data/tnd6425-f4.json; its README says how the record was read and what it does not agree with.
+   Verified: within 10 degrees the report's slopes and AFWAL's agree only from about 10 to 15 and 35 to 70 degrees
+   (the record's cross-check); the rest is the report's own shape, Supported by the flights of tests/f4c-edge.test.js.
+   A known doubt, not changed: AFWAL's yaw damping (CNR) falls to 0 at 45 degrees and is held there; NASA TN D-6091
+   measured stable yaw damping up to about 60 degrees and propelling moments only above.
+  -->
+  <!-- SIDESLIP TABLES: made by tools/f4c-sideslip.mjs from aircraft/f4c/data/tnd6425-f4.json and afwal-f4j.json. Not edited by hand. -->
+  <!-- Side force: D, the report's bend beyond 10 degrees of sideslip (no units). -->
+  <function name="aero/sideslip/side-bend">
+   <table>
+    <independentVar lookup="row"> aero/alpha-deg </independentVar>
+    <independentVar lookup="column"> aero/beta-deg </independentVar>
+    <tableData>
+                 -180      -40      -30      -20      -15      -10       10       15       20       30       40      180
+         -10  -1.7528  -0.2128  -0.1028   0.0072   0.0046        0        0  -0.0046  -0.0072   0.1028   0.2128   1.7528
+          -5 -1.77462 -0.23462 -0.12462 -0.01462 -0.01283        0        0  0.01283  0.01462  0.12462  0.23462  1.77462
+           0 -1.75545 -0.21545 -0.10545  0.00455 -0.00187        0        0  0.00187 -0.00455  0.10545  0.21545  1.75545
+           5 -1.76565 -0.22565 -0.11565 -0.00565 -0.00525        0        0  0.00525  0.00565  0.11565  0.22565  1.76565
+          10 -1.75305 -0.21305 -0.10305  0.00695 -0.00393        0        0  0.00393 -0.00695  0.10305  0.21305  1.75305
+        12.5 -1.77283 -0.23283 -0.12283 -0.01283 -0.02073        0        0  0.02073  0.01283  0.12283  0.23283  1.77283
+          15 -1.73276 -0.19276 -0.08276  0.02724  0.01406        0        0 -0.01406 -0.02724  0.08276  0.19276  1.73276
+        17.5 -1.74918 -0.20918 -0.09918  0.01082  0.01397        0        0 -0.01397 -0.01082  0.09918  0.20918  1.74918
+          20 -1.75178 -0.21178 -0.10178  0.00822  0.00709        0        0 -0.00709 -0.00822  0.10178  0.21178  1.75178
+        22.5 -1.82762 -0.28762 -0.17762 -0.06762 -0.01262        0        0  0.01262  0.06762  0.17762  0.28762  1.82762
+          25 -1.41127  0.12873  0.08835  0.04796  0.01903        0        0 -0.01903 -0.04796 -0.08835 -0.12873  1.41127
+          30 -1.31761  0.22239  0.17921  0.07838  0.03148        0        0 -0.03148 -0.07838 -0.17921 -0.22239  1.31761
+          35 -1.03452  0.25348  0.16861  0.05607  0.02641        0        0 -0.02641 -0.05607 -0.16861 -0.25348  1.03452
+          40 -0.90723  0.19877  0.12095  0.02338 -0.00463        0        0  0.00463 -0.02338 -0.12095 -0.19877  0.90723
+          45 -0.77326  0.13674   0.0652 -0.00634 -0.02172        0        0  0.02172  0.00634  -0.0652 -0.13674  0.77326
+          50  -0.5451   0.1549   0.0325  0.00203 -0.00863        0        0  0.00863 -0.00203  -0.0325  -0.1549   0.5451
+          55 -0.44631  0.05769  -0.0708 -0.02626 -0.01534        0        0  0.01534  0.02626   0.0708 -0.05769  0.44631
+          60 -0.35891 -0.03691 -0.11511 -0.04766 -0.01431        0        0  0.01431  0.04766  0.11511  0.03691  0.35891
+          65 -0.00282  0.10918    0.014 -0.00404 -0.00499        0        0  0.00499  0.00404   -0.014 -0.10918  0.00282
+          70  0.29674  0.21274  0.08215  0.03506  0.01609        0        0 -0.01609 -0.03506 -0.08215 -0.21274 -0.29674
+          75  0.48801  0.20801  0.05036  0.07392  0.02569        0        0 -0.02569 -0.07392 -0.05036 -0.20801 -0.48801
+          80  0.55517  0.13517  0.02175  0.02843  0.00704        0        0 -0.00704 -0.02843 -0.02175 -0.13517 -0.55517
+          85   0.5846   0.1646  0.06384  0.02321  0.01254        0        0 -0.01254 -0.02321 -0.06384  -0.1646  -0.5846
+          90  0.63032  0.21032  0.12663  0.05833  0.02424        0        0 -0.02424 -0.05833 -0.12663 -0.21032 -0.63032
+         100  0.74658  0.32658  0.17048  0.06238  0.01642        0        0 -0.01642 -0.06238 -0.17048 -0.32658 -0.74658
+         110   0.7817   0.3617  0.19218  0.07141  0.04124        0        0 -0.04124 -0.07141 -0.19218  -0.3617  -0.7817
+    </tableData>
+   </table>
+  </function>
+
+  <!-- Yawing moment about 31% of the chord: D, the report's bend beyond 10 degrees of sideslip (no units). -->
+  <function name="aero/sideslip/yaw-bend">
+   <table>
+    <independentVar lookup="row"> aero/alpha-deg </independentVar>
+    <independentVar lookup="column"> aero/beta-deg </independentVar>
+    <tableData>
+                 -180      -40      -30      -20      -15      -10       10       15       20       30       40      180
+         -10  0.33166  0.03766  0.01666 -0.00434 -0.00385        0        0  0.00385  0.00434 -0.01666 -0.03766 -0.33166
+          -5  0.35136  0.04336  0.02136 -0.00064 -0.00161        0        0  0.00161  0.00064 -0.02136 -0.04336 -0.35136
+           0  0.34923  0.04123  0.01923 -0.00277 -0.00187        0        0  0.00187  0.00277 -0.01923 -0.04123 -0.34923
+           5  0.34362  0.03562  0.01362 -0.00838 -0.00465        0        0  0.00465  0.00838 -0.01362 -0.03562 -0.34362
+          10  0.32147  0.02747  0.00647 -0.01453 -0.00903        0        0  0.00903  0.01453 -0.00647 -0.02747 -0.32147
+        12.5  0.25665  0.01865  0.00165 -0.01535 -0.00885        0        0  0.00885  0.01535 -0.00165 -0.01865 -0.25665
+          15  0.19478  0.01278 -0.00022 -0.01322 -0.00926        0        0  0.00926  0.01322  0.00022 -0.01278 -0.19478
+        17.5  0.04797 -0.00103 -0.00453 -0.00803 -0.00505        0        0  0.00505  0.00803  0.00453  0.00103 -0.04797
+          20  -0.0971  -0.0131  -0.0071  -0.0011  -0.0005        0        0   0.0005   0.0011   0.0071   0.0131   0.0971
+        22.5 -0.32478 -0.05178 -0.03228 -0.01278 -0.00303        0        0  0.00303  0.01278  0.03228  0.05178  0.32478
+          25 -0.54855 -0.08655 -0.04624 -0.01744 -0.00397        0        0  0.00397  0.01744  0.04624  0.08655  0.54855
+          30 -0.70875 -0.14875 -0.09594 -0.03196 -0.00441        0        0  0.00441  0.03196  0.09594  0.14875  0.70875
+          35 -0.71465 -0.18265 -0.11001 -0.03628 -0.01409        0        0  0.01409  0.03628  0.11001  0.18265  0.71465
+          40 -0.48521 -0.12121 -0.06216  -0.0089  0.00068        0        0 -0.00068   0.0089  0.06216  0.12121  0.48521
+          45 -0.35671 -0.07671 -0.02013  0.01173  0.00733        0        0 -0.00733 -0.01173  0.02013  0.07671  0.35671
+          50 -0.33351 -0.05351  0.01303  0.01322   0.0105        0        0  -0.0105 -0.01322 -0.01303  0.05351  0.33351
+          55 -0.33496 -0.05496 -0.00365  0.00476  0.00502        0        0 -0.00502 -0.00476  0.00365  0.05496  0.33496
+          60 -0.33817 -0.05817 -0.01001  -0.0017  0.00087        0        0 -0.00087   0.0017  0.01001  0.05817  0.33817
+          65 -0.35791 -0.07791 -0.02644 -0.00936 -0.00558        0        0  0.00558  0.00936  0.02644  0.07791  0.35791
+          70  -0.3512  -0.0712 -0.02922  -0.0002  0.00075        0        0 -0.00075   0.0002  0.02922   0.0712   0.3512
+          75 -0.38465 -0.10465 -0.05918  0.00457  0.00552        0        0 -0.00552 -0.00457  0.05918  0.10465  0.38465
+          80 -0.47673 -0.19673 -0.12908 -0.04573 -0.02314        0        0  0.02314  0.04573  0.12908  0.19673  0.47673
+          85 -0.47177 -0.19177  -0.1169 -0.04727 -0.02726        0        0  0.02726  0.04727   0.1169  0.19177  0.47177
+          90 -0.46921 -0.18921 -0.12053 -0.05076 -0.03028        0        0  0.03028  0.05076  0.12053  0.18921  0.46921
+         100 -0.41424 -0.13424 -0.07642 -0.03781 -0.01983        0        0  0.01983  0.03781  0.07642  0.13424  0.41424
+         110 -0.38274 -0.10274 -0.07022 -0.02978 -0.01584        0        0  0.01584  0.02978  0.07022  0.10274  0.38274
+    </tableData>
+   </table>
+  </function>
+
+  <!-- Rolling moment: D, the report's bend beyond 10 degrees of sideslip (no units). -->
+  <function name="aero/sideslip/roll-bend">
+   <table>
+    <independentVar lookup="row"> aero/alpha-deg </independentVar>
+    <independentVar lookup="column"> aero/beta-deg </independentVar>
+    <tableData>
+                 -180      -40      -30      -20      -15      -10       10       15       20       30       40      180
+         -10  0.12662  0.01372  0.00565 -0.00241  0.00098        0        0 -0.00098  0.00241 -0.00565 -0.01372 -0.12662
+          -5  0.00767 -0.00294  -0.0037 -0.00446  -0.0008        0        0   0.0008  0.00446   0.0037  0.00294 -0.00767
+           0  -0.2142  -0.0294  -0.0162   -0.003  0.00248        0        0 -0.00248    0.003   0.0162   0.0294   0.2142
+           5 -0.29156 -0.04656 -0.02906 -0.01156 -0.00451        0        0  0.00451  0.01156  0.02906  0.04656  0.29156
+          10  -0.3896  -0.0592  -0.0356   -0.012 -0.00593        0        0  0.00593    0.012   0.0356   0.0592   0.3896
+        12.5 -0.38439 -0.06589 -0.04314 -0.02039 -0.01051        0        0  0.01051  0.02039  0.04314  0.06589  0.38439
+          15 -0.37003 -0.06343 -0.04153 -0.01963  -0.0148        0        0   0.0148  0.01963  0.04153  0.06343  0.37003
+        17.5  -0.2722  -0.0363 -0.01945  -0.0026 -0.00223        0        0  0.00223   0.0026  0.01945   0.0363   0.2722
+          20 -0.19353 -0.02833 -0.01653 -0.00473  -0.0022        0        0   0.0022  0.00473  0.01653  0.02833  0.19353
+        22.5 -0.09987 -0.01307 -0.00687 -0.00067  0.00243        0        0 -0.00243  0.00067  0.00687  0.01307  0.09987
+          25  0.04966  0.05806  0.02573  0.00676  0.00237        0        0 -0.00237 -0.00676 -0.02573 -0.05806 -0.04966
+          30  0.11394  0.07894  0.04901  0.01445  0.00342        0        0 -0.00342 -0.01445 -0.04901 -0.07894 -0.11394
+          35  0.05833  0.07233  0.04079  0.01944  0.00973        0        0 -0.00973 -0.01944 -0.04079 -0.07233 -0.05833
+          40 -0.11503  0.03617  0.01806  0.00545  0.00005        0        0 -0.00005 -0.00545 -0.01806 -0.03617  0.11503
+          45  -0.2428   0.0092 -0.00198   -0.007 -0.00235        0        0  0.00235    0.007  0.00198  -0.0092   0.2428
+          50 -0.30333  0.00747 -0.00928 -0.00383 -0.00161        0        0  0.00161  0.00383  0.00928 -0.00747  0.30333
+          55 -0.32989  0.00751 -0.00527  0.00002 -0.00062        0        0  0.00062 -0.00002  0.00527 -0.00751  0.32989
+          60  -0.3679  -0.0109 -0.01276 -0.00822 -0.00328        0        0  0.00328  0.00822  0.01276   0.0109   0.3679
+          65 -0.37985 -0.00465  -0.0039 -0.00159 -0.00031        0        0  0.00031  0.00159   0.0039  0.00465  0.37985
+          70 -0.40019 -0.00959 -0.00834 -0.00376 -0.00263        0        0  0.00263  0.00376  0.00834  0.00959  0.40019
+          75 -0.41776 -0.01036 -0.00872 -0.00526 -0.00431        0        0  0.00431  0.00526  0.00872  0.01036  0.41776
+          80 -0.41766  0.00234 -0.00369 -0.00186 -0.00028        0        0  0.00028  0.00186  0.00369 -0.00234  0.41766
+          85 -0.43479 -0.01479 -0.01354 -0.00669 -0.00435        0        0  0.00435  0.00669  0.01354  0.01479  0.43479
+          90 -0.43675 -0.01675 -0.01216 -0.00706 -0.00706        0        0  0.00706  0.00706  0.01216  0.01675  0.43675
+         100 -0.42632 -0.00632 -0.00461  -0.0021 -0.00097        0        0  0.00097   0.0021  0.00461  0.00632  0.42632
+         110 -0.40951  0.01049  0.00706  0.00308  0.00207        0        0 -0.00207 -0.00308 -0.00706 -0.01049  0.40951
+    </tableData>
+   </table>
+  </function>
+
+  <!-- The rolling moment from sideslip below zero angle of attack, as a share of AFWAL's at zero: the report's ratio, held below -10. -->
+  <function name="aero/sideslip/roll-share-below-zero">
+   <table>
+    <independentVar lookup="row"> aero/alpha-deg </independentVar>
+    <tableData>
+         -10   -0.611
+          -5  -0.0574
+           0        1
+    </tableData>
+   </table>
+  </function>
+
+  <function name="aero/coefficient/side-sideslip-bend">
+   <product>
+    <property> aero/factor/side-sideslip </property>
+    <property> aero/flaps/factor/side-sideslip </property>
+    <property> aero/sideslip/side-bend </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/yaw-sideslip-bend">
+   <product>
+    <property> aero/factor/yaw-sideslip </property>
+    <property> aero/flaps/factor/yaw-sideslip </property>
+    <property> aero/sideslip/yaw-bend </property>
+   </product>
+  </function>
+  <function name="aero/coefficient/roll-sideslip-bend">
+   <product>
+    <property> aero/factor/roll-sideslip </property>
+    <property> aero/flaps/factor/roll-sideslip </property>
+    <property> aero/sideslip/roll-bend </property>
+   </product>
+  </function>
+  <!-- Below zero angle of attack: (AFWAL's value at zero x the share) less what Table 1's |alpha| rule gave, times the sideslip. -->
+  <function name="aero/coefficient/roll-sideslip-below-zero">
+   <product>
+    <property> aero/factor/roll-sideslip </property>
+    <property> aero/flaps/factor/roll-sideslip </property>
+    <property> aero/beta-deg </property>
+    <ifthen>
+     <lt>
+      <property> aero/alpha-deg </property>
+      <value> 0 </value>
+     </lt>
+     <difference>
+      <product>
+       <value> -0.00132 </value>
+       <property> aero/sideslip/roll-share-below-zero </property>
+      </product>
+      <property> aero/table/CRB1 </property>
+     </difference>
+     <value> 0 </value>
+    </ifthen>
+   </product>
+  </function>
+  <!-- END OF SIDESLIP TABLES -->
+
+  <!-- ==== The six sums: Table 1's, with the three levels and the two yaw terms that Mach adds ==== -->
+
+  <!-- Lift and drag each times its ground effect (above): 1 more than a span above the ground. -->
+  <function name="aero/coefficient/lift">
+   <product>
+    <property> aero/ground-effect/lift-factor </property>
+    <sum>
+     <property> aero/coefficient/lift-basic </property>
+     <property> aero/coefficient/lift-stabilator </property>
+     <property> aero/increment/lift </property>
+     <property> aero/flaps/increment/lift </property>
+    </sum>
+   </product>
+  </function>
+  <!-- AFWAL's one term (its stores' drag is left out, above), the level from CR-2144's plot, the flaps' and the gear's. -->
+  <function name="aero/coefficient/drag">
+   <product>
+    <property> aero/ground-effect/drag-factor </property>
+    <sum>
+     <property> aero/coefficient/drag-basic </property>
+     <property> aero/increment/drag </property>
+     <property> aero/flaps/increment/drag </property>
+     <property> aero/gear/increment/drag </property>
+    </sum>
+   </product>
+  </function>
+  <function name="aero/coefficient/side">
+   <sum>
+    <property> aero/coefficient/side-sideslip </property>
+    <property> aero/coefficient/side-aileron </property>
+    <property> aero/coefficient/side-spoiler </property>
+    <property> aero/coefficient/side-rudder </property>
+    <property> aero/coefficient/side-sideslip-bend </property>
+   </sum>
+  </function>
+  <function name="aero/coefficient/roll">
+   <sum>
+    <property> aero/coefficient/roll-sideslip </property>
+    <property> aero/coefficient/roll-roll-rate </property>
+    <property> aero/coefficient/roll-yaw-rate </property>
+    <property> aero/coefficient/roll-aileron </property>
+    <property> aero/coefficient/roll-spoiler </property>
+    <property> aero/coefficient/roll-rudder </property>
+    <property> aero/coefficient/roll-sideslip-bend </property>
+    <property> aero/coefficient/roll-sideslip-below-zero </property>
+   </sum>
+  </function>
+  <!-- About the reference centre at 31% of the chord: AFWAL's "Cm REF". -->
+  <function name="aero/coefficient/pitch">
+   <sum>
+    <property> aero/coefficient/pitch-basic </property>
+    <property> aero/coefficient/pitch-sideslip </property>
+    <property> aero/coefficient/pitch-pitch-rate </property>
+    <property> aero/coefficient/pitch-alpha-rate </property>
+    <property> aero/coefficient/pitch-stabilator </property>
+    <property> aero/coefficient/pitch-aileron </property>
+    <property> aero/coefficient/pitch-spoiler </property>
+    <property> aero/increment/pitch </property>
+    <property> aero/flaps/increment/pitch </property>
+    <property> aero/gear/increment/pitch </property>
+   </sum>
+  </function>
+  <!-- About the reference centre: AFWAL's "Cn REF". -->
+  <function name="aero/coefficient/yaw">
+   <sum>
+    <property> aero/coefficient/yaw-sideslip </property>
+    <property> aero/coefficient/yaw-roll-rate </property>
+    <property> aero/coefficient/yaw-yaw-rate </property>
+    <property> aero/coefficient/yaw-aileron </property>
+    <property> aero/coefficient/yaw-spoiler </property>
+    <property> aero/coefficient/yaw-rudder </property>
+    <property> aero/coefficient/yaw-roll-rate-mach </property>
+    <property> aero/coefficient/yaw-aileron-mach </property>
+    <property> aero/coefficient/yaw-sideslip-bend </property>
+   </sum>
+  </function>
+
+  <!--
+   ==== The forces and the moments ====
+   Forces in pounds: drag aft along the velocity's shadow on the plane of symmetry, side force along the
+   airplane's y axis, lift at right angles to the velocity in the plane of symmetry (see "Axes" above).
+   Moments in pound-feet about the airplane's own axes, at the reference centre; JSBSim moves them to the
+   centre of gravity.
+  -->
+  <axis name="X" frame="STABILITY">
+   <function name="aero/force/drag-lbs">
+    <product>
+     <property> aero/qbar-psf </property>
+     <property> metrics/Sw-sqft </property>
+     <property> aero/coefficient/drag </property>
+    </product>
+   </function>
+  </axis>
+  <axis name="Y" frame="STABILITY">
+   <function name="aero/force/side-lbs">
+    <product>
+     <property> aero/qbar-psf </property>
+     <property> metrics/Sw-sqft </property>
+     <property> aero/coefficient/side </property>
+    </product>
+   </function>
+  </axis>
+  <axis name="Z" frame="STABILITY">
+   <function name="aero/force/lift-lbs">
+    <product>
+     <property> aero/qbar-psf </property>
+     <property> metrics/Sw-sqft </property>
+     <property> aero/coefficient/lift </property>
+    </product>
+   </function>
+  </axis>
+  <axis name="ROLL">
+   <function name="aero/moment/roll-lbsft">
+    <product>
+     <property> aero/qbar-psf </property>
+     <property> metrics/Sw-sqft </property>
+     <property> metrics/bw-ft </property>
+     <property> aero/coefficient/roll </property>
+    </product>
+   </function>
+  </axis>
+  <axis name="PITCH">
+   <function name="aero/moment/pitch-lbsft">
+    <product>
+     <property> aero/qbar-psf </property>
+     <property> metrics/Sw-sqft </property>
+     <property> metrics/cbarw-ft </property>
+     <property> aero/coefficient/pitch </property>
+    </product>
+   </function>
+  </axis>
+  <axis name="YAW">
+   <function name="aero/moment/yaw-lbsft">
+    <product>
+     <property> aero/qbar-psf </property>
+     <property> metrics/Sw-sqft </property>
+     <property> metrics/bw-ft </property>
+     <property> aero/coefficient/yaw </property>
+    </product>
+   </function>
+  </axis>
+
+ </aerodynamics>
+
+</fdm_config>

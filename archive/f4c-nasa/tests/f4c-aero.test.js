@@ -21,16 +21,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { assistWrites } from '../src/sim/assists.js';
-import { DT, Flight } from '../src/sim/game.js';
-import { bitEqual, classA, classB, classN, describeN, fmt } from '../jsbsim/tests/lib/compare.js';
-import { Report } from '../jsbsim/tests/lib/harness.js';
-import { VARIANTS } from '../jsbsim/tests/lib/node.js';
-import { headTrace } from '../jsbsim/tests/lib/scenario.js';
+import { assistWrites } from '../../../src/sim/assists.js';
+import { DT, Flight } from '../../../src/sim/game.js';
+import { bitEqual, classA, classB, classN, describeN, fmt } from '../../../jsbsim/tests/lib/compare.js';
+import { Report } from '../../../jsbsim/tests/lib/harness.js';
+import { VARIANTS } from '../../../jsbsim/tests/lib/node.js';
+import { headTrace } from '../../../jsbsim/tests/lib/scenario.js';
 import { STRAIGHT } from './checkride/conditions.js';
-import { bytesOf, moduleWith } from './checkride/files.js';
+import { bytesOf, moduleWith } from '../../../tests/checkride/files.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
-import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
+import { JUDGED, flyNative, flyWasm } from '../../../tests/checkride/tape.js';
 import { DATA, LISTING, SIX, SLOW_FPS, constant, dimension, snapshot, startAt, table1 } from './checkride/table1.js';
 
 const { WING_AREA, WING_SPAN, WING_CHORD, WEIGHT, CG_PERCENT_CHORD, AFWAL_REFERENCE_CENTRE, AFWAL_REFERENCE_HEIGHT, STABILATOR_TRAVEL, AILERON_TRAVEL,

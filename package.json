@@ -4,6 +4,8 @@
   "type": "module",
   "scripts": {
     "pretest": "node -e \"import('./jsbsim/tests/lib/fixtures.js').then((m) => m.prepareFixtures())\"",
-    "test": "node --test --test-concurrency=1 \"tests/*.test.js\" \"jsbsim/tests/*.test.js\""
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\" \"jsbsim/tests/*.test.js\"",
+    "pretest:f4c-nasa": "node -e \"import('./jsbsim/tests/lib/fixtures.js').then((m) => m.prepareFixtures())\"",
+    "test:f4c-nasa": "node --test --test-concurrency=1 \"archive/f4c-nasa/tests/*.test.js\""
   }
 }

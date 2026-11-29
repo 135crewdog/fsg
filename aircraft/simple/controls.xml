@@ -50,9 +50,10 @@
   ailerons out on the ground is the owner's choice, for what milestone 3 measured: one tilt doing three
   jobs, so that steering at 60 knots also rolled the airplane (docs/milestones/3-replan.md, section 1).
   The nosewheel's fade is the curve FSG already had (src/sim/assists.js, wheelShare, with the numbers of
-  src/sim/aircraft/f4c.js: a half at 28 knots, power 3; after the flight manual's "use nose gear steering
-  until the rudder becomes effective at approximately 70 knots"). It is written once more here because
-  the swap is here: tests/simple-f4c-ground.test.js holds the two curves together.
+  the NASA F-4C's copilot and JSBSim's C172's, src/sim/aircraft/c172p.js: a half at 28 knots, power 3;
+  after the flight manual's "use nose gear steering until the rudder becomes effective at approximately
+  70 knots"). It is written once more here because
+  the swap is here: tests/f4c-ground.test.js holds the two curves together.
   The nosewheel itself is JSBSim's own: it turns as fcs/steer-cmd-norm asks, to the limit the airplane's
   file gives it (max_steer), and the game reads its angle as fcs/steer-pos-deg.
 -->
