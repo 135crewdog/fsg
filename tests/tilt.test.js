@@ -194,8 +194,8 @@ test('a button shows only if the airplane has the thing, and reads in title case
   assert.deepEqual(buttonsFor(C172P).map(([control]) => control), ['flaps', 'brake'], 'the Cessna: Flaps and Brakes');
   assert.deepEqual(buttonsFor(F16).map(([control]) => control), ['gear', 'flaps', 'speedbrake', 'brake'].filter((c) => F16.controls[c].to.length > 0));
   const says = (control, pressed) => buttonText(BUTTONS.find(([c]) => c === control), pressed);
-  assert.deepEqual([says('flaps', true), says('flaps', false), says('brake', true), says('brake', false)], ['Flaps Down', 'Flaps Up', 'Brakes On', 'Brakes Off']);
-  assert.deepEqual([says('gear', true), says('gear', false), says('speedbrake', true), says('speedbrake', false)], ['Gear Down', 'Gear Up', 'Boards Out', 'Boards In']);
+  assert.deepEqual([says('flaps', true), says('flaps', false), says('brake', true), says('brake', false)], ['Flaps Dn', 'Flaps Up', 'Brakes On', 'Brakes Off']);
+  assert.deepEqual([says('gear', true), says('gear', false), says('speedbrake', true), says('speedbrake', false)], ['Gear Dn', 'Gear Up', 'Boards Out', 'Boards In']);
 });
 
 test('the motion-access screen and the start screen say it in Wings\' few words', () => {

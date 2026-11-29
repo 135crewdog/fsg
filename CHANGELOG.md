@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.30
+
+- "Down" is "Dn" on the Gear and Flaps buttons and the flap lever, as levers are placarded, and the buttons are as wide as their widest label: a little narrower, with the column's right edge where it was.
+
 ## 0.0.29
 
 - The flap lever's setting readout is shaded like the buttons: dimmed with Flaps Up while the flaps are up, and like a working button at 1/2 and Full.

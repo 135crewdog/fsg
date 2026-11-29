@@ -658,13 +658,37 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check(await on(c).fly(), 'Fly: motion is allowed (Chromium does not ask), and the flight is on screen');
   const buttons = await c.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent));
   const reads = () => says('#flaps-reads');
-  check(buttons.join(', ') === 'Gear Down, Flaps Up, Flaps Down, Boards In, Brakes On' && (await reads()) === '1/2' && !(await shown('#flaps')) && buttons.every((b) => /^([A-Z][a-z]+ )+[A-Z][a-z]+$/.test(b)),
+  check(buttons.join(', ') === 'Gear Dn, Flaps Up, Flaps Dn, Boards In, Brakes On' && (await reads()) === '1/2' && !(await shown('#flaps')) && buttons.every((b) => /^([A-Z][a-z]+ )+[A-Z][a-z]+$/.test(b)),
     'the F-4C shows Gear, the flap lever (Flaps Up and Flaps Down, and between them "1/2", its takeoff setting), Boards and Brakes, in title case, each because it has the thing', `${buttons.join(', ')}; the indicator reads "${await reads()}"`);
   const insideSafe = await c.evaluate(() => {
     const safe = document.getElementById('safe').getBoundingClientRect();
     return [...document.querySelectorAll('#toggles button, #flaps-reads, #throttle, #pause')].filter((b) => b.getClientRects().length > 0).every((b) => { const r = b.getBoundingClientRect(); return r.left >= safe.left && r.right <= safe.right && r.top >= safe.top && r.bottom <= safe.bottom; });
   });
   check(insideSafe, 'every button, the indicator, the throttle and the pause button are inside the safe area');
+  // The buttons' width (#70): one width for all, set by the widest label any of them can show. Every label of every button,
+  // shown in turn, sits on one line with at least 12 px to spare each side; the buttons are narrower than the 104 px they were;
+  // the column's right edge is 14 px from the screen's, where it was; and the indicator is in the middle of the lever.
+  const fits = await c.evaluate(() => {
+    const shown = [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0);
+    const widths = shown.map((b) => b.getBoundingClientRect().width), labels = [];
+    for (const b of shown) {
+      const was = b.textContent, height = b.getBoundingClientRect().height;
+      for (const label of b.dataset.on ? [b.dataset.on, b.dataset.off] : [was]) {
+        b.textContent = label;
+        const range = document.createRange();
+        range.selectNodeContents(b);
+        const box = b.getBoundingClientRect(), words = range.getBoundingClientRect();
+        labels.push({ label, lines: range.getClientRects().length, spare: Math.min(words.left - box.left, box.right - words.right), same: box.height === height && box.width === widths[0] });
+      }
+      b.textContent = was;
+    }
+    const lever = document.getElementById('flap-lever').getBoundingClientRect(), pill = document.getElementById('flaps-reads').getBoundingClientRect();
+    return { widths, labels, right: innerWidth - document.getElementById('toggles').getBoundingClientRect().right, middle: (pill.left + pill.right) / 2 - (lever.left + lever.right) / 2 };
+  });
+  const widest = Math.max(...fits.widths);
+  check(fits.widths.every((w) => w === fits.widths[0]) && widest < 104 && fits.labels.length === 8 && fits.labels.every((k) => k.lines === 1 && k.spare >= 12 && k.same) && Math.abs(fits.right - 14) < 0.5 && Math.abs(fits.middle) < 0.5,
+    'the buttons are one width, set by the widest label (#70): every label of every button fits on one line with 12 px or more to spare each side, the buttons are narrower than 104 px, the column\'s right edge stays 14 px in, and the indicator sits in the middle of the lever',
+    `${widest.toFixed(1)} px wide (was 104); ${fits.labels.map((k) => `"${k.label}" ${k.spare.toFixed(1)} px to spare${k.lines === 1 ? '' : `, ${k.lines} LINES`}${k.same ? '' : ', THE BUTTON CHANGED SIZE'}`).join('; ')}${fits.widths.every((w) => w === fits.widths[0]) ? '' : `; NOT ONE WIDTH: ${fits.widths.join(', ')}`}; right edge ${fits.right.toFixed(1)} px in; the indicator ${fits.middle.toFixed(1)} px off the middle`);
   const groove = async () => c.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const track = box('#throttle .track'), thumb = box('#throttle .thumb'), rail = box('#throttle .rail'), stripes = document.querySelector('#throttle .ab');
@@ -806,7 +830,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     await c.waitForTimeout(300);
     const dirty = await now();
     await shot('f4c-flaps-full.png');
-    check(there && (await reads()) === 'Full' && (await says('#gear')) === 'Gear Down' && dirty.wheelsDown === 0, 'in the air, Gear Down and Flaps Down: the indicator reads "Full", and the model\'s gear and flaps are down as JSBSim\'s are',
+    check(there && (await reads()) === 'Full' && (await says('#gear')) === 'Gear Dn' && dirty.wheelsDown === 0, 'in the air, Gear Down and Flaps Down: the indicator reads "Full", and the model\'s gear and flaps are down as JSBSim\'s are',
       `flaps ${dirty.surfaces.flaps} (model ${dirty.model.flaps.toFixed(3)}), gear ${dirty.surfaces.gear} (model ${dirty.model.gear.toFixed(3)}), at ${dirty.knots.toFixed(0)} kt, ${(dirty.aboveGroundFt - F4C_STANDING_FT).toFixed(0)} ft up, nose ${dirty.reading.pitch.toFixed(1)} degrees`);
   }
   // Recenter: however the device is held then is neutral.
@@ -835,7 +859,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   await c.waitForTimeout(1500);
   const again = await now(), knobAgain = await groove();
   check(again.mode === 'flying' && parked(again) && again.pilot.throttle === 0 && again.pilot.brake === true && again.pilot.gear === true && again.pilot.speedbrake === false && again.pilot.flaps === 0.5 && (await reads()) === '1/2' &&
-    Math.abs(knobAgain.knob - knobAgain.bottom) <= 1 && !knobAgain.burner && (await says('#brake')) === 'Brakes On' && (await says('#gear')) === 'Gear Down' && Math.abs(again.stick.pitch) < 0.05,
+    Math.abs(knobAgain.knob - knobAgain.bottom) <= 1 && !knobAgain.burner && (await says('#brake')) === 'Brakes On' && (await says('#gear')) === 'Gear Dn' && Math.abs(again.stick.pitch) < 0.05,
     'Restart parks it with the throttle closed, the gear down, the flaps back at 1/2 (from "Full") and the brakes on', `${where(again)}; throttle ${again.pilot.throttle}; the indicator "${await reads()}"`);
   // The plumes (docs/milestones/3.md, PR 9), on the runway with the brakes on: none at any dry power (idle, 50%, MIL), both at full
   // afterburner, and gone within 1 s of the throttle chopped to idle. What is drawn is read from the scene (src/render/plume.js,
@@ -1386,7 +1410,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   const numbers = await now();
   const buttons12 = await s.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent));
   const reads12 = await s.locator('#flaps-reads').textContent();
-  check(parked(numbers) && reads12 === '1/2' && buttons12.join(', ') === 'Gear Down, Flaps Up, Flaps Down, Boards In, Brakes On' && numbers.plumes.length === 2 && numbers.plumes.every((p) => !p.lit) && numbers.sizeM > 15,
+  check(parked(numbers) && reads12 === '1/2' && buttons12.join(', ') === 'Gear Dn, Flaps Up, Flaps Dn, Boards In, Brakes On' && numbers.plumes.length === 2 && numbers.plumes.every((p) => !p.lit) && numbers.sizeM > 15,
     'Fly shows the F-4C on the numbers, wheels within 1 in, flaps "1/2", with the owner\'s model, its five buttons and its two plumes, out at idle', `${where(numbers)}; the lever reads "${reads12}"; buttons ${buttons12.join(', ')}; ${numbers.sizeM?.toFixed(1)} m long; ${numbers.plumes.length} plumes`);
   check(numbers.surfaces.rudder === 0.5 && numbers.surfaces.aileron === 0.5 && drawnAs(numbers, 'rudder') && drawnAs(numbers, 'aileron'), 'phone level, parked: the rudder and the ailerons are neutral', parts(numbers));
   await shot('f4c-first-flight-numbers.png');

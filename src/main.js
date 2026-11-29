@@ -89,6 +89,9 @@ const showButtons = () => {
     $('flaps-down').disabled = lever.down === null;
   }
 };
+// Each button holds room for both its labels, so the column is as wide as the widest label any button can show,
+// measured by the phone's own font (style.css, #toggles; #70).
+for (const button of buttons) Object.assign($(button[0]).dataset, { on: buttonText(button, true), off: buttonText(button, false) });
 for (const [control] of buttons) $(control).addEventListener('click', () => { pilot[control] = !pilot[control]; showButtons(); send(); });
 // Each press of Flaps Up or Flaps Down moves one setting; at the last one the button does nothing.
 for (const way of flapStops ? ['up', 'down'] : []) {
