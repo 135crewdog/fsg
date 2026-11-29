@@ -13,7 +13,7 @@ import { attachLook, createLook } from './input/look.js';
 import { createAircraft } from './render/aircraft.js';
 import { createBetween } from './render/between.js';
 import { createChaseCamera } from './render/camera.js';
-import { attitude, blend, poseReader, toPicture } from './render/frames.js';
+import { attitude, shownReader, toPicture } from './render/frames.js';
 import { buffetOf } from './sim/buffet.js';
 import { surfaceReader } from './render/surfaces.js';
 import { FAR, createWorld } from './render/world.js';
@@ -58,7 +58,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
 
   // ---- the flight being shown ----
   let flight = 0, read = null, surfaces = null, at = null, newest = null, flying = false, loaded = false;
-  let instruments = null, reading = null, drawnParts = null;   // drawnParts: where the moving parts were set at the last frame drawn
+  let instruments = null, reading = null, drawnParts = null, shown = null;   // drawnParts: where the moving parts were set at the last frame drawn
   const vsi = createVsi();
   // How it is running, over the whole flight: for the debug overlay. The worst of each number is kept
   // from Fly until a new flight begins, across any pause, so a slow stretch cannot be lost from a screenshot.
@@ -69,7 +69,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
 
   const began = (start) => {
     flight = start.flight;
-    read = poseReader(start.stateNames);
+    read = shownReader(start.stateNames);
     surfaces = surfaceReader(aircraft.surfaces, start.stateNames);
     instruments = instrumentReader(start.stateNames, aircraft.standingFt);
     vsi.set(instruments(start.state).climb);
@@ -132,11 +132,11 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     last = time;
     if (read) {
       // The picture's clock says which moment to draw; the airplane is put between the two states either side of it.
-      const pictureTime = between.advance(flying ? elapsed : 0), sample = between.sample();
-      const shown = sample.before === sample.after ? read(sample.after) : blend(read(sample.before), read(sample.after), sample.fraction);
-      pose.position = shown.position; pose.quaternion = shown.quaternion;
-      airplane.position.set(...shown.position);
-      airplane.quaternion.set(...shown.quaternion);
+      const pictureTime = between.advance(flying ? elapsed : 0);
+      shown = read(between.sample(), newest.state);
+      pose.position = shown.pose.position; pose.quaternion = shown.pose.quaternion;
+      airplane.position.set(...shown.pose.position);
+      airplane.quaternion.set(...shown.pose.quaternion);
       // Its moving parts, its propeller and its plumes are the newest state's: they are not blended. The plumes
       // show what each engine's afterburner gives, from JSBSim, not the throttle (as in Wings).
       drawnParts = surfaces(newest.state);
@@ -167,7 +167,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     renderer.render(scene, chase.camera);
     if (instruments) {
       // The HUD reads the newest state, like the moving parts; its symbols are laid on the view just drawn.
-      reading = instruments(newest.state);
+      reading = instruments(shown.hud);
       reading.vsi = vsi.toward(reading.climb, flying ? elapsed : 0);
       reading.jet = aircraft.jet === true;
       onReadout?.(reading, project, { looking: look.active, yaw: look.yaw, pitch: look.pitch, focal: focalLength(chase.camera.fov, canvas.clientHeight) });

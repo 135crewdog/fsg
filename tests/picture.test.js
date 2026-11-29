@@ -1,6 +1,6 @@
 // The picture's clock (src/render/between.js) and the picture's axes (src/render/frames.js).
 // New in FSG, milestone 2 (pull request 3). The "done" lines are in docs/milestones/2.md, written before
-// either was built. No real clock is read: the states and the frames arrive by a made-up feed, written here.
+// either was built. No real clock is read: the states and the frames arrive by a made-up feed (tests/phone-feed.js, written here at first).
 //
 // One of those lines was wrong in a word, and is kept here on record as failed. It said that after the Worker
 // stalls for half a second the clock "holds the newest state, jumps forward and never back, and is inside
@@ -14,78 +14,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { JUMP, TRAIL, createBetween } from '../src/render/between.js';
-import { attitude, blend, poseReader, toPicture, turned } from '../src/render/frames.js';
+import { angles, attitude, blend, poseReader, toPicture, turned } from '../src/render/frames.js';
 import { motionAt, surfaceReader } from '../src/render/surfaces.js';
 import { STATE } from '../src/sim/game.js';
+import { feed } from './phone-feed.js';
 import { FT, toLatLon } from '../src/sim/world.js';
 
 const DT = 1 / 120, DEG = Math.PI / 180;
 
-/**
- * The made-up feed. The Worker's timer fires about every 10 ms (9.5 to 11), and one firing in a hundred is
- * late, up to 16 ms after the one before: what the owner's phone showed (docs/milestones/1.md). Each firing
- * runs the whole steps due, 8 at most, and drops what is more than a quarter second behind (loop.js). Its
- * state reaches the page 0.3 to 1.3 ms later. The page draws a frame every 1/60 or 1/30 s, one in 50 of them
- * 12 ms late. `workerStall` and `pageStall` are [at, for] in seconds; `hold` is [from, to]: the page holds its
- * clock and the Worker stops posting 5 ms later, then both let go; `restart` is a time at which a new flight
- * starts, its own time beginning again at 10 s.
- * Calls each(frame) for every frame drawn: { real, dt, time, newest, sample, flight, behind }. `behind` is how
- * far the picture's time is behind the flight's own time at that moment, as the Worker's clock has it: the
- * time of its last firing, and what has passed since. (My first measure took real time from the feed's zero;
- * the Worker's clock starts at its first firing, about 10 ms later, so every frame read 10 ms too far behind.
- * After a stall the Worker drops time too, on purpose. This measures what the line means.)
- */
-function feed({ fps, seconds = 120, workerStall = null, pageStall = null, hold = null, restart = null, seed = 1 }, each) {
-  let s = seed;
-  const random = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  // The Worker's side, worked out first: when each state arrives, and what it holds.
-  const arrivals = [], firings = [];
-  let t = 0.0005, lastT = null, sim = 0, owed = 0, flight = 1;
-  while (t < seconds) {
-    let gap = 0.0095 + random() * 0.0015;
-    if (random() < 0.01) gap = 0.011 + random() * 0.005;
-    if (workerStall && t < workerStall[0] && t + gap >= workerStall[0]) gap += workerStall[1];
-    t += gap;
-    if (restart !== null && flight === 1 && t >= restart) { flight = 2; sim = 10; owed = 0; lastT = null; arrivals.push({ at: t, restart: true }); }
-    const stopped = hold && t >= hold[0] + 0.005 && t < hold[1];
-    if (stopped) { lastT = null; firings.push({ t, now: sim + owed, running: false }); continue; }   // held: no step, and letting go catches nothing up
-    // As loop.js has it: at most a quarter second of a late firing counts; of the steps then due, eight are
-    // run and the rest are dropped for good.
-    if (lastT !== null) owed += Math.min(t - lastT, 0.25);
-    lastT = t;
-    const due = Math.floor(owed / DT + 1e-9), steps = Math.min(8, due);
-    owed = Math.max(0, owed - due * DT);
-    if (steps > 0) {
-      sim += steps * DT;
-      arrivals.push({ at: t + 0.0003 + random() * 0.001, seconds: sim, flight });
-    }
-    firings.push({ t, now: sim + owed, running: true });
-  }
-  let fired = 0;
-  const flightTime = (real) => {
-    while (fired < firings.length - 1 && firings[fired + 1].t <= real) fired++;
-    const f = firings[fired];
-    return f.now + (f.running ? Math.min(real - f.t, 0.25) : 0);
-  };
-  // The page's side.
-  const between = createBetween(), period = 1 / fps;
-  let i = 0, last = null, shownFlight = 1, held = false;
-  for (let n = 0; ; n++) {
-    let real = 0.2 + n * period;
-    if (real >= seconds) break;
-    if (n % 50 === 49) real += 0.012;
-    if (pageStall && real >= pageStall[0] && real < pageStall[0] + pageStall[1]) continue;   // the page was busy: these frames never happened
-    if (hold && !held && real >= hold[0] && real < hold[1]) { held = true; between.hold(true); }
-    if (hold && held && real >= hold[1]) { held = false; between.hold(false); }
-    for (; i < arrivals.length && arrivals[i].at <= real; i++) {
-      if (arrivals[i].restart) { between.reset(); shownFlight = 2; } else between.push(arrivals[i].seconds, { flight: arrivals[i].flight, seconds: arrivals[i].seconds });
-    }
-    const dt = last === null ? period : real - last;
-    last = real;
-    const time = between.advance(dt);
-    if (time !== null) each({ real, dt, time, newest: between.newest.seconds, sample: between.sample(), flight: shownFlight, held, behind: flightTime(real) - time });
-  }
-}
 const worst = (list) => list.reduce((a, b) => Math.max(a, b), -Infinity);
 
 for (const [fps, line] of [[60, 1], [30, 1.5]]) {
@@ -254,4 +190,15 @@ test('a surface at a share of its travel in JSBSim is drawn at that share of the
   const read = surfaceReader({ flaps: { from: 'b', at: [0, 0.5, 1] }, rudder: { from: 'a', at: [16, 0, -16] } }, ['a', 'b']);
   assert.deepEqual(read([8, 1]), { flaps: 1, rudder: 0.25 });
   assert.throws(() => surfaceReader({ flaps: { from: 'c', at: [0, 0.5, 1] } }, ['a', 'b']), /c is not in the state/);
+});
+
+test('a pose\'s heading, pitch and bank read back from its quaternion as they went in (issue #68)', () => {
+  let worst = 0;
+  for (let h = 0; h < 360; h += 15) for (let p = -85; p <= 85; p += 5) for (let b = -175; b <= 180; b += 5) {
+    const a = angles(attitude(h * DEG, p * DEG, b * DEG));
+    const off = (x, y) => Math.abs(((x - y) / DEG % 360 + 540) % 360 - 180);
+    worst = Math.max(worst, off(a.heading, h * DEG), off(a.pitch, p * DEG), off(a.bank, b * DEG));
+    assert.ok(a.heading >= 0 && a.heading < 2 * Math.PI, 'heading 0 to 2 pi, as JSBSim has it');
+  }
+  assert.ok(worst < 1e-9, `${worst} degrees`);
 });

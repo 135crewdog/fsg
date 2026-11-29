@@ -60,3 +60,25 @@ export function blend(a, b, fraction) {
   const quaternion = a.quaternion.map((x, k) => wa * x + wb * q[k]), n = Math.hypot(...quaternion);
   return { position, quaternion: quaternion.map((x) => x / n) };
 }
+
+/** The picture's quaternion back to heading, pitch and bank (radians, as JSBSim's psi, theta, phi; heading 0 to 2 pi): attitude's inverse. */
+export function angles([px, py, pz, pw]) {
+  const w = pw, x = -pz, y = px, z = -py;   // back to north, east, down: the swap in attitude, undone
+  const bank = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
+  const pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x))));
+  const heading = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+  return { heading: (heading + 2 * Math.PI) % (2 * Math.PI), pitch, bank };
+}
+
+/**
+ * Returns shown(sample, newest) for a flight whose state has `stateNames`: what one frame draws, from the
+ * picture's clock's sample (src/render/between.js) and the newest state. { pose, hud }: the airplane's pose,
+ * blended between the two states either side of the picture's time; and the state the HUD reads, the newest.
+ */
+export function shownReader(stateNames) {
+  const read = poseReader(stateNames);
+  return (sample, newest) => {
+    const pose = sample.before === sample.after ? read(sample.after) : blend(read(sample.before), read(sample.after), sample.fraction);
+    return { pose, hud: newest };
+  };
+}
