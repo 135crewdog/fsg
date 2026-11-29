@@ -654,6 +654,18 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   };
   await on(c).ready();
 
+  // The picture reaches all four edges (#64), on the start screen and after the phone is turned to portrait and back.
+  const edges = () => c.evaluate(() => { const r = document.getElementById('view').getBoundingClientRect(), b = document.body.getBoundingClientRect();
+    return { off: Math.max(Math.abs(r.left), Math.abs(r.top), Math.abs(r.right - innerWidth), Math.abs(r.bottom - innerHeight), Math.abs(b.bottom - innerHeight)), size: `${innerWidth} x ${innerHeight}` }; });
+  const startEdges = await edges(), was = c.viewportSize();
+  await c.setViewportSize({ width: was.height, height: was.width });
+  await c.waitForTimeout(300);
+  await c.setViewportSize(was);
+  await c.waitForTimeout(300);
+  const turnedEdges = await edges();
+  check(startEdges.off < 0.5 && turnedEdges.off < 0.5, 'the picture and the page reach all four edges of the screen, at the start and after a turn to portrait and back (#64)',
+    `${startEdges.off.toFixed(1)} px off at the start, ${turnedEdges.off.toFixed(1)} px after the turn, at ${turnedEdges.size}`);
+
   // What is on the screen: Gear, the two Flaps buttons with the indicator between them, Boards and Brakes, in title case; the throttle's groove and knob.
   check(await on(c).fly(), 'Fly: motion is allowed (Chromium does not ask), and the flight is on screen');
   const buttons = await c.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent));
