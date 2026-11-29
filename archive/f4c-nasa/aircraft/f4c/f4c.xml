@@ -403,6 +403,9 @@
      afterburner target   the dry part plus the afterburner lit, less 1: -1 at idle, 0 at MIL, 1 at full
      afterburner state    last step's, moved that share of the way to the target, and there once within 0.0001
      afterburner given    the state, 0 to 1
+     dry part sent        MIL while the afterburner is still lit, then the dry part: Wings' engine stays at MIL
+                          until its afterburner is out, and JSBSim's turbine counts only the lever above 1 as
+                          afterburner, so a throttle chopped below MIL would otherwise drop it all at once
 
    So from MIL to full afterburner it comes in over about 0.6 s; back to MIL it goes out over about 0.6 s; chopped
    to idle it is out in 0.42 s (Wings' own figures). While JSBSim trims or sets up a start, simulation/dt reads 0
@@ -513,8 +516,14 @@
      <max> 1 </max>
     </clipto>
    </pure_gain>
+   <switch name="fcs/throttle-dry-sent-norm">
+    <default value="fcs/throttle-dry-norm"/>
+    <test value="1">
+     fcs/afterburner-state-norm gt 0
+    </test>
+   </switch>
    <summer name="fcs/throttle-to-engine">
-    <input> fcs/throttle-dry-norm </input>
+    <input> fcs/throttle-dry-sent-norm </input>
     <input> fcs/afterburner-norm </input>
     <output> fcs/throttle-pos-norm </output>
    </summer>
@@ -600,8 +609,14 @@
      <max> 1 </max>
     </clipto>
    </pure_gain>
+   <switch name="fcs/throttle-dry-sent-norm[1]">
+    <default value="fcs/throttle-dry-norm[1]"/>
+    <test value="1">
+     fcs/afterburner-state-norm[1] gt 0
+    </test>
+   </switch>
    <summer name="fcs/throttle-to-engine[1]">
-    <input> fcs/throttle-dry-norm[1] </input>
+    <input> fcs/throttle-dry-sent-norm[1] </input>
     <input> fcs/afterburner-norm[1] </input>
     <output> fcs/throttle-pos-norm[1] </output>
    </summer>

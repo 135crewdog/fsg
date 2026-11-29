@@ -72,8 +72,26 @@ export async function lightAndOut(settings, variant) {
     return { engines, wings };
   };
   const rise = leg(1, 2, 1), fall = leg(settings.mil, 1, 2);
+  // Chopped from full afterburner below MIL (Codex's finding on pull request #76): to idle, and to half the dry throttle.
+  const chop = (throttle, wanted) => {
+    flight.fly({ throttle: 1 });
+    fly(15);
+    const full = now().map((engine, k) => engine.thrust - mil[k]);
+    const engines = names.thrust.map(() => ({ afterburner: [], thrust: [] })), wings = [];
+    let power = 2;
+    flight.fly({ throttle });
+    for (let k = 0; k < Math.round(2 / DT); k++) {
+      fly(DT);
+      const seen = now();
+      names.afterburner.forEach((name, j) => { engines[j].afterburner.push(flight.get(name)); engines[j].thrust.push(seen[j].thrust - mil[j]); });
+      power = wingsStep(power, wanted);
+      wings.push(Math.max(0, power - 1));
+    }
+    return { throttle, full, engines, wings };
+  };
+  const chops = [chop(0, 0), chop(settings.mil / 2, 0.5)];
   flight.dispose();
-  return { rise, fall };
+  return { rise, fall, chops };
 }
 
 /** One curve, step by step: the time to 63% of its change (s), its biggest single step as a share of the change, and its change. */
@@ -111,6 +129,23 @@ export async function holdsTheLine(settings, variant, assert) {
       if (k === 0) seen.push(`never more than ${(apart * 100).toFixed(1)}% of the way from Wings' own; by the letter of the issue's line, the plume ${tell(measure(engine.length), 'm')}`);
     });
     said.push(`${name}: ${seen.join('; ')} (Wings' afterburner: ${tell(measure(leg.wings), 'of full')})`);
+  }
+  // Chopped below MIL. The line (Codex's finding on pull request #76, written before the run): each step, while the
+  // afterburner is lit, its thrust above MIL is the share the plume shows (fcs/afterburner-norm) within 1% of the full
+  // afterburner's; chopped to idle, it is out in 0.42 s within 10% (Wings' 0.417 s).
+  for (const c of flown.chops) {
+    const name = c.throttle ? `chopped from full afterburner to half the dry throttle` : 'chopped from full afterburner to idle', seen = [];
+    const wingsOut = (c.wings.findIndex((x) => x === 0) + 1) * DT;
+    c.engines.forEach((engine, k) => {
+      let worst = 0;
+      engine.afterburner.forEach((share, i) => { if (share > 0) worst = Math.max(worst, Math.abs(engine.thrust[i] - share * c.full[k]) / c.full[k]); });
+      const out = (engine.afterburner.findIndex((share) => share === 0) + 1) * DT;
+      assert.ok(worst <= 0.01, `${name}, engine ${k}: the afterburner's thrust is the share the plume shows within 1% of full (${(worst * 100).toFixed(2)}%)`);
+      assert.ok(out > 0, `${name}, engine ${k}: the afterburner goes out`);
+      if (!c.throttle) assert.ok(Math.abs(out / 0.42 - 1) <= 0.1, `${name}, engine ${k}: out in ${out.toFixed(3)} s (the line: 0.42 within 10%)`);
+      if (k === 0) seen.push(`the afterburner's thrust never more than ${(worst * 100).toFixed(2)}% of full from the share the plume shows, out in ${out.toFixed(3)} s (Wings ${wingsOut.toFixed(3)} s)`);
+    });
+    said.push(`${name}: ${seen.join('; ')}`);
   }
   return said.join('. ');
 }
