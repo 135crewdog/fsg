@@ -84,6 +84,7 @@ const showButtons = () => {
     // The indicator reads the setting chosen: while the flaps travel, the one they are going to.
     const lever = flapLever(flapStops, pilot.flaps);
     $('flaps-reads').textContent = lever.reads;
+    $('flaps-reads').toggleAttribute('data-up', lever.up === null);   // shaded as Flaps Up is: dim when the flaps are up (#69)
     $('flaps-up').disabled = lever.up === null;
     $('flaps-down').disabled = lever.down === null;
   }

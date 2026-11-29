@@ -1084,6 +1084,14 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     // (`flapWire`, above): from the press reaching JSBSim to the first state with the flaps there.
     const AT = { Up: 0, '1/2': 0.5, Full: 1 };
     const middle = async (id) => { const r = await v.locator(id).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    // The indicator's shading (#69): the same background and opacity as Flaps Up, which is dim when the flaps are up and a working button otherwise.
+    const shade = () => v.evaluate(() => {
+      const look = (id) => { const k = getComputedStyle(document.getElementById(id)); return { background: k.backgroundColor, opacity: Number(k.opacity) }; };
+      const pill = look('flaps-reads'), up = look('flaps-up'), upDim = document.getElementById('flaps-up').disabled;
+      return { pill, want: up, upDim, same: pill.background === up.background && pill.opacity === up.opacity };
+    });
+    const shades = [];
+    const shadeAt = async () => { const k = await shade(); shades.push({ says: await reads(), ...k }); };
     const dim = (id) => v.evaluate((q) => { const b = document.querySelector(q); return b.disabled && Number(getComputedStyle(b).opacity) <= 0.45; }, id);
     const press = async (id) => {
       const before = await now(), dimmed = await dim(id);
@@ -1095,6 +1103,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
       else await until(() => window.flapWire.press !== null && window.flapWire.press.there !== null, null, 12000);
       const modelThere = await until((to) => Math.abs(window.fsg.picture.model.flaps - to) < 1e-5, want, 2000);
       const after = await now(), wire = await v.evaluate(() => window.flapWire.press);
+      await shadeAt();
       const arrived = wire !== null && wire.there !== null;
       return {
         says, want, dimmed, nothingSent: wire === null, there: (dimmed ? wire === null : arrived) && modelThere && after.surfaces.flaps === want && Math.abs(after.model.flaps - want) < 1e-5,
@@ -1106,6 +1115,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     const start = await now();
     check(start.surfaces.flaps === 0.5 && Math.abs(start.model.flaps - 0.5) < 1e-5 && start.pilot.flaps === 0.5 && (await reads()) === '1/2' && !(await dim('#flaps-up')) && !(await dim('#flaps-down')),
       'parked, the indicator reads "1/2", JSBSim\'s flaps and the model\'s are at half, and neither button is dim', `JSBSim's ${start.surfaces.flaps}, the model's ${start.model.flaps.toFixed(3)}`);
+    await shadeAt();
     // A tap on the indicator does nothing: it is not a button.
     await v.mouse.click(...await middle('#flaps-reads'));
     await v.waitForTimeout(300);
@@ -1118,6 +1128,9 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     const ups = [await press('#flaps-up'), await press('#flaps-up')], upAgain = await press('#flaps-up');
     check(ups.map((p) => p.says).join(', ') === '1/2, Up' && ups.every((p) => p.there && p.moved < -0.49 && p.seconds <= 4) && [0.5, 0].every((at, k) => ups[k].sent === at) && upAgain.dimmed && upAgain.nothingSent && upAgain.there,
       'Flaps Up twice from "Full" reads "1/2", then "Up", and the model\'s flaps follow JSBSim\'s; there Flaps Up is dim and a press changes nothing', `${ups.map(told).join('; ')}; ${told(upAgain)}`);
+    check(shades.length === 6 && shades.every((k) => k.same && k.pill.background === 'rgba(0, 0, 0, 0.3)' && (k.says === 'Up' ? k.upDim && k.pill.opacity === 0.4 : !k.upDim && k.pill.opacity === 1)) && shades.some((k) => k.says === 'Up') && shades.some((k) => k.says === 'Full'),
+      'the indicator is shaded as the buttons are (#69): with flaps up, the dimmed Flaps Up button\'s background and opacity; at "1/2" and "Full", a working button\'s',
+      shades.map((k) => `"${k.says}": the indicator ${k.pill.background} at ${k.pill.opacity}, the button ${k.want.background} at ${k.want.opacity}`).join('; '));
     check(leverErrs.length === 0, 'no page errors with the lever', leverErrs.join(' | '));
     await levered.close();
   }
