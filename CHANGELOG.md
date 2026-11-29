@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.33
+
+- The F-4C's afterburners come in and go out over about half a second, as in Wings: slam the throttle from MIL to full burner and the flame grows from its shortest to its longest while the thrust builds with it; back to MIL, both die away the same way. Before, the flame and the push arrived all at once.
+
 ## 0.0.32
 
 - The bank scale's pointer moves smoothly with the jet while it rolls and pulls: the HUD is drawn from the same moment as the airplane on screen, so the pointer no longer jumps back and forth against the ticks.

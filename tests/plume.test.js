@@ -13,6 +13,7 @@ import { F4C } from '../src/sim/aircraft/f4c.js';
 import { DT, Flight } from '../src/sim/game.js';
 import { VARIANTS } from '../jsbsim/tests/lib/node.js';
 import { moduleWith } from './checkride/files.js';
+import { holdsTheLine } from './checkride/afterburner.js';
 import { three } from './three.js';
 
 const THREE = await three();
@@ -115,5 +116,11 @@ for (const variant of VARIANTS) {
     assert.deepEqual(last.plumes.map((p) => p.lit), [true, false], `the left plume lit, the right out: ${told(last.plumes)}`);
     one.dispose();
     console.log(`  ${variant}: throttle slammed full from idle at 0 s: the first plume lit at ${lit.toFixed(2)} s, both full length at ${full.toFixed(2)} s; chopped to idle, both out ${(out * 1000).toFixed(0)} ms later; none at MIL; the left engine alone lights the left plume alone`);
+  });
+}
+
+for (const variant of VARIANTS) {
+  test(`${variant}, f4c plumes (issue #63): "from MIL, throttle slammed to full afterburner: the plume's length and the afterburner's thrust both rise over about 0.6 s, with no single step bigger than a tenth of the rise; coming out, both fall the same way"`, async () => {
+    console.log(`  ${variant}: ${await holdsTheLine(F4C, variant, assert)}`);
   });
 }

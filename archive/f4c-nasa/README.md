@@ -43,10 +43,10 @@ python3 -m http.server 8000
 
 The folder is laid out as the repo is, so every path inside it reads as it did before the move.
 
-- `aircraft/f4c/`: the aircraft file `f4c.xml`, its engines (`Engines/J79-GE-15.xml`, `Engines/direct.xml`) and `data/`, the record of where the aerodynamics' numbers came from (its own `README.md` says how each was read). JSBSim's model name is still `f4c`. These files are byte for byte what they were in the app.
+- `aircraft/f4c/`: the aircraft file `f4c.xml`, its engines (`Engines/J79-GE-15.xml`, `Engines/direct.xml`) and `data/`, the record of where the aerodynamics' numbers came from (its own `README.md` says how each was read). JSBSim's model name is still `f4c`. These files are byte for byte what they were in the app, but for one change made here since: the afterburner comes in and goes out over about 0.6 s, as Wings' engine's does (issue #63, version 0.0.33), in the two throttle channels of `f4c.xml`, which the F-4C in the app shares element for element.
 - `src/sim/aircraft/f4c.js`: the game's settings for it. Two things changed in the move: the path to the game's rules, and a new `home`, which tells the tests' harness that its files are here.
 - `tools/`: the four scripts that wrote its tables (`f4c-mach.mjs`, `f4c-flaps.mjs`, `f4c-sideslip.mjs`, `f4c-thrust.mjs`). Each still writes into `aircraft/f4c/` beside it.
-- `tests/`: its checkride (`f4c*.test.js`), its row of the model's checks (`model.test.js`), and `f4c-borrowed.test.js`, which holds what the F-4C in the app took from this one (wheels, systems, settings, book figures) to be the same here. `tests/checkride/` has the helpers only it uses: its reference sheet (`f4c-reference.js`), its flight conditions, CR-2144's pitch model, the linear fits, AFWAL's Table 1, and its circuit pilot's numbers (`circuit.js`, added to the shared circuit).
+- `tests/`: its checkride (`f4c*.test.js`), its row of the model's checks (`model.test.js`), and `f4c-borrowed.test.js`, which holds what the F-4C in the app took from this one (wheels, systems, settings, book figures) to be the same here. `f4c-afterburner.test.js` flies the afterburner's light (issue #63) by the F-4C's helper, `tests/checkride/afterburner.js`. `tests/checkride/` has the helpers only it uses: its reference sheet (`f4c-reference.js`), its flight conditions, CR-2144's pitch model, the linear fits, AFWAL's Table 1, and its circuit pilot's numbers (`circuit.js`, added to the shared circuit).
 
 ## Running its tests
 

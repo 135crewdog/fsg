@@ -385,15 +385,58 @@
 
      dry part            the throttle up to MIL, as 0 to 1
      afterburner asked   the throttle beyond MIL, as 0 to 1
-     afterburner given   what is asked, but only while the engine turns at 97% or more
+     afterburner lit     what is asked, but only while the engine turns at 97% or more
+     afterburner given   the afterburner lit, coming in and going out over about 0.6 s
 
    The last line is the real engine's: its afterburner lights only at MIL speed. JSBSim v1.3.3's turbine
    (src/models/propulsion/FGTurbine.cpp, Run) would give afterburner thrust the instant it is asked,
    whatever the engine's speed, so the wait is here. 97% is JSBSim's own figure for its other afterburner
    method (the same file: "N2 > 97.0"); the J79's own light-off speed is not in the sources read. Reasoned.
-   fcs/afterburner-norm, 0 to 1, is the afterburner given: what the plumes will read.
+
+   The afterburner then comes in, and goes out, as Wings' engine's does (135crewdog/wings, src/sim/engine.js,
+   commit 6d689b7, powerStep: LIGHT = 0.6 s; issue #63, added after the move to the archive, the one change to
+   these files there). Wings follows the throttle with one number, idle 0, MIL 1, full afterburner 2: each step
+   it moves min(1, step / 0.6 s) of the way to what the throttle asks while the afterburner is lit, arrives when
+   within 0.0001, and shows the part above 1. Here the engine's own spool is JSBSim's, so only the afterburner's
+   part is carried, by the same rule, line for line:
+
+     afterburner target   the dry part plus the afterburner lit, less 1: -1 at idle, 0 at MIL, 1 at full
+     afterburner state    last step's, moved that share of the way to the target, and there once within 0.0001
+     afterburner given    the state, 0 to 1
+     dry part sent        MIL while the afterburner is still lit, then the dry part: Wings' engine stays at MIL
+                          until its afterburner is out, and JSBSim's turbine counts only the lever above 1 as
+                          afterburner, so a throttle chopped below MIL would otherwise drop it all at once
+
+   So from MIL to full afterburner it comes in over about 0.6 s; back to MIL it goes out over about 0.6 s; chopped
+   to idle it is out in 0.42 s (Wings' own figures). While JSBSim trims or sets up a start, simulation/dt reads 0
+   (FGFDMExec::SuspendIntegration): its trim tries the controls once a step and waits for the airplane to settle
+   (src/initialization/FGTrimAxis.cpp, Run), and a start is one such step (FGFDMExec::RunIC). There the share is 1,
+   so the afterburner is what is asked at once, and a flight started in afterburner has it from its first step.
+   JSBSim's own lag_filter was tried first and left: on its first run it gives 0 without reading its input
+   (src/models/flight_control/FGFilter.cpp, Run), so a start in afterburner began without it. The real J79's
+   afterburner lights by stages; the time is Wings', which the owner flew and liked. Supported:
+   tests/checkride/afterburner.js.
+   fcs/afterburner-norm, 0 to 1, is the afterburner given: what the plumes read, and the thrust it gives.
   -->
   <channel name="Left throttle">
+   <fcs_function name="fcs/afterburner-share">
+    <function>
+     <ifthen>
+      <eq>
+       <property> simulation/dt </property>
+       <value> 0 </value>
+      </eq>
+      <value> 1 </value>
+      <min>
+       <quotient>
+        <property> simulation/dt </property>
+        <value> 0.6 </value>
+       </quotient>
+       <value> 1 </value>
+      </min>
+     </ifthen>
+    </function>
+   </fcs_function>
    <fcs_function name="fcs/throttle-dry-norm">
     <function>
      <quotient>
@@ -424,14 +467,63 @@
      <max> 1 </max>
     </clipto>
    </fcs_function>
-   <switch name="fcs/afterburner-norm">
+   <switch name="fcs/afterburner-lit-norm">
     <default value="0"/>
     <test value="fcs/afterburner-asked-norm">
      propulsion/engine[0]/n2 ge 97
     </test>
    </switch>
-   <summer name="fcs/throttle-to-engine">
+   <summer name="fcs/afterburner-target-norm">
     <input> fcs/throttle-dry-norm </input>
+    <input> fcs/afterburner-lit-norm </input>
+    <bias> -1 </bias>
+   </summer>
+   <fcs_function name="fcs/afterburner-next-norm">
+    <function>
+     <sum>
+      <property> fcs/afterburner-state-norm </property>
+      <product>
+       <difference>
+        <property> fcs/afterburner-target-norm </property>
+        <property> fcs/afterburner-state-norm </property>
+       </difference>
+       <property> fcs/afterburner-share </property>
+      </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-miss-norm">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-next-norm </property>
+       <property> fcs/afterburner-target-norm </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-state-norm">
+    <default value="fcs/afterburner-next-norm"/>
+    <test value="fcs/afterburner-target-norm">
+     fcs/afterburner-miss-norm lt 0.0001
+    </test>
+   </switch>
+   <pure_gain name="fcs/afterburner-norm">
+    <input> fcs/afterburner-state-norm </input>
+    <gain> 1 </gain>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </pure_gain>
+   <switch name="fcs/throttle-dry-sent-norm">
+    <default value="fcs/throttle-dry-norm"/>
+    <test value="1">
+     fcs/afterburner-state-norm gt 0
+    </test>
+   </switch>
+   <summer name="fcs/throttle-to-engine">
+    <input> fcs/throttle-dry-sent-norm </input>
     <input> fcs/afterburner-norm </input>
     <output> fcs/throttle-pos-norm </output>
    </summer>
@@ -468,14 +560,63 @@
      <max> 1 </max>
     </clipto>
    </fcs_function>
-   <switch name="fcs/afterburner-norm[1]">
+   <switch name="fcs/afterburner-lit-norm[1]">
     <default value="0"/>
     <test value="fcs/afterburner-asked-norm[1]">
      propulsion/engine[1]/n2 ge 97
     </test>
    </switch>
-   <summer name="fcs/throttle-to-engine[1]">
+   <summer name="fcs/afterburner-target-norm[1]">
     <input> fcs/throttle-dry-norm[1] </input>
+    <input> fcs/afterburner-lit-norm[1] </input>
+    <bias> -1 </bias>
+   </summer>
+   <fcs_function name="fcs/afterburner-next-norm[1]">
+    <function>
+     <sum>
+      <property> fcs/afterburner-state-norm[1] </property>
+      <product>
+       <difference>
+        <property> fcs/afterburner-target-norm[1] </property>
+        <property> fcs/afterburner-state-norm[1] </property>
+       </difference>
+       <property> fcs/afterburner-share </property>
+      </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-miss-norm[1]">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-next-norm[1] </property>
+       <property> fcs/afterburner-target-norm[1] </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-state-norm[1]">
+    <default value="fcs/afterburner-next-norm[1]"/>
+    <test value="fcs/afterburner-target-norm[1]">
+     fcs/afterburner-miss-norm[1] lt 0.0001
+    </test>
+   </switch>
+   <pure_gain name="fcs/afterburner-norm[1]">
+    <input> fcs/afterburner-state-norm[1] </input>
+    <gain> 1 </gain>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </pure_gain>
+   <switch name="fcs/throttle-dry-sent-norm[1]">
+    <default value="fcs/throttle-dry-norm[1]"/>
+    <test value="1">
+     fcs/afterburner-state-norm[1] gt 0
+    </test>
+   </switch>
+   <summer name="fcs/throttle-to-engine[1]">
+    <input> fcs/throttle-dry-sent-norm[1] </input>
     <input> fcs/afterburner-norm[1] </input>
     <output> fcs/throttle-pos-norm[1] </output>
    </summer>
