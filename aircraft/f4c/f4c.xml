@@ -443,6 +443,12 @@
   <property value="0.8"> fcs/mil-throttle-norm </property>
 
   <channel name="Left throttle">
+   <switch name="fcs/afterburner-rate-hz">
+    <default value="1.6666666666666667"/>
+    <test value="240">
+     simulation/dt eq 0
+    </test>
+   </switch>
    <fcs_function name="fcs/throttle-dry-norm">
     <function>
      <quotient>
@@ -486,7 +492,7 @@
    </summer>
    <lag_filter name="fcs/afterburner-lag-norm">
     <input> fcs/afterburner-target-norm </input>
-    <c1> 1.6666666666666667 </c1>
+    <c1> fcs/afterburner-rate-hz </c1>
    </lag_filter>
    <fcs_function name="fcs/afterburner-miss-norm">
     <function>
@@ -559,7 +565,7 @@
    </summer>
    <lag_filter name="fcs/afterburner-lag-norm[1]">
     <input> fcs/afterburner-target-norm[1] </input>
-    <c1> 1.6666666666666667 </c1>
+    <c1> fcs/afterburner-rate-hz </c1>
    </lag_filter>
    <fcs_function name="fcs/afterburner-miss-norm[1]">
     <function>

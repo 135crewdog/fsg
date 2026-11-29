@@ -402,11 +402,22 @@
    and what is given is that lag, 0 to 1. So from MIL to full afterburner it comes in over about 0.6 s; back to
    MIL it goes out over about 0.6 s; chopped to idle it is out in 0.42 s (Wings' own figures, 0.6 s and 0.42 s).
    The lag is JSBSim's lag_filter (c1, 1 / 0.6 s), and arrives where it is going within 0.0001, as Wings' does,
-   so that a steady afterburner is exactly what is asked. The real J79's afterburner lights by stages; the time
+   so that a steady afterburner is exactly what is asked. While JSBSim trims (simulation/dt reads 0 then:
+   FGFDMExec::SuspendIntegration) its trim steps the controls once for each try and waits for the airplane to
+   settle (src/initialization/FGTrimAxis.cpp, Run), so a 0.6 s lag would never let the throttle's trim settle:
+   there c1 is 240, 2 over the step of 1/120 s, at which JSBSim's lag (src/models/flight_control/FGFilter.cpp,
+   Tustin's rule) gives the mean of the last two inputs: what is asked, exactly, two steps after it is asked, and
+   the lag left settled there when the flight starts. The real J79's afterburner lights by stages; the time
    is Wings', which the owner flew and liked. Supported: tests/checkride/afterburner.js.
    fcs/afterburner-norm, 0 to 1, is the afterburner given: what the plumes read, and the thrust it gives.
   -->
   <channel name="Left throttle">
+   <switch name="fcs/afterburner-rate-hz">
+    <default value="1.6666666666666667"/>
+    <test value="240">
+     simulation/dt eq 0
+    </test>
+   </switch>
    <fcs_function name="fcs/throttle-dry-norm">
     <function>
      <quotient>
@@ -450,7 +461,7 @@
    </summer>
    <lag_filter name="fcs/afterburner-lag-norm">
     <input> fcs/afterburner-target-norm </input>
-    <c1> 1.6666666666666667 </c1>
+    <c1> fcs/afterburner-rate-hz </c1>
    </lag_filter>
    <fcs_function name="fcs/afterburner-miss-norm">
     <function>
@@ -523,7 +534,7 @@
    </summer>
    <lag_filter name="fcs/afterburner-lag-norm[1]">
     <input> fcs/afterburner-target-norm[1] </input>
-    <c1> 1.6666666666666667 </c1>
+    <c1> fcs/afterburner-rate-hz </c1>
    </lag_filter>
    <fcs_function name="fcs/afterburner-miss-norm[1]">
     <function>
