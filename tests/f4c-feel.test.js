@@ -215,12 +215,19 @@ test('f4c feel (a), reported (no pass or fail): the tilt a 45 degrees a second r
 const WITHIN = 0.1, LANDING_STALL = 125;
 /** A pitch stick as a pilot holds it: degrees of tilt, back positive, the way "10.6 back" was made; a stick of nothing is the phone level. */
 const tiltText = (stick) => (Math.abs(stick) < 0.0005 ? `the phone level (${f2(stick * 100)}% of the stick)` : `${f1(Math.abs(tiltForPitchStick(stick)))} degrees ${stick > 0 ? 'back' : 'forward'} (${f1(Math.abs(stick) * 100)}% of the stick)`);
-/** 0.0.24's airplane, to fly beside this one: the same files with the flaps' trim taken out of the control run's sum. */
+/**
+ * 0.0.24's airplane, to fly beside this one: the same files with the flaps' trim taken out of the control run's sum,
+ * and (since issue #63, 0.0.33) the afterburner's light: 0.0.24's afterburner came in at once, which is the light's
+ * share of the way to go each step held at 1.
+ */
 let before024;
 const before = () => (before024 ??= (async () => {
   const m = mount(await loadVariant('weh'), A), path = 'aircraft/simple/controls.xml', text = bytesOf(A, path).toString(), input = '   <input> -simple/flap-trim </input>\n';
   assert.equal(text.split(input).length, 2, 'the control run sums the flaps\' trim once');
   m.writeFile(`/data/${path}`, text.replace(input, ''));
+  const own = bytesOf(A, A.files[0]).toString(), light = /<fcs_function name="fcs\/afterburner-share">[^]*?<\/fcs_function>/;
+  assert.equal(own.split(light).length, 2, 'the airplane\'s file has the afterburner\'s light once');
+  m.writeFile(`/data/${A.files[0]}`, own.replace(light, '<fcs_function name="fcs/afterburner-share"> <function> <value> 1 </value> </function> </fcs_function>'));
   return m;
 })());
 const file = bytesOf(A, A.files[0]).toString();
