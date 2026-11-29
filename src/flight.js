@@ -13,7 +13,7 @@ import { attachLook, createLook } from './input/look.js';
 import { createAircraft } from './render/aircraft.js';
 import { createBetween } from './render/between.js';
 import { createChaseCamera } from './render/camera.js';
-import { attitude, blend, poseReader, toPicture } from './render/frames.js';
+import { attitude, shownReader, toPicture } from './render/frames.js';
 import { buffetOf } from './sim/buffet.js';
 import { surfaceReader } from './render/surfaces.js';
 import { FAR, createWorld } from './render/world.js';
@@ -35,7 +35,7 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  *   status()          what is on screen and how it is running, for the debug overlay and the browser checks
  * }
  * `onReadout(reading, project, view)` is called every frame drawn once a flight has begun, for the HUD (as in
- * Wings): the newest state's readings (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`);
+ * Wings): the readings at the moment the picture shows (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`);
  * `project`, which puts a north, east, down direction on the screen as the camera sees it; and the view:
  * { looking, yaw, pitch, focal }, how far it is swung and the camera's focal length in px.
  */
@@ -58,7 +58,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
 
   // ---- the flight being shown ----
   let flight = 0, read = null, surfaces = null, at = null, newest = null, flying = false, loaded = false;
-  let instruments = null, reading = null, drawnParts = null;   // drawnParts: where the moving parts were set at the last frame drawn
+  let instruments = null, reading = null, drawnParts = null, shown = null;   // drawnParts: where the moving parts were set at the last frame drawn
   const vsi = createVsi();
   // How it is running, over the whole flight: for the debug overlay. The worst of each number is kept
   // from Fly until a new flight begins, across any pause, so a slow stretch cannot be lost from a screenshot.
@@ -69,7 +69,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
 
   const began = (start) => {
     flight = start.flight;
-    read = poseReader(start.stateNames);
+    read = shownReader(start.stateNames);
     surfaces = surfaceReader(aircraft.surfaces, start.stateNames);
     instruments = instrumentReader(start.stateNames, aircraft.standingFt);
     vsi.set(instruments(start.state).climb);
@@ -132,11 +132,11 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     last = time;
     if (read) {
       // The picture's clock says which moment to draw; the airplane is put between the two states either side of it.
-      const pictureTime = between.advance(flying ? elapsed : 0), sample = between.sample();
-      const shown = sample.before === sample.after ? read(sample.after) : blend(read(sample.before), read(sample.after), sample.fraction);
-      pose.position = shown.position; pose.quaternion = shown.quaternion;
-      airplane.position.set(...shown.position);
-      airplane.quaternion.set(...shown.quaternion);
+      const pictureTime = between.advance(flying ? elapsed : 0);
+      shown = read(between.sample());
+      pose.position = shown.pose.position; pose.quaternion = shown.pose.quaternion;
+      airplane.position.set(...shown.pose.position);
+      airplane.quaternion.set(...shown.pose.quaternion);
       // Its moving parts, its propeller and its plumes are the newest state's: they are not blended. The plumes
       // show what each engine's afterburner gives, from JSBSim, not the throttle (as in Wings).
       drawnParts = surfaces(newest.state);
@@ -166,8 +166,8 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     world.follow(chase.camera);
     renderer.render(scene, chase.camera);
     if (instruments) {
-      // The HUD reads the newest state, like the moving parts; its symbols are laid on the view just drawn.
-      reading = instruments(newest.state);
+      // The HUD reads the moment the picture shows (issue #68): its symbols are laid on the view just drawn, on the airplane as drawn.
+      reading = instruments(shown.hud);
       reading.vsi = vsi.toward(reading.climb, flying ? elapsed : 0);
       reading.jet = aircraft.jet === true;
       onReadout?.(reading, project, { looking: look.active, yaw: look.yaw, pitch: look.pitch, focal: focalLength(chase.camera.fov, canvas.clientHeight) });

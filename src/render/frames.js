@@ -60,3 +60,35 @@ export function blend(a, b, fraction) {
   const quaternion = a.quaternion.map((x, k) => wa * x + wb * q[k]), n = Math.hypot(...quaternion);
   return { position, quaternion: quaternion.map((x) => x / n) };
 }
+
+/** The picture's quaternion back to heading, pitch and bank (radians, as JSBSim's psi, theta, phi; heading 0 to 2 pi): attitude's inverse. */
+export function angles([px, py, pz, pw]) {
+  const w = pw, x = -pz, y = px, z = -py;   // back to north, east, down: the swap in attitude, undone
+  const bank = Math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y));
+  const pitch = Math.asin(Math.max(-1, Math.min(1, 2 * (w * y - z * x))));
+  const heading = Math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z));
+  return { heading: (heading + 2 * Math.PI) % (2 * Math.PI), pitch, bank };
+}
+
+/**
+ * Returns shown(sample) for a flight whose state has `stateNames`: what one frame draws, from the picture's
+ * clock's sample (src/render/between.js). { pose, hud }: the airplane's pose, blended between the two states
+ * either side of the picture's time; and the state the HUD reads, at that same moment (issue #68), so its
+ * symbols sit on the airplane as drawn. Each of its numbers is the same share of the way from one state to
+ * the other, and its heading, pitch and bank are those of the pose itself: blended the short way round the
+ * sphere, as the picture is, they hold where JSBSim's three angles turn over, nose straight up or down.
+ * The moving parts, the propeller and the plumes are still drawn from the newest state (src/flight.js).
+ * After Fiedler's snapshot interpolation: everything drawn of the airplane is drawn from the one blended moment.
+ */
+export function shownReader(stateNames) {
+  const read = poseReader(stateNames);
+  const [heading, pitch, bank] = ['attitude/psi-rad', 'attitude/theta-rad', 'attitude/phi-rad'].map((name) => stateNames.indexOf(name));
+  return (sample) => {
+    const { before, after, fraction } = sample;
+    if (before === after) return { pose: read(after), hud: after };
+    const pose = blend(read(before), read(after), fraction);
+    const hud = after.map((x, k) => before[k] + (x - before[k]) * fraction), turn = angles(pose.quaternion);
+    hud[heading] = turn.heading; hud[pitch] = turn.pitch; hud[bank] = turn.bank;
+    return { pose, hud };
+  };
+}
