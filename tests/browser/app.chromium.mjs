@@ -821,6 +821,8 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
       'Boards Out: the speedbrakes open on the model as JSBSim opens them; Boards In closes them', `half a second after the tap the model's at ${opening.model.speedbrake.toFixed(3)}, JSBSim's at ${opening.drawn.speedbrake.toFixed(3)} in the state it was drawn from and ${opening.surfaces.speedbrake.toFixed(3)} in the newest; out ${out.model.speedbrake.toFixed(3)}; then in`);
   }
   // A finger in the detent band gives exactly MIL: three places in it, from its foot to its top (src/ui/throttle.js: 0.66 to 0.80 of the knob's travel).
+  // The HUD writes what the engines give: since issue #63 their afterburners go out over about 0.6 s, as Wings' do, and are out
+  // exactly about 5.5 s after the throttle leaves the afterburner, so each look waits for that (at most 7 s) before it is taken.
   {
     const g0 = await groove(), x = (await c.locator('#throttle .thumb').boundingBox()).x + 15, got = [];
     for (const place of [0.665, 0.72, 0.795]) {
@@ -828,6 +830,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
       await c.mouse.down();
       await c.mouse.up();
       await c.waitForTimeout(400);
+      await until(() => window.fsg.picture.engines.afterburner.every((x) => x === 0), null, 7000);
       const at = { ...(await groove()), ...(await now()) };
       got.push({ place, throttle: at.pilot.throttle, burner: at.burner, colour: at.colour, hud: at.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(' '), knobAt: 1 - (at.knob - at.rail.top) / at.rail.height });
     }
@@ -901,6 +904,8 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
       `${idleSeen.length + halfSeen.length + milSeen.length} looks; throttle ${idleSeen.at(-1).throttle}, ${halfSeen.at(-1).throttle.toFixed(3)} and ${milSeen.at(-1).throttle}; afterburners at MIL ${milSeen.at(-1).afterburner.join(', ')}`);
     await slide(2);      // full afterburner
     const lit = await until(() => window.fsg.picture.plumes.every((p) => p.lit), null, 20000);
+    // Since issue #63 the afterburners come in over about 0.6 s, as Wings' do, and the flames are at full length about 5.5 s after they light.
+    await until(() => window.fsg.picture.plumes.every((p) => p.lengthM === 4.5), null, 7000);
     const abSeen = await watch(3000);
     await sharpShot('plumes-runway-ab.png');
     check(lit && abSeen.every((x) => x.lit.every(Boolean) && x.lengthM.every((m) => m === 4.5)) && abSeen.at(-1).throttle === 1,
