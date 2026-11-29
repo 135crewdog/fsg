@@ -91,8 +91,11 @@ button:active { opacity: 0.6; }
 #toggles .lever .pill {
   position: absolute; left: 23px; top: 30px; width: 58px; height: 26px; border-radius: 13px;
   display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff;
-  background: rgba(0, 0, 0, 0.55); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
 }
+/* the pill is shaded as the buttons are (the owner, 29 November 2026, #69): a working button's background, and
+   with flaps up dimmed with the Flaps Up button, which does nothing then */
+#toggles .lever .pill[data-up] { opacity: 0.4; }
 
 /* the debug overlay (after Rage's ?debug=1): small, bottom left, in one place on every screen (the owner's
    advice, milestone 3): clear of the throttle on the left edge and of the screens' cards */

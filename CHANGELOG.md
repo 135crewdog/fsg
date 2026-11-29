@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.29
+
+- The flap lever's setting readout is shaded like the buttons: dimmed with Flaps Up while the flaps are up, and like a working button at 1/2 and Full.
+
 ## 0.0.28
 
 - The F-4C is the one airplane. The Airplane picker on the pause screen has only it for now, as "F-4C". JSBSim's Cessna and the F-4C built from NASA data have left the app, so its download is smaller; if you had picked either, you now fly the F-4C. How the F-4C flies is unchanged.
