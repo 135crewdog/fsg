@@ -57,7 +57,7 @@ Rules for Claude Code:
   - **Verified:** checked against something we didn't make (native JSBSim, NASA data, a flight manual, upstream source, the owner's phone).
   - **Supported:** our own test shows it.
   - **Reasoned:** not tested yet; name the test that would settle it.
-- **Ideas go to `docs/ideas.md`.** When the owner says "idea: …", add it there. Never build from it until the owner picks an idea.
+- **Ideas go to GitHub Issues, labelled `idea`.** When the owner says "idea: …", open an issue for it. Never build from it until the owner picks an idea; the pull request that builds it says "Closes #n".
 
 ## Where things live
 
@@ -69,7 +69,7 @@ One home for each kind of thing. Nothing lives in two places.
 | FSG's own aircraft files | `aircraft/`: `simple/` holds the one physics and control run every airplane of the fleet flies on; each airplane has a folder of its own numbers (`aircraft/f4c/`). JSBSim's own data in `jsbsim/jsbsim-data/` is never edited |
 | The NASA F-4C, set aside whole | `archive/f4c-nasa/`: not part of the app; nothing in the app or the regular tests reads it |
 | Each milestone's approved plan, its "done" lines and its results | `docs/milestones/` |
-| Ideas | `docs/ideas.md` |
+| Ideas | GitHub Issues, labelled `idea` |
 | Reference photos, drawings, Blender files | The owner's Google Drive, synced to his laptop |
 | Brainstorming, big decisions, building 3D models in Blender | Chats in the owner's Claude projects |
 
