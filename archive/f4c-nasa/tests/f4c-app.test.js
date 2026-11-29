@@ -96,7 +96,8 @@ for (const variant of VARIANTS) {
     assert.ok(started.engines.thrust.length === 2 && started.engines.thrust[0] === started.state[at('propulsion/engine[0]/thrust-lbs')] && started.engines.thrust[1] > 0, `parked, idle: ${started.engines.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb`);
     assert.deepEqual(started.engines.afterburner, [0, 0], 'no afterburner at idle');
     const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true } }); timer.fire(); timer.run(ms); return states.at(-1); };
-    const mil = await after(F4C.mil, 8000), full = await after(1, 3000);
+    // 6 s in full afterburner: since issue #63 it comes in over about 0.6 s, as Wings' does, and is all the way in, exactly, about 5.5 s on (it was 3 s when it came in at once).
+    const mil = await after(F4C.mil, 8000), full = await after(1, 6000);
     for (const s of [mil, full]) {
       assert.ok(s.ended === null && s.engines.thrust[0] === s.state[at('propulsion/engine[0]/thrust-lbs')], 'the first engine\'s is the state\'s own');
       assert.ok(Math.abs(s.engines.thrust[1] / s.engines.thrust[0] - 1) < 1e-9, 'the one throttle works both engines');
