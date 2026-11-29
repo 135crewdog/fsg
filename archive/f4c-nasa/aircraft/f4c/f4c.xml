@@ -385,13 +385,26 @@
 
      dry part            the throttle up to MIL, as 0 to 1
      afterburner asked   the throttle beyond MIL, as 0 to 1
-     afterburner given   what is asked, but only while the engine turns at 97% or more
+     afterburner lit     what is asked, but only while the engine turns at 97% or more
+     afterburner given   the afterburner lit, coming in and going out over about 0.6 s
 
    The last line is the real engine's: its afterburner lights only at MIL speed. JSBSim v1.3.3's turbine
    (src/models/propulsion/FGTurbine.cpp, Run) would give afterburner thrust the instant it is asked,
    whatever the engine's speed, so the wait is here. 97% is JSBSim's own figure for its other afterburner
    method (the same file: "N2 > 97.0"); the J79's own light-off speed is not in the sources read. Reasoned.
-   fcs/afterburner-norm, 0 to 1, is the afterburner given: what the plumes will read.
+
+   The afterburner then comes in, and goes out, as Wings' engine's does (135crewdog/wings, src/sim/engine.js,
+   commit 6d689b7, powerStep: LIGHT = 0.6 s; issue #63, added after the move to the archive, the one change to
+   these files there). Wings follows the throttle with one number, idle 0, MIL 1, full afterburner 2, lagged
+   toward what the throttle asks with a time constant of 0.6 s while the afterburner is lit, and shows the part
+   above 1. Here the engine's own spool is JSBSim's, so only the afterburner's part is lagged, the same way: the
+   lag's target is the dry part plus the afterburner lit, less 1 (-1 at idle, 0 at MIL, 1 at full afterburner),
+   and what is given is that lag, 0 to 1. So from MIL to full afterburner it comes in over about 0.6 s; back to
+   MIL it goes out over about 0.6 s; chopped to idle it is out in 0.42 s (Wings' own figures, 0.6 s and 0.42 s).
+   The lag is JSBSim's lag_filter (c1, 1 / 0.6 s), and arrives where it is going within 0.0001, as Wings' does,
+   so that a steady afterburner is exactly what is asked. The real J79's afterburner lights by stages; the time
+   is Wings', which the owner flew and liked. Supported: tests/checkride/afterburner.js.
+   fcs/afterburner-norm, 0 to 1, is the afterburner given: what the plumes read, and the thrust it gives.
   -->
   <channel name="Left throttle">
    <fcs_function name="fcs/throttle-dry-norm">
@@ -424,11 +437,40 @@
      <max> 1 </max>
     </clipto>
    </fcs_function>
-   <switch name="fcs/afterburner-norm">
+   <switch name="fcs/afterburner-lit-norm">
     <default value="0"/>
     <test value="fcs/afterburner-asked-norm">
      propulsion/engine[0]/n2 ge 97
     </test>
+   </switch>
+   <summer name="fcs/afterburner-target-norm">
+    <input> fcs/throttle-dry-norm </input>
+    <input> fcs/afterburner-lit-norm </input>
+    <bias> -1 </bias>
+   </summer>
+   <lag_filter name="fcs/afterburner-lag-norm">
+    <input> fcs/afterburner-target-norm </input>
+    <c1> 1.6666666666666667 </c1>
+   </lag_filter>
+   <fcs_function name="fcs/afterburner-miss-norm">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-lag-norm </property>
+       <property> fcs/afterburner-target-norm </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-norm">
+    <default value="fcs/afterburner-lag-norm"/>
+    <test value="fcs/afterburner-target-norm">
+     fcs/afterburner-miss-norm lt 0.0001
+    </test>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
    </switch>
    <summer name="fcs/throttle-to-engine">
     <input> fcs/throttle-dry-norm </input>
@@ -468,11 +510,40 @@
      <max> 1 </max>
     </clipto>
    </fcs_function>
-   <switch name="fcs/afterburner-norm[1]">
+   <switch name="fcs/afterburner-lit-norm[1]">
     <default value="0"/>
     <test value="fcs/afterburner-asked-norm[1]">
      propulsion/engine[1]/n2 ge 97
     </test>
+   </switch>
+   <summer name="fcs/afterburner-target-norm[1]">
+    <input> fcs/throttle-dry-norm[1] </input>
+    <input> fcs/afterburner-lit-norm[1] </input>
+    <bias> -1 </bias>
+   </summer>
+   <lag_filter name="fcs/afterburner-lag-norm[1]">
+    <input> fcs/afterburner-target-norm[1] </input>
+    <c1> 1.6666666666666667 </c1>
+   </lag_filter>
+   <fcs_function name="fcs/afterburner-miss-norm[1]">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-lag-norm[1] </property>
+       <property> fcs/afterburner-target-norm[1] </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-norm[1]">
+    <default value="fcs/afterburner-lag-norm[1]"/>
+    <test value="fcs/afterburner-target-norm[1]">
+     fcs/afterburner-miss-norm[1] lt 0.0001
+    </test>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
    </switch>
    <summer name="fcs/throttle-to-engine[1]">
     <input> fcs/throttle-dry-norm[1] </input>

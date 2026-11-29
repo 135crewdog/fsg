@@ -433,7 +433,8 @@
  <!--
   The airplane's own systems: the NASA F-4C's, element for element (archive/f4c-nasa/tests/f4c-borrowed.test.js holds
   them identical): the throttles, with MIL at 0.8 of the game's throttle and an afterburner that lights
-  only once the engine turns at 97% or more (fcs/afterburner-norm is what the plumes read); the flaps, 8 s
+  only once the engine turns at 97% or more, then comes in and goes out over about 0.6 s, as Wings' engine's does
+  (issue #63; fcs/afterburner-norm is what the plumes read, and the thrust it gives); the flaps, 8 s
   down and 6 s up (the flight manual); the speedbrakes, 1.5 s (Wings); the gear, 4 s (Wings). The
   NASA F-4C's file has the reasons at each.
  -->
@@ -472,11 +473,40 @@
      <max> 1 </max>
     </clipto>
    </fcs_function>
-   <switch name="fcs/afterburner-norm">
+   <switch name="fcs/afterburner-lit-norm">
     <default value="0"/>
     <test value="fcs/afterburner-asked-norm">
      propulsion/engine[0]/n2 ge 97
     </test>
+   </switch>
+   <summer name="fcs/afterburner-target-norm">
+    <input> fcs/throttle-dry-norm </input>
+    <input> fcs/afterburner-lit-norm </input>
+    <bias> -1 </bias>
+   </summer>
+   <lag_filter name="fcs/afterburner-lag-norm">
+    <input> fcs/afterburner-target-norm </input>
+    <c1> 1.6666666666666667 </c1>
+   </lag_filter>
+   <fcs_function name="fcs/afterburner-miss-norm">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-lag-norm </property>
+       <property> fcs/afterburner-target-norm </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-norm">
+    <default value="fcs/afterburner-lag-norm"/>
+    <test value="fcs/afterburner-target-norm">
+     fcs/afterburner-miss-norm lt 0.0001
+    </test>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
    </switch>
    <summer name="fcs/throttle-to-engine">
     <input> fcs/throttle-dry-norm </input>
@@ -516,11 +546,40 @@
      <max> 1 </max>
     </clipto>
    </fcs_function>
-   <switch name="fcs/afterburner-norm[1]">
+   <switch name="fcs/afterburner-lit-norm[1]">
     <default value="0"/>
     <test value="fcs/afterburner-asked-norm[1]">
      propulsion/engine[1]/n2 ge 97
     </test>
+   </switch>
+   <summer name="fcs/afterburner-target-norm[1]">
+    <input> fcs/throttle-dry-norm[1] </input>
+    <input> fcs/afterburner-lit-norm[1] </input>
+    <bias> -1 </bias>
+   </summer>
+   <lag_filter name="fcs/afterburner-lag-norm[1]">
+    <input> fcs/afterburner-target-norm[1] </input>
+    <c1> 1.6666666666666667 </c1>
+   </lag_filter>
+   <fcs_function name="fcs/afterburner-miss-norm[1]">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-lag-norm[1] </property>
+       <property> fcs/afterburner-target-norm[1] </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-norm[1]">
+    <default value="fcs/afterburner-lag-norm[1]"/>
+    <test value="fcs/afterburner-target-norm[1]">
+     fcs/afterburner-miss-norm[1] lt 0.0001
+    </test>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
    </switch>
    <summer name="fcs/throttle-to-engine[1]">
     <input> fcs/throttle-dry-norm[1] </input>
