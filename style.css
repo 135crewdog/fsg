@@ -64,10 +64,17 @@ button:active { opacity: 0.6; }
   position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
   display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
 }
+/* One width for every button, set by the widest label any of them can show (#70): the column is as wide as its
+   widest button, and each button holds room for both its labels (data-on and data-off, from src/main.js), laid
+   out unseen and no taller than nothing. So the width is the phone's own font's, measured as it lays out, with
+   13 px each side: what "Flaps Down" had in 104 px. The column's right edge stays where it was. */
 #toggles button {
-  width: 104px; height: 44px; border-radius: 10px; font-size: 14px; font-weight: 600;
+  height: 44px; padding: 0 13px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
   background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.85);
 }
+#toggles button::before, #toggles button::after { display: block; height: 0; overflow: hidden; visibility: hidden; }
+#toggles button[data-on]::before { content: attr(data-on); }
+#toggles button[data-off]::after { content: attr(data-off); }
 #toggles button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
 /* the flap lever (milestone 3, PR F), in the Flaps button's place on an airplane with more than one flap
    setting. The owner's pick from the prototypes, 26 November 2026: Flaps Up over Flaps Down, pushed together
@@ -75,21 +82,24 @@ button:active { opacity: 0.6; }
    the setting. Each button is cut away round the pill (the mask: all of the button but a pill-shaped hole
    2 px bigger than the pill all round), so the picture shows in the gap. The pill is not a button: a tap on
    it does nothing. At the last setting that button is dim and does nothing. */
-#toggles .lever { position: relative; width: 104px; display: flex; flex-direction: column; gap: 2px; }
+#toggles .lever { position: relative; display: flex; flex-direction: column; gap: 2px; }
 #toggles .lever button { height: 42px; }
 #toggles .lever button:disabled { opacity: 0.4; }
 #toggles .lever .up {
   border-radius: 10px 10px 0 0; padding-bottom: 9px;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H104V42H0Z M36 28h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H104V42H0Z M36 28h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 28h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 28h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
 }
 #toggles .lever .down {
   border-radius: 0 0 10px 10px; padding-top: 9px;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H104V42H0Z M36 -16h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H104V42H0Z M36 -16h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 -16h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 -16h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
 }
+/* the masks are 200 px wide with the hole in the middle, centred on the button, so the hole stays under the
+   pill at whatever width the labels set (#70) */
+#toggles .lever .up, #toggles .lever .down { -webkit-mask-position: center top; mask-position: center top; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 #toggles .lever .pill {
-  position: absolute; left: 23px; top: 30px; width: 58px; height: 26px; border-radius: 13px;
+  position: absolute; left: 0; right: 0; margin: 0 auto; top: 30px; width: 58px; height: 26px; border-radius: 13px;
   display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff;
   background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
 }

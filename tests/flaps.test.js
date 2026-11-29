@@ -125,7 +125,7 @@ test('an airplane with no lever sends its flaps down or up, as it always has; a 
 
 test('the page: the lever is in the buttons\' column after the Flaps button, with Flaps Up, Flaps Down and the indicator; its buttons are cut away round the indicator in Safari\'s way and the standard way', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), style = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.match(page, /<button id="flaps"><\/button>\s*(<!--[\s\S]*?-->\s*)?<div id="flap-lever" class="lever" hidden>\s*<button id="flaps-up" class="up">Flaps Up<\/button>\s*<button id="flaps-down" class="down">Flaps Down<\/button>\s*<div id="flaps-reads" class="pill"><\/div>\s*<\/div>/);
+  assert.match(page, /<button id="flaps"><\/button>\s*(<!--[\s\S]*?-->\s*)?<div id="flap-lever" class="lever" hidden>\s*<button id="flaps-up" class="up">Flaps Up<\/button>\s*<button id="flaps-down" class="down">Flaps Dn<\/button>\s*<div id="flaps-reads" class="pill"><\/div>\s*<\/div>/);
   for (const button of ['up', 'down']) {
     const rule = style.match(new RegExp(`#toggles \\.lever \\.${button} \\{([^}]*)\\}`))?.[1] ?? '';
     const masks = [...rule.matchAll(/(-webkit-mask|(?<!-)mask): (url\("[^"]+"\));/g)];

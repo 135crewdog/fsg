@@ -16,12 +16,12 @@ export const GENTLE = 2 / 3;
 export const gentle = (x, e = GENTLE) => (1 - e) * x + e * x * x * x;
 
 /** The four buttons, as Wings has them: [control, its name, what it says on, what it says off], in title case. */
-export const BUTTONS = [['gear', 'Gear', 'Down', 'Up'], ['flaps', 'Flaps', 'Down', 'Up'], ['speedbrake', 'Boards', 'Out', 'In'], ['brake', 'Brakes', 'On', 'Off']];
+export const BUTTONS = [['gear', 'Gear', 'Dn', 'Up'], ['flaps', 'Flaps', 'Dn', 'Up'], ['speedbrake', 'Boards', 'Out', 'In'], ['brake', 'Brakes', 'On', 'Off']];
 
 /** The buttons an airplane has: those whose control drives something in its aircraft file. (Its flaps may be drawn as a lever instead: `flapSettings`.) */
 export const buttonsFor = (aircraft) => BUTTONS.filter(([control]) => aircraft.controls[control].to.length > 0);
 
-/** What a button says: "Flaps Down", "Brakes Off". */
+/** What a button says: "Flaps Dn", "Brakes Off". ("Dn", as gear levers and flap indicators are placarded: the owner, 29 November 2026, #70.) */
 export const buttonText = ([, name, on, off], pressed) => `${name} ${pressed ? on : off}`;
 
 /**
