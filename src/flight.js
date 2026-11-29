@@ -35,7 +35,7 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  *   status()          what is on screen and how it is running, for the debug overlay and the browser checks
  * }
  * `onReadout(reading, project, view)` is called every frame drawn once a flight has begun, for the HUD (as in
- * Wings): the newest state's readings (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`);
+ * Wings): the readings at the moment the picture shows (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`);
  * `project`, which puts a north, east, down direction on the screen as the camera sees it; and the view:
  * { looking, yaw, pitch, focal }, how far it is swung and the camera's focal length in px.
  */
@@ -133,7 +133,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     if (read) {
       // The picture's clock says which moment to draw; the airplane is put between the two states either side of it.
       const pictureTime = between.advance(flying ? elapsed : 0);
-      shown = read(between.sample(), newest.state);
+      shown = read(between.sample());
       pose.position = shown.pose.position; pose.quaternion = shown.pose.quaternion;
       airplane.position.set(...shown.pose.position);
       airplane.quaternion.set(...shown.pose.quaternion);
@@ -166,7 +166,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     world.follow(chase.camera);
     renderer.render(scene, chase.camera);
     if (instruments) {
-      // The HUD reads the newest state, like the moving parts; its symbols are laid on the view just drawn.
+      // The HUD reads the moment the picture shows (issue #68): its symbols are laid on the view just drawn, on the airplane as drawn.
       reading = instruments(shown.hud);
       reading.vsi = vsi.toward(reading.climb, flying ? elapsed : 0);
       reading.jet = aircraft.jet === true;

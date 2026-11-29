@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.32
+
+- The bank scale's pointer moves smoothly with the jet while it rolls and pulls: the HUD is drawn from the same moment as the airplane on screen, so the pointer no longer jumps back and forth against the ticks.
+
 ## 0.0.31
 
 - The picture always fills the screen: the blue band that sometimes covered the bottom of the screen until the phone was turned should be gone.
