@@ -18,7 +18,7 @@ html, body {
    picture until a rotation; 100% and a fixed box pinned to the edges stay right (WebKit bugs 244264 and 254868,
    open). Pinned, the box also ends at Safari's toolbar in a tab, which is why dvh was used (the same rule as
    bottom: 0 on any fixed bar there). Before 0.0.31, after Wings: height 100dvh. */
-body { position: fixed; inset: 0; }
+body { position: fixed; inset: 0; height: auto; }   /* auto: the edges set the height, not html, body's 100% */
 [hidden] { display: none !important; }
 
 button { font: inherit; color: inherit; border: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
