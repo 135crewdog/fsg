@@ -2,8 +2,8 @@
 // given a pulse or a step of one control while its response is recorded. New in FSG, milestone 3
 // (docs/milestones/3.md, pull request 5: "started trimmed and level at its speed and height").
 import { F4C } from '../../src/sim/aircraft/f4c.js';
-import { DT, Flight } from '../../src/sim/game.js';
-import { flatSource } from '../../src/sim/ground.js';
+import { DT, Flight } from '../../../../src/sim/game.js';
+import { flatSource } from '../../../../src/sim/ground.js';
 
 const DEG = 180 / Math.PI;
 

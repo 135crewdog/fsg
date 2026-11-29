@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { F4C } from '../../src/sim/aircraft/f4c.js';
-import { Flight } from '../../src/sim/game.js';
-import { flatSource } from '../../src/sim/ground.js';
+import { Flight } from '../../../../src/sim/game.js';
+import { flatSource } from '../../../../src/sim/ground.js';
 import { AFWAL_REFERENCE_HEIGHT, WING_AREA, WING_CHORD, WING_SPAN } from './f4c-reference.js';
 import { BETAS, CRB1_AT_ZERO, sideslipTables } from '../../tools/f4c-sideslip.mjs';
 

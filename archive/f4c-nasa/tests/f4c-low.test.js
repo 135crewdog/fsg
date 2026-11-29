@@ -26,24 +26,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { Assists, askedTurn, wheelShare } from '../src/sim/assists.js';
-import { DT, Flight } from '../src/sim/game.js';
-import { gentle } from '../src/input/pilot.js';
-import { flatSource } from '../src/sim/ground.js';
-import { WINGS_CRASH_FPM } from '../src/sim/rules.js';
-import { FIELD, FT, toWorld } from '../src/sim/world.js';
-import { bitEqual, classB, fmt } from '../jsbsim/tests/lib/compare.js';
-import { Report } from '../jsbsim/tests/lib/harness.js';
-import { VARIANTS } from '../jsbsim/tests/lib/node.js';
+import { Assists, askedTurn, wheelShare } from '../../../src/sim/assists.js';
+import { DT, Flight } from '../../../src/sim/game.js';
+import { gentle } from '../../../src/input/pilot.js';
+import { flatSource } from '../../../src/sim/ground.js';
+import { WINGS_CRASH_FPM } from '../../../src/sim/rules.js';
+import { FIELD, FT, toWorld } from '../../../src/sim/world.js';
+import { bitEqual, classB, fmt } from '../../../jsbsim/tests/lib/compare.js';
+import { Report } from '../../../jsbsim/tests/lib/harness.js';
+import { VARIANTS } from '../../../jsbsim/tests/lib/node.js';
 import * as FLAPS from '../tools/f4c-flaps.mjs';
 import { FACTORS, INCREMENTS, SHARED, UNCHANGED, lookup, machTables } from '../tools/f4c-mach.mjs';
 import { CIRCUIT, flyCircuit } from './checkride/circuit.js';
 import { GROUND, NO_FEET, STRAIGHT, pitchRate, respond, rudderFeet, yawRate } from './checkride/conditions.js';
-import { bytesOf, moduleWith } from './checkride/files.js';
+import { bytesOf, moduleWith } from '../../../tests/checkride/files.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 import { factorsOf, measuresBeside, respond as respondLinear, transferFunction } from './checkride/linear.js';
 import { SIX, snapshot, table1 } from './checkride/table1.js';
-import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
+import { JUDGED, flyNative, flyWasm } from '../../../tests/checkride/tape.js';
 
 const { WEIGHT, CG_PERCENT_CHORD, POWER_APPROACH_WEIGHT, POWER_APPROACH_KNOTS, POWER_APPROACH_ALPHA, POWER_APPROACH_STABILATOR, POWER_APPROACH_LIFT, POWER_APPROACH_DRAG,
   POWER_APPROACH_INERTIAS, ROLL_INERTIA, PITCH_INERTIA, YAW_INERTIA, CROSS_INERTIA, FULL_FLAP_STALL, FULL_FLAP_STALL_WEIGHT, NOSE_SLICE_ALPHA, ROTATION_SPEED, F4E_NOSEWHEEL_LIFTOFF,

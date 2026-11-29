@@ -372,6 +372,8 @@ export class Flight {
     const pack = (rows, width) => { const all = new Float64Array(rows.length * width); rows.forEach((row, i) => all.set(row, i * width)); return all; };
     return {
       // `own`: the aircraft is FSG's own, in the repo's aircraft/ folder (milestone 3): whoever flies the tape again must look there.
+      // `home` (since version 0.0.28, only for an aircraft whose settings name one): where in the repo its files are.
+      ...(this.aircraft.home ? { home: this.aircraft.home } : null),
       model: this.aircraft.model, own: Boolean(this.aircraft.own), stepping: this.aircraft.stepping, dt: DT, ground: this.ground, sets: this.startSets,
       ins: this.inputNames, inputs: pack(this.recorded.inputs, this.inputNames.length), steps: this.recorded.inputs.length,
       states: { columns: this.stateNames, rows: this.recorded.states.length, data: pack(this.recorded.states, this.stateNames.length) },

@@ -1,6 +1,6 @@
-// The simple F-4C on the ground and round the pattern: tilt steers on the ground, the swap between pedals and
+// The F-4C on the ground and round the pattern: tilt steers on the ground, the swap between pedals and
 // ailerons as the wheels leave and touch, how the stick is sent, and the circuit. Milestone 3 re-planned, pull
-// request 4 (docs/milestones/3-replan.md, "PR 4. Tilt steers on the ground; the simple F-4C in the picker: first
+// request 4 (docs/milestones/3-replan.md, "PR 4. Tilt steers on the ground; the F-4C in the picker: first
 // flight"). The "done" lines were written in the plan before any of this was built; each test that holds one is
 // named for it, in the plan's words, and asserts what the line says. The swap itself is in the shared control
 // run (aircraft/simple/controls.xml), which says how it is built.
@@ -35,7 +35,7 @@
 //                     of what the tilt asks.
 //   "with no step"    in no one physics step (1/120 s) do the ailerons move more than a steady swap over that
 //                     quarter second would: a thirtieth of what the tilt asks.
-//   "a taxi, tilt full over, a quarter throttle"   as tests/f4c-low.test.js flew the line this gear met before:
+//   "a taxi, tilt full over, a quarter throttle"   as archive/f4c-nasa/tests/f4c-low.test.js flew the line this gear met before:
 //                     from the numbers, brakes off, for 90 s; the circle is the box round where the centre of
 //                     gravity went after the first 30 s.
 //   "at 100 knots on the roll, a 10 degree tilt for 3 s"   full afterburner from the numbers, the stick neutral in
@@ -47,17 +47,16 @@
 //                     drives), only the rudder ever changes, all the way round the circuit.
 //   "the pitch trim it holds reads zero all flight"   JSBSim's fcs/pitch-trim-cmd-norm read back after every step
 //                     of the circuit.
-//   "a 1,500 ft pattern at 250 knots, final at 150"   as the data-built jet's circuit line had them
+//   "a 1,500 ft pattern at 250 knots, final at 150"   as the NASA F-4C's circuit line had them
 //                     (docs/milestones/3.md): downwind within 100 ft and 10 knots, final within 10 knots.
 //   "at 600 ft/min or less"   every touch of the landing, not only the first.
 //   "stopped on the runway"   standing still inside the runway's edges, brakes on, on brakes alone.
 //
-// Every measured number is printed and kept in jsbsim/build/results/checkride-simple-f4c-ground.txt.
+// Every measured number is printed and kept in jsbsim/build/results/checkride-f4c-ground.txt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { C172P } from '../src/sim/aircraft/c172p.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { F4C_SIMPLE } from '../src/sim/aircraft/f4c-simple.js';
 import { assistWrites, wheelShare } from '../src/sim/assists.js';
 import { DT, Flight, commandsFor } from '../src/sim/game.js';
 import { controlsFrom, gentle } from '../src/input/pilot.js';
@@ -71,7 +70,7 @@ import { bytesOf, moduleWith } from './checkride/files.js';
 import * as P from './checkride/simple-pilot.js';
 import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
 
-const A = F4C_SIMPLE;
+const A = F4C;
 const DEG = 180 / Math.PI, KT = 1.6878;
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const f0 = (x) => x.toFixed(0), f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2), f3 = (x) => x.toFixed(3), f0pc = (x) => `${(x * 100).toFixed(0)}%`;
@@ -84,10 +83,13 @@ const TEN = controlsFrom({}, { pitch: 0, roll: TEN_HELD }, A).roll;
 const file = bytesOf(A, A.files[0]).toString();
 const number = (name) => Number(file.match(new RegExp(`<property value="([^"]+)"> ${name} </property>`))[1]);
 const AILERON = number('simple/aileron-deg'), RUDDER = number('simple/rudder-deg'), NOSEWHEEL = Number(file.match(/<max_steer unit="DEG"> (\d+) <\/max_steer>/)[1]);
-/** FSG's steering curve, the one the data-built F-4C's copilot has (src/sim/aircraft/f4c.js). */
-const CURVE = F4C.assists.steer.wheel;
+/**
+ * FSG's steering curve, the one JSBSim's C172's copilot has (src/sim/aircraft/c172p.js). Until version 0.0.28 it was read
+ * from the NASA F-4C's copilot, which has the same (archive/f4c-nasa/tests/f4c-borrowed.test.js holds the two the same).
+ */
+const CURVE = C172P.assists.steer.wheel;
 
-const report = new Report('checkride-simple-f4c-ground');
+const report = new Report('checkride-f4c-ground');
 test.after(() => report.save());
 const say = (line) => report.line(`  ${line}`);
 
@@ -119,35 +121,35 @@ const step = (flight) => assert.equal(flight.step(1), 0, 'JSBSim stepped');
 
 // ---- the settings, and how the stick is sent ----
 
-// Pull request 4 had the simple F-4C's stick straight in pitch and in roll ("The straight stick for an airplane whose
+// Pull request 4 had the F-4C's stick straight in pitch and in roll ("The straight stick for an airplane whose
 // settings ask for it"). Feel round 1 (docs/milestones/3-feel-round-1.md; the owner, 28 November 2026, after flying
-// 0.0.24) keeps the pitch straight and sends the roll through the softer middle. tests/simple-f4c-feel.test.js holds
-// that round's own lines.
-test('simple f4c ground: how the stick is sent: on the simple F-4C the pitch stick is sent as it is held and the roll stick through the softer middle; the data-built F-4C and the Cessna keep the softer middle on both; no airplane but the simple one says', () => {
+// 0.0.24) keeps the pitch straight and sends the roll through the softer middle. tests/f4c-feel.test.js holds
+// that round's own lines. Until version 0.0.28 this test also held the NASA F-4C to the softer middle on both, and to
+// saying nothing; that part went with it (archive/f4c-nasa/tests/f4c-borrowed.test.js).
+test('f4c ground: how the stick is sent: on the F-4C the pitch stick is sent as it is held and the roll stick through the softer middle; JSBSim\'s C172 keeps the softer middle on both; no airplane but the F-4C says', () => {
   const pilot = { throttle: 0.4, gear: true, flaps: 0.5, speedbrake: false, brake: false };
   for (const held of [-1, -0.75, -TEN_HELD, -0.1, 0, 0.1, TEN_HELD, 0.5, 0.75, 1]) {
     const simple = controlsFrom(pilot, { pitch: held, roll: -held }, A);
-    assert.deepEqual([simple.pitch, simple.roll], [held, gentle(-held)], `the simple F-4C at ${held}: pitch straight, roll through the softer middle`);
-    for (const other of [F4C, C172P, null]) {
+    assert.deepEqual([simple.pitch, simple.roll], [held, gentle(-held)], `the F-4C at ${held}: pitch straight, roll through the softer middle`);
+    for (const other of [C172P, null]) {
       const sent = controlsFrom(pilot, { pitch: held, roll: -held }, other);
       assert.deepEqual([sent.pitch, sent.roll], [gentle(held), gentle(-held)], `${other?.model ?? 'no airplane'} at ${held}: the softer middle`);
     }
   }
   assert.deepEqual(A.stick, { pitch: 'straight', roll: 'gentle' });
-  assert.equal(F4C.stick, undefined);
   assert.equal(C172P.stick, undefined);
-  for (const aircraft of [A, F4C, C172P]) assert.equal(aircraft.straightStick, undefined, 'the bare flag of 0.0.24 is gone');
+  for (const aircraft of [A, C172P]) assert.equal(aircraft.straightStick, undefined, 'the bare flag of 0.0.24 is gone');
   // Whatever comes in, what goes out is still a number from -1 to 1.
   for (const bad of [NaN, Infinity, undefined, null, 'x']) assert.deepEqual([controlsFrom(pilot, { pitch: bad, roll: bad }, A).pitch, controlsFrom(pilot, { pitch: bad, roll: bad }, A).roll].map(Number.isFinite), [true, true]);
   assert.deepEqual([controlsFrom(pilot, { pitch: 3, roll: -3 }, A).pitch, controlsFrom(pilot, { pitch: 3, roll: -3 }, A).roll], [1, -1]);
   assert.ok(Math.abs(TEN_HELD - 8.5 / 28.5) < 1e-12, 'a 10 degree tilt is 8.5 / 28.5 of the roll stick as held');
   assert.equal(TEN, gentle(TEN_HELD), 'and what is sent is that through the softer middle');
-  report.line(`simple f4c ground: how the stick is sent: a 10 degree tilt holds ${f3(TEN_HELD)} of the roll stick and sends ${f3(TEN)} on the simple F-4C (${f2(TEN * AILERON)} degrees of aileron in the air, of rudder on the ground; in 0.0.24 it sent ${f3(TEN_HELD)}, ${f2(TEN_HELD * AILERON)} degrees) and ${f3(controlsFrom(pilot, { pitch: 0, roll: TEN_HELD }, F4C).roll)} on the data-built one; the pitch stick is sent as it is held`);
+  report.line(`f4c ground: how the stick is sent: a 10 degree tilt holds ${f3(TEN_HELD)} of the roll stick and sends ${f3(TEN)} on the F-4C (${f2(TEN * AILERON)} degrees of aileron in the air, of rudder on the ground; in 0.0.24 it sent ${f3(TEN_HELD)}, ${f2(TEN_HELD * AILERON)} degrees); the pitch stick is sent as it is held`);
 });
 
-test('simple f4c ground: the nosewheel\'s share in the control run is FSG\'s curve (src/sim/assists.js, wheelShare: a half at 28 knots, power 3), read back from JSBSim from standing to 150 knots; nothing in the game steers', async () => {
+test('f4c ground: the nosewheel\'s share in the control run is FSG\'s curve (src/sim/assists.js, wheelShare: a half at 28 knots, power 3), read back from JSBSim from standing to 150 knots; nothing in the game steers', async () => {
   assert.deepEqual([CURVE.halfAtKt, CURVE.power], [28, 3], 'the curve FSG has');
-  assert.equal(A.assists.steer, undefined, 'the simple F-4C\'s copilot has no steering');
+  assert.equal(A.assists.steer, undefined, 'the F-4C\'s copilot has no steering');
   const flight = Flight.start(await module(), A);
   assert.ok(!flight.inputNames.includes('fcs/steer-cmd-norm'), 'the game writes no nosewheel command');
   let most = 0, last = 0, kt = 0;
@@ -163,14 +165,14 @@ test('simple f4c ground: the nosewheel\'s share in the control run is FSG\'s cur
     if (kt > 150) break;
   }
   flight.dispose();
-  report.line(`simple f4c ground: the nosewheel's share of the tilt, read back from JSBSim on a takeoff roll: ${seen.join(', ')}; the most it differs from src/sim/assists.js's wheelShare: ${most.toExponential(1)}`);
+  report.line(`f4c ground: the nosewheel's share of the tilt, read back from JSBSim on a takeoff roll: ${seen.join(', ')}; the most it differs from src/sim/assists.js's wheelShare: ${most.toExponential(1)}`);
   assert.ok(last > 140, 'read up to 150 knots');
   assert.ok(most < 1e-9, `${most}`);
 });
 
 // ---- the swap ----
 
-/** An arrival on the mains: a few feet up at 150 knots, the nose 8 degrees up, sinking 300 ft/min, gear and full flaps down, idle (after tests/f4c-low.test.js, `arrive`). */
+/** An arrival on the mains: a few feet up at 150 knots, the nose 8 degrees up, sinking 300 ft/min, gear and full flaps down, idle (after archive/f4c-nasa/tests/f4c-low.test.js, `arrive`). */
 function arrive(m, { before, after, bankDeg = 0, heightFt = 7.6 }) {
   const sets = [['ic/h-agl-ft', heightFt], ['ic/theta-deg', 8], ['ic/phi-deg', bankDeg], ['ic/vn-fps', 0], ['ic/ve-fps', 150 * KT], ['ic/vd-fps', 300 / 60]];
   const flight = Flight.start(m, A, { sets, settleSeconds: 0, controls: { gear: true, brake: false, flaps: 1, throttle: 0 } }), since = spells();
@@ -193,10 +195,10 @@ function arrive(m, { before, after, bankDeg = 0, heightFt = 7.6 }) {
   return out;
 }
 
-test('simple f4c ground: "from half a second after any wheel touches, whatever the tilt: both ailerons within 0.5 degrees of neutral; from half a second after the last wheel leaves: the ailerons follow the tilt and the tilt no longer moves the rudder"', async () => {
+test('f4c ground: "from half a second after any wheel touches, whatever the tilt: both ailerons within 0.5 degrees of neutral; from half a second after the last wheel leaves: the ailerons follow the tilt and the tilt no longer moves the rudder"', async () => {
   const m = await module();
   // Touching down, whatever the tilt: held through the touch, and put in at it.
-  report.line('simple f4c ground: touching down on the mains at 150 kt, sinking 300 ft/min, with the tilt as said; from half a second after the touch:');
+  report.line('f4c ground: touching down on the mains at 150 kt, sinking 300 ft/min, with the tilt as said; from half a second after the touch:');
   for (const [label, before, after, bankDeg, heightFt] of [['neutral', 0, 0, 0], ['10 degrees right, held through', TEN, TEN, 0], ['10 degrees left, held through', -TEN, -TEN, 0], ['full right, held through', 1, 1, 0], ['full left, held through', -1, -1, 0],
     ['full right, put in at the touch', 0, 1, 0], ['full left, put in at the touch', 0, -1, 0], ['10 degrees right, one wheel first (banked 3 degrees left)', TEN, TEN, -3, 8.5]]) {
     const a = arrive(m, { before, after, bankDeg, heightFt });
@@ -233,7 +235,7 @@ test('simple f4c ground: "from half a second after any wheel touches, whatever t
     if (seen.left !== null && r.t > seen.left + 4) break;
   }
   flight.dispose();
-  report.line(`simple f4c ground: a takeoff with the tilt moved about (${moved.map((x) => f2(x)).join(', ')} of the stick, a quarter second each) from 100 kt on the runway and for 4 s after the liftoff:`);
+  report.line(`f4c ground: a takeoff with the tilt moved about (${moved.map((x) => f2(x)).join(', ')} of the stick, a quarter second each) from 100 kt on the runway and for 4 s after the liftoff:`);
   say(`on the runway, ${seen.ground.steps} steps half a second or more after a wheel touched: the ailerons ${f3(seen.ground.ailerons)} degrees from neutral at most; the rudder ${f3(seen.ground.pedals)} degrees from what the tilt asks, while the copilot asked for up to ${f0pc(seen.ground.copilot)} of it`);
   say(`in the air, ${seen.air.steps} steps half a second or more after the last wheel left: each aileron ${f3(seen.air.ailerons)} degrees at most from what the tilt asks; the rudder ${f3(seen.air.rudder)} degrees at most from where the copilot's command alone puts it (the copilot asked for up to ${f0pc(seen.air.copilot)} of it)`);
   assert.ok(seen.ground.steps > 2 / DT && seen.air.steps > 3 / DT && seen.air.tilts.size >= 6, 'both were flown, with the tilt moved');
@@ -276,7 +278,7 @@ test('simple f4c ground: "from half a second after any wheel touches, whatever t
   assert.ok(Math.abs(groundRight.rudder + RUDDER) < 1e-6 && Math.abs(groundLeft.rudder - RUDDER) < 1e-6, 'and the rudder is the tilt\'s: right tilt, right rudder');
 });
 
-test('simple f4c ground: "across a liftoff with a 10 degree tilt held, the ailerons reach what the tilt asks no sooner than a quarter second and no later than half a second after the wheels leave, with no step"', async () => {
+test('f4c ground: "across a liftoff with a 10 degree tilt held, the ailerons reach what the tilt asks no sooner than a quarter second and no later than half a second after the wheels leave, with no step"', async () => {
   const asked = TEN * AILERON, rows = [];
   for (const tilt of [TEN, -TEN]) {
     const flight = Flight.start(await module(), A), run = [];
@@ -307,7 +309,7 @@ test('simple f4c ground: "across a liftoff with a 10 degree tilt held, the ailer
       mostRudder = Math.max(mostRudder, Math.abs(run[i].rudder - run[i - 1].rudder));
     }
     rows.push({ tilt, seconds, most, run, left, t0 });
-    report.line(`simple f4c ground: a liftoff with a 10 degree ${sign > 0 ? 'right' : 'left'} tilt held from the nosewheel's lifting (${f1(run[from].kt)} kt; it has the nose ${f2(sign * run[left].heading)} degrees round and is ${f1(Math.abs(run[left].off))} ft off the centreline as the wheels leave at ${f1(run[left].kt)} kt):`);
+    report.line(`f4c ground: a liftoff with a 10 degree ${sign > 0 ? 'right' : 'left'} tilt held from the nosewheel's lifting (${f1(run[from].kt)} kt; it has the nose ${f2(sign * run[left].heading)} degrees round and is ${f1(Math.abs(run[left].off))} ft off the centreline as the wheels leave at ${f1(run[left].kt)} kt):`);
     say(`the left aileron reaches the ${f2(sign * asked)} degrees the tilt asks ${f3(seconds)} s after the wheels leave (the line: 0.25 to 0.5); the most it moves in one step is ${f3(most)} degrees (the line: no more than a thirtieth of ${f2(asked)}, ${f3(asked / 30)}); the rudder's most in a step ${f3(mostRudder)}`);
     say(`aileron and rudder against time from the wheels leaving: ${[0, 0.1, 0.2, 0.3, 0.4, 0.5, 1].map((s) => { const r = after(s); return `${s} s: ${f2(r.left)} and ${f2(r.rudder)} (bank ${f1(r.bank)})`; }).join('; ')} degrees. The rudder after the swap is the copilot's, coordinating the roll.`);
     assert.ok(Math.abs(run[left].left) < 0.3 && run[left - 1].left === 0, 'as the wheels leave the ailerons are still neutral');
@@ -351,11 +353,11 @@ const holds = (kt, stick, seconds) => (c) => {
 };
 const after = (seconds) => (c) => c.began !== undefined && c.t >= c.began + seconds - 1e-9;
 
-test('simple f4c ground: "a taxi, tilt full over, a quarter throttle: it turns in a circle 84 ft across or less (the line this gear met before)"', async () => {
+test('f4c ground: "a taxi, tilt full over, a quarter throttle: it turns in a circle 84 ft across or less (the line this gear met before)"', async () => {
   const m = await module();
   for (const [name, stick] of [['right', 1], ['left', -1]]) {
     const taxi = rollOut(m, () => stick, { throttle: 0.25, seconds: 90 }), r = taxi.end, share = wheelShare(r.groundKt, CURVE);
-    report.line(`simple f4c ground: a taxi, tilt full ${name}, a quarter throttle, 90 s: a circle ${f1(taxi.circleFt)} ft across at ${f1(r.groundKt)} kt (the line: 84 or less; the data-built jet on the same gear: 27 ft, docs/milestones/3.md); the nosewheel ${f1(r.wheel)} degrees (${f0pc(share)} of its ${NOSEWHEEL}), the rudder ${f1(r.rudder)}, the ailerons ${f2(r.left)} and ${f2(r.right)}, banked ${f1(r.bank)}`);
+    report.line(`f4c ground: a taxi, tilt full ${name}, a quarter throttle, 90 s: a circle ${f1(taxi.circleFt)} ft across at ${f1(r.groundKt)} kt (the line: 84 or less; the data-built jet on the same gear: 27 ft, docs/milestones/3.md); the nosewheel ${f1(r.wheel)} degrees (${f0pc(share)} of its ${NOSEWHEEL}), the rudder ${f1(r.rudder)}, the ailerons ${f2(r.left)} and ${f2(r.right)}, banked ${f1(r.bank)}`);
     assert.ok(taxi.circleFt <= 84, `${taxi.circleFt} ft`);
     assert.ok(taxi.circleFt > 10, 'and it does go round');
     assert.ok(Math.abs(r.wheel - stick * NOSEWHEEL * share) < 0.5, 'the nosewheel is the tilt, by its share at that speed');
@@ -363,11 +365,11 @@ test('simple f4c ground: "a taxi, tilt full over, a quarter throttle: it turns i
   }
 });
 
-test('simple f4c ground: "at 100 knots on the roll, a 10 degree tilt for 3 s: the nose comes round 1 to 10 degrees, the bank stays under 3 degrees, every wheel stays down"', async () => {
+test('f4c ground: "at 100 knots on the roll, a 10 degree tilt for 3 s: the nose comes round 1 to 10 degrees, the bank stays under 3 degrees, every wheel stays down"', async () => {
   const m = await module();
   for (const [name, stick] of [['right', TEN], ['left', -TEN]]) {
     const r = rollOut(m, holds(100, stick, 3), { until: after(3) }), round = (r.end.heading - r.heading0) * Math.sign(stick);
-    report.line(`simple f4c ground: at ${f1(r.wheel0.groundKt)} kt on the roll, full afterburner, a 10 degree ${name} tilt for 3 s (to ${f0(r.end.kt)} kt): the nose comes round ${f2(round)} degrees (the line: 1 to 10), the most bank ${f2(r.bank)} degrees (under 3), every wheel down: ${r.wheelsDown ? 'yes' : 'NO'}; the rudder ${f2(r.wheel0.rudder)} degrees, the nosewheel ${f2(r.wheel0.deg)}, the ailerons ${f2(r.ailerons)}; it ends ${f1(Math.abs(r.end.off))} ft off the centreline`);
+    report.line(`f4c ground: at ${f1(r.wheel0.groundKt)} kt on the roll, full afterburner, a 10 degree ${name} tilt for 3 s (to ${f0(r.end.kt)} kt): the nose comes round ${f2(round)} degrees (the line: 1 to 10), the most bank ${f2(r.bank)} degrees (under 3), every wheel down: ${r.wheelsDown ? 'yes' : 'NO'}; the rudder ${f2(r.wheel0.rudder)} degrees, the nosewheel ${f2(r.wheel0.deg)}, the ailerons ${f2(r.ailerons)}; it ends ${f1(Math.abs(r.end.off))} ft off the centreline`);
     assert.ok(Math.abs(r.wheel0.groundKt - 100) < 2, 'at 100 knots');
     assert.ok(round >= 1 && round <= 10, `the nose comes round ${round} degrees`);
     assert.ok(r.bank < 3, `bank ${r.bank}`);
@@ -381,7 +383,7 @@ test('simple f4c ground: "at 100 knots on the roll, a 10 degree tilt for 3 s: th
   }
 });
 
-test('simple f4c ground: "hands off in roll, full afterburner: within 10 ft of the centreline to liftoff"', async () => {
+test('f4c ground: "hands off in roll, full afterburner: within 10 ft of the centreline to liftoff"', async () => {
   const flight = Flight.start(await module(), A);
   let off = 0, heading = 0, bank = 0, liftoff = null;
   for (let k = 0; k < 60 / DT && liftoff === null; k++) {
@@ -395,13 +397,13 @@ test('simple f4c ground: "hands off in roll, full afterburner: within 10 ft of t
   const along = toWorld(flight.value('position/lat-geod-rad'), flight.value('position/long-gc-rad')).east / FT;
   flight.dispose();
   assert.ok(liftoff, 'it lifted off');
-  report.line(`simple f4c ground: hands off in roll, full afterburner, the owner's takeoff (full back tilt from 80 kt): ${off.toFixed(2)} ft from the centreline at most up to the liftoff at ${f1(liftoff.kt)} kt, ${f0(along)} ft down the runway; the heading ${heading.toFixed(3)} degrees off at most, the bank ${bank.toFixed(3)} (the line: within 10 ft). Nothing pulls a simple airplane off the centreline, so nothing holds it there.`);
+  report.line(`f4c ground: hands off in roll, full afterburner, the owner's takeoff (full back tilt from 80 kt): ${off.toFixed(2)} ft from the centreline at most up to the liftoff at ${f1(liftoff.kt)} kt, ${f0(along)} ft down the runway; the heading ${heading.toFixed(3)} degrees off at most, the bank ${bank.toFixed(3)} (the line: within 10 ft). Nothing pulls a simple airplane off the centreline, so nothing holds it there.`);
   assert.ok(off <= 10, `${off} ft`);
 });
 
 // ---- the circuit ----
 
-test('simple f4c ground: "the copilot\'s only moving command is the rudder; the pitch trim it holds reads zero all flight" and "the circuit, crash override off: takeoff, a 1,500 ft pattern at 250 knots, final at 150, touchdown on the mains in the first third within 25 ft of the centreline at 600 ft/min or less, stopped on the runway. Its tape replays in native JSBSim"', async () => {
+test('f4c ground: "the copilot\'s only moving command is the rudder; the pitch trim it holds reads zero all flight" and "the circuit, crash override off: takeoff, a 1,500 ft pattern at 250 knots, final at 150, touchdown on the mains in the first third within 25 ft of the centreline at 600 ft/min or less, stopped on the runway. Its tape replays in native JSBSim"', async () => {
   const { runway } = FIELD, firstThird = { from: -runway.startBackFt, to: -runway.startBackFt + runway.lengthFt / 3 };
   const how = CIRCUIT.get(A), flown = {};
   assert.ok(how.patternFt === 1500 && how.downwindKt === 250 && how.finalKt === 150 && how.takeoffFlaps === 0.5 && how.fullBackFromKt === 80, 'the plan\'s pattern, and the owner\'s takeoff');
@@ -412,7 +414,7 @@ test('simple f4c ground: "the copilot\'s only moving command is the rudder; the 
     const trim = { most: 0, steps: 0 };
     const c = flown[variant] = flyCircuit(await module(variant), A, { record: true, watch: (flight) => { trim.steps++; trim.most = Math.max(trim.most, Math.abs(flight.get('fcs/pitch-trim-cmd-norm'))); } });
     const d = c.downwind, f = c.final, landing = c.touches.filter((e) => e.time > c.marks.liftoff.t + 10), first = landing[0], td = c.marks.touchdown, tape = c.tape;
-    report.line(`simple f4c ground, the circuit, ${variant}: ${c.seconds.toFixed(0)} s from parked to stopped`);
+    report.line(`f4c ground, the circuit, ${variant}: ${c.seconds.toFixed(0)} s from parked to stopped`);
     say(`${variant}: the owner's takeoff: liftoff at ${c.marks.liftoff.knots.toFixed(0)} kt, ${c.marks.liftoff.along.toFixed(0)} ft down the runway, ${Math.abs(c.marks.liftoff.right).toFixed(1)} ft from the centreline`);
     say(`${variant}: downwind for ${d.seconds.toFixed(0)} s: ${d.low.toFixed(0)} to ${d.high.toFixed(0)} ft (target ${how.patternFt}; within 100), ${d.slow.toFixed(1)} to ${d.fast.toFixed(1)} kt (target ${how.downwindKt}; within 10)`);
     say(`${variant}: final for ${f.seconds.toFixed(0)} s: ${f.slow.toFixed(1)} to ${f.fast.toFixed(1)} kt (target ${how.finalKt}; within 10)`);
@@ -464,7 +466,7 @@ test('simple f4c ground: "the copilot\'s only moving command is the rudder; the 
     assert.ok(swap.tiltOnGround > 0, 'and the pilot did steer with the tilt on the runway');
   }
   assert.ok(bitEqual(flown.weh.tape.states, flown.jseh.tape.states).equal, 'both builds flew the same flight');
-  // Matching native over the whole flight, by milestone 1's lines, as tests/f4c-low.test.js has them for the data-built jet.
+  // Matching native over the whole flight, by milestone 1's lines, as archive/f4c-nasa/tests/f4c-low.test.js has them for the NASA F-4C.
   const tape = flown.weh.tape, { native, ensemble } = flyNative(tape, 'circuit-simple-f4c');
   assert.equal(tape.own, true);
   assert.deepEqual(tape.stepping, A.stepping);

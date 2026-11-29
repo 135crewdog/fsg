@@ -6,7 +6,7 @@
 //
 // It is worked out from the state the game already has (the angle of attack, the speed and the flaps), not from
 // JSBSim: JSBSim knows nothing of buffet, and the shake is a picture of the airplane, not a force on it. Plain sums
-// with no browser code, so the tests hold the band headless (tests/f4c-edge.test.js), and the page works it out
+// with no browser code, so the tests hold the band headless (tests/f4c.test.js), and the page works it out
 // each frame from the newest state (src/flight.js). The band is each aircraft's own (`buffet` in its settings).
 
 /** Below this calibrated airspeed the shake fades, with the square of the speed: Wings' 2,000 Pa of dynamic pressure. */

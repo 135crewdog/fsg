@@ -47,7 +47,8 @@ test('which airplane has the lever: more than one flap setting, the two buttons;
   assert.ok(!buttonsFor(F16).some(([control]) => control === 'flaps'), 'and no Flaps button either');
   assert.equal(flapSettings({ ...LIKE_F4C, controls: { flaps: { to: [] } } }), null, 'settings that drive nothing: no lever');
   // FSG's own F-4C had no flaps in its aircraft file until pull request 7: now it has the lever, Up, 1/2 and Full,
-  // and parks at 1/2, its takeoff setting (tests/f4c-low.test.js reads the flaps back in JSBSim).
+  // and parks at 1/2, its takeoff setting (tests/f4c-app.test.js reads the flaps back in JSBSim; since version 0.0.28
+  // the F-4C is the one that took the name, with the same flaps: the NASA F-4C's are in archive/f4c-nasa/).
   assert.equal(flapSettings(F4C), F4C.flaps.settings, 'the F-4C: the lever');
   assert.deepEqual(F4C.flaps.settings.map((s) => s.reads), ['Up', '1/2', 'Full']);
   assert.deepEqual(parkedFor(F4C), { ...PARKED, flaps: 0.5 }, 'it parks at 1/2 flaps');

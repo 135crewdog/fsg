@@ -39,11 +39,13 @@ const base = `http://127.0.0.1:${server.address().port}/fsg/`;
 const browser = await chromium.launch();
 // Motion access is allowed, as a pilot who taps Allow: this Chromium answers the app's question as an iPhone does.
 const MOTION = ['accelerometer', 'gyroscope', 'magnetometer'];
-// The parts below until part 11 were written for the data-built F-4C (milestone 3, pull request 8). Since the airplane
+// The parts below until part 11 were written for the NASA F-4C (milestone 3, pull request 8). Since the airplane
 // picker (milestone 3 re-planned, pull request 2) the app flies the pilot's saved choice, so each of their visits picks
-// that F-4C itself, as a pilot would, unless something on that visit has already picked: fsg.aircraft is set to "f4c"
-// only when nothing is saved. (Since pull request 4 "f4c" is the picker's "F-4C (NASA data)", and with nothing saved
-// the app flies the simple F-4C.) Part 11 is the picker's own, and part 12 the simple F-4C's first flight.
+// "f4c" itself, as a pilot would, unless something on that visit has already picked: fsg.aircraft is set to "f4c"
+// only when nothing is saved. From pull request 4 to version 0.0.27 "f4c" was the picker's "F-4C (NASA data)". Since
+// 0.0.28 "f4c" is the F-4C, the one airplane in the list, and these parts fly it: the lines about the app are as they
+// were, and those that were about how the NASA F-4C flies are retired (each is named where it stood). Part 11 is the
+// picker's own, and part 12 the F-4C's first flight.
 const f4cContext = async (options) => {
   const made = await browser.newContext(options);
   await made.addInitScript(() => { try { if (localStorage.getItem('fsg.aircraft') === null) localStorage.setItem('fsg.aircraft', 'f4c'); } catch { /* not yet on the page's origin */ } });
@@ -682,8 +684,10 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check(parked(parkedNow) && parkedNow.hudSays.includes('IDLE'), 'on the numbers: gear down, flaps at 1/2, boards in, brakes on, engines at idle, and the HUD reads IDLE', `${where(parkedNow)}; the HUD writes ${parkedNow.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(', ')}`);
   await shot('f4c-start.png');
 
-  // A takeoff (the plan's PR 8 line): Brakes off, the throttle slid to the top, and from 100 knots the device tipped back 20 degrees.
-  // At liftoff (every wheel off the runway) the pilot eases the tilt to 3.5 degrees back and holds the wings level, and raises the gear.
+  // A takeoff: Brakes off and the throttle slid to the top. Until version 0.0.28 it was the plan's PR 8 line, flown on the NASA
+  // F-4C: from 100 knots the device tipped back 20 degrees, eased at liftoff to 3.5. Since then it is the F-4C's own way, as part
+  // 12 flies it: from 100 knots the device tipped full back (27 degrees; 25 is all of the stick) until every wheel is off the
+  // runway, then eased to 4.3 degrees back (a tenth of the stick) with the wings held level, and the gear raised.
   // Returns what it found.
   const takeOff = async ({ gearUp = false, afterburnerShot = false } = {}) => {
     await c.click('#brake');
@@ -698,11 +702,12 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     const inBurner = { ...(await groove()), ...(await now()) };
     if (afterburnerShot) await shot('f4c-afterburner.png');
     await until(() => window.fsg.picture.knots >= 100, null, 60000);
-    await hold(20, 0);
+    await hold(27, 0);
+    await until(() => window.fsg.stick.pitch === 1, null, 3000);
     const from = await now();
     const off = await until(() => window.fsg.picture.wheelsDown === 0, null, 30000);
     const liftoff = await now();
-    await hold(3.5, 'level');
+    await hold(4.3, 'level');
     let gear = null;
     if (gearUp) {
       const clicked = Date.now();
@@ -726,10 +731,12 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check((await says('#brake')) === 'Brakes Off' && b.pilot.throttle === 1 && Math.abs(b.knob - b.top) <= 1 && b.burner && b.colour === ORANGE && first.lit && first.rolling,
     'Brakes off and the throttle slid to the top: the knob covers the groove\'s top and is orange above MIL, the HUD reads AB, and it rolls',
     `throttle ${b.pilot.throttle}; the knob's middle ${Math.abs(b.knob - b.top).toFixed(1)} px from the groove's top, ${b.colour}; the HUD writes "${b.hudSays.find((w) => w.startsWith('AB')) ?? b.hudSays.filter((w) => /IDLE|MIL|%/.test(w)).join(', ')}"; afterburners ${b.engines.afterburner.join(', ')}; ${b.groundKt.toFixed(0)} kt over the ground`);
+  // Retired in version 0.0.28: "flaps at 1/2, full afterburner, tipped back 20 degrees from 100 knots: it lifts off between 150
+  // and 190 knots", the NASA F-4C's takeoff. The F-4C's own line, full back tilt eased after liftoff, off between 150 and 190
+  // knots, is part 12's. What this takeoff did is reported.
   const liftoffKt = first.liftoff.knots;
-  check(first.off && first.from.surfaces.flaps === 0.5 && first.from.pilot.throttle === 1 && liftoffKt >= 150 && liftoffKt <= 190,
-    'flaps at 1/2, full afterburner, tipped back 20 degrees from 100 knots: it lifts off between 150 and 190 knots',
-    `tipped back at ${first.from.knots.toFixed(1)} kt (stick ${first.from.stick.pitch.toFixed(2)} back as held); every wheel off at ${liftoffKt.toFixed(1)} kt, ${(first.liftoff.aboveGroundFt - F4C_STANDING_FT).toFixed(1)} ft up, nose ${first.liftoff.reading.pitch.toFixed(1)} degrees up, flaps ${first.liftoff.surfaces.flaps}`);
+  check(first.off, 'the takeoff: every wheel off the runway');
+  console.log(`     reported: tipped full back at ${first.from.knots.toFixed(1)} kt (stick ${first.from.stick.pitch.toFixed(2)} back as held); every wheel off at ${liftoffKt.toFixed(1)} kt, ${(first.liftoff.aboveGroundFt - F4C_STANDING_FT).toFixed(1)} ft up, nose ${first.liftoff.reading.pitch.toFixed(1)} degrees up, flaps ${first.liftoff.surfaces.flaps}`);
   const g = first.gear;
   check(g.up && g.says === 'Gear Up' && g.moving.model.gear > 0 && g.moving.model.gear < 1 && follows(g.moving, 'gear'),
     'Gear Up: the gear on the model travels as JSBSim\'s does, and is up within 6 s', `a second after the tap the model's gear is at ${g.moving.model.gear.toFixed(3)}, JSBSim's at ${g.moving.surfaces.gear.toFixed(3)}; up ${g.seconds.toFixed(1)} s after the tap`);
@@ -748,16 +755,16 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
       `${steps} steps in ${seconds.toFixed(3)} s (${inTen.toFixed(1)} in ten), ${to.missing} missing, ${to.outOfOrder} out of order, ${to.droppedSeconds.toFixed(2)} s dropped; ${to.knots.toFixed(0)} kt, ${(to.aboveGroundFt - F4C_STANDING_FT).toFixed(0)} ft up`);
   }
   // Turned 20 degrees clockwise for one second, from wings held level: a right roll.
-  await hold(3.5, 'level');
+  await hold(4.3, 'level');
   await c.waitForTimeout(3000);
   const level = await now(), holding = await c.evaluate(() => window.held.clockwise);
-  await hold(3.5, holding + 20);
+  await hold(4.3, holding + 20);
   await c.waitForTimeout(500);
   const rolling = await now();
   await c.waitForTimeout(500);
   const banked = await now();
-  await hold(3.5, 'level');
-  // Milestone 2's line, unchanged from the Cessna: banked 10 to 50 degrees. The F-4C, which rolls faster, banks 33 to 42.
+  await hold(4.3, 'level');
+  // Milestone 2's line, unchanged from the Cessna: banked 10 to 50 degrees. (The NASA F-4C, which rolled faster, banked 33 to 42.)
   check(Math.abs(level.reading.roll) < 5 && banked.reading.roll >= 10 && banked.reading.roll <= 50, 'turned 20 degrees right for one second, it is banked 10 to 50 degrees right',
     `from ${level.reading.roll.toFixed(1)} to ${banked.reading.roll.toFixed(1)} deg, at ${banked.knots.toFixed(0)} kt (the wings were being held level with the device ${holding.toFixed(1)} deg right)`);
   check(rolling.stick.roll > 0.3 && rolling.surfaces.aileron > 0.6 && follows(rolling, 'aileron'), 'stick right: the left aileron is down and the right spoiler up, on the model as in JSBSim', `stick ${rolling.stick.roll.toFixed(2)} right; aileron motion ${rolling.surfaces.aileron.toFixed(2)} (0.5 is neutral), the model's ${rolling.model.aileron.toFixed(2)}`);
@@ -879,7 +886,9 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   // the flight's status) every 50 ms. Off the runway in full afterburner, gear up; then held at neutral tilt with the wings level
   // until it passes 350 knots, and read for 2 s there ("level flight at 350 knots" is read as: 340 to 360 knots, wings within 10
   // degrees of level, within 0.3 g of 1 g): no shake. Then the throttle to idle and the device tipped full back: once the angle of
-  // attack is past the stall (22 degrees, AFWAL's nose slice; tests/f4c-edge.test.js), the camera shakes, as hard as it gets.
+  // attack is past 22 degrees, the camera shakes, as hard as it gets. (22 degrees was the NASA F-4C's stall, AFWAL's nose slice,
+  // where its band was full. Since version 0.0.28 these lines are flown on the F-4C, whose band is full at its own stall, 21.7
+  // degrees, src/sim/aircraft/f4c.js: so past 22 it is full too. The camera's shake is the app's; the lines are unchanged.)
   {
     const looks = (ms) => c.evaluate((ms) => new Promise((done) => {
       const seen = [], from = performance.now();
@@ -890,6 +899,9 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
       }, 50);
     }), ms);
     const flight = await takeOff({ gearUp: true });
+    // The F-4C's trim follows its flaps (version 0.0.27): at 1/2, phone level holds about 200 knots. So, as its pilot does, the
+    // flaps come up after the takeoff, and phone level then holds 350. (The NASA F-4C's trim was 350 at any flap setting.)
+    await c.click('#flaps-up');
     await hold(0, 'level');
     const fast = await until(() => window.fsg.picture.knots >= 345, null, 90000);
     const cruise = (await looks(2000)).filter((x) => x.knots >= 340 && x.knots <= 360 && Math.abs(x.roll) < 10 && Math.abs(x.g - 1) < 0.3);
@@ -917,6 +929,10 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check((await c.getAttribute('#override', 'aria-checked')) === 'false' && (await c.evaluate(() => localStorage.getItem('fsg.crashOverride'))) === 'off', 'the crash override switch goes off, kept as fsg.crashOverride');
   await c.click('#resume');
   const second = await takeOff();
+  // Flaps up after the takeoff, as the F-4C's pilot does (its trim follows the flaps, version 0.0.27: at 1/2, phone level holds about
+  // 200 knots, so the nose rises as it speeds up in the climb). Both dives, this one and the one with the crash override on, are
+  // flown so. (The NASA F-4C's trim was 350 knots at any flap setting.)
+  await c.click('#flaps-up');
   await until(() => window.fsg.picture.aboveGroundFt > 300, null, 60000);
   await hold(-55, 'level');
   const crashed = await until(() => window.fsg.mode === 'crashed', null, 60000);
@@ -925,13 +941,19 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check(second.off && crashed && said.title === 'Crashed' && /^Hard impact: [\d,]+ ft\/min$/.test(said.line) && fpm > 1575 && await shown('#screen-crashed'), 'crash override off: flown into the ground hard, the crashed screen shows', `"${said.title}" "${said.line}"`);
   await shot('f4c-crashed.png');
   // The same again with the crash override on: the same dive into the ground, and the flight carries on.
+  // The device back at neutral before the tap: Restart takes the device as it is then as neutral (src/main.js, tilt.recenter), and
+  // it was still tipped 55 degrees forward from the dive. (Until version 0.0.28 it was put back only after the tap, so the next
+  // flight's neutral was 55 degrees forward and its "dive" was the device held at neutral. The line passed on the NASA F-4C all
+  // the same; the F-4C, held at neutral, climbs away. The line is as it was: the same dive.)
+  await hold(0, 0);
+  await c.waitForTimeout(300);
   await c.click('#crash-restart');
   await until(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, 10000);
-  await hold(0, 0);
   await c.click('#pause');
   await c.click('#override');
   await c.click('#resume');
   const third = await takeOff();
+  await c.click('#flaps-up');
   // For the owner, the plumes just after liftoff in full afterburner (PR 9), the view dragged round: from the side, and from behind and to one side.
   // Taken here, in a flight whose picture timing is not one of the lines: the sharper pictures slow this browser's frames for the moment.
   for (const [name, dx] of [['plumes-air-side.png', 360], ['plumes-air-quarter.png', 150]]) {
@@ -952,7 +974,7 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   await c.waitForTimeout(2000);
   const survived = await now();
   check(third.off && down && sinking < -1575 && survived.mode === 'flying' && !(await shown('#screen-crashed')) && (await c.getAttribute('#override', 'aria-checked')) === 'true',
-    'crash override on: the same dive into the ground, and the flight carries on', `arriving at ${Math.round(-sinking).toLocaleString('en-US')} ft/min; mode ${survived.mode} two seconds later`);
+    'crash override on: the same dive into the ground, and the flight carries on', `arriving at ${Math.round(-sinking).toLocaleString('en-US')} ft/min; at the ground (under 10 ft): ${down}; off at ${third.liftoff.knots.toFixed(1)} kt: ${third.off}; mode ${survived.mode} two seconds later, ${Math.round(survived.aboveGroundFt)} ft up`);
   const box10 = await c.locator('#dev').textContent();
   check(/\nsensor β .+ screen \d+ +tilt .+\nstick -?[\d.]+ back, -?[\d.]+ right +throttle [\d.]+\nlast touchdown: /.test(box10), 'the overlay shows the tilt, the stick and the last touchdown', box10.split('\n').slice(-3).join(' | '));
   console.log(`     reported: the three takeoffs lifted off at ${[first, second, third].map((t) => t.liftoff.knots.toFixed(1)).join(', ')} kt`);
@@ -1182,20 +1204,23 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
 //     back, and Fly puts the Cessna on the numbers with only Flaps and Brakes; reopen the app: still the Cessna, on the
 //     fast build; pick the F-4C: its five buttons and its plumes; a made-up saved name gives the first in the list;
 //     no console errors; it works after an offline reload. (The menu's fit with the row in it is part 10's last line.)
-//     Pull request 4 changed the list (docs/milestones/3-replan.md, PR 4): the simple F-4C is first, named "F-4C", and is
-//     what a visit with nothing saved flies. So here: three names where there were two; with nothing saved and with a
-//     made-up saved name, "f4c-simple" where it was "f4c"; and "pick the F-4C" is still the data-built one, its five
-//     buttons and its plumes, as before.
+//     Pull request 4 changed the list (docs/milestones/3-replan.md, PR 4): the simple F-4C first, named "F-4C".
+//     Version 0.0.28 changed it again, by the owner's decision of 28 November 2026 ("So, we have a picker but only one
+//     plane to pick. That's fine."): one airplane, the F-4C, model "f4c". So here the row is the same row, with one
+//     name in it and nothing else to pick: with nothing saved, with a made-up saved name, and with a name saved for
+//     an airplane since taken out of the list ("f4c-simple", the F-4C's name until then, and "c172p"), the app flies
+//     the F-4C. The lines about picking another airplane (the Cessna and back to the F-4C, offline) are retired with
+//     the other airplanes; the offline reload is flown on the F-4C here, as part 4 flies it.
 {
-  const NAMES = ['F-4C', 'F-4C (NASA data)', "Cessna 172 (JSBSim's)"];   // src/sim/aircraft/list.js
+  const NAMES = ['F-4C'];   // src/sim/aircraft/list.js
   const picking = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, permissions: MOTION });
   const k = await picking.newPage();
   const pickErrs = [];
   k.on('pageerror', (error) => pickErrs.push(String(error)));
   k.on('console', (m) => { if (m.type() === 'error') pickErrs.push(m.text()); });
   // The first visit's F-4C files come slowly, so the time before Fly is ready can be watched: every 10 ms until Fly
-  // is enabled, whether the picker is live, and whether Fly and the picker go live in the same look. (Its airplane is
-  // the simple F-4C since pull request 4, so the slow files are everything under aircraft/.)
+  // is enabled, whether the picker is live, and whether Fly and the picker go live in the same look. (The slow files
+  // are everything under aircraft/.)
   let slow = true;
   await picking.route('**/aircraft/**', async (route) => { if (slow) await new Promise((done) => setTimeout(done, 1500)); await route.continue(); });
   await k.addInitScript(() => {
@@ -1221,7 +1246,6 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
       room: s.width - parseFloat(getComputedStyle(picker).paddingLeft) - parseFloat(getComputedStyle(picker).paddingRight),
     };
   });
-  const toggles = () => k.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent));
   await k.goto(base);
   const early = await k.evaluate(() => ({ fly: document.getElementById('fly').disabled, picker: document.getElementById('aircraft').disabled }));
   check(await pick.ready(), 'the picker: Fly is ready on a visit of its own');
@@ -1230,108 +1254,62 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   const live = await row();
   check(early.fly && early.picker && watched.looks > 20 && watched.liveEarly === 0 && watched.deadLate === 0 && !live.disabled,
     'the Airplane row is disabled until Fly is enabled, and live with it', `${watched.looks} looks every 10 ms while Fly was not ready: live early in ${watched.liveEarly}, still dead once Fly was ready in ${watched.deadLate}; then ${live.disabled ? 'DISABLED' : 'live'}`);
-  check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c-simple' && live.value === 'f4c-simple', 'with nothing saved, the first in the list: the simple F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
+  check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
   // Settings: the row is there, under the switches, no taller than a switch's row, in a font iOS does not zoom.
   await k.click('#settings');
   const before = await row();
-  check(before.shown && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === 'f4c-simple f4c c172p',
-    'Settings, before a flight: the row "Airplane" shows, with the list\'s three airplanes', `${before.names.join(', ')}`);
+  check(before.shown && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === 'f4c',
+    'Settings, before a flight: the row "Airplane" shows, with the list\'s one airplane, "F-4C", and nothing else to pick', `${before.names.join(', ')}`);
   check(before.rowHeight <= 31 && before.rowHeight === before.switchRowHeight && before.font >= 16 && before.inCard, 'the row is as tall as a switch\'s, its font is 16 px or more, and it is inside the menu',
     `row ${before.rowHeight} px (a switch's row ${before.switchRowHeight}); font ${before.font} px; the picker ${before.selectWidth.toFixed(0)} px wide`);
+  console.log(`     reported: "${before.names[0]}" is ${before.nameWidth.toFixed(1)} px wide in a picker with ${before.room.toFixed(1)} px of room (this browser's font is not the iPhone's)`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
-  // Pick the Cessna: the app reloads to the start screen, with the Cessna on the numbers.
-  const t0 = Date.now();
-  await Promise.all([k.waitForEvent('load'), k.selectOption('#aircraft', 'c172p')]);
-  const back = await k.waitForFunction(() => window.fsg?.aircraft === 'c172p' && !document.getElementById('screen-start').hidden, null, { timeout: 5000 }).then(() => true, () => false);
-  const took = Date.now() - t0;
-  check(back && took <= 5000 && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'c172p' && (await k.locator('#screen-start').isVisible()),
-    'pick the Cessna: within 5 s the start screen is back, and the choice is kept as fsg.aircraft', `${(took / 1000).toFixed(2)} s`);
-  check(await pick.ready(), 'and Fly is ready');
-  const cessnaJs = await pick.jsbsim();
-  check(await pick.fly(), 'Fly shows the Cessna\'s flight within 3 s');
+  check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
-  // On the numbers as it was in 0.0.18: wheels on the runway within 1 in, its propeller turning at idle, flaps at the takeoff setting (10 degrees), brakes on.
-  const c1 = await pick.flight();
-  await k.waitForTimeout(300);
-  const c2 = await pick.flight();
-  const cessnaParked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && Math.hypot(f.northFt, f.eastFt) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
-    f.propellerRpm >= 700 && f.propellerRpm <= 900 && Math.abs(f.surfaces.flaps * 30 - 10) < 1 && f.engines === null && f.ended === null;
-  const cessnaWhere = (f) => `${Math.hypot(f.northFt, f.eastFt).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, ${f.propellerRpm?.toFixed(0)} RPM, flaps ${(f.surfaces.flaps * 30).toFixed(1)} deg`;
-  const shownCessna = await toggles();
-  const cessnaBits = await k.evaluate(() => ({ stripes: !document.querySelector('#throttle .ab').hidden, brake: window.fsg.pilot.brake, reads: document.getElementById('flaps-reads').textContent }));
-  check((await pick.mode()) === 'flying' && cessnaParked(c1) && cessnaParked(c2) && c2.discShown && c2.propellerTurn !== c1.propellerTurn && c2.sizeM < 12,
-    'Fly puts the Cessna on the numbers, its propeller turning on screen', `${cessnaWhere(c2)}; the propeller turned from ${c1.propellerTurn?.toFixed(3)} to ${c2.propellerTurn?.toFixed(3)}; ${c2.sizeM?.toFixed(1)} m long`);
-  check(shownCessna.join(', ') === 'Flaps Up, Flaps Down, Brakes On' && cessnaBits.reads === '10°' && cessnaBits.brake === true && !cessnaBits.stripes && c2.plumes.length === 0 && c2.reading?.jet === false,
-    'with only Flaps and Brakes: the flap lever reading 10°, Brakes On, no afterburner band on the throttle, no plumes, and the HUD\'s power a propeller airplane\'s', `buttons ${shownCessna.join(', ')}; the lever reads "${cessnaBits.reads}"; afterburner band ${cessnaBits.stripes ? 'SHOWN' : 'hidden'}; ${c2.plumes.length} plumes; jet ${c2.reading?.jet}`);
-  if (shots) await k.screenshot({ path: join(shots, 'picker-cessna-start.png') });
-  // Paused: the row shows, reading the Cessna, and is live.
+  // Paused: the row shows, reading the F-4C, and is live.
   await k.click('#pause');
   const paused = await row();
-  check((await pick.mode()) === 'paused' && paused.shown && paused.value === 'c172p' && !paused.disabled && (await k.locator('#restart').isVisible()), 'paused: the row shows, reads the Cessna, and is live',
-    `"${paused.names[2]}" is ${paused.nameWidth.toFixed(1)} px wide in a picker with ${paused.room.toFixed(1)} px of room (reported: this browser's font is not the iPhone's)`);
+  check((await pick.mode()) === 'paused' && paused.shown && paused.value === 'f4c' && paused.names.join(' | ') === NAMES.join(' | ') && !paused.disabled && (await k.locator('#restart').isVisible()),
+    'paused: the row shows, reads "F-4C", and is live', `${paused.names.join(', ')}`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-paused.png') });
-  // Reopen the app: still the Cessna, on the fast build.
+  // Reopen the app: still the F-4C, on the fast build.
   await k.reload();
   check(await pick.ready(), 'reopened: Fly is ready');
   const again = await pick.jsbsim();
-  check((await k.evaluate(() => window.fsg.aircraft)) === 'c172p' && (await row()).value === 'c172p' && !again.error && again.build === 'weh' && cessnaJs.build === 'weh',
-    'reopen the app: still the Cessna, on the fast build', `${await k.evaluate(() => window.fsg.aircraft)}; builds ${cessnaJs.build} after the pick, ${again.build} reopened`);
-  // Offline: the Cessna's files and model are in the app's download, so a reload with the network off flies it.
+  check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && (await row()).value === 'f4c' && !again.error && again.build === 'weh',
+    'reopen the app: still the F-4C, on the fast build', `${await k.evaluate(() => window.fsg.aircraft)}; ${again.build}`);
+  // Offline: the F-4C's files and model are in the app's download, so a reload with the network off flies it.
   await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
   await picking.setOffline(true);
   await k.reload();
   const offlineReady = await pick.ready();
   const offlineFlew = offlineReady && (await pick.fly());
   await k.waitForTimeout(800);
-  const c3 = await pick.flight();
-  check(offlineReady && offlineFlew && (await k.evaluate(() => window.fsg.aircraft)) === 'c172p' && cessnaParked(c3), 'offline: a reload flies the Cessna all the same', cessnaWhere(c3));
-  await k.click('#pause');
-  // Pick the F-4C, still offline: its five buttons and its plumes.
-  const t1 = Date.now();
-  await Promise.all([k.waitForEvent('load'), k.selectOption('#aircraft', 'f4c')]);
-  const backF4c = await k.waitForFunction(() => window.fsg?.aircraft === 'f4c' && !document.getElementById('screen-start').hidden, null, { timeout: 5000 }).then(() => true, () => false);
-  const took1 = Date.now() - t1;
-  check(backF4c && took1 <= 5000 && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'f4c', 'pick the F-4C (offline): within 5 s the start screen is back', `${(took1 / 1000).toFixed(2)} s`);
-  check((await pick.ready()) && (await pick.fly()), 'and Fly shows the F-4C\'s flight');
-  await k.waitForTimeout(800);
   const f1 = await pick.flight();
-  const shownF4c = await toggles();
-  check(parked(f1) && shownF4c.join(', ') === 'Gear Down, Flaps Up, Flaps Down, Boards In, Brakes On' && (await k.locator('#flaps-reads').textContent()) === '1/2' && f1.plumes.length === 2 && f1.plumes.every((p) => !p.lit),
-    'the F-4C on the numbers with its five buttons, and its two plumes, out at idle', `${where(f1)}; buttons ${shownF4c.join(', ')}; ${f1.plumes.length} plumes`);
-  if (shots) await k.screenshot({ path: join(shots, 'picker-f4c-start.png') });
-  // Full afterburner on the brakes: both plumes light.
-  {
-    const thumb = await k.locator('#throttle .thumb').boundingBox();
-    await k.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
-    await k.mouse.down();
-    await k.mouse.move(thumb.x + thumb.width / 2, 2, { steps: 10 });
-    await k.mouse.up();
-    const lit = await k.waitForFunction(() => window.fsg.picture.plumes.every((p) => p.lit), null, { timeout: 20000, polling: 50 }).then(() => true, () => false);
-    const f2 = await pick.flight();
-    check(lit && (await k.evaluate(() => window.fsg.pilot.throttle)) === 1, 'and at full afterburner both plumes light', `afterburners ${f2.engines.afterburner.map((x) => x.toFixed(2)).join(', ')}; plumes ${f2.plumes.map((p) => (p.lit ? `lit, ${p.lengthM} m` : 'out')).join(' and ')}`);
-    if (shots) await k.screenshot({ path: join(shots, 'picker-f4c-plumes.png') });
-  }
+  check(offlineReady && offlineFlew && (await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && parked(f1), 'offline: a reload flies the F-4C all the same', where(f1));
   await picking.setOffline(false);
   check(pickErrs.length === 0, 'no page errors or console errors with the picker', pickErrs.join(' | '));
   await picking.close();
 
-  // A saved name that is not in the list (an airplane since taken out): the first in the list.
-  const madeUp = await browser.newContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
-  const m = await madeUp.newPage();
-  const madeErrs = [];
-  m.on('pageerror', (error) => madeErrs.push(String(error)));
-  m.on('console', (msg) => { if (msg.type() === 'error') madeErrs.push(msg.text()); });
-  await m.addInitScript(() => { try { localStorage.setItem('fsg.aircraft', 'f111'); } catch { /* not yet on the page's origin */ } });
-  await m.goto(base);
-  await on(m).ready();
-  const firstIs = await m.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('aircraft').value }));
-  check(firstIs.aircraft === 'f4c-simple' && firstIs.value === 'f4c-simple' && (await on(m).fly()) && madeErrs.length === 0, 'a made-up saved name gives the first in the list, the simple F-4C, and it flies', `${firstIs.aircraft}; the picker reads ${firstIs.value}${madeErrs.length ? `; ${madeErrs.join(' | ')}` : ''}`);
-  await madeUp.close();
+  // A saved name that is not in the list (an airplane since taken out, or made up): the first in the list.
+  for (const saved of ['f111', 'f4c-simple', 'c172p']) {
+    const madeUp = await browser.newContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
+    const m = await madeUp.newPage();
+    const madeErrs = [];
+    m.on('pageerror', (error) => madeErrs.push(String(error)));
+    m.on('console', (msg) => { if (msg.type() === 'error') madeErrs.push(msg.text()); });
+    await m.addInitScript((name) => { try { localStorage.setItem('fsg.aircraft', name); } catch { /* not yet on the page's origin */ } }, saved);
+    await m.goto(base);
+    await on(m).ready();
+    const firstIs = await m.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('aircraft').value }));
+    check(firstIs.aircraft === 'f4c' && firstIs.value === 'f4c' && (await on(m).fly()) && madeErrs.length === 0, `a saved name not in the list, "${saved}", gives the first in the list, the F-4C, and it flies`, `${firstIs.aircraft}; the picker reads ${firstIs.value}${madeErrs.length ? `; ${madeErrs.join(' | ')}` : ''}`);
+    await madeUp.close();
+  }
 }
 
-// 12. The simple F-4C's first flight (milestone 3 re-planned, pull request 4; docs/milestones/3-replan.md, PR 4). A visit of
+// 12. The F-4C's first flight (milestone 3 re-planned, pull request 4; docs/milestones/3-replan.md, PR 4). A visit of
 //     its own with nothing saved, as a new install has it, flown on the screen's own controls with the made-up tilt. The
-//     plan's lines: Fly shows the simple F-4C on the numbers, wheels within 1 in, flaps "1/2"; tilted right on the runway
+//     plan's lines: Fly shows the F-4C on the numbers, wheels within 1 in, flaps "1/2"; tilted right on the runway
 //     the rudder moves on the model and the ailerons do not; in the air the ailerons do; full afterburner and full back
 //     tilt, eased after liftoff: off between 150 and 190 knots; plumes lit; 0 console errors.
 //     How it is flown: parked on the brakes, the device is turned 26 degrees clockwise and back (the rudder, with no
@@ -1385,20 +1363,20 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   const drawnAs = (p, part) => Math.abs(p.model[part] - p.drawn[part]) < 1e-5;
   const parts = (p) => `rudder ${p.surfaces.rudder.toFixed(3)} in JSBSim and ${p.model.rudder.toFixed(3)} on the model, ailerons ${p.surfaces.aileron.toFixed(3)} and ${p.model.aileron.toFixed(3)} (0.5 is neutral)`;
 
-  check(await simple.ready(), 'the simple F-4C: Fly is ready on a visit with nothing saved');
+  check(await simple.ready(), 'the F-4C: Fly is ready on a visit with nothing saved');
   const picked = await s.evaluate(() => ({ aircraft: window.fsg.aircraft, saved: localStorage.getItem('fsg.aircraft'), reads: document.getElementById('aircraft').selectedOptions[0].text, value: document.getElementById('aircraft').value }));
   const js12 = await simple.jsbsim();
-  check(picked.aircraft === 'f4c-simple' && picked.saved === null && picked.value === 'f4c-simple' && picked.reads === 'F-4C' && !js12.error && js12.build === 'weh',
-    'a new install flies the simple F-4C, on the fast build, and the picker reads "F-4C"', `${picked.aircraft}; nothing saved: ${picked.saved === null}; the picker reads "${picked.reads}"; ${js12.error ?? js12.says}`);
+  check(picked.aircraft === 'f4c' && picked.saved === null && picked.value === 'f4c' && picked.reads === 'F-4C' && !js12.error && js12.build === 'weh',
+    'a new install flies the F-4C, on the fast build, and the picker reads "F-4C"', `${picked.aircraft}; nothing saved: ${picked.saved === null}; the picker reads "${picked.reads}"; ${js12.error ?? js12.says}`);
   check(await simple.fly(), 'Fly shows its flight within 3 s');
   await s.waitForTimeout(800);
   const numbers = await now();
   const buttons12 = await s.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent));
   const reads12 = await s.locator('#flaps-reads').textContent();
   check(parked(numbers) && reads12 === '1/2' && buttons12.join(', ') === 'Gear Down, Flaps Up, Flaps Down, Boards In, Brakes On' && numbers.plumes.length === 2 && numbers.plumes.every((p) => !p.lit) && numbers.sizeM > 15,
-    'Fly shows the simple F-4C on the numbers, wheels within 1 in, flaps "1/2", with the owner\'s model, its five buttons and its two plumes, out at idle', `${where(numbers)}; the lever reads "${reads12}"; buttons ${buttons12.join(', ')}; ${numbers.sizeM?.toFixed(1)} m long; ${numbers.plumes.length} plumes`);
+    'Fly shows the F-4C on the numbers, wheels within 1 in, flaps "1/2", with the owner\'s model, its five buttons and its two plumes, out at idle', `${where(numbers)}; the lever reads "${reads12}"; buttons ${buttons12.join(', ')}; ${numbers.sizeM?.toFixed(1)} m long; ${numbers.plumes.length} plumes`);
   check(numbers.surfaces.rudder === 0.5 && numbers.surfaces.aileron === 0.5 && drawnAs(numbers, 'rudder') && drawnAs(numbers, 'aileron'), 'phone level, parked: the rudder and the ailerons are neutral', parts(numbers));
-  await shot('simple-f4c-numbers.png');
+  await shot('f4c-first-flight-numbers.png');
 
   // Parked on the brakes, the device turned 26 degrees clockwise: the rudder goes over, the ailerons stay where they are.
   await hold(0, 26);
@@ -1453,16 +1431,16 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   check(air.engines.afterburner.every((x) => x === 1) && air.plumes.length === 2 && air.plumes.every((p) => p.lit && p.lengthM === 4.5), 'plumes lit: in the air in full afterburner both show, at full length', air.plumes.map((p) => (p.lit ? `lit, ${p.lengthM} m` : 'out')).join(' and '));
   // A few seconds of the climb, eased: still flying, the nose up, the wings near level, speeding up.
   await s.waitForTimeout(2000);
-  await shot('simple-f4c-airborne-afterburner.png', 400);
+  await shot('f4c-first-flight-airborne-afterburner.png', 400);
   const climbing = await now();
   check(climbing.mode === 'flying' && climbing.ended === null && climbing.wheelsDown === 0 && climbing.aboveGroundFt > liftoff.aboveGroundFt + 10 && climbing.reading.pitch > 0 && climbing.reading.pitch < 30 && Math.abs(climbing.reading.roll) < 20 && climbing.knots > liftoff.knots,
     'eased, it climbs away: nose up, wings near level, speeding up', `${((climbing.time - liftoff.time)).toFixed(1)} s after liftoff: ${(climbing.aboveGroundFt - 6.403).toFixed(0)} ft up, ${climbing.knots.toFixed(0)} kt, the nose ${climbing.reading.pitch.toFixed(1)} degrees up, banked ${climbing.reading.roll.toFixed(1)}`);
   // Paused: the picker reads "F-4C".
   await s.click('#pause');
   const pausedPicker = await s.evaluate(() => { const picker = document.getElementById('aircraft'); return { mode: window.fsg.mode, reads: picker.selectedOptions[0].text, value: picker.value, shown: picker.checkVisibility(), names: [...picker.options].map((o) => o.text) }; });
-  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c-simple' && pausedPicker.names.join(' | ') === 'F-4C | F-4C (NASA data) | Cessna 172 (JSBSim\'s)',
-    'paused: the picker reads "F-4C", first of the list\'s three', pausedPicker.names.join(', '));
-  await shot('simple-f4c-pause-picker.png');
+  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C',
+    'paused: the picker reads "F-4C", the list\'s one airplane', pausedPicker.names.join(', '));
+  await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the device turned 26 degrees clockwise at 100 knots.
   if (shots) {
     const flightBefore = (await now()).flight;
@@ -1480,13 +1458,13 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
     await hold(0, 26);
     await until(() => window.fsg.picture.drawn.rudder > 0.8, null, 5000);
     const before = await now();
-    await shot('simple-f4c-roll-tilt-right.png', 300);
+    await shot('f4c-first-flight-roll-tilt-right.png', 300);
     const after = await now();
     await hold(0, 0);
     check(before.wheelsDown === 3 && after.wheelsDown === 3 && before.surfaces.rudder > 0.8 && after.surfaces.rudder > 0.8 && before.surfaces.aileron === 0.5 && after.surfaces.aileron === 0.5,
       'the picture on the roll: every wheel down, the rudder over and the ailerons neutral before it and after', `${before.knots.toFixed(0)} kt before and ${after.knots.toFixed(0)} after; ${parts(after)}; heading ${before.headingDeg.toFixed(1)} and ${after.headingDeg.toFixed(1)}`);
   }
-  check(errs.length === 0, 'no page errors or console errors on the simple F-4C\'s first flight', errs.join(' | '));
+  check(errs.length === 0, 'no page errors or console errors on the F-4C\'s first flight', errs.join(' | '));
   await fresh.close();
 }
 

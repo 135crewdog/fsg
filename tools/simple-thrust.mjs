@@ -1,16 +1,16 @@
 // How a simple airplane's engine's thrust changes with speed and height: the three tables of its engine file
 // between the two "THRUST TABLES" marks, worked out here and nowhere by hand. New in FSG, milestone 3
-// re-planned (docs/milestones/3-replan.md, pull request 3), after tools/f4c-thrust.mjs, which does the same for
-// the data-built F-4C from NASA's drag.
+// re-planned (docs/milestones/3-replan.md, pull request 3), after the NASA F-4C's tools/f4c-thrust.mjs (in
+// archive/f4c-nasa/ since version 0.0.28), which does the same for that airplane from NASA's drag.
 //
 //   node tools/simple-thrust.mjs            print the tables
 //   node tools/simple-thrust.mjs --write    write them into the engine files
-// tests/simple-f4c.test.js works them out again and holds the engine file to them, character for character.
+// tests/f4c.test.js works them out again and holds the engine file to them, character for character.
 //
 // The plan (docs/milestones/3-replan.md, section 1): "Thrust is JSBSim's turbine and `direct` thruster for
 // every airplane, jet or propeller: a table shaped like that engine's thrust, times the throttle." And for the
-// simple F-4C: "Thrust falls off with speed and height by a plain rule, borrowing the data-built table where
-// the top speeds need it." The plain rule alone meets both top speeds (tests/simple-f4c.test.js flies them), so
+// F-4C: "Thrust falls off with speed and height by a plain rule, borrowing the data-built table where
+// the top speeds need it." The plain rule alone meets both top speeds (tests/f4c.test.js flies them), so
 // nothing is borrowed.
 //
 // The rule for a jet is Wings' (135crewdog/wings, src/sim/engine.js, thrust, commit 6d689b7), which the owner
@@ -53,7 +53,7 @@ export const HEIGHTS = [-10000, 0, 10000, 20000, 30000, 40000, 50000, 60000];
 
 /** Every simple airplane's engine: its file, its rule, and what its tables are fractions of. */
 export const ENGINES = {
-  'aircraft/f4c-simple/Engines/J79.xml': { rule: wingsJet, says: { mil: '10,900 lb', afterburner: '17,000 lb' } },
+  'aircraft/f4c/Engines/J79.xml': { rule: wingsJet, says: { mil: '10,900 lb', afterburner: '17,000 lb' } },
 };
 
 /** Four decimals, as JSBSim's own tables are written. */

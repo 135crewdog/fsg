@@ -28,18 +28,18 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { DT, Flight } from '../src/sim/game.js';
-import { bitEqual, classA, classB, classN, describeN, fmt } from '../jsbsim/tests/lib/compare.js';
-import { RESULTS_DIR as RESULTS, Report } from '../jsbsim/tests/lib/harness.js';
-import { VARIANTS } from '../jsbsim/tests/lib/node.js';
-import { headTrace } from '../jsbsim/tests/lib/scenario.js';
+import { DT, Flight } from '../../../src/sim/game.js';
+import { bitEqual, classA, classB, classN, describeN, fmt } from '../../../jsbsim/tests/lib/compare.js';
+import { RESULTS_DIR as RESULTS, Report } from '../../../jsbsim/tests/lib/harness.js';
+import { VARIANTS } from '../../../jsbsim/tests/lib/node.js';
+import { headTrace } from '../../../jsbsim/tests/lib/scenario.js';
 import { conditions } from '../tools/f4c-mach.mjs';
 import { GROUND, STRAIGHT, atCondition, rudderFeet } from './checkride/conditions.js';
 import { pitchModel } from './checkride/cr2144-pitch.js';
-import { moduleWith } from './checkride/files.js';
+import { moduleWith } from '../../../tests/checkride/files.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 import { factorsOf, measures, respond as respondLinear, transferFunction, measuresBeside } from './checkride/linear.js';
-import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
+import { JUDGED, flyNative, flyWasm } from '../../../tests/checkride/tape.js';
 
 const { STICK_INERTIA, BELLOWS_SPRING, BELLOWS_PRESSURE_SPRING, BOBWEIGHT, PITCH_GEARING, ACTUATOR_LAG, LATERAL_FEEL, LATERAL_GEARING,
   PITCH_DAMPER, ROLL_DAMPER, ROLL_DAMPER_OUT_ABOVE, YAW_DAMPER, YAW_GYRO_TILT, YAW_DAMPER_AUTHORITY, INTERCONNECT_GAIN, INTERCONNECT_LIMIT, INTERCONNECT_BELOW_KNOTS,

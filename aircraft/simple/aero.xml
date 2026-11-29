@@ -2,7 +2,7 @@
 <!--
   The simple physics: the one set of rules every simple airplane flies by, for JSBSim v1.3.3. FSG's own
   file: new in FSG, milestone 3 re-planned (docs/milestones/3-replan.md, pull request 3). An airplane's own
-  file (aircraft/f4c-simple/f4c-simple.xml is the first) loads it with
+  file (aircraft/f4c/f4c.xml is the first) loads it with
       <aerodynamics file="../simple/aero.xml"/>
   and declares the numbers below. Nothing here belongs to one airplane.
 

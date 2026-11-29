@@ -15,8 +15,6 @@ import { BUILDS, homeOf } from '../src/fdm.js';
 import { AIRCRAFT } from '../src/sim/flight-run.js';
 import { BY_MODEL, LIST } from '../src/sim/aircraft/list.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { F4C_SIMPLE } from '../src/sim/aircraft/f4c-simple.js';
-import { C172P } from '../src/sim/aircraft/c172p.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
@@ -61,8 +59,8 @@ function sources(dir = 'src') {
 }
 const listed = [...sw.matchAll(/['"](\.\/[^'"]*)['"]/g)].map((m) => m[1]);
 // What the app fetches that is not code it imports: JSBSim's two builds, and each airplane's files and its model.
-// src/fdm.js names them relative to src/. FSG's own airplane, the F-4C, has its files in aircraft/, the Cessna in
-// JSBSim's data (src/fdm.js, homeOf). Since milestone 3 re-planned, pull request 2, the airplanes are the picker's
+// src/fdm.js names them relative to src/. FSG's own airplane, the F-4C, has its files in aircraft/; an airplane of
+// JSBSim's would have them in JSBSim's data (src/fdm.js, homeOf). Since milestone 3 re-planned, pull request 2, the airplanes are the picker's
 // list (src/sim/aircraft/list.js): the page flies one of it (src/main.js), and the Worker's list of what it can
 // fly (src/sim/flight-run.js) is the same one.
 const fromSrc = (path) => './' + posix.normalize(posix.join('src', path));
@@ -112,31 +110,27 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   assert.match(code(read('src/sim/flight-run.js')), /^import \{ BY_MODEL \} from "\.\/aircraft\/list\.js";$/m);
   assert.equal(AIRCRAFT, BY_MODEL, 'the Worker\'s list is the list');
   assert.deepEqual(Object.keys(AIRCRAFT), LIST.map(({ aircraft }) => aircraft.model));
-  // Pull request 4 (docs/milestones/3-replan.md): the simple F-4C is first in the list. (It was ['f4c', 'c172p'].)
-  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c-simple', 'f4c', 'c172p']);
-  assert.equal(AIRCRAFT['f4c-simple'], F4C_SIMPLE);
-  assert.equal(F4C_SIMPLE.glb, './models/f4c.glb', 'the simple F-4C wears the owner\'s model too');
-  // Its own file and engine, and both shared files: with the shared physics missing JSBSim does not fail the load cleanly, it dies (tests/simple-f4c.test.js).
-  assert.deepEqual(F4C_SIMPLE.files.map((file) => fromSrc(homeOf(F4C_SIMPLE) + file)),
-    ['./aircraft/f4c-simple/f4c-simple.xml', './aircraft/f4c-simple/Engines/J79.xml', './aircraft/f4c-simple/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
+  // Pull request 4 (docs/milestones/3-replan.md) put the simple F-4C first: ['f4c-simple', 'f4c', 'c172p'] (it was
+  // ['f4c', 'c172p']). Version 0.0.28, the owner's decision of 28 November 2026: the F-4C alone, by its plain name.
+  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c']);
   assert.equal(AIRCRAFT.f4c, F4C);
-  assert.equal(AIRCRAFT.c172p, C172P);
-  assert.equal(F4C.glb, './models/f4c.glb');
-  assert.deepEqual(F4C.files.map((file) => fromSrc(homeOf(F4C) + file)), ['./aircraft/f4c/f4c.xml', './aircraft/f4c/Engines/J79-GE-15.xml', './aircraft/f4c/Engines/direct.xml']);
-  assert.equal(C172P.glb, './models/c172p.glb');
-  assert.deepEqual(C172P.files.map((file) => fromSrc(homeOf(C172P) + file)), ['./jsbsim/jsbsim-data/aircraft/c172p/c172p.xml', './jsbsim/jsbsim-data/engine/eng_io320.xml', './jsbsim/jsbsim-data/engine/prop_75in2f.xml']);
+  assert.equal(F4C.glb, './models/f4c.glb', 'the F-4C wears the owner\'s model');
+  // Its own file and engine, and both shared files: with the shared physics missing JSBSim does not fail the load cleanly, it dies (tests/f4c.test.js).
+  assert.deepEqual(F4C.files.map((file) => fromSrc(homeOf(F4C) + file)),
+    ['./aircraft/f4c/f4c.xml', './aircraft/f4c/Engines/J79.xml', './aircraft/f4c/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
 });
 
 test('sw.js lists exactly what the app loads: every airplane in the list, its files and model, and nothing it does not load', () => {
   // Since milestone 3's pull request 8 this holds for every file listed, not only the code and JSBSim: the
   // airplanes' own folder and the models too. What the page and the manifest name are loaded by the browser.
   // Since milestone 3 re-planned, pull request 2, that is every airplane in the picker's list (the F-4C alone
-  // before it, when nothing of the Cessna was downloaded).
+  // before it, when nothing of the Cessna was downloaded; and since version 0.0.28 the F-4C alone again: nothing of
+  // JSBSim's C172 or of the NASA F-4C is downloaded).
   const named = [...html.matchAll(/\b(?:href|src)="([^"]+)"/g)].map((m) => m[1]).concat(manifest.icons.map((icon) => icon.src));
   const loaded = filesLoaded('./src/main.js').concat(assets, named, ['./', './index.html']);
   assert.deepEqual(listed.filter((f) => !loaded.includes(f)), [], 'cached but never loaded');
   const airplanes = LIST.flatMap(({ aircraft }) => aircraft.files.map((file) => fromSrc(homeOf(aircraft) + file)).concat([aircraft.glb]));
-  // (Each once: since pull request 4 two airplanes in the list, the two F-4Cs, wear one model.)
+  // (Each once: from pull request 4 to version 0.0.27 two airplanes in the list, the two F-4Cs, wore one model.)
   assert.deepEqual(listed.filter((f) => /^\.\/(aircraft|models|jsbsim\/jsbsim-data)\//.test(f)).sort(), [...new Set(airplanes)].sort(), 'the airplanes\' files and models in sw.js are exactly the list\'s');
   assert.ok(LIST.every(({ aircraft }) => listed.includes(`./src/sim/aircraft/${aircraft.model}.js`)), 'and each airplane\'s settings are cached');
   const bytes = listed.filter((f) => f !== './').reduce((sum, f) => sum + statSync(join(root, f)).size, 0);
@@ -154,16 +148,18 @@ test('each JSBSim build is an Emscripten file with its .wasm beside it, and both
   assert.deepEqual(Object.keys(BUILDS), ['weh', 'jseh'], 'the fast build and the fallback');
 });
 
-test('the credit on the pause screen names the JSBSim that is pinned, and the Cessna\'s model', () => {
+test('the credit on the pause screen names the JSBSim that is pinned, and only that', () => {
   const tag = read('jsbsim/pins.env').match(/^JSBSIM_TAG=v(.+)$/m)[1];
   // The credits are the small print at the pause screen's foot (they left its menu so the menu fits a phone's screen).
-  // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8) and came back with it
-  // in the picker (milestone 3 re-planned, pull request 2): on JSBSim's line, since two lines of small print would run
-  // into the menu (tests/browser/app.chromium.mjs measures it).
+  // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8), came back with it
+  // in the picker (milestone 3 re-planned, pull request 2) on JSBSim's line, and left again with it in version 0.0.28
+  // (the owner, 28 November 2026: "I think the C172 has served its purpose"). The model stays in the repo for the
+  // headless tests, with its credit beside it.
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1 · Cessna 172P model: FlightGear's c172p team, GPL 2</p>`), `JSBSim ${tag}, and the Cessna's model, on one line`);
+  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1</p>`), `JSBSim ${tag}, on one line`);
+  assert.doesNotMatch(html, /Cessna|c172p|FlightGear/, 'nothing of the Cessna on the page');
   assert.equal([...html.matchAll(/class="about credits"/g)].length, 1, 'one line of credits');
-  assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'its credit is also with its model in the repo');
+  assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');
   assert.match(read('jsbsim/jsbsim-data/COPYING'), /GNU LESSER GENERAL PUBLIC LICENSE\s+Version 2\.1/, 'and its licence is in the repo');
 });
 

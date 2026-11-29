@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.28
+
+- The F-4C is the one airplane. The Airplane picker on the pause screen has only it for now, as "F-4C". JSBSim's Cessna and the F-4C built from NASA data have left the app, so its download is smaller; if you had picked either, you now fly the F-4C. How the F-4C flies is unchanged.
+
 ## 0.0.27
 
 - The F-4C's trim follows the flaps. With gear and full flaps the phone level now holds about 150 knots, and with flaps 1/2 about 200; clean it still holds 350. Final is flown near phone level: tilt for small corrections, and the throttle sets the glidepath. Before, 150 took about 10 degrees of back tilt held all the way down.

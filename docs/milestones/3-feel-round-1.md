@@ -230,3 +230,29 @@ Reported, no pass or fail:
 - **After takeoff, hold forward tilt or raise the flaps.** With flaps 1/2 the nose now rises above about 200 knots: 36 degrees up 13 s after the liftoff if the phone is let go level.
 - **The steering on the roll has less to spare.** With flaps 1/2 the stabilator sits 3.5 degrees nose up on the roll, which takes weight off the nosewheel. PR 4's line still passes, at 1.42 degrees against its 1; it was 4.36 before this round.
 
+
+## The owner's flight of 0.0.27 (28 November 2026), in his words
+
+He flew the simple F-4C with all three changes of this round (the bank scale, the softer roll, the trim that follows the flaps), and answered each thing he was asked to try:
+
+1. Parked, the view dragged round, the bank pointer staying on its 0 tick: "Looks good."
+2. The takeoff, with forward tilt after it until the flaps are up: "Good."
+3. Wings level and a steady bank: "Good."
+4. The pattern, the flaps down in steps with forward tilt: "Good."
+5. Final near phone level at 150 knots, power setting the glidepath: "Good."
+
+"All your other stuff to watch for was good." That closes, as he flew them:
+- **A bank that eases out by itself** (about half a degree a second): it does not bother him. It stays as it is, as in Wings. "Bank stays" was not built.
+- **The balloon when the flaps come down:** it does not bother him. The proposal (flaps that will not come down above about 230 knots, as the real F-4's) was not picked and is not built.
+- **Getting down to 150 and holding it on final:** he can.
+- **The takeoff, the loop, low and fast:** nothing got worse.
+
+**On the roll,** which now takes more tilt for a brisk roll: "The roll was not super brisk. *However,* I think that might be okay. Think about it next to the future planned F-35. I need the F-35 to obviously outperform the F-4. This is probably one of those areas. So maybe it's fine. If I tune it, maybe I should tune it to its 'headline' numbers and relative to the other aircraft in the game. I don't want the F-4 to fly like a KC-135, but I also don't want it to fly like an F-35."
+
+So the roll is left as it is. Where it stands (Supported): full tilt still gives the full roll rate, 93, 166 and 173 degrees a second at 250, 400 and 600 knots, against the 180 at 400 knots that is its headline number (Wings' card). What is slower is the middle of the tilt, by his choice. Each airplane's roll rate is a number in its own file, so an F-35 gets its own.
+
+**His rule for tuning, for the airplanes to come:** an airplane is tuned to its headline numbers, and relative to the other aircraft in the game.
+
+Also from him, on 0.0.23's picker: after switching airplanes "it did not ask me for motion access again. I still had motion access from tapping allow previously." (Verified: his phone.)
+
+Not answered, and no longer needed: whether his flaps were at Full or 1/2 on final in 0.0.24.
