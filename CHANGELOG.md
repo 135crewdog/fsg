@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.31
+
+- The picture always fills the screen: the blue band that sometimes covered the bottom of the screen until the phone was turned should be gone.
+
 ## 0.0.30
 
 - "Down" is "Dn" on the Gear and Flaps buttons and the flap lever, as levers are placarded, and the buttons are as wide as their widest label: a little narrower, with the column's right edge where it was.

@@ -13,10 +13,12 @@ html, body {
   touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
   overscroll-behavior: none;
 }
-/* Size to the visible viewport: in Safari with its toolbar, 100% is taller
-   than what can be seen. */
-body { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
-@supports (height: 100dvh) { body { height: 100dvh; } }
+/* The page is pinned to the screen's four edges, not given a height (#64). In a home-screen app, WebKit's dvh and
+   lvh can keep a stale height at launch or after the app comes back, leaving a band of the background under the
+   picture until a rotation; 100% and a fixed box pinned to the edges stay right (WebKit bugs 244264 and 254868,
+   open). Pinned, the box also ends at Safari's toolbar in a tab, which is why dvh was used (the same rule as
+   bottom: 0 on any fixed bar there). Before 0.0.31, after Wings: height 100dvh. */
+body { position: fixed; inset: 0; height: auto; }   /* auto: the edges set the height, not html, body's 100% */
 [hidden] { display: none !important; }
 
 button { font: inherit; color: inherit; border: 0; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }

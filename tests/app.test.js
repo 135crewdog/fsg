@@ -222,6 +222,14 @@ test('full screen: standalone, viewport-fit=cover, no zooming, a rotate screen i
   for (const rule of ['overflow: hidden', 'user-select: none', 'touch-action: none', 'overscroll-behavior: none']) assert.ok(css.includes(rule), rule);
 });
 
+test('the page is pinned to the screen\'s four edges, with no viewport-unit height (#64)', () => {
+  // WebKit can keep dvh, lvh and svh stale in a home-screen app (bugs 244264, 254868): a band under the picture until a rotation.
+  const css = read('style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(css, /\nbody \{ position: fixed; inset: 0; height: auto; \}/);
+  assert.doesNotMatch(css, /\d+(dvh|lvh|svh|vh)\b/, 'no viewport-unit sizes');
+  assert.match(css, /#view \{ position: absolute; inset: 0;/, 'the picture fills the page');
+});
+
 // ---- added for FSG: the owner's icon (icons/make-icons.py) ----
 
 test('every icon is a square, opaque PNG of the size its page names', () => {
