@@ -66,7 +66,8 @@ One home for each kind of thing. Nothing lives in two places.
 | What | Home |
 |---|---|
 | Code, docs, this file, aircraft files, finished 3D models (`.glb`), terrain tiles: anything the app needs | This repo |
-| FSG's own aircraft files | `aircraft/`: `simple/` holds the one physics and control run every simple airplane flies on; each airplane has a folder of its own numbers. `aircraft/f4c/` is the data-built F-4C, kept as it is. JSBSim's own data in `jsbsim/jsbsim-data/` is never edited |
+| FSG's own aircraft files | `aircraft/`: `simple/` holds the one physics and control run every airplane of the fleet flies on; each airplane has a folder of its own numbers (`aircraft/f4c/`). JSBSim's own data in `jsbsim/jsbsim-data/` is never edited |
+| The NASA F-4C, set aside whole | `archive/f4c-nasa/`: not part of the app; nothing in the app or the regular tests reads it |
 | Each milestone's approved plan, its "done" lines and its results | `docs/milestones/` |
 | Ideas | `docs/ideas.md` |
 | Reference photos, drawings, Blender files | The owner's Google Drive, synced to his laptop |
@@ -91,7 +92,7 @@ One home for each kind of thing. Nothing lives in two places.
   - `models/f4c.glb`, the owner's own F-4C
   - the headless checkride idea
 
-  Wings' own flight model is not copied as code. Its F-4C card and its rules (the lift curve, the tail sized by speed, flaps that lift without pitching) are the reference for the simple airplanes' numbers.
+  Wings' own flight model is not copied as code. Its F-4C card and its rules (the lift curve, the tail sized by speed, flaps that lift without pitching) are the reference for the numbers of the fleet's airplanes.
 - Wings in turn came from `135crewdog/wings-v1` and `135crewdog/rage`. Go to them only when Wings points there.
 
 Wings stays live at its own address, and the owner keeps improving it. FSG never changes it. **Before copying anything from Wings:**
@@ -105,25 +106,15 @@ Wings stays live at its own address, and the owner keeps improving it. FSG never
 
 - **JSBSim flies every airplane,** v1.3.3, unmodified. We use its basics: lift, drag, thrust and weight as plain forces, with size and mass.
 - **One physics, and each airplane a file of numbers.** `aircraft/simple/` is written once: a lift curve that is straight to the stall and then drops, drag from speed and lift, plain damping, and the control run. An airplane's own file has its size, mass, wheels, engines and its numbers: weight, span, wing area, thrust, stall speeds, rotation speed, top speeds, corner speed, g limit, roll rate, trim speed, and a few set by feel. Each number says where it came from. Claude Code sets the engineering ones; the owner never sees one.
-- **Thrust is a vector scaled by the throttle,** falling off with speed and height. No propeller torque, P-factor or slipstream, for any simple airplane.
-- **The F-4C is the airplane:** the simple one (`aircraft/f4c-simple/`), with the owner's model and its wheels where the model has them. Rotation at 150 knots and the centre of gravity 3.5 ft ahead of the mains still stand.
-- **The data-built F-4C** (`aircraft/f4c/`: NASA CR-2144, AFWAL-TR-80-3141 and the rest, with the real feel system and dampers) is kept, untouched, flyable from the picker for comparison, and its lift, drag and thrust are there to borrow from. It and JSBSim's `c172p` fly as they were built, with the copilot and controls they had in 0.0.22; the rules under "Controls and assists" are the simple airplanes'. Its checkride and results are `docs/milestones/3.md`. It was built from:
-  - NASA CR-2144 (handling-qualities data, F-4C)
-  - NASA TN D-6425 (F-4 model forces, −10° to 110° angle of attack)
-  - NASA TN D-5361 (the F-4's directional divergence at high angle of attack)
-  - NASA TN D-7721 (high-angle-of-attack yaw derivatives)
-  - NASA TN D-6091 (roll and yaw damping, −10° to 110° angle of attack)
-  - AFWAL-TR-80-3141 Part III (the F-4J as a table model to 110° angle of attack, made from those NASA reports and validated against wing rock and a departure)
-  - AFFDL-TR-73-125 and related reports on the F-4E's stall, departure and spin
-  - the F-4C flight manual
-  - the UIUC F-4 model (Scott and Selig)
-
-  Its precedent is Richard Harrison's FlightGear F-14, a JSBSim fighter built from NASA wind-tunnel reports (zaretto.com). JSBSim's bundled `F4N` is a 2007 Aeromatic draft (a generator's first guess) with an empty flight-control system: neither F-4C is built on it.
+- **Thrust is a vector scaled by the throttle,** falling off with speed and height. No propeller torque, P-factor or slipstream, for any airplane of the fleet.
+- **The fleet** (the owner, 28 November 2026): P-51D Mustang, B-26B Marauder, KC-135R Stratotanker, F-4C Phantom II and F-35A Lightning II. The F-4C is the first; the Mustang is next.
+- **An airplane is tuned to its headline numbers, and relative to the other aircraft in the game** (the owner, 28 November 2026): the F-4C must not fly like a KC-135, nor like an F-35.
+- **The F-4C is the airplane:** `aircraft/f4c/`, with the owner's model and its wheels where the model has them. Rotation at 150 knots and the centre of gravity 3.5 ft ahead of the mains still stand.
+- **The NASA F-4C** (milestone 3's first build, from NASA CR-2144, AFWAL-TR-80-3141 and the rest, with the real jet's feel system and dampers) is set aside whole in `archive/f4c-nasa/`: not in the app since 0.0.28, its files byte for byte as they flew, its tests run on demand (`npm run test:f4c-nasa`), its sources in `SOURCES.md` there. It last flew in the app in 0.0.27 (commit `bdf950a`). Its lift, drag and thrust are there to borrow from. Its plan and results are `docs/milestones/3.md`. JSBSim's bundled `F4N` is a 2007 Aeromatic draft (a generator's first guess) with an empty flight-control system: neither F-4C is built on it.
 - **A fly-by-wire airplane may differ in its own file:** tilt asks for g, and it will not stall or over-g. That is that airplane's FCS, not the copilot.
-- **Test aircraft:** JSBSim's bundled Cessnas and F-16, well-known files used to prove the wiring before the F-4C. They are not in the finished game.
+- **Test aircraft:** JSBSim's bundled Cessnas and F-16, well-known files used to prove the wiring before the F-4C. They are flown headless only, and are not in the game.
   - `c172x` and `f16` are flown headless against native JSBSim (milestone 1).
-  - `c172p` was the Cessna on screen in milestone 2, flown as JSBSim ships it: no slack in its elevator, and a nosewheel the stick can steer. Its picture is FlightGear's own c172p model (GPL 2), which fits it within an inch (the owner's choice, 20 November 2026). It left the app when the F-4C arrived (milestone 3, PR 8; version 0.0.19), and is in the picker again from 0.0.23, for comparison, with its model and credit.
-  - `c172-simple` is the Cessna on the same simple physics, the pattern for a P-51D and a B-26.
+  - `c172p` was the Cessna on screen in milestone 2, flown as JSBSim ships it: no slack in its elevator, and a nosewheel the stick can steer. Its picture is FlightGear's own c172p model (GPL 2), which fits it within an inch (the owner's choice, 20 November 2026). It was in the picker again for 0.0.23 to 0.0.27, and is out of the app since 0.0.28, kept as a headless test aircraft. Its model and credit stay in the repo.
   - The owner's own C172 model stays in his Drive.
 - **The physics clock:**
   - JSBSim runs in a Web Worker at a fixed 120 steps a second, decoupled from the screen. It uses an accumulator with a catch-up cap ("Fix Your Timestep").
@@ -147,7 +138,7 @@ Game rules (kept from Wings):
 
 Three words, used the same way everywhere (the owner's, 26 November 2026):
 - **The pilot** is the player.
-- **The copilot** is the help the game gives because the pilot has only a tilting phone and no pedals: it keeps the rudder coordinated in the air. In the code these are the assists. (The two kept airplanes have the fuller copilot they were built with: the last bullet below.)
+- **The copilot** is the help the game gives because the pilot has only a tilting phone and no pedals: it keeps the rudder coordinated in the air. In the code these are the assists.
 - **The FCS** is the airplane's own: its feel system, stability augmentation and interconnects, in its aircraft file. It is not a copilot.
 
 - **Tilt for pitch and roll,** the phone held in landscape like a steering wheel, PocketWings style.
@@ -157,9 +148,9 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - **On the ground, tilt steers:** rudder and nosewheel, blended by speed. It does not move the ailerons. (This replaces the choice of 26 November.)
 - **No rudder control in the air** (#42, a pilot's rudder slider, is open).
 - **Takeoff:** full back tilt lifts the nosewheel at rotation speed; once it flies, ease the tilt to hold the climb. Held, it pitches up steeply and stalls, as it did in Wings.
-- **The data-built F-4C and JSBSim's `c172p` fly as they were built** (0.0.22): the softer stick middle, the copilot's neutral trim and feet, its hold on the ground, tilt on the ailerons, and the F-4C's real feel system and dampers in its aircraft file.
+- **JSBSim's `c172p`,** a headless test aircraft, keeps the copilot and stick it was flown with in milestone 2: the softer middle on both, the copilot's neutral trim and feet, and its hold on the ground.
 - **Throttle:** a slider on the left edge.
-- **Four toggles:** gear, flaps, speedbrakes and wheel brakes. A button shows only if the airplane has the thing: the Cessna shows Flaps and Brakes. An airplane with more than one flap setting gets two buttons, Flaps Up and Flaps Down, pushed together with a pill between them that reads the setting.
+- **Four toggles:** gear, flaps, speedbrakes and wheel brakes. A button shows only if the airplane has the thing: one with fixed gear and no speedbrakes shows only Flaps and Brakes. An airplane with more than one flap setting gets two buttons, Flaps Up and Flaps Down, pushed together with a pill between them that reads the setting.
 
 ## Screen and looks
 
@@ -169,7 +160,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - Rage's green HUD and the debug overlay
 - afterburner plumes, with Rage's water and sky
 - US units only, with no units setting
-- an airplane picker on the pause screen, kept between visits: a development tool until the fleet (#33)
+- an airplane picker on the pause screen, kept between visits. It lists the fleet's airplanes as they arrive; today the F-4C alone.
 
 **The world** is `docs/hawaii.md`: the real Hawaiian Islands with the channels shortened, USGS heights and Sentinel-2 photographs. Every paved runway of 3,000 feet or more is level and landable. Every flight starts on the numbers of runway 8R at Honolulu and Hickam, with gear down, flaps at the takeoff setting and the brakes on. The tiles download once into their own store on the phone, which app updates never touch.
 
@@ -214,7 +205,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - FDM's host layer refuses an input that is not a number. JSBSim's own state can still break with the step returning "ok", so the flight checks every number it gives out.
 - JSBSim's `c172p` at full power and low speed rolls left by itself (its engine's torque, 427 lb-ft: the right main wheel goes light at 53 to 55 knots), climbs about 1,400 ft/min and pulls 4.1 g at 100 knots. Its full-aileron roll, 67°/s at 100 knots, matches UIUC's Cessna 172 figures.
 - Headless Chromium has `DeviceOrientationEvent.requestPermission` and answers "prompt" until the permission is granted to the page.
-- The stick's middle is made gentler before it is sent (`src/input/pilot.js`): half stick sends a quarter, full stick sends all of it. The owner's choice, on the data-built F-4C and JSBSim's Cessna, in pitch and in roll. The simple airplanes take the tilt straight in pitch, as Wings did, and have the softer middle in roll (the owner, 28 November 2026, after flying 0.0.24 with both straight: `docs/milestones/3-feel-round-1.md`). An airplane's settings say which (`stick`).
+- The stick's middle is made gentler before it is sent (`src/input/pilot.js`): half stick sends a quarter, full stick sends all of it. The softer middle on both axes is JSBSim's `c172p`'s, and was the NASA F-4C's: the owner's choice in milestone 2. The fleet's airplanes take the tilt straight in pitch, as Wings did, and through the softer middle in roll (the owner, 28 November 2026, after flying 0.0.24 with both straight: `docs/milestones/3-feel-round-1.md`). An airplane's settings say which (`stick`).
 - A pause menu taller than 348 points runs off an iPhone's landscape screen.
 - JSBSim v1.3.3's turbine gives full afterburner thrust the instant it is asked, has no "afterburner on" number to read, and its trim neither spools the engine nor moves the throttle beyond 0 to 1.
 - JSBSim's default stepping of rotations (rectangular Euler) takes damping off a quick swing at 120 steps a second: the F-4C's high, fast wobbles with its dampers off died away 25% to 45% slower than NASA's. The F-4C's settings ask for JSBSim's second-order rule (`stepping`), which matches NASA within 9%; the tape carries it to native JSBSim.
@@ -222,6 +213,12 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - JSBSim also loads a shared control run from the folder beside the airplane's (`<system file="../simple/controls"/>`).
 - With the shared aerodynamics file missing JSBSim does not fail the load, it dies: WebAssembly traps and that JSBSim is dead, and native JSBSim ends the process. (A missing control run or engine file fails the load cleanly.) So every shared file must be in `sw.js`.
 - Wings' F-4C, full back tilt held through the takeoff: off at 174 knots with the nose 9° up, at 40° and stalled 2 s later. Its own test pilot eases to 10°.
+- The tilt has a dead zone, 2° in pitch and 1.5° in roll, so any stick at all reads as more than that much tilt. A "done" line must not ask for a tilt inside the dead zone while holding an exact speed (#62).
+- At idle, holding its height, the F-4C slows about 3 knots a second (2.8 clean, 3.7 with gear and flaps), so "idle, level and a knot a second" cannot all be had. A stall is flown a knot a second descending, or held level (#58).
+- Headless Chromium draws in software. Its "picture 40 ms or less behind" line reads 27 to 54 ms on unchanged code, and "no shake in level flight at 350 knots" sometimes gets 9 steady looks of 10. Neither can tell pass from fail there; the owner's phone read 14 ms (`docs/milestones/3.md`, #57, #59, #62, #66).
+- On the owner's iPhone, reloading the page to switch airplanes does not ask for motion access again (Verified: his phone, 0.0.23).
+- Both F-4Cs are named `f4c` inside JSBSim, so an archived airplane's settings name its `home`, and the tape carries it to native JSBSim (#66).
+- A trim that follows the flaps means the flaps want forward tilt as they come down: full flaps put down at 250 knots with the tilt left alone zoom the F-4C about 1,800 ft and stall it (#62).
 
 ### iPhone platform rules (proven in Rage and Wings)
 - Motion permission is requested synchronously inside the Fly tap, over HTTPS.
@@ -248,7 +245,7 @@ Claude Code plans each milestone in Plan Mode when the one before is done. The l
 | 0, done | **Setup.** Repo, Actions, Pages, Codex review; the Wings app shell; the JSBSim build copied in from FDM with its tests | A test pull request goes through Codex review, merges and deploys. The shell installs on the owner's iPhone and takes an update. Inside the app, on the phone, the Worker loads `c172x` and reports its step time on the debug overlay |
 | 1, done | **JSBSim as the game's core, headless.** Worker clock, controls in, state out, height-patch ground callback, contact points, game rules, assists; the checkride harness | `c172x` and `f16` take off, fly a circuit and land headless, with checkride results matching native JSBSim within the written tolerances |
 | 2, done | **First flight.** Tilt, throttle, toggles, chase camera, HUD over a flat test field with a runway, on the phone, flying `c172p` | The owner takes off, flies a circuit and lands on his iPhone, and says the controls and the ground feel right |
-| 3 | **The F-4C.** A simple F-4C on the shared simple physics, with the owner's model, plumes and buttons; tilt through one speed curve; tilt steering on the ground; an airplane picker; the simple Cessna as the pattern. The data-built F-4C kept for comparison | The simple F-4C's speeds are within about 10% of the book and its energy makes sense, and on the test field the owner flies a takeoff, a closed pattern to a landing, a loop and a low pass on his iPhone and says it is fun |
+| 3, done | **The F-4C.** The F-4C on the shared simple physics, with the owner's model, plumes and buttons; tilt through one speed curve, the softer middle in roll, a trim speed for each flap setting; tilt steering on the ground; an airplane picker; the NASA F-4C set aside in `archive/f4c-nasa/` | The F-4C's speeds are within about 10% of the book and its energy makes sense, and on the test field the owner flies a takeoff, a closed pattern to a landing, a loop and a low pass on his iPhone and says it is fun |
 | 4 | **Hawaii.** The real islands under the F-4C, ground callback fed from the tiles, the islands map, crash rules on real terrain | The owner flies from Hickam to every island on his iPhone, lands on another island, rips down a valley and says it is fun, and the game is the minimum viable FSG |
 
-Milestones 0, 1 and 2 are done: their plans and results are in `docs/milestones/0.md`, `docs/milestones/1.md` and `docs/milestones/2.md`. Milestone 3 is under way. It was re-planned on 28 November 2026 after the owner's first flights: `docs/milestones/3-feel-findings.md` has what was found, `docs/milestones/3-replan.md` is the approved plan, `docs/milestones/3.md` is the record of the data-built F-4C, and `docs/milestones/3-feel-round-1.md` is the first feel round on the simple F-4C (the owner's flight of 0.0.24).
+Milestones 0 to 3 are done. The plans and results of 0, 1 and 2 are in `docs/milestones/0.md`, `docs/milestones/1.md` and `docs/milestones/2.md`. Milestone 3 was re-planned on 28 November 2026 after the owner's first flights: `docs/milestones/3-feel-findings.md` has what was found, `docs/milestones/3-replan.md` is the approved plan with its results, `docs/milestones/3-feel-round-1.md` is the feel round (the owner's flights of 0.0.24 and 0.0.27), and `docs/milestones/3.md` is the record of the NASA F-4C. Milestone 4 starts in a new chat, in Plan Mode.

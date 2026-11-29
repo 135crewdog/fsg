@@ -297,3 +297,158 @@ And under the table: "Milestone 3 was re-planned on 28 November 2026 after the o
 - Each headless pull request pastes its checkride: every number beside its reference and source.
 - The phone: 0.0.23 (the picker), 0.0.24 (the four flights), each feel round, the Cessna.
 - At the end: the owner has flown the takeoff, the pattern, the loop and the low pass and said it is fun, in his words, in `docs/milestones/3-replan.md`.
+
+---
+
+# Results
+
+Closed 28 November 2026, at the owner's word, after he flew 0.0.27: "Yes, the simple F-4C is fun. We can stop calling it simple. This is our F-4C." Evidence labels as in `CLAUDE.md`: **Verified** (checked against something we didn't make: the owner's phone, native JSBSim, the flight manual), **Supported** (our own test shows it), **Reasoned** (not tested).
+
+Since 0.0.28 the airplane this plan calls "the simple F-4C" is the F-4C, in `aircraft/f4c/`, and the one it calls "the data-built F-4C" is the NASA F-4C, set aside in `archive/f4c-nasa/`. The plan above keeps its own words.
+
+## The milestone's own line (from `CLAUDE.md`)
+
+> The simple F-4C's speeds are within about 10% of the book and its energy makes sense, and on the test field the owner flies a takeoff, a closed pattern to a landing, a loop and a low pass on his iPhone and says it is fun
+
+**Met.**
+- **The speeds** (#58; Supported, against the references in `tests/checkride/f4c-reference.js`): the clean stall at 142.3 knots against 145 (1.9% slow), 142.1 held level; with gear and full flaps 121.3 against 125 (3.0% slow), 124.0 held level; the nosewheel off at 148.3 against 150 (1.1% early); top speed 765.6 knots low against 750 (2.1% fast) and Mach 2.24 at 40,000 ft against 2.2 (1.8%). The approach, flown and reported: final at 150 knots with gear and full flaps is 29 knots above the stall (#58), and from 0.0.27 the phone left level holds it at 149.9 (#62).
+- **The energy** (#58; Supported): a full pull from 450 knots through 180 degrees comes out at 343.9, 106 knots lost, height held within 150 ft. A 4 g pull from 450 knots goes over the top at 300 knots; from 250 knots in MIL no held tilt does. It stalls when asked, clean, dirty and in MIL, and flies again 0.55 to 0.71 s after letting go (0.88 s dirty in 0.0.27, #62), upright.
+- **The flights** (Verified: his phone). 0.0.24: "Takeoff seemed good." "Loop was good." "Low and fast was fun." "Closed pattern was difficult to fly, but doable. Definitely never made it down to 150 on final." After the feel round, 0.0.27: the takeoff, wings level and a steady bank, the pattern with the flaps down in steps, and final near phone level at 150 knots, each "Good"; "All your other stuff to watch for was good." Then: "Yes, the simple F-4C is fun."
+
+## The pull requests
+
+Each merged when clean, on the owner's standing word ("Merge when clean", answer 6).
+
+| | Pull request | Version | Phone check |
+|---|---|---|---|
+| PR 1, the plan | [#56](https://github.com/135crewdog/fsg/pull/56) | (0.0.22) | None asked |
+| PR 2, the airplane picker | [#57](https://github.com/135crewdog/fsg/pull/57) | 0.0.23 | Switch airplanes; does it ask for motion access again? "It did not ask me for motion access again. I still had motion access from tapping allow previously." |
+| PR 3, the simple physics and the simple F-4C, headless | [#58](https://github.com/135crewdog/fsg/pull/58) | | None asked. A pilot decision on the stall lines: "both ways" |
+| PR 4, tilt steers on the ground; the simple F-4C in the picker | [#59](https://github.com/135crewdog/fsg/pull/59) | 0.0.24 | Takeoff, closed pattern, landing, loop, low pass: his words above. The roll: "The roll response seems twitchy. Don't get me wrong, the roll rate feels good and the way I imagine a 3rd gen fighter would feel. But trying to keep wings level is a constant balancing act." The same day he reported the bank scale reading a bank that wasn't there when the view was dragged (#55) |
+| Not in the plan: the bank scale | [#60](https://github.com/135crewdog/fsg/pull/60) | 0.0.25 | Flown in 0.0.27: parked, the view dragged round, the pointer on its 0 tick: "Looks good." Closes #55 |
+| Feel round 1a, the softer roll middle | [#61](https://github.com/135crewdog/fsg/pull/61) | 0.0.26 | Flown in 0.0.27: wings level and a steady bank: "Good." The roll: "not super brisk. *However,* I think that might be okay" |
+| Feel round 1b, the trim follows the flaps | [#62](https://github.com/135crewdog/fsg/pull/62) | 0.0.27 | The pattern with the flaps down in steps: "Good." Final near phone level at 150, power setting the glidepath: "Good." |
+| Not in the plan: the F-4C takes the plain name; the NASA F-4C to `archive/f4c-nasa/`; JSBSim's C172 out of the app | [#66](https://github.com/135crewdog/fsg/pull/66) | 0.0.28 | None asked: it flies as 0.0.27 did |
+| The closeout | this pull request | | None |
+
+`npm test` in the session with native JSBSim: 717 of 717 at #58, 725 at #59, 738 at #62, and 401 at #66, with the NASA F-4C's 350 run apart (`npm run test:f4c-nasa`), all passing. Headless Chromium: at each app pull request every line passed but the two timing lines below (all 178 at #60). Every pull request's own "done" table is in its description.
+
+## The numbers, on the owner's iPhone (Verified)
+
+No overlay numbers were taken on the phone in this re-plan. The one phone fact on record: after a switch of airplane (a reload), 0.0.23 did not ask for motion access again. The last overlay figures are 0.0.22's, on the NASA F-4C (`docs/milestones/3.md`): 60 frames a second, 120.0 steps a second, the picture 14 ms behind.
+
+## The numbers, headless (Supported; the native replays Verified)
+
+### PR 2, the picker (#57)
+Every line met: `sw.js` lists exactly what each listed airplane loads; one list feeds the page and the Worker; the menu with an update offered ends 358 px down against 360; the row is never live before Fly; a pick is back on the start screen in 2.15 s; a made-up saved name (`f111`) gives the first airplane; 0 console errors; it works after an offline reload.
+
+### PR 3, the simple F-4C (#58; 38,924 lb)
+
+| Line | Result | Later |
+|---|---|---|
+| Loads in both builds and native JSBSim; tyres within 1 in; weight | From its 5 files and not without any one; tyres 0.24, 0.07, 0.07 in; 38,924 lb | |
+| Stall clean, 145 within 10% | 142.3 knots (held level, 142.1) | |
+| Stall with gear and full flaps, 125 within 10% | 121.3 (held level, 124.0) | The same in 0.0.27 |
+| Rotation: nosewheel at 150 within 10%; only wheels touch; climbing 5 s on | 148.3; airborne at 177.9 after 1,761 ft, nose 10.3 degrees; 1,584 ft/min | 0.0.27: the same liftoff; 2,190 ft/min, nose 11 degrees |
+| Top speed: 750 knots low, Mach 2.2 at 40,000 ft | 765.6 knots; Mach 2.24 | |
+| Phone level clean from 350 for 60 s, within 35; from 450 the nose rises within 3 s | 346.7 to 350.0; up 4.6 degrees in 3 s | 0.0.27: the same flight, to the last digit |
+| Gear and flaps down: settles between 180 and 220 | 197 to 202 | Replaced in 0.0.27 (below): 147.2 to 150.6 |
+| Full back at 500 knots, 8.5 g within 10%; at 250, stalled first | 8.34 g at most, 8.24 held; at 250 stalled after 2 s at 3.2 g | |
+| A hard turn from 450 knots: 40 knots slower or more, still above 250 | 343.9 knots, in 9.1 s | |
+| A loop needs speed | 4 g held from 450: over the top at 300 knots, 10,600 ft gained, never stalled. From 250 in MIL: a quarter back stops 52 degrees nose up; a half and full stall | |
+| Power-off stalls, clean and dirty: flying again within 5 s, upright | 0.68 s and 0.71 s | Dirty 0.88 s in 0.0.27 |
+| Power-on stall | 0.56 s | |
+| Sloppy stall: flying again within 15 s, upright | Banked 54 degrees; 0.55 s | |
+| Two-minute tape in native JSBSim | Within 0.000000007 ft | |
+
+### PR 4, steering and the swap (#59)
+
+| Line | Result | Later |
+|---|---|---|
+| On the ground, ailerons within 0.5 degree of neutral | 0.000 over 8 touchdowns, a takeoff roll and the circuit | |
+| In the air the ailerons follow the tilt, and the tilt no longer moves the rudder | 0.000 off; two opposite full tilts give the same rudder to the last digit | |
+| Across a liftoff, the ailerons arrive 0.25 to 0.5 s after the wheels leave, with no step | 0.333 s; the most in one step 0.224 degree | 0.0.26: 0.333 s |
+| Taxi circle, full tilt, 84 ft or less | 27 ft at 6.9 knots | Unchanged |
+| At 100 knots, 10 degrees of tilt for 3 s: the nose round 1 to 10 degrees, bank under 3 | 4.36 right, 4.35 left; bank 0.39 | 1.72 in 0.0.26; **1.42 in 0.0.27** |
+| Hands off to liftoff, within 10 ft of the centreline | 0.26 ft | Unchanged |
+| The copilot moves only the rudder; its pitch trim reads zero | Zero after each of 57,192 steps | |
+| The circuit, crash override off; its tape in native JSBSim | Airborne at 178; downwind 1,501 to 1,566 ft at 249.7 to 251.1 knots; final 144.9 to 156.0; mains down 1,289 ft along, 4.3 ft off the centreline, 253 ft/min; stopped at 3,152 ft; replays on both builds | Flown and replayed again at #62 |
+| Headless Chromium | On the numbers, wheels within 0.22 in, flaps 1/2; tilted right the rudder moves and the ailerons do not, standing and at 107 knots; in the air the ailerons move; airborne at 178.6; plumes lit | |
+
+### The bank scale (#60)
+Over 5,280 views, banks of 0 to 60 degrees each way, nose level and 10 up: the tick under the pointer equals the bank within 0.0000 degree (the old code was up to 35 degrees off). From straight behind nothing moved.
+
+### Feel round 1 (#61, #62)
+Their "done" tables are in `docs/milestones/3-feel-round-1.md`, every line met but one (below). In short: full tilt still rolls 93, 166 and 173 degrees a second at 250, 400 and 600 knots; one degree of tilt past the dead zone rolls 1.11 and 1.97 degrees a second at 250 and 400 knots (3.34 and 5.91 before); the test pilot's bank error is 0.44 degree wings level and 0.56 in a 45 degree turn (1.48 and 1.23 before). The phone level holds 147.2 to 150.6 knots with gear and full flaps and 196.2 to 204.0 with flaps 1/2; clean is unchanged to the last digit.
+
+### The plain name and the archive (#66)
+The NASA F-4C's seven aircraft files match by sha256 before and after the move. `npm test` 401 of 401, about 5 minutes (738 in 9 min 37 s before); the archive's run 350 of 350.
+
+## Lines that failed, were wrong, or were replaced
+
+In the order they happened.
+
+- **The plan, before any work.** The independent review found fifteen lines and facts that were wrong, and all were corrected in the plan itself. One had been told to the owner: that Wings' full back tilt was safe to hold through the takeoff. It is not once airborne (flown: the table under his answers).
+- **PR 2, "the picture 40 ms or less behind", in the browser.** 48 to 52 ms (#57), then 46 (#61), 48 (#62), and 41 to 48 over four runs (#66). This software-drawn browser reads 27 to 54 ms on unchanged code; the phone read 14. Not changed, and not counted as met.
+- **PR 3, the two stall lines, "slowing 1 knot a second in level flight" at idle.** Cannot be flown as written: holding its height at idle the jet slows 2.8 knots a second clean and 3.7 with gear and flaps. The first push flew both stalls slowing a knot a second by the nose, descending, and treated that as met. **Codex rightly called it loosening** (#58): the level-flight result was only printed. Fixed before the merge: the line is kept on record as not met as written, and both ways that can be flown are asserted against the line's speed, a knot a second descending (142.3 and 121.3 knots) and held level within 200 ft at idle (142.1 and 124.0). The owner's word, 28 November 2026: "both ways".
+- **PR 4, "no shake in level flight at 350 knots", in the browser,** on the NASA F-4C: 9 steady looks of 10, the buffet reading zero in all nine (#59, and again at #62). Timing-sensitive in this browser; it has failed on unchanged code. Not changed.
+- **The owner's answer 3, "Wings' straight line", in roll.** Replaced by his word after 0.0.24: "Yes, like 0.0.22." The softer middle in roll; pitch stays straight (#61).
+- **The owner's answer 1, "Flaps and trim: like Wings", and PR 3's "Gear and flaps down: it settles between 180 and 220 knots"** (met as written, 197 to 202, through 0.0.26). Replaced by his word: "Full: 150. 1/2: about 200." (#62). The test's header keeps the old line.
+- **Feel round 1b, "on a 3 degree final at 150 knots with gear and full flaps, the back tilt needed is 2 degrees or less either side of phone level".** Not met as written, by 0.03 of a degree. No back tilt is needed; the 0.116% of forward stick that holds exactly 150 reads as 2.03 degrees of forward tilt, because the tilt has a 2 degree dead zone. My line asked for a stick of exactly nothing. Replaced by the owner's line: on that final the phone left level holds 150 knots within 5. Met, 149.9 (#62).
+- **A correction to what the owner was told,** on full flaps put down at 250 knots with the tilt held. When he chose that trim he was told it "balloons more (about 1,000 ft against 650)": that was the height 12 s in (1,025 ft against 650 in the feel round's table). Flown to the end with the tilt left alone it zooms about 1,800 ft and stalls at about 70 knots before it settles at 150 (#62). He then flew the flaps down in steps, and the balloon does not bother him.
+- **The plan's PR 5, the simple Cessna,** dropped by the owner's word: the Mustang will be the first propeller airplane (#66). None of its lines was flown.
+- **Browser lines retired with the airplanes they were about** (#66): the NASA F-4C's takeoff with 20 degrees of back tilt (the F-4C's own takeoff line stands), and the twelve lines for picking the Cessna and picking the F-4C back.
+- **One archive assertion less strict in form** (#66): the two settings files no longer share one list of contact names, so "the same list" became "equal lists".
+- **A fault in the browser test's made-up pilot** (#66): it tapped Restart still holding the device 55 degrees forward from a dive, so the next dive was flown at "neutral". It now levels the device first; the line is unchanged.
+
+## Departures from the plan
+
+- **Two pull requests not in the plan:** the bank scale (#60, from the owner's report on 28 November) and the plain names with the archive (#66, his decision after 0.0.27).
+- **The picker:** the pause menu was 20 px wider for "Cessna 172 (JSBSim's)" (#57), and is back to its old width in 0.0.28. It ends with one airplane, not the plan's four. The closeout's question, which airplanes stay, the owner answered: "we have a picker but only one plane to pick. That's fine."
+- **PR 3:** the airplane is 34 numbers; its thrust table is written by `tools/simple-thrust.mjs` from Wings' rule and held to the tool by a test; the stalled aileron keeps a quarter of its power (at half, the sloppy stall went past 90 degrees of bank).
+- **PR 4:** the swap is JSBSim's own `kinematic` on weight-on-wheels; the simple F-4C's settings drop the copilot's steering altogether.
+- **Feel round 1b:** the trim speed for each flap setting is two more numbers in the airplane's file (203.3 and 153.7 knots, each set by flying), worked out in `aircraft/simple/aero.xml` and added to the stick in `aircraft/simple/controls.xml`, before the speed curve and the stops.
+- **#66 changed `src/sim/game.js`,** which the plan lists as not changed: a recorded flight carries the airplane's `home` when its settings name one, so native JSBSim finds the archived F-4C (both are `f4c` inside JSBSim). Nineteen book figures are kept in two places (`tests/checkride/f4c-book.js` and the archive's sheet), held equal by a test in the archive, so `npm test` never reads the archive.
+- **`CLAUDE.md`'s known facts** also changed in #59, #61 and #62, not only in PR 1 and the closeout.
+- **#32 and #44:** #44 closed with #57. #32 was brought up to date at this closeout (below).
+
+## Reported for feel
+
+- **Beside Wings and the NASA F-4C** (#58): g for one more degree of tilt 0.05, 0.10, 0.20, 0.15 and 0.22 at 180, 250, 350, 450 and 550 knots (Wings 0.06, 0.19, 0.29, 0.19, 0.23); sustained 6.2 g at 450 knots low (Wings 6.9; CR-2144 implies 4.8); MIL top speed 615 knots; 300 to 600 knots in 20.7 s; idle from 400 to 250 knots in 70 s, 22 s with the boards; the stall held at 142 knots, nose 21 to 16 degrees up, sinking 2,100 ft/min (Wings 1,360).
+- **Takeoff with full back tilt simply held** (#58): airborne at 178 knots, nose 10 degrees; 30 degrees 2 s later; 56 degrees and stalled after 5 s.
+- **Steering** (#59, #61): in 0.0.24 about two and a half times quicker than the NASA F-4C's (10 degrees of tilt for 3 s from 10 knots swings the nose 50 degrees), softer in the middle from 0.0.26 (19.8 degrees). A tilt held to keep the wings level at touchdown steers: full tilt at 150 knots swings the nose 12 degrees in 5 s.
+- **The roll** (#61): a 45 degrees a second roll at 400 knots takes 16.2 degrees of tilt (9.0 before); it rolls on 4.1 degrees after letting go from 10 (10 before); a 30 degree bank still eases out to about 25 in 10 s.
+- **The flaps** (#62): after liftoff on 1/2 flaps the nose rises above about 200 knots (36 degrees up 13 s on, the phone let go level); holding 200 knots with full flaps takes 10.7 degrees of forward tilt; a go-around with the tilt held, flaps Full to 1/2, has the nose 22 degrees up and 280 ft higher 12 s later.
+- **The owner, on the roll in 0.0.27:** "The roll was not super brisk. *However,* I think that might be okay. Think about it next to the future planned F-35. I need the F-35 to obviously outperform the F-4." Left as it is. His rule from it: an airplane is tuned to its headline numbers, and relative to the other aircraft in the game.
+
+## What the work found out
+
+- **Native JSBSim loads a shared physics file and a shared control run** from beside the airplane's folder (Verified, #58, #59). With the shared physics file missing it dies rather than failing the load (Supported). Both were added to `CLAUDE.md`.
+- **The first speed curve had a hole** between about 105 and 147 knots, where full back tilt gave almost no tail. Found in the throwaway runs and fixed before any line was flown (#58).
+- **At idle the F-4C slows 2.8 knots a second clean and 3.7 dirty, holding its height** (Supported, #58), so a stall line must say level or a knot a second, not both.
+- **The tilt's dead zone makes "within 2 degrees of level" mean "no stick at all"** (Supported, #62).
+- **The bank scale's fault was perspective:** the arc and the pointer were turned by two different projections, which agree only from straight behind (Supported, #60). Wings has the same code; FSG does not change Wings.
+- **The roll's twitch was the stick's middle, not the airplane:** the simple F-4C rolls within about 15% of Wings, and the copilot's feet, adverse yaw, pulling and speed bleed were ruled out by numbers. The phone's own geometry links pull to roll for a hand that leans it, less for one that turns it like a wheel, as the owner holds it (Supported, `3-feel-round-1.md`).
+- **A trim that follows the flaps lightens the nosewheel on the roll:** the 100-knot steering line fell from 4.36 to 1.42 degrees against its floor of 1 (Supported, #62).
+- **The test browser cannot settle two timing lines** (the picture lag; no shake at 350 knots). Only the phone can.
+- **Codex caught one loosened line** (#58). It was put right, not argued away.
+
+The facts that will matter again are added to `CLAUDE.md`'s known facts by this closeout.
+
+## Open at the close, for milestone 4's plan
+
+- **The pause menu:** the Airplane row and milestone 4's random-runway switch cannot both fit 348 points (#57). The picker moves or goes when the runway switch comes.
+- **`c172p`** stays a headless test aircraft until a Mustang flies. Then it, and the copilot's ground hold that only it still uses (`steer.hold` in `src/sim/aircraft/c172p.js`), can go. My recommendation; the owner has not ruled.
+- **The archive's tests are no longer run on every push** (#66). Later changes to `src/sim/` may break them unseen; commit `bdf950a` is the known-good one. A tag there was suggested to the owner, since tag pushes are refused from cloud sessions; it is his to make on GitHub.
+- **The 100-knot steering line** stands at 1.42 degrees against its floor of 1 (#62). The next change that takes weight off the nosewheel may break it.
+- **A bank that eases out** (about half a degree a second) **and the flap balloon** were flown and accepted by the owner in 0.0.27, not built: "bank stays" and flaps that will not come down above about 230 knots remain proposals.
+- **Not flown:** a lighter stick when slow (Wings' extra bite); whether Wings itself feels the same in roll to him.
+- **The Mustang is next,** a taildragger and the first propeller airplane. Its model is the owner's to build ("I'll work on the Mustang").
+- **#63,** the afterburner flame appears at once, where Wings fades it in over about 0.6 s. The likely fix is in the aircraft file, with the thrust, so it touches how the jet flies.
+- **#64,** a blue band sometimes fills the bottom of the screen until a rotation, in the home-screen app. Not reproduced.
+- **#65,** famous liveries for the fleet: an idea, not built until he picks it, and painted in Blender, not by Claude Code.
+- **#42,** a rudder slider for the pilot: open, the owner's call.
+- **#33,** the fleet: its list (with a CL-415) is older than the owner's fleet of 28 November (in `CLAUDE.md`, with the B-26B). The picker lists the fleet as airplanes arrive.
+- **#30,** a script to show when FSG's copies of Wings fall behind: open.
+- **#29,** a trim that follows the speed: open. The trim that follows the flaps is not it.
+- **#32,** what to bring over from Wings: at this closeout its milestone 3 boxes were ticked (the owner's model #43; the Boards button and the afterburner band #50; the plumes #51; the app icon, in FSG since 0.0.9), and its "Not copied" note now says that Wings' card and rules are the reference for the numbers of FSG's own airplanes. Its Hawaii items are milestone 4's list.
