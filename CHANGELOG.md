@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.34
+
+- Below a slow taxi the HUD's angle of attack reads "α --" and the flight path marker is gone: with no real airflow there is nothing true to show, and standing on the brakes the angle swung about wildly. Both come back as the jet passes 10 knots on the takeoff roll, and go again as it slows below 7 after landing, so creeping along in between never makes them flicker.
+
 ## 0.0.33
 
 - The F-4C's afterburners come in and go out over about half a second, as in Wings: slam the throttle from MIL to full burner and the flame grows from its shortest to its longest while the thrust builds with it; back to MIL, both die away the same way. Before, the flame and the push arrived all at once.
