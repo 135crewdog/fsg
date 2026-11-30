@@ -1,6 +1,7 @@
-// After 135crewdog/wings, src/hud.js, commit 6d689b7 (Wings 0.0.62). Changed for FSG in three places, all
+// After 135crewdog/wings, src/hud.js, commit 6d689b7 (Wings 0.0.62). Changed for FSG in four places, all
 // marked "FSG": the power's text for an airplane with no MIL or afterburner, the readings it is drawn from
-// come from a JSBSim state (src/instruments.js), and the bank pointer. The steerpoint is Wings' and is fed
+// come from a JSBSim state (src/instruments.js), the bank pointer, and the air data below a slow taxi (issue
+// #77, version 0.0.34): angle of attack and the flight path marker. The steerpoint is Wings' and is fed
 // nothing until Hawaii (milestone 4), so it is not drawn. The bank pointer is FSG's own change (issue #55,
 // version 0.0.25): it is set from the jet's bank against the arc, not from the jet's up as the camera sees it,
 // so it reads the true bank however the view is dragged. Wings has the same fault; FSG never changes Wings.
@@ -30,6 +31,26 @@ const BAR_GAP = 22;          // px, half the gap in the middle of a bar
 const NUMBER_GAP = 42;       // px, from the HUD's edge to the inner edge of the airspeed or altitude
 const HORIZON_SHORT = 14;    // px, how far short of the airspeed and altitude the horizon line stops
 export const BANK_TICKS = [-90, -60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60, 90];   // deg, the bank scale's ticks: War Wagon's, and 60 and 90
+/**
+ * FSG (issue #77): below a slow taxi the angle of attack reads "α --" and the flight path marker is not drawn,
+ * as a real HUD blanks air data with no airflow to read. Standing still, the only motion is the gear settling on
+ * its struts and the tyres' creep, so the angle the jet moves at swings anywhere: up to 360 degrees from one frame
+ * to the next on the brakes at MIL. Both come back at `showFromKt` and go again below `hideBelowKt`, on the HUD's
+ * airspeed; between the two they stay as they were, so a jet slowing through the gap and speeding up again does
+ * not make them flicker. Measured, not picked (tests/hud-air-data.test.js, the F-4C taxied and rolled slowly
+ * headless): the angle of attack holds within 0.2 degrees frame to frame from 1.75 knots, and the marker moves 3 px
+ * a frame or less from 4.75 knots at 60 frames a second and 6.25 at 30 (braking to a stop in a turn is the worst).
+ * So off below 7, the 30 frame figure rounded up, and back on at 10, a gap of 3 knots.
+ */
+export const AIR_DATA = { hideBelowKt: 7, showFromKt: 10 };
+/** Whether the air data shows at `knots` (the HUD's airspeed), given whether it showed in the frame before. */
+export function airDataShown(knots, before) {
+  if (!(knots >= AIR_DATA.hideBelowKt)) return false;   // a reading that is not a number hides it too
+  return knots >= AIR_DATA.showFromKt || before;
+}
+/** The angle of attack's line, lower left: "α 4.2", or "α --" with no air data. */
+export const alphaText = (alpha, shown) => (shown ? `α ${alpha.toFixed(1)}` : 'α --');
+
 /** Whether a bank tick is a long one: all but 10 and 20. */
 export const longBankTick = (deg) => Math.abs(deg) !== 10 && Math.abs(deg) !== 20;
 
@@ -221,6 +242,7 @@ export function apexFor(pitchDeg) {
 export function createHud(canvas, safe) {
   const ctx = canvas.getContext('2d');
   let w = 0, h = 0, dpr = 1;
+  let airData = false;   // FSG (issue #77): whether the air data showed in the last frame; every flight starts stopped
 
   // Sized every frame it is drawn: iOS can report a new size late after a rotation.
   function fit() {
@@ -268,7 +290,7 @@ export function createHud(canvas, safe) {
   }
 
   /**
-   * reading: { airspeed, altitude (text), heading, pitch, roll (deg), g,
+   * reading: { airspeed, altitude (text), knots (the airspeed as a number: FSG), heading, pitch, roll (deg), g,
    * alpha (deg), mach, vsi (ft/min), power (0..2), jet (false for an airplane with no MIL or afterburner: FSG),
    * velocity, nose, up (unit north, east, down), and
    * steer, the steerpoint: { dir (unit north, east, down to it), bearing
@@ -283,6 +305,7 @@ export function createHud(canvas, safe) {
   function draw(reading, project, view = {}, full = true) {
     const { looking = false, yaw = 0, pitch = 0, focal = focalLength(55, canvas.clientHeight) } = view;
     fit();
+    airData = airDataShown(reading.knots, airData);   // followed with the HUD switched off too, so switching it on shows the same
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     const area = safe();
@@ -417,13 +440,14 @@ export function createHud(canvas, safe) {
 
     // flight path marker: where the airplane is actually going. Held at the
     // HUD's edge and dashed when it leaves the frame; while looking around it
-    // is simply where it is, in view or not.
+    // is simply where it is, in view or not. FSG (issue #77): not drawn
+    // without air data.
     const frame = { left: left + 30, right: right - 30, top: top + 60, bottom: bottom - 70 };
     const within = (p) => p.visible && p.x >= frame.left && p.x <= frame.right && p.y >= frame.top && p.y <= frame.bottom;
     const f = project(reading.velocity);
     const inFrame = within(f);
     let fpm = null;
-    if (f.visible && (inFrame || !looking)) {
+    if (airData && f.visible && (inFrame || !looking)) {
       const fx = Math.max(frame.left, Math.min(frame.right, f.x)), fy = Math.max(frame.top, Math.min(frame.bottom, f.y));
       fpm = { x: fx, y: fy };
       dashed(!inFrame);
@@ -463,7 +487,7 @@ export function createHud(canvas, safe) {
     // under the airspeed
     const rows = [bottom - 54, bottom - 36, bottom - 18, bottom], sx = at.airspeed - NUMBER_GAP;
     text(`${reading.g.toFixed(1)} G`, sx, rows[0], 'left', 14);
-    text(`α ${reading.alpha.toFixed(1)}`, sx, rows[1], 'left', 14);
+    text(alphaText(reading.alpha, airData), sx, rows[1], 'left', 14);
     text(`M ${reading.mach.toFixed(2)}`, sx, rows[2], 'left', 14);
     text(powerText(reading.power, reading.jet !== false), sx, rows[3], 'left', 14);
   }
