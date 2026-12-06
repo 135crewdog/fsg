@@ -8,7 +8,9 @@
      Wings' (milestone 4, pull request 5), and so is the pause screen's map on
      the left of its menu, with its zoom button and the photographs' credit
      along its foot (pull request 7). FSG's own: the settings in the owner's
-     order (6 December 2026): Airplane, HUD, Crash override, Debug overlay. -->
+     order (6 December 2026): Airplane, HUD, Random runway, Crash override,
+     Debug overlay. The random runway switch is Wings' (pull request 8); the
+     Airplane row is hidden while the list has one airplane. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -76,7 +78,7 @@
       <button id="restart" class="btn">Restart</button>
       <button id="recenter" class="btn">Recenter</button>
       <!-- the airplane picker (milestone 3 re-planned, pull request 2): the device's own picker, filled from
-           src/sim/aircraft/list.js by src/main.js; live once Fly is -->
+           src/sim/aircraft/list.js by src/main.js; live once Fly is, and shown once there is a second airplane -->
       <div class="row">
         <span id="aircraft-label">Airplane</span>
         <select id="aircraft" class="picker" aria-labelledby="aircraft-label" disabled></select>
@@ -84,6 +86,10 @@
       <div class="row">
         <span id="hud-label">HUD</span>
         <button id="hud-switch" class="switch" role="switch" aria-checked="true" aria-labelledby="hud-label"></button>
+      </div>
+      <div class="row">
+        <span id="random-label">Random runway</span>
+        <button id="random-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="random-label"></button>
       </div>
       <div class="row">
         <span id="override-label">Crash override</span>

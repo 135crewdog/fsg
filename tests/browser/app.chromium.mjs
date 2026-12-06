@@ -1346,6 +1346,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     an airplane since taken out of the list ("f4c-simple", the F-4C's name until then, and "c172p"), the app flies
 //     the F-4C. The lines about picking another airplane (the Cessna and back to the F-4C, offline) are retired with
 //     the other airplanes; the offline reload is flown on the F-4C here, as part 4 flies it.
+//     Milestone 4, pull request 8 (docs/milestones/4.md): the Airplane row is hidden while the list has one airplane
+//     (the owner, 1 December 2026), so the lines that saw it shown, in Settings and paused, and measured it against a
+//     switch's row, now see it not shown; the picker behind it still reads the F-4C and goes live with Fly.
 {
   const NAMES = ['F-4C'];   // src/sim/aircraft/list.js
   const picking = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, permissions: MOTION });
@@ -1390,22 +1393,19 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(early.fly && early.picker && watched.looks > 20 && watched.liveEarly === 0 && watched.deadLate === 0 && !live.disabled,
     'the Airplane row is disabled until Fly is enabled, and live with it', `${watched.looks} looks every 10 ms while Fly was not ready: live early in ${watched.liveEarly}, still dead once Fly was ready in ${watched.deadLate}; then ${live.disabled ? 'DISABLED' : 'live'}`);
   check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
-  // Settings: the row is there, under the switches, no taller than a switch's row, in a font iOS does not zoom.
+  // Settings: the row is not shown (pull request 8); the picker behind it holds the list's one airplane.
   await k.click('#settings');
   const before = await row();
-  check(before.shown && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === 'f4c',
-    'Settings, before a flight: the row "Airplane" shows, with the list\'s one airplane, "F-4C", and nothing else to pick', `${before.names.join(', ')}`);
-  check(before.rowHeight <= 31 && before.rowHeight === before.switchRowHeight && before.font >= 16 && before.inCard, 'the row is as tall as a switch\'s, its font is 16 px or more, and it is inside the menu',
-    `row ${before.rowHeight} px (a switch's row ${before.switchRowHeight}); font ${before.font} px; the picker ${before.selectWidth.toFixed(0)} px wide`);
-  console.log(`     reported: "${before.names[0]}" is ${before.nameWidth.toFixed(1)} px wide in a picker with ${before.room.toFixed(1)} px of room (this browser's font is not the iPhone's)`);
+  check(!before.shown && before.rowHeight === 0 && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === 'f4c',
+    'Settings, before a flight: the Airplane row is not shown, the list having one airplane; the picker behind it holds "F-4C" and nothing else', `${before.names.join(', ')}; the row ${before.rowHeight} px tall`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
   // Paused: the row shows, reading the F-4C, and is live.
   await k.click('#pause');
   const paused = await row();
-  check((await pick.mode()) === 'paused' && paused.shown && paused.value === 'f4c' && paused.names.join(' | ') === NAMES.join(' | ') && !paused.disabled && (await k.locator('#restart').isVisible()),
-    'paused: the row shows, reads "F-4C", and is live', `${paused.names.join(', ')}`);
+  check((await pick.mode()) === 'paused' && !paused.shown && paused.value === 'f4c' && paused.names.join(' | ') === NAMES.join(' | ') && !paused.disabled && (await k.locator('#restart').isVisible()),
+    'paused: the row is not shown; the picker behind it reads "F-4C" and is live', `${paused.names.join(', ')}`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-paused.png') });
   // Reopen the app: still the F-4C, on the fast build.
   await k.reload();
@@ -1570,11 +1570,11 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const climbing = await now();
   check(climbing.mode === 'flying' && climbing.ended === null && climbing.wheelsDown === 0 && climbing.aboveGroundFt > liftoff.aboveGroundFt + 10 && climbing.reading.pitch > 0 && climbing.reading.pitch < 30 && Math.abs(climbing.reading.roll) < 20 && climbing.knots > liftoff.knots,
     'eased, it climbs away: nose up, wings near level, speeding up', `${((climbing.time - liftoff.time)).toFixed(1)} s after liftoff: ${(climbing.aboveGroundFt - 6.403).toFixed(0)} ft up, ${climbing.knots.toFixed(0)} kt, the nose ${climbing.reading.pitch.toFixed(1)} degrees up, banked ${climbing.reading.roll.toFixed(1)}`);
-  // Paused: the picker reads "F-4C".
+  // Paused: the picker reads "F-4C". (Since pull request 8 of milestone 4 its row is hidden, the list having one airplane.)
   await s.click('#pause');
   const pausedPicker = await s.evaluate(() => { const picker = document.getElementById('aircraft'); return { mode: window.fsg.mode, reads: picker.selectedOptions[0].text, value: picker.value, shown: picker.checkVisibility(), names: [...picker.options].map((o) => o.text) }; });
-  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C',
-    'paused: the picker reads "F-4C", the list\'s one airplane', pausedPicker.names.join(', '));
+  check(pausedPicker.mode === 'paused' && !pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C',
+    'paused: the picker, its row not shown, reads "F-4C", the list\'s one airplane', pausedPicker.names.join(', '));
   await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the device turned 26 degrees clockwise at 100 knots.
   if (shots) {
@@ -1916,6 +1916,132 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   });
   check(flips.every(Boolean), 'the switches work as before, beside the map', flips.join(', '));
   check(errs.length === 0, 'no page errors or console errors with the map', errs.join(' | '));
+  await ctx.close();
+}
+
+// 17. Random runway (milestone 4, pull request 8; docs/milestones/4.md, PR 8). A visit of its own, served the whole of
+//     Hawaii, which downloads into the store first. The plan's lines: switch on, Fly: parked on a runway that is not 8R,
+//     tyres within 1 in of it, the map's jet on that airport; Restart: another; switch off, Restart: 8R; the switch is
+//     kept across a reload; the Airplane row is not shown; the menu fits 348 points; 0 console errors. Written before
+//     the first run: "parked on a runway" is every wheel down, under 0.1 knot, within 1 ft of one of the 54 starts
+//     (src/sim/world.js, runwayStart) and on its heading within 0.1 degree; "the map's jet on that airport" is the
+//     jet's green within 4 pt of where src/map.js puts the jet, and the jet within 3 km of that airport's dot; "the
+//     screen it was asked from stays up until the ground there is ready" is looked at every 20 ms from the tap until
+//     the flight runs: some screen is up at every look. The made-up device is held level throughout.
+{
+  whole = true;
+  const { extent, wholeView, toMap, airports } = await import('../../src/map.js');
+  const { runwayEnds, runwayStart } = await import('../../src/sim/world.js');
+  const served = JSON.parse(fullIndex), chain = extent(served), dots = airports(served);
+  const starts = runwayEnds(served.runways).map(({ way, from }) => runwayStart(way, from));
+  const ctx = await f4cContext({ viewport: { width: 852, height: 393 }, permissions: MOTION });
+  const errs = [];
+  const r = await ctx.newPage();
+  r.on('pageerror', (error) => errs.push(String(error)));
+  r.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await r.goto(base);
+  const ready = await r.waitForFunction(() => !document.getElementById('fly').disabled && window.fsg.hawaii.eightRFt !== null, null, { timeout: 600000 }).then(() => true, () => false);
+  const all = await r.evaluate(() => window.fsg.hawaii);
+  check(ready && all.have === all.total && Math.round(all.total / 1e6) === wholeMB, 'random runway: the whole of Hawaii is in the store, and Fly is ready', `${Math.round(all.have / 1e6)} of ${Math.round(all.total / 1e6)} MB`);
+  await r.evaluate(madeUpDevice);
+
+  // Which of the 54 starts a flight is parked on, and how well.
+  const parkedOn = (f) => {
+    let best = null, near = Infinity;
+    for (const at of starts) { const d = Math.hypot(f.northFt * 0.3048 - at.north, f.eastFt * 0.3048 - at.east) / 0.3048; if (d < near) { near = d; best = at; } }
+    const turn = Math.abs(((f.headingDeg - best.headingDeg + 540) % 360) - 180);
+    return { at: best, name: `${best.runway.airport} ${best.runway.ident}`, ok: f.wheelsDown === 3 && f.groundKt < 0.1 && near < 1 && turn < 0.1 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1),
+      says: `${best.runway.airport} ${best.runway.ident} (${best.runway.name}): ${near.toFixed(2)} ft from its numbers, heading ${f.headingDeg.toFixed(2)} (its own ${best.headingDeg.toFixed(2)}), ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt` };
+  };
+  // A tap, and every 20 ms until the new flight runs, whether a screen is up; then the flight. `before` is the flight shown before the tap.
+  const tapAndWatch = async (button, before) => {
+    await r.evaluate((n) => {
+      window.screenWatch = { looks: 0, bare: 0, from: performance.now(), ms: null, before: n };
+      const id = setInterval(() => {
+        const p = window.fsg.picture;
+        if (p.flying && p.flight > window.screenWatch.before && p.states > 0) { window.screenWatch.ms = performance.now() - window.screenWatch.from; clearInterval(id); return; }
+        window.screenWatch.looks++;
+        if ([...document.querySelectorAll('.screen')].every((el) => el.hidden)) window.screenWatch.bare++;
+      }, 20);
+    }, before);
+    await r.click(button);
+    const flew = await r.waitForFunction(() => window.screenWatch.ms !== null && window.fsg.picture.withModel > 0, null, { timeout: 60000 }).then(() => true, () => false);
+    await r.waitForTimeout(500);
+    return { flew, watch: await r.evaluate(() => window.screenWatch), f: await on(r).flight() };
+  };
+  // The jet on the map, paused: its green, and where src/map.js puts it, zoomed out.
+  const onMap = async (at) => {
+    await r.click('#pause');
+    await r.waitForFunction(() => {
+      const c = document.getElementById('map'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k + 1] > 225 && d[k] > 94 && d[k] < 154 && d[k + 2] < 110) n++;
+      return n > 20;
+    }, null, { timeout: 10000, polling: 100 }).catch(() => {});
+    const m = await r.evaluate(() => {
+      const c = document.getElementById('map'), ratio = c.width / c.clientWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let n = 0, x = 0, y = 0;
+      for (let k = 0; k < d.length; k += 4) if (d[k + 1] > 225 && d[k] > 94 && d[k] < 154 && d[k + 2] < 110) { n++; x += (k / 4) % c.width; y += Math.floor(k / 4 / c.width); }
+      const p = window.fsg.picture;
+      return { n, x: n ? x / n / ratio : null, y: n ? y / n / ratio : null, width: c.clientWidth, height: c.clientHeight, north: p.northFt * 0.3048, east: p.eastFt * 0.3048 };
+    });
+    const view = wholeView(chain, m.width, m.height), want = toMap(view, m.width, m.height, m.north, m.east), dot = dots.find((d) => d.airport === at.runway.airport);
+    const off = m.n ? Math.hypot(m.x - want.x, m.y - want.y) : Infinity, toDot = Math.hypot(m.north - dot.north, m.east - dot.east);
+    return { ok: off <= 4 && toDot < 3000, says: `${m.n} green pixels, ${off.toFixed(1)} pt from where the map puts the jet; ${(toDot / 1000).toFixed(2)} km from ${at.runway.airport}'s dot` };
+  };
+  const switchIs = () => r.evaluate(() => document.getElementById('random-switch').getAttribute('aria-checked'));
+  const shot = async (name) => { if (shots) { await r.waitForTimeout(2500); await r.screenshot({ path: join(shots, name) }); } };
+
+  // Settings: the switch, between HUD and Crash override, off; no Airplane row; the menu fits.
+  await r.click('#settings');
+  const menu = await r.evaluate(() => {
+    const rows = [...document.querySelectorAll('#screen-pause .card .row')].filter((el) => el.checkVisibility()).map((el) => el.querySelector('span').textContent);
+    const card = document.querySelector('#screen-pause .card').getBoundingClientRect();
+    return { rows, bottom: card.bottom, airplane: document.getElementById('aircraft').closest('.row').checkVisibility(), saved: localStorage.getItem('fsg.randomRunway') };
+  });
+  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
+    'Settings: the Random runway switch, off, between HUD and Crash override; the Airplane row is not shown', `${menu.rows.join(', ')}; the switch ${await switchIs()}, saved ${menu.saved}`);
+  check(menu.bottom <= 12 + 348, 'the menu fits 348 points', `it ends ${Math.round(menu.bottom)} px down`);
+  await r.click('#random-switch');
+  check((await switchIs()) === 'true' && (await r.evaluate(() => localStorage.getItem('fsg.randomRunway'))) === 'on', 'a tap turns it on, and it is kept as fsg.randomRunway');
+  await shot('random-settings.png');
+
+  // Switch on, Fly: a runway end that is not 8R.
+  let flight = (await on(r).flight()).flight;
+  const first = await tapAndWatch('#resume', flight);
+  const one = parkedOn(first.f);
+  check(first.flew && one.ok && one.name !== 'PHNL 08R', 'switch on, Fly: parked on a runway end that is not 8R, tyres within 1 in of it', one.says);
+  check(first.watch.bare === 0, 'the screen it was asked from stays up until the ground there is ready', `${first.watch.looks} looks over ${first.watch.ms?.toFixed(0)} ms from the tap to the flight, ${first.watch.bare} with no screen up`);
+  await shot('random-first.png');
+  let map = await onMap(one.at);
+  check(map.ok, 'the map\'s jet is on that airport', map.says);
+  await shot('random-first-map.png');
+
+  // Restart: another.
+  flight = first.f.flight;
+  const second = await tapAndWatch('#restart', flight);
+  const two = parkedOn(second.f);
+  check(second.flew && second.f.flight === flight + 1 && two.ok && two.name !== one.name, 'Restart: another runway end, parked on it', two.says);
+  check(second.watch.bare === 0, 'and the pause screen stays up until the ground there is ready', `${second.watch.looks} looks over ${second.watch.ms?.toFixed(0)} ms, ${second.watch.bare} with no screen up`);
+  map = await onMap(two.at);
+  check(map.ok, 'the map\'s jet is on that airport', map.says);
+
+  // Switch off, Restart: 8R.
+  await r.click('#random-switch');
+  flight = second.f.flight;
+  const third = await tapAndWatch('#restart', flight);
+  const three = parkedOn(third.f);
+  check(third.flew && (await switchIs()) === 'false' && three.ok && three.name === 'PHNL 08R' && parked(third.f), 'switch off, Restart: 8R at Honolulu', `${three.says}; ${where(third.f)}`);
+
+  // Kept across a reload: on, then reload.
+  await r.click('#pause');
+  await r.click('#random-switch');
+  await r.reload();
+  check(await on(r).ready(), 'reloaded: Fly is ready');
+  check((await switchIs()) === 'true', 'the switch is kept across a reload', `it reads ${await switchIs()}`);
+  await r.evaluate(() => { document.getElementById('random-switch').click(); });   // left off, as it was found
+  check(errs.length === 0, 'no page errors or console errors with random runway', errs.join(' | '));
+  whole = false;
   await ctx.close();
 }
 

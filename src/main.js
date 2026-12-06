@@ -1,6 +1,6 @@
 // The app: the flight on screen, the game in its Worker, the screens, the debug overlay, and the update offer.
 // After 135crewdog/wings, src/main.js, commit 6d689b7 (first copied at 557a8d0): the screens, the pause and restart logic, the wake
-// lock, the update offer and the pause screen's map are Wings'. The platform rules and the update logic are Rage's
+// lock, the update offer, the pause screen's map and the random runway switch are Wings'. The platform rules and the update logic are Rage's
 // (135crewdog/rage, src/main.js), by way of Wings. FSG's flight is not on the page: it is JSBSim in a Worker
 // (src/fdm.js), which this file starts when the app opens and speaks to with a few messages.
 import { APP_VERSION } from './version.js';
@@ -13,7 +13,7 @@ import { buttonText, buttonsFor, controlsFrom, flapLever, flapSettings } from '.
 import { createTilt } from './input/tilt.js';
 import { createThrottle } from './ui/throttle.js';
 import { parkedFor } from './sim/game.js';
-import { FT, homeEnd, runwayStart } from './sim/world.js';
+import { FT, homeEnd, randomEnd, runwayEnds, runwayStart } from './sim/world.js';
 import { readouts } from './readouts.js';
 import { LIST, aircraftFor } from './sim/aircraft/list.js';
 
@@ -53,6 +53,7 @@ const flight = startFlight($('view'), AIRCRAFT, {
 // debug overlay says about it: null while it starts, then which build (and why, for the fallback), or the error.
 // `home` is where every flight starts (pull request 6): on the numbers of 8R at Honolulu (index.start), as the
 // Worker is asked to park it; the Worker's reply says where it did, and the picture takes it from there.
+// With the random runway switch on (pull request 8), Fly and every Restart start somewhere else (nextStart, below).
 let game = null, jsbsim = null, home = null;
 
 // ---- the pilot's controls (after Wings) ----
@@ -151,13 +152,13 @@ async function prepareHawaii() {
   return opened;
 }
 
-const openGame = () => {
+const openGame = (start) => {
   game = null;
   jsbsim = null;
   stopped = null;
   pickerLive();
   showDev();
-  return startGame(AIRCRAFT, home, {
+  return startGame(AIRCRAFT, start, {
     onState(message) {
       flight.state(message);
       for (const event of message.events ?? []) if (event.type === 'touchdown') touchdown = event;
@@ -285,12 +286,35 @@ try { savedHud = localStorage.getItem(HUD_KEY); } catch { /* storage may be bloc
 setHud(savedHud !== 'off');
 hudSwitch.addEventListener('click', () => setHud(hudSwitch.getAttribute('aria-checked') !== 'true'));
 
+// Random runway (milestone 4, pull request 8; after Wings' src/main.js, commit 6d689b7): off, every flight starts on
+// 8R at Honolulu; on, Fly and every Restart start on a runway end picked at random from both ends of every runway in
+// Hawaii (54), never the one the flight before started from. Off until the pilot turns it on, kept between visits.
+// `ends` and `homeFrom` (8R, as one of them) are there once Hawaii is; `startedFrom` is the end of the flight now parked or flying.
+const RANDOM_KEY = 'fsg.randomRunway';
+const randomSwitch = $('random-switch');
+let randomOn = false, ends = null, homeFrom = null, startedFrom = null;
+const setRandom = (on) => {
+  randomOn = on;
+  randomSwitch.setAttribute('aria-checked', String(on));
+  try { localStorage.setItem(RANDOM_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked; the choice still holds for this visit */ }
+};
+let savedRandom = null;
+try { savedRandom = localStorage.getItem(RANDOM_KEY); } catch { /* storage may be blocked */ }
+setRandom(savedRandom === 'on');
+randomSwitch.addEventListener('click', () => setRandom(randomSwitch.getAttribute('aria-checked') !== 'true'));
+/** Where the next flight starts: a runway end picked at random, or 8R. */
+const nextStart = () => {
+  startedFrom = randomOn ? randomEnd(ends, startedFrom) : homeFrom;
+  return runwayStart(startedFrom.way, startedFrom.from);
+};
+
 // The Airplane picker (milestone 3 re-planned, pull request 2; #44): the device's own picker, a <select>, filled
 // from the one list. A pick is kept as fsg.aircraft and reloads the app, to the start screen with that airplane
 // parked on the numbers. It is live only once Fly is, and dead again while a fresh Worker starts: a reload while
 // JSBSim's fast build is still starting would leave its marker set (src/fdm.js, fsg.fdmStarting) and send the
 // next launch to the slow build.
 const picker = $('aircraft');
+picker.closest('.row').hidden = LIST.length < 2;   // shown once there is a second airplane (the owner, 1 December 2026)
 for (const { aircraft, name } of LIST) picker.add(new Option(name, aircraft.model));
 picker.value = AIRCRAFT.model;
 let pictureReady = false;   // the airplane's model has loaded: with the game started, Fly is ready
@@ -317,10 +341,12 @@ const showMap = () => {
 const opened = prepareHawaii().then((islands) => {
   map = createMap($('map'), $('zoom'), islands, flight.silhouette);
   map.prepare();
+  ends = runwayEnds(islands.index.runways);
   const end = homeEnd(islands.index);
-  home = runwayStart(end.way, end.from);
+  homeFrom = startedFrom = ends.find((e) => e.way === end.way && e.from === end.from);
+  home = runwayStart(homeFrom.way, homeFrom.from);
   flight.land(islands, home);
-  return openGame();
+  return openGame(home);
 });
 Promise.all([flight.ready, opened]).then(() => {
   pictureReady = true;
@@ -344,7 +370,7 @@ window.fsg = Object.freeze({
 
 // ---- flying, pausing, restarting (after Wings) ----
 let motionAllowed = false;   // the pilot has allowed motion access on this visit
-let restarting = false, interrupted = false;   // a Restart being made, and whether the app was left or lost focus meanwhile
+let starting = false, interrupted = false;   // a new flight being made (Restart, or Fly with random runway on), and whether the app was left or lost focus meanwhile
 const isPortrait = () => window.innerHeight > window.innerWidth;   // read directly: the media query's answer can be stale
 // The screen is kept awake only in flight. On the start, pause and crashed
 // screens it is let go, so a phone put down with the app open can sleep.
@@ -379,7 +405,7 @@ const menu = (beforeFlight) => {
   recenterButton.hidden = beforeFlight;
 };
 const pause = () => {
-  if (restarting) interrupted = true;
+  if (starting) interrupted = true;
   if (mode !== 'flying') return;
   mode = 'paused';
   menu(false);
@@ -411,28 +437,54 @@ function crashed(ended) {
   checkForUpdate();
 }
 
-// The first flight, from Fly on the start screen or on the pause screen opened with Settings.
+// A new flight, parked at `start` and held: in the Worker that is going, or after a failure in a fresh one. The
+// screen it was asked from stays up, its buttons dimmed, until the ground there is ready and the flight is made
+// (after Wings' newFlight, src/main.js, commit 6d689b7).
+const newFlight = async (start) => {
+  const buttons = ['fly', 'resume', 'restart', 'crash-restart'].map($), were = buttons.map((button) => button.disabled);
+  for (const button of buttons) button.disabled = true;
+  try {
+    if (!game || game.failed) await openGame(start);
+    else { flight.began(await game.fly({ held: true, crashOverride: overrideOn, start })); touchdown = null; }
+  } finally {
+    buttons.forEach((button, k) => { button.disabled = were[k]; });
+  }
+};
+// The new flight is there, held. While it was being made, or while iOS asked for motion access, the app may have
+// been hidden, lost focus, or the device been turned upright; pause() could only note it then, with no flight
+// running. So look again: if so, the new flight waits on the pause screen, held, for Resume. (The motion prompt
+// itself takes focus from the app; that alone is not a reason to wait: it is not counted while Fly asks.)
+const goOrWait = () => {
+  if (interrupted || document.hidden || isPortrait()) {
+    mode = 'paused';
+    menu(false);
+    letSleep();
+    show('pause');
+    showMap();
+    showDev();
+  } else takeOff();
+};
+
+// The first flight, from Fly on the start screen or on the pause screen opened with Settings. Off, the airplane
+// is already parked on 8R; with random runway on, it is moved to a runway end picked at random first.
 const fly = () => {
-  if (mode !== 'start' || !game || $('fly').disabled) return;
+  if (mode !== 'start' || !game || starting || $('fly').disabled) return;
   // Asking for motion access must be the first thing in the tap, or iOS refuses it.
   const allowed = tilt.request();
   keepAwake();
-  allowed.then((yes) => {
+  starting = true;
+  allowed.then(async (yes) => {
     if (!yes) { letSleep(); show('denied'); return; }
     motionAllowed = true;
+    interrupted = false;
+    if (randomOn) {
+      await newFlight(nextStart());
+      if (!game) return;   // it did not start: the crashed screen says so
+      parkControls();
+    }
     tilt.recenter();
-    // While iOS was asking, the app may have been left or the device turned upright; pause() could do nothing
-    // then, with no flight running. So look again: if so, the flight waits on the pause screen, held, for
-    // Resume. (The prompt itself takes focus from the app; that alone is not a reason to wait.)
-    if (document.hidden || isPortrait()) {
-      mode = 'paused';
-      menu(false);
-      letSleep();
-      show('pause');
-      showMap();
-      showDev();
-    } else takeOff();
-  });
+    goOrWait();
+  }).catch((error) => crashed({ reason: String(error?.message ?? error) })).finally(() => { starting = false; });
 };
 $('fly').addEventListener('click', fly);
 $('settings').addEventListener('click', () => { menu(true); show('pause'); showMap(); checkForUpdate(); });
@@ -444,11 +496,12 @@ $('resume').addEventListener('click', () => {
   takeOff();
 });
 recenterButton.addEventListener('click', () => tilt.recenter());
-// Restart: a new flight, parked on the numbers, and straight into it. After a Worker has failed, a fresh Worker first.
+// Restart: a new flight, parked on the numbers (8R's, or with random runway on, another runway end's), and straight
+// into it. After a Worker has failed, a fresh Worker first.
 for (const id of ['restart', 'crash-restart']) {
   $(id).addEventListener('click', async () => {
-    if (restarting || isPortrait() || (mode !== 'paused' && mode !== 'crashed')) return;
-    restarting = true;
+    if (starting || isPortrait() || (mode !== 'paused' && mode !== 'crashed')) return;
+    starting = true;
     interrupted = false;
     // If JSBSim failed before the first Fly, this tap is the first to fly: motion access is asked for here,
     // first thing in the tap, as in Fly.
@@ -457,26 +510,15 @@ for (const id of ['restart', 'crash-restart']) {
     try {
       if (!(await allowed)) { mode = 'start'; letSleep(); show('denied'); return; }
       motionAllowed = true;
-      if (!game || game.failed) await openGame();
-      else { flight.began(await game.fly({ held: true, crashOverride: overrideOn })); touchdown = null; }
+      await newFlight(nextStart());
       if (!game) return;   // it did not start: the crashed screen says so
       parkControls();
       tilt.recenter();
-      // The new flight is there, held. While it was being made the app may have been hidden, lost focus, or
-      // the phone been turned upright; pause() could only note it then, with no flight running. So look
-      // again: if so, the new flight waits on the pause screen, held, for Resume.
-      if (interrupted || document.hidden || isPortrait()) {
-        mode = 'paused';
-        menu(false);
-        letSleep();
-        show('pause');
-        showMap();
-        showDev();
-      } else takeOff();
+      goOrWait();
     } catch (error) {
       crashed({ reason: String(error?.message ?? error) });
     } finally {
-      restarting = false;
+      starting = false;
     }
   });
 }

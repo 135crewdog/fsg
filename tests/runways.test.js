@@ -188,3 +188,38 @@ test('a runway end as a start: 200 ft in, pointing down the runway, its heading 
   const most = Math.max(...ends.map((e) => Math.abs(turn(e.at.headingDeg - e.at.runway.mapHeadingDeg))));
   assert.ok(most > 0.2 && most < 0.3, `the most a runway's two headings differ: ${most} degrees`);
 });
+
+// Milestone 4, pull request 8 (docs/milestones/4.md, "Random runway"). Its "done" lines, written before the run:
+//   "of 1,000 picks none repeats the one before and all 54 ends come up"   the app's chain (src/main.js, nextStart):
+//                     each pick from all 54 ends, never the one before, the first after 8R, where every visit's
+//                     first flight is parked; the dice are a fixed sequence, so the line is the same on every run.
+//   "a start is made only on ground that has loaded"   on every one of the 54 ends, Flight.start over Hawaii with
+//                     nothing decoded makes no flight; once the ground round a random end is read, it parks there.
+test('random runway: of 1,000 picks none repeats the one before, and all 54 ends come up', () => {
+  const all = runwayEnds(index.runways), home = all.find((e) => e.way.airport === index.start.airport && e.way.ends[e.from].ident === index.start.ident);
+  let seed = 20261206;
+  const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // Park and Miller's
+  let last = home, repeats = 0;
+  const cameUp = new Map();
+  for (let k = 0; k < 1000; k++) {
+    const next = randomEnd(all, last, dice);
+    if (next === last) repeats++;
+    cameUp.set(next, (cameUp.get(next) ?? 0) + 1);
+    last = next;
+  }
+  const counts = [...cameUp.values()];
+  console.log(`  1,000 picks: ${repeats} repeats of the one before; ${cameUp.size} of ${all.length} ends came up, each ${Math.min(...counts)} to ${Math.max(...counts)} times`);
+  assert.equal(repeats, 0, 'none repeats the one before');
+  assert.equal(cameUp.size, 54, 'all 54 ends come up');
+});
+
+test('random runway: a start is made only on ground that has loaded', async () => {
+  const fresh = hawaii();
+  for (const end of ends) assert.equal(Flight.start(module, F4C, { at: end.at, terrain: fresh }), null, `${end.name}: no flight before its ground is read`);
+  const picked = randomEnd(ends, find('PHNL', '08R'), () => 0.37);
+  await fresh.near(picked.at.north, picked.at.east);
+  const flight = Flight.start(module, F4C, { at: picked.at, terrain: fresh }), here = flight?.where();
+  assert.ok(flight && Math.hypot(here.north - picked.at.north, here.east - picked.at.east) / FT < 1, `${picked.name}: once its ground is read, parked on its numbers`);
+  console.log(`  no flight on any of the 54 ends before its ground is read; then parked on ${picked.name}`);
+  flight.dispose();
+});
