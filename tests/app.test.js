@@ -15,6 +15,7 @@ import { BUILDS, homeOf } from '../src/fdm.js';
 import { AIRCRAFT } from '../src/sim/flight-run.js';
 import { BY_MODEL, LIST } from '../src/sim/aircraft/list.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { INDEX, STORE } from '../src/sim/hawaii.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
@@ -67,7 +68,8 @@ const fromSrc = (path) => './' + posix.normalize(posix.join('src', path));
 const flown = LIST.map(({ aircraft }) => aircraft);
 const assets = Object.values(BUILDS).flatMap((build) => [build.module, build.wasm]).map(fromSrc)
   .concat(flown.flatMap((aircraft) => aircraft.files.map((file) => fromSrc(homeOf(aircraft) + file))))
-  .concat(flown.map((aircraft) => aircraft.glb));   // and the airplane's model, which the page finds from its own address
+  .concat(flown.map((aircraft) => aircraft.glb))   // and the airplane's model, which the page finds from its own address
+  .concat([INDEX]);   // and Hawaii's index (milestone 4, pull request 5), which the page and the Worker find from the app's folder
 
 // ---- Wings' tests ----
 
@@ -181,10 +183,17 @@ test('the shared origin: every cache is fsg-, only fsg- caches are deleted, ever
   assert.ok(opened.length > 0 && opened.every((name) => name === 'CACHE'), `caches opened: ${opened}`);
   const deletes = [...worker.matchAll(/caches\.delete\(/g)];
   assert.equal(deletes.length, 1, 'one place deletes caches');
-  assert.match(worker, /keys\.filter\(\(k\) => k\.startsWith\('fsg-'\) && k !== CACHE\)\.map\(\(k\) => caches\.delete\(k\)\)/, 'and it deletes only caches that start with fsg-');
+  // Milestone 4, pull request 5: the clean-up also spares Hawaii's store (until then it read "k !== CACHE)" alone).
+  assert.match(worker, /keys\.filter\(\(k\) => k\.startsWith\('fsg-'\) && k !== CACHE && k !== HAWAII\)\.map\(\(k\) => caches\.delete\(k\)\)/, 'and it deletes only caches that start with fsg-, never Hawaii\'s');
   for (const file of sources()) {
     const source = code(read(file));
-    assert.doesNotMatch(source, /\bcaches\./, `${file} leaves the caches to sw.js`);
+    // Until milestone 4, pull request 5, no file under src/ touched the caches at all ("leaves the caches to sw.js").
+    // Since then two files open one store, Hawaii's, by its one name, and do nothing else with the caches: the download
+    // fills it (src/hawaii.js) and JSBSim's Worker reads it (src/sim/hawaii.js). The rest leave the caches to sw.js.
+    const uses = [...source.matchAll(/\bcaches\.(\w+)\(([^)]*)\)/g)].map((m) => m[0]);
+    const want = ['src/hawaii.js', 'src/sim/hawaii.js'].includes(file) ? ['caches.open(STORE)'] : [];
+    assert.deepEqual(uses, want, `${file}: what it does with the caches`);
+    assert.equal([...source.matchAll(/\bcaches\./g)].length, want.length, `${file}: and nothing else`);
     // Storage is reached only through named keys, and every key starts with "fsg.".
     for (const m of source.matchAll(/(?:local|session)Storage\.\w+\(([^,)]*)/g)) assert.match(m[1], /^[A-Z_]+_KEY$/, `${file}: storage key ${m[1]}`);
     for (const m of source.matchAll(/\b[A-Z_]+_KEY = ([^;]+);/g)) assert.match(m[1], /^'fsg\.[A-Za-z]+'$/, `${file}: ${m[0]}`);
@@ -228,6 +237,25 @@ test('the page is pinned to the screen\'s four edges, with no viewport-unit heig
   assert.match(css, /\nbody \{ position: fixed; inset: 0; height: auto; \}/);
   assert.doesNotMatch(css, /\d+(dvh|lvh|svh|vh)\b/, 'no viewport-unit sizes');
   assert.match(css, /#view \{ position: absolute; inset: 0;/, 'the picture fills the page');
+});
+
+test('Hawaii\'s store: one name, kept by every update, filled and read by the one key (milestone 4, pull request 5)', () => {
+  assert.equal(STORE, 'fsg-hawaii', 'the store is fsg-hawaii');
+  assert.match(code(sw), /^const HAWAII = 'fsg-hawaii';$/m, 'sw.js spares the store of that very name');
+  assert.equal(INDEX, './terrain/hawaii/index.json');
+  // The download and the Worker's reader find a sheet by the one key, sheetKey: neither builds it itself.
+  const download = code(read('src/hawaii.js'));
+  assert.match(download, /^import \{ APP_BASE, INDEX, STORE, sheetKey \} from '\.\/sim\/hawaii\.js';$/m);
+  assert.match(download, /key: sheetKey\(index, name\)/, 'each sheet is fetched and stored under sheetKey');
+  assert.match(download, /fetch\(w\.key, \{ cache: 'no-store' \}\)[^]*store\.put\(w\.key, answer\)/);
+  assert.match(code(read('src/sim/hawaii.js')), /storeReader\(await caches\.open\(STORE\), index, \{ base \}\)/, 'the Worker reads the store with storeReader, which asks by sheetKey');
+  const built = sources().flatMap((file) => [...code(read(file)).matchAll(/\?v=\$\{/g)].map(() => file));
+  assert.deepEqual(built, ['src/sim/hawaii.js'], 'a key is built in one place, sheetKey');
+  // JSBSim's Worker is started only once the download is complete, so its start marker is never held through it.
+  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(openGame\);/);
+  assert.equal([...code(main).matchAll(/\bopenGame\(\)/g)].length, 1, 'and the only other opening is a Restart\'s, after a Worker has failed');
+  // Fly and Settings wait for it: both start dimmed, Settings is let go by the download and Fly by the game.
+  assert.match(html, /<button id="fly" class="btn primary" disabled>Fly<\/button>\s*<button id="settings" class="btn" disabled>Settings<\/button>\s*<p id="download" class="sub" hidden><\/p>/);
 });
 
 // ---- added for FSG: the owner's icon (icons/make-icons.py) ----

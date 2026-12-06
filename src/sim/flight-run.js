@@ -27,6 +27,10 @@
 //   request   { type: "override", on }                       the crash override switch
 //   request   { type: "end" }                                ends the flight; replies with what the clock did
 //   reply     { steps, seconds, droppedSeconds, fires, states }
+//   request   { type: "ground", north, east }                the height of Hawaii's ground at a place, as this
+//                                                            Worker reads it from its terrain (pull request 5:
+//                                                            the debug overlay's proof of the reader on the device)
+//   reply     { groundFt }                                   feet above sea level
 //   request   { type: "game-bench", aircraft, steps?, batches? }   times whole batches of game steps of a parked airplane
 //   reply     { usPerStep, steps }
 //   unasked   { type: "state", flight, n, steps, totalSteps, seconds, state, propellerRpm, engines, events, waiting, waitedSeconds, groundError, ended, droppedSeconds }
@@ -49,6 +53,7 @@ import { CLOCK_PERIOD_MS, startClock } from "./clock.js";
 import { StepResult } from "./codes.js";
 import { DT, Flight } from "./game.js";
 import { heightAt } from "./ground.js";
+import { storedHawaii } from "./hawaii.js";
 import { FixedStepLoop } from "./loop.js";
 import { FIELD } from "./world.js";
 
@@ -65,13 +70,14 @@ export const AIRCRAFT = BY_MODEL;
  *
  * `terrain` is how Hawaii is handed in: a function that gives the terrain source a flight with a start is
  * flown over (src/sim/hawaii.js, hawaiiSource), or a promise of it. It is asked once, at the first such
- * "fly". Tests hand in the tiles on disk; the app's Worker gets the tile store with the download (pull
- * request 5), and until then has none: only the flat test field.
+ * "fly" (or "ground"). Tests hand in the tiles on disk; the app's Worker reads the device's store, which the
+ * page fills with the download before it starts the Worker (pull request 5; src/hawaii.js).
  */
 const workerEnv = () => ({
   now: () => performance.now() / 1000,
   every: (fn, ms) => setInterval(fn, ms),
   cancel: (handle) => clearInterval(handle),
+  terrain: () => storedHawaii(),
 });
 
 /** Returns the function createHandler() hands the requests it does not know. */
@@ -95,6 +101,14 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
   const flying = () => {
     if (!flight) throw new Error("no flight: send fly first");
     return flight;
+  };
+  /** Hawaii, opened at the first ask; a failed opening is asked for again the next time. */
+  const opened = () => {
+    if (!hawaii) {
+      const opening = hawaii = Promise.resolve(env.terrain());
+      opening.catch(() => { if (hawaii === opening) hawaii = null; });
+    }
+    return hawaii;
   };
   const end = () => {
     rest();
@@ -166,9 +180,7 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
             // or a later "fly" in its place. So an "end" is answered at once, whatever is still being read.
             const or = (waitedFor) => Promise.race([waitedFor, new Promise((resolve) => { mine.changed = resolve; })]);
             const gone = () => { if (wanted !== mine) throw new Error("the flight was ended before its ground had loaded"); };
-            hawaii ??= Promise.resolve(env.terrain());
-            const opening = hawaii;
-            opening.catch(() => { if (hawaii === opening) hawaii = null; });   // asked for again at the next "fly"
+            const opening = opened();
             let got = null;
             while (!got) { got = await or(opening.then((terrain) => ({ terrain }))); gone(); }   // a later "fly" meanwhile: go on waiting, for its sake
             const { terrain } = got;
@@ -208,6 +220,14 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
         return {};
       case "end":
         return end();
+      case "ground": {
+        if (!env.terrain) throw new Error("this Worker has no ground but the test field");
+        return (async () => {
+          const terrain = await opened();
+          await terrain.near(req.north, req.east);
+          return { groundFt: heightAt(terrain, req.north, req.east) };
+        })();
+      }
       case "game-bench": {
         // Whole batches are timed, never single steps: on the phone the clock ticks in whole milliseconds.
         const parked = Flight.start(held.module(), named(req.aircraft));

@@ -22,8 +22,29 @@ const TYPES = {
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.xml': 'application/xml', '.glb': 'model/gltf-binary',
 };
 
+// Hawaii (milestone 4, pull request 5). Every visit downloads Hawaii into its own store before it can fly, so each is
+// served a cut-down Hawaii: the index with Oahu's sheets alone (those with a tile within the box round the island
+// below) and Oahu's runways. One visit, part 14, is served the whole of it (`whole`), as GitHub Pages serves it.
+// `sheets` lists every sheet asked for, by name; `slow` holds each sheet back that many milliseconds.
+const fullIndex = readFileSync(join(root, 'terrain/hawaii/index.json'));
+const oahuIndex = (() => {
+  const index = JSON.parse(fullIndex), inside = (north, east) => north > -10000 && north < 50000 && east > -40000 && east < 35000;
+  const kept = new Set(index.tiles.filter(([level, i, j]) => {
+    const side = index.tile * index.post * 2 ** level;
+    return (i + 1) * side > -10000 && i * side < 50000 && (j + 1) * side > -40000 && j * side < 35000;
+  }).map((row) => row[3]));
+  index.sheets = Object.fromEntries(Object.entries(index.sheets).filter(([name]) => kept.has(name)));
+  index.tiles = index.tiles.filter((row) => kept.has(row[3]));
+  index.runways = index.runways.filter((way) => way.ends.every((end) => inside(end.north, end.east)));
+  index.bytes = Object.values(index.sheets).reduce((sum, sheet) => sum + sheet.bytes, 0);
+  return Buffer.from(JSON.stringify(index));
+})();
+const oahuMB = Math.round(JSON.parse(oahuIndex).bytes / 1e6), wholeMB = Math.round(JSON.parse(fullIndex).bytes / 1e6);
+let whole = false, slow = 0;
+const sheets = [];
+
 let next = null;
-const server = createServer((req, res) => {
+const server = createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   if (!url.pathname.startsWith('/fsg/')) { res.writeHead(404).end('not found'); return; }
   const file = normalize(join(root, url.pathname.slice('/fsg/'.length) || 'index.html'));
@@ -31,6 +52,11 @@ const server = createServer((req, res) => {
   let body = readFileSync(file);
   // Once `next` is set, the server plays a newer deploy: the same app with a later version number.
   if (next && (file.endsWith('sw.js') || file.endsWith('version.js'))) body = body.toString().replaceAll(`'${version}'`, `'${next}'`);
+  if (url.pathname === '/fsg/terrain/hawaii/index.json' && !whole) body = oahuIndex;
+  if (url.pathname.startsWith('/fsg/terrain/hawaii/') && url.pathname.endsWith('.bin')) {
+    sheets.push(decodeURIComponent(url.pathname.slice('/fsg/terrain/hawaii/'.length)));
+    if (slow) await new Promise((done) => setTimeout(done, slow));
+  }
   res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body);
 });
 await new Promise((done) => server.listen(0, '127.0.0.1', done));
@@ -100,7 +126,11 @@ const check = (ok, what, detail = '') => {
 const visible = (selector) => page.locator(selector).isVisible();
 const text = (selector) => page.locator(selector).textContent();
 
+// `node tests/browser/app.chromium.mjs <folder>` also saves pictures of what it looks like, for the pull request.
+const shots = process.argv[2];
+
 // 1. It loads, and shows the start screen with the name and the version.
+slow = 100;   // so the download is slow enough to be seen: each sheet a tenth of a second late
 await page.goto(base);
 check(await visible('#screen-start') && !(await visible('#screen-pause')), 'the start screen shows');
 check((await text('#screen-start h1')) === 'FSG', 'the name is FSG');
@@ -108,10 +138,32 @@ check((await text('#screen-start .version')) === version, 'the version shows', v
 check(!(await visible('#rotate')), 'no rotate screen in landscape');
 check(!(await visible('#screen-start .update')), 'no update offered on a first visit');
 
+// 1a. Hawaii's download (milestone 4, pull request 5): a first visit shows the download line, with Fly and Settings
+//     dimmed until it is done; JSBSim's Worker is not started, nor its start marker set, until then.
+{
+  const shown = await page.waitForFunction((mb) => {
+    const line = document.getElementById('download');
+    return !line.hidden && new RegExp(`^Hawaii: \\d+ of ${mb} MB$`).test(line.textContent) && Number(line.textContent.match(/\d+/)[0]) < mb;
+  }, oahuMB, { timeout: 10000 }).then(() => true, () => false);
+  const during = await page.evaluate(() => ({ line: document.getElementById('download').textContent, fly: document.getElementById('fly').disabled, settings: document.getElementById('settings').disabled,
+    marker: localStorage.getItem('fsg.fdmStarting'), jsbsim: window.fsg.jsbsim }));
+  check(shown && during.fly && during.settings, 'a first visit shows the download line, with Fly and Settings dimmed', `"${during.line}"; Fly ${during.fly ? 'dimmed' : 'NOT DIMMED'}, Settings ${during.settings ? 'dimmed' : 'NOT DIMMED'}`);
+  if (shots) await page.screenshot({ path: join(shots, 'download.png') });
+  check(page.workers().length === 0 && during.marker === null && during.jsbsim === null, 'and JSBSim\'s Worker is not started, nor its start marker set, while it downloads',
+    `${page.workers().length} Workers, marker ${during.marker}`);
+  // Done, and Fly let go: JSBSim's Worker starts once the download is complete, and the parked airplane it gives is
+  // drawn; part 1b then looks at the picture once it rests.
+  const done = await page.waitForFunction(() => document.getElementById('download').hidden && !document.getElementById('settings').disabled && !document.getElementById('fly').disabled,
+    null, { timeout: 60000 }).then(() => true, () => false);
+  const asked = new Set(sheets);
+  check(done && asked.size === Object.keys(JSON.parse(oahuIndex).sheets).length && sheets.length === asked.size, 'the download finishes: the line goes, Settings and then Fly are let go; every sheet was fetched, each once',
+    `${asked.size} sheets of ${oahuMB} MB, ${sheets.length} fetches`);
+  slow = 0;
+}
+
 // 1b. The picture (milestone 2, pull request 4): the airplane (the F-4C since milestone 3, pull request 8; the Cessna before it) stands on the runway's numbers behind the start
 // screen, and once it has been drawn the app rests. `node tests/browser/app.chromium.mjs <folder>` also saves
 // what it looks like there, for the pull request.
-const shots = process.argv[2];
 const pictureIs = async (when) => {
   // Drawn: the model has arrived and a frame has been drawn with it. (Headless Chromium draws in software, a
   // frame every 60 ms or more, so the 30 frames it draws before it rests take longer than they do on a phone.)
@@ -148,7 +200,18 @@ if (shots) {
 await page.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 15000 });
 await page.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 15000 });
 const caches = await page.evaluate(() => caches.keys());
-check(caches.length === 1 && caches[0] === `fsg-${version}`, 'one cache, named for the version', caches.join(', '));
+check(caches.sort().join() === `fsg-${version},fsg-hawaii`, 'two caches: the app\'s, named for the version, and Hawaii\'s store', caches.join(', '));
+
+// 2b. A second visit fetches no sheet of Hawaii, and shows no download line (milestone 4, pull request 5).
+{
+  sheets.length = 0;
+  let lineSeen = false;
+  await page.reload();
+  const looking = setInterval(() => { page.evaluate(() => !document.getElementById('download').hidden).then((on) => { lineSeen ||= on; }, () => {}); }, 20);
+  const ready = await page.waitForFunction(() => !document.getElementById('fly').disabled, null, { timeout: 60000 }).then(() => true, () => false);
+  clearInterval(looking);
+  check(ready && sheets.length === 0 && !lineSeen, 'a second visit fetches no sheet of Hawaii, and shows no download line', `${sheets.length} sheets fetched`);
+}
 
 // An error screen (docs/milestones/2.md, "Wings catch-up"): its heading is not "Crashed", it has one sentence
 // of 12 words or fewer that says what to do, and none of the error's own text.
@@ -161,7 +224,8 @@ const errorScreen = (said, error) => said.title !== 'Crashed' && said.title.leng
 //    boards in, brakes on, engines at idle (until then it was the Cessna's propeller at 700 to 900 RPM).
 const KT = 1.6878;
 const on = (p) => ({
-  ready: () => p.waitForFunction(() => !document.getElementById('fly').disabled, null, { timeout: 60000 }).then(() => true, () => false),
+  // Ready: Fly is let go, and (since milestone 4, pull request 5) the Worker has read 8R's height from Hawaii's store, or said why not.
+  ready: () => p.waitForFunction(() => !document.getElementById('fly').disabled && (window.fsg.hawaii.eightRFt !== null || window.fsg.hawaii.error !== null), null, { timeout: 60000 }).then(() => true, () => false),
   flight: () => p.evaluate(() => window.fsg.picture),
   jsbsim: () => p.evaluate(() => window.fsg.jsbsim),
   mode: () => p.evaluate(() => window.fsg.mode),
@@ -176,12 +240,16 @@ const parked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && Math.hypot(f.nor
   f.surfaces.gear === 1 && f.surfaces.flaps === 0.5 && f.surfaces.speedbrake === 0 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.5) < 1e-5 &&
   f.engines?.thrust.every((lb) => lb > 100 && lb < 1000) && f.engines.afterburner.every((x) => x === 0) && f.reading?.power === 0 && f.ended === null;
 const where = (f) => `${Math.hypot(f.northFt, f.eastFt).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, gear ${f.surfaces.gear}, flaps ${f.surfaces.flaps}, boards ${f.surfaces.speedbrake}, engines ${f.engines?.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb at power ${f.reading?.power}`;
-const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+\n(browser tab|home-screen app)\noffline ready: [a-z ]+\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what}\n\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d,]+ states, \\d+ missing\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\)\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up, heading \\d{3}, \\d+ kt, [\\d,]+ lb\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
+const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+\n(browser tab|home-screen app)\noffline ready: [a-z ]+ {3}Hawaii: all \\d+ MB, 8R \\d+\\.\\d ft\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what}\n\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d,]+ states, \\d+ missing\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\)\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up, heading \\d{3}, \\d+ kt, [\\d,]+ lb\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
 
 check(await app.ready(), 'Fly is ready: the model has loaded and JSBSim has started');
 let js = await app.jsbsim();
 check(!js.error && js.build === 'weh' && js.says === 'JSBSim 1.3.3   wasm exceptions', 'JSBSim starts in its Worker when the app opens: the fast build', js.error ?? js.says);
 check((await page.evaluate(() => localStorage.getItem('fsg.fdmStarting'))) === null, 'the starting marker is cleared once JSBSim has started');
+// The device's proof of the tile reader (milestone 4, pull request 5): 8R's threshold as the Worker reads it from Hawaii's store.
+const eightR = await page.evaluate(() => window.fsg.hawaii);
+check(eightR.ready && eightR.have === eightR.total && Math.abs(eightR.eightRFt - 10.7) <= 0.1, 'JSBSim\'s Worker reads 8R\'s height from Hawaii\'s store: within 0.1 ft of 10.7',
+  `${eightR.eightRFt?.toFixed(3)} ft${eightR.error ? `; ${eightR.error}` : ''}`);
 let f = await app.flight();
 const rests = await page.waitForFunction(() => window.fsg.picture.resting, null, { timeout: 15000 }).then(() => true, () => false);
 await page.waitForTimeout(1500);
@@ -449,6 +517,11 @@ check((await page.getAttribute('#hud-switch', 'aria-checked')) === 'false', 'and
 await page.evaluate(() => document.getElementById('hud-switch').click());
 check((await page.getAttribute('#hud-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => localStorage.getItem('fsg.hud'))) === 'on', 'switched on again, it says so');
 check(await app.ready(), 'offline: Fly is ready');
+{
+  const offlineHawaii = await page.evaluate(() => window.fsg.hawaii);
+  check(Math.abs(offlineHawaii.eightRFt - 10.7) <= 0.1 && /\noffline ready: [a-z ]+ {3}Hawaii: all \d+ MB, 8R 10\.7 ft\n/.test(await text('#dev')), 'offline: Hawaii is all on the device, and the Worker reads 8R from its store all the same',
+    `${offlineHawaii.eightRFt?.toFixed(3)} ft`);
+}
 js = await app.jsbsim();
 check(!js.error && js.build === 'weh', 'offline: JSBSim starts in its Worker all the same', js.error ?? js.says);
 check(await app.fly(), 'offline: Fly shows the flight within 3 s');
@@ -467,6 +540,7 @@ check(!(await visible('#rotate')) && (await app.mode()) === 'paused' && (await v
 
 // 6. A newer version is offered, not taken; the tap takes it. (The pause screen asks the server for a new sw.js when it opens.)
 next = `${version}-next`;
+sheets.length = 0;
 await page.click('#resume');
 await page.click('#pause');
 await page.waitForFunction(() => !document.querySelector('#screen-pause .update').hidden, null, { timeout: 15000 });
@@ -476,7 +550,7 @@ await Promise.all([page.waitForEvent('load'), page.click('#screen-pause .update'
 await page.waitForFunction(() => window.fsg !== undefined);
 check((await text('#screen-start .version')) === next, 'the tap takes the update', next);
 const after = await page.evaluate(() => caches.keys());
-check(after.length === 1 && after[0] === `fsg-${next}`, 'the old cache is gone, the new one is in', after.join(', '));
+check(after.sort().join() === `fsg-${next},fsg-hawaii`, 'the old cache is gone, the new one is in, and Hawaii\'s store is still there', after.join(', '));
 check(!(await visible('#screen-start .update')), 'and the offer is gone');
 // That update was taken in the middle of a flight (paused, the Worker holding it): the fast build had started
 // long before, so the launch after it starts the fast build, as any launch does. (On the owner's phone the
@@ -484,6 +558,9 @@ check(!(await visible('#screen-start .update')), 'and the offer is gone');
 await app.ready();
 js = await app.jsbsim();
 check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exceptions'), 'after an update taken in mid-flight, JSBSim starts on the fast build', js.error ?? js.says);
+// Milestone 4, pull request 5: an update leaves Hawaii on the device. Nothing of it is fetched again, and the Worker reads it.
+check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawaii.eightRFt)) - 10.7) <= 0.1, 'after taking the update no sheet of Hawaii is fetched, and the Worker reads 8R from the store',
+  `${sheets.length} sheets fetched`);
 
 // 7. The fallback. Fresh visits with no service worker, so the fast build can be made to fail.
 {
@@ -1520,6 +1597,77 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
   }
   check(errs.length === 0, 'no page errors or console errors on the F-4C\'s first flight', errs.join(' | '));
   await fresh.close();
+}
+
+// 13. A visit closed during Hawaii's download (milestone 4, pull request 5; docs/milestones/4.md, PR 5): the next visit
+//     carries on from where it was, fetching nothing already on the device, and starts JSBSim on the fast build (the
+//     start marker is never set while it downloads). Each sheet is held back a little, so the first visit is closed
+//     with a third or more of Hawaii stored and the rest still to come.
+{
+  const closing = await f4cContext({ viewport: { width: 852, height: 393 }, permissions: MOTION });
+  const errs = [];
+  const listen = (q) => { q.on('pageerror', (error) => errs.push(String(error))); q.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); };
+  slow = 300;
+  sheets.length = 0;
+  const one = await closing.newPage();
+  listen(one);
+  await one.goto(base);
+  await one.waitForFunction(() => window.fsg.hawaii.have >= window.fsg.hawaii.total / 3 && window.fsg.hawaii.have < window.fsg.hawaii.total, null, { timeout: 60000 }).catch(() => {});
+  const nameOf = (url) => decodeURIComponent(new URL(url).pathname.slice('/fsg/terrain/hawaii/'.length));
+  const stored = new Set((await one.evaluate(async () => (await (await caches.open('fsg-hawaii')).keys()).map((r) => r.url))).map(nameOf));
+  const closedAt = await one.evaluate(() => ({ ...window.fsg.hawaii, marker: localStorage.getItem('fsg.fdmStarting') }));
+  const workers = one.workers().length;
+  await one.close();
+  const all = Object.keys(JSON.parse(oahuIndex).sheets);
+  check(stored.size > 0 && stored.size < all.length && closedAt.marker === null && workers === 0, 'a first visit closed during the download: part of Hawaii stored, JSBSim\'s Worker not started and no start marker set',
+    `${stored.size} of ${all.length} sheets stored, ${Math.round(closedAt.have / 1e6)} of ${Math.round(closedAt.total / 1e6)} MB`);
+  await new Promise((done) => setTimeout(done, 1000));   // what was on its way when it was closed has arrived, or not
+  sheets.length = 0;
+  slow = 100;
+  const two = await closing.newPage();
+  listen(two);
+  await two.goto(base);
+  const line = await two.waitForFunction(() => { const l = document.getElementById('download'); return !l.hidden && /^Hawaii: \d+ of \d+ MB$/.test(l.textContent) && l.textContent; }, null, { timeout: 10000 }).then((h) => h.jsonValue(), () => null);
+  const resumed = await on(two).ready();
+  slow = 0;
+  const again = sheets.filter((name) => stored.has(name)), js2 = await on(two).jsbsim(), h2 = await two.evaluate(() => window.fsg.hawaii);
+  check(resumed && line !== null && Number(line.match(/\d+/)[0]) >= Math.round(stored.size ? [...stored].reduce((sum, name) => sum + JSON.parse(oahuIndex).sheets[name].bytes, 0) / 1e6 : 0) && again.length === 0
+    && new Set([...stored, ...sheets]).size === all.length && h2.have === h2.total,
+    'the next visit carries on from where it was: its line starts there, nothing on the device is fetched again, and then all of Hawaii is there', `"${line}"; ${sheets.length} sheets fetched, ${again.length} of them already stored`);
+  check(!js2.error && js2.build === 'weh' && js2.why === '' && Math.abs(h2.eightRFt - 10.7) <= 0.1, 'and JSBSim starts on the fast build, and reads 8R from the store', js2.error ?? js2.says);
+  check(errs.length === 0, 'no page errors or console errors on the two visits', errs.join(' | '));
+  await closing.close();
+}
+
+// 14. The whole of Hawaii, 173 MB, once (milestone 4, pull request 5), as GitHub Pages serves it: the download
+//     finishes, every sheet fetched once and stored, and the Worker reads 8R from it.
+{
+  whole = true;
+  sheets.length = 0;
+  const big = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
+  const errs = [];
+  const b = await big.newPage();
+  b.on('pageerror', (error) => errs.push(String(error)));
+  b.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await b.addInitScript(() => { try { localStorage.setItem('fsg.dev', 'on'); } catch { /* not yet on the page's origin */ } });
+  const from = Date.now();
+  await b.goto(base);
+  const line = await b.waitForFunction(() => { const l = document.getElementById('download'); return !l.hidden && l.textContent; }, null, { timeout: 10000 }).then((h) => h.jsonValue(), () => null);
+  const done = await b.waitForFunction(() => !document.getElementById('fly').disabled && window.fsg.hawaii.eightRFt !== null, null, { timeout: 600000 }).then(() => true, () => false);
+  const seconds = (Date.now() - from) / 1000, h = await b.evaluate(() => window.fsg.hawaii);
+  const kept = await b.evaluate(async () => (await (await caches.open('fsg-hawaii')).keys()).length);
+  const box14 = await b.locator('#dev').textContent();
+  const count = Object.keys(JSON.parse(fullIndex).sheets).length;
+  check(new RegExp(`^Hawaii: \\d+ of ${wholeMB} MB$`).test(line ?? ''), `the whole of Hawaii: the line reads "of ${wholeMB} MB"`, `"${line}"`);
+  check(done && h.have === h.total && Math.round(h.total / 1e6) === wholeMB && sheets.length === count && new Set(sheets).size === count && kept === count,
+    'it all downloads: every sheet fetched once and stored', `${new Set(sheets).size} of ${count} sheets, ${kept} in the store, ${Math.round(h.have / 1e6)} MB in ${seconds.toFixed(0)} s`);
+  const said = box14.split('\n').find((l) => l.startsWith('offline ready:'));
+  check(said?.endsWith(`   Hawaii: all ${wholeMB} MB, 8R 10.7 ft`) && Math.abs(h.eightRFt - 10.7) <= 0.1, 'the overlay reads it all there, and 8R at 10.7 ft', said);
+  check(done && (await on(b).fly()) && parked(await on(b).flight()), 'and it flies the test field as before', where(await on(b).flight()));
+  if (shots) await b.screenshot({ path: join(shots, 'overlay-hawaii.png') });
+  check(errs.length === 0, 'no page errors or console errors on the whole download', errs.join(' | '));
+  whole = false;
+  await big.close();
 }
 
 {

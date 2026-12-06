@@ -1,14 +1,18 @@
 // FSG's service worker: caches the whole app so it works offline.
-// After 135crewdog/wings, sw.js, commit 557a8d0 (itself after Rage's), with
-// FSG's prefix and file list and without the Hawaii store.
+// After 135crewdog/wings, sw.js, commit 6d689b7 (first copied at 557a8d0;
+// itself after Rage's), with FSG's prefix and file list.
 //
 // Every app on this origin shares storage, so every cache here starts with
 // "fsg-" and only caches that start with "fsg-" are ever deleted. It never
 // skips waiting on its own; the app offers the update and posts
 // "skip-waiting" when the pilot accepts.
 
-const VERSION = '0.0.34';   // the same value as APP_VERSION in src/version.js
+const VERSION = '0.0.35';   // the same value as APP_VERSION in src/version.js
 const CACHE = `fsg-${VERSION}`;
+// Hawaii's tiles (173 MB) live in a store of their own that no update touches:
+// src/hawaii.js fills it once, and replaces only the sheets that change. Its
+// name is STORE in src/sim/hawaii.js; tests/app.test.js holds the two the same.
+const HAWAII = 'fsg-hawaii';
 const FILES = [
   './',
   './index.html',
@@ -22,6 +26,7 @@ const FILES = [
   './src/version.js',
   './src/fdm.js',
   './src/flight.js',
+  './src/hawaii.js',
   './src/hud.js',
   './src/instruments.js',
   './src/readouts.js',
@@ -47,6 +52,7 @@ const FILES = [
   './src/sim/flight-run.js',
   './src/sim/game.js',
   './src/sim/ground.js',
+  './src/sim/hawaii.js',
   './src/sim/loop.js',
   './src/sim/rules.js',
   './src/sim/world.js',
@@ -75,6 +81,8 @@ const FILES = [
   './aircraft/f4c/Engines/direct.xml',
   './aircraft/simple/aero.xml',
   './aircraft/simple/controls.xml',
+  // Hawaii's index: which sheets make it, and under which keys they are kept in the store HAWAII.
+  './terrain/hawaii/index.json',
 ];
 
 self.addEventListener('install', (event) => {
@@ -86,7 +94,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) => Promise.all(
-      keys.filter((k) => k.startsWith('fsg-') && k !== CACHE).map((k) => caches.delete(k)),
+      keys.filter((k) => k.startsWith('fsg-') && k !== CACHE && k !== HAWAII).map((k) => caches.delete(k)),
     )).then(() => self.clients.claim()),
   );
 });
@@ -96,6 +104,8 @@ self.addEventListener('message', (event) => {
 });
 
 // Cache first, network as the fallback; the app is static and versioned.
+// Hawaii's sheets are not in this cache: their fetches go to the network, and src/hawaii.js
+// keeps them in their own store, which the Worker reads.
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);

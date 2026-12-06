@@ -7,7 +7,8 @@
 // is closed and reopened starts a new session.
 //
 // Milestone 2: the Worker is started when the app opens and lives as long as the page does. It holds one
-// flight at a time (src/sim/flight-run.js). The timing runs of milestones 0 and 1 are gone from the app:
+// flight at a time (src/sim/flight-run.js). Since milestone 4 (pull request 5) the app opens it only once Hawaii's
+// download is complete (src/main.js), so the fast build's marker below is never held through a long download. The timing runs of milestones 0 and 1 are gone from the app:
 // their numbers are in docs/milestones/, and the debug overlay now shows the flight's own.
 //
 // Nothing here runs until startGame() is called.
@@ -98,6 +99,8 @@ async function open(build, aircraft, why, { onState, onFailure }) {
       hold: (on) => request({ type: 'hold', on }),
       /** The crash override switch. */
       override: (on) => request({ type: 'override', on }),
+      /** The height of Hawaii's ground at a place (metres north and east of 8R's threshold), in feet, as the Worker reads it from the store. */
+      ground: (north, east) => request({ type: 'ground', north, east }).then((reply) => reply.groundFt),
       /** The Worker is ended. */
       stop() { worker.terminate(); },
       get failed() { return dead; },

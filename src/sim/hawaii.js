@@ -50,6 +50,15 @@ export const HNL_VORTAC = Object.freeze({ name: 'HNL', group: 'oahu', lat: 21.30
 export const APP_BASE = new URL('../../', import.meta.url).href;
 
 /**
+ * The store Hawaii's sheets are kept in on the device (pull request 5): a Cache store of its own, apart from the
+ * app's, which no update of the app deletes (sw.js). The one name for it: the download (src/hawaii.js) fills it
+ * and the Worker's reader (storedHawaii, below) reads it. After Wings' `STORE` (src/hawaii.js, commit 6d689b7).
+ */
+export const STORE = 'fsg-hawaii';
+/** The tiles' index, from the app's folder. It is one of the app's own files (sw.js), so it is there offline. */
+export const INDEX = './terrain/hawaii/index.json';
+
+/**
  * The key a sheet of tiles has in the store: its address under the app's folder, with the start of its
  * SHA-256 after it, so a sheet that is made again is a new key. The one function for it: the download puts
  * each sheet under this key and the Worker's reader asks for it by this key, so the two cannot disagree.
@@ -86,6 +95,19 @@ export function storeReader(store, index, { base = APP_BASE, kept = 16 } = {}) {
     sheets.set(name, blob);
     return new Uint8Array(await (await blob).slice(offset, offset + length).arrayBuffer());
   };
+}
+
+/**
+ * Hawaii as a terrain source read from the device's store (pull request 5): the index fetched from the app's
+ * folder and the sheets from the store `STORE`, which the download has filled. For JSBSim's Worker
+ * (src/sim/flight-run.js), which the page starts only once the download is complete. `caches` is the
+ * browser's CacheStorage (the page's and a Worker's are the same).
+ */
+export async function storedHawaii(caches = globalThis.caches, base = APP_BASE) {
+  const response = await fetch(new URL(INDEX, base));
+  if (!response.ok) throw new Error(`Hawaii's index: ${response.status}`);
+  const index = await response.json();
+  return hawaiiSource(index, storeReader(await caches.open(STORE), index, { base }));
 }
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
