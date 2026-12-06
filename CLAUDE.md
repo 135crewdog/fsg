@@ -40,7 +40,7 @@ From the owner's design philosophy (https://135crewdog.github.io/hig/), which ap
 5. **Each pull request is built in its own new chat.** A long chat costs more with every message, and the plan already holds everything a pull request needs.
    - The planning chat writes the approved plan into `docs/milestones/` as its own pull request, then gives the prompt for the first build chat.
    - The owner opens a new chat, sets it to the model and effort the plan gives that pull request, switches to Auto Mode and pastes the prompt ("Build pull request 2 of `docs/milestones/4.md`").
-   - The chat reads this file and its part of the plan, and nothing it doesn't need. It builds one pull request, small enough for the owner to check on his phone in about a minute, and ends by giving the prompt for the next one, with its model and effort.
+   - The chat reads this file and its part of the plan, and nothing it doesn't need. It builds one pull request, small enough for the owner to check on his phone in about a minute, and, once it is merged, ends with the next one's prompt in a box to copy, and the line "Here's the prompt for pull request 3. Run it on Opus High." The owner relies on Claude Code for that recommendation and does not choose it himself. The planning chat ends the same way for pull request 1.
    - Small pull requests that are closely tied may share a chat when the plan says so.
 6. **Right-sized effort.** Spend only what the job needs. Every pull request in a plan says in plain words what it is built on, what research it needs and how it is checked: "Fable Medium. The ground and crash tests, plus the areas they affect." The usual sizes:
 
