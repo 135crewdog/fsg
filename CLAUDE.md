@@ -34,20 +34,33 @@ From the owner's design philosophy (https://135crewdog.github.io/hig/), which ap
 ## How we work
 
 1. **Big decisions happen in chats** in the owner's "FDM" Claude project. Their results arrive here as changes to this file or as a prompt.
-2. **Every milestone starts in Plan Mode,** in a new Claude Code chat. Claude Code reads this file and `docs/`, researches, and proposes the plan. The owner and Claude Code iterate until the owner approves. The owner wrote the first prompt (milestone 0) and writes no others: when a milestone is done, Claude Code proposes the next.
-3. **Every plan says how others solved each real problem it meets,** as deep as the work's level calls for (rule 6): for each one, what independent developers, industry and textbooks did, with links. Then the choice, and why.
+2. **Every milestone starts in Plan Mode,** in a new Claude Code chat on Fable High. Claude Code reads this file and `docs/`, researches, and proposes the plan. The owner and Claude Code iterate until the owner approves. The owner wrote the first prompt (milestone 0) and writes no others: Claude Code gives him each next prompt.
+3. **Every plan says how others solved each real problem it meets,** as deep as that pull request needs (rule 6): for each one, what independent developers, industry and textbooks did, with links. Then the choice, and why. Research is done once, in the plan; a pull request researches only a new problem it turns up.
 4. **Every task has a written "done" before it starts:** what will be true, how it will be checked, and the numbers it must meet. Write it in the plan, never change it after seeing a result, and keep a failed result on record. If the line was wrong, say so and add a new one.
-5. **After approval the owner switches to Auto Mode.** Claude Code builds in pull requests, each small enough for the owner to check on his phone in about a minute.
-6. **Right-sized effort.** Not everything needs the same resources, research included. Every pull request in a plan carries a level:
-   - **Full** (Fable on High; how others solved it, with sources; throwaway flights first; the whole test suite): the shared physics, an airplane's first numbers, the controls, anything that changes how `src/sim/` flies a flight.
-   - **Standard** (the tests the change touches; research only if a new problem turns up): Fable on Medium for how an airplane flies on a proven pattern (a feel round, a new airplane's numbers), Opus on High for the app's wiring and the screen.
-   - **Light** (Opus on Medium; no research; a quick sanity check): words, docs and versions.
+5. **Each pull request is built in its own new chat.** A long chat costs more with every message, and the plan already holds everything a pull request needs.
+   - The planning chat writes the approved plan into `docs/milestones/` as its own pull request, then gives the prompt for the first build chat.
+   - The owner opens a new chat, sets it to the model and effort the plan gives that pull request, switches to Auto Mode and pastes the prompt ("Build pull request 2 of `docs/milestones/4.md`").
+   - The chat reads this file and its part of the plan, and nothing it doesn't need. It builds one pull request, small enough for the owner to check on his phone in about a minute, and, once it is merged, ends with what the owner should check on his phone (if anything), then the next one's prompt in a box to copy, and the line "Here's the prompt for pull request 3. Run it on Opus High." The owner relies on Claude Code for that recommendation and does not choose it himself. The planning chat ends the same way for pull request 1.
+   - Small pull requests that are closely tied may share a chat when the plan says so.
+6. **Right-sized effort.** Spend only what the job needs. Every pull request in a plan says in plain words what it is built on, what research it needs and how it is checked: "Fable Medium. The ground and crash tests, plus the areas they affect." The usual sizes:
 
-   GitHub's tests and Codex run on all of them. In a milestone chat Claude Code hands Standard and Light work to an agent at that level itself, checks the result and carries on. For a one-off ask it says in one line which level the job is. A job that turns out harder is raised a level, with the reason.
+   | Job | Built on | Claude Code checks |
+   |---|---|---|
+   | The shared physics, the controls, anything that changes how `src/sim/` flies a flight, or physics on a new pattern | Fable High, with research and sources | Throwaway flights first, the tests it adds or changes; the native JSBSim comparison runs in GitHub |
+   | Physics on a proven pattern: a new airplane's numbers, a feel round, the ground fed from new tiles, crash rules | Fable Medium | That airplane's checkride lines, or the tests of the part changed, plus the areas they affect |
+   | The screen and the app's wiring: HUD, pause screen, map, the terrain picture, copying from Wings | Opus High | The tests it adds or changes |
+   | Words, docs, in-app text, versions | Opus Medium | A read-through |
+   | A 3D model in Blender (the owner's laptop chats, not Claude Code) | Opus High; Fable only if a shape keeps coming out wrong | `docs/models.md` |
+   | Bringing a finished `.glb` into the repo | Opus Medium | The model test |
+
+   - **GitHub runs the tests.** Every push runs the whole suite in GitHub Actions at no cost to us. Claude Code runs locally only what it needs to keep working: a test it is writing or fixing, throwaway flights, anything GitHub can't run (the headless-browser run). It never repeats a run GitHub will do. No chat builds native JSBSim: the native replays are GitHub's. The headless-browser checks that can't tell pass from fail there (the picture lag, the shake at 350 knots) are not run locally; the owner's phone is their test.
+   - **Codex runs on every pull request.** Its findings are fixed in one pass, not one at a time.
+   - **Agents only for independent work or a wide search,** each with a short brief: its part of the plan, the files to read, the "done" line. Never the whole history.
+   - **A job that turns out harder moves up a size,** with the reason written in the pull request. For a one-off ask Claude Code says in one line what it will be built on and how it will be checked.
 7. **Codex reviews every pull request automatically.** Claude Code fixes what it finds, or explains in the pull request why a finding is wrong.
-8. **The owner authorizes each merge; Claude Code merges.** Never merge unasked. He may authorize a whole milestone's merges at once ("merge when clean": tests passing, Codex's findings fixed or answered); the milestone's plan records it. Phone checks and pilot decisions still wait for him.
-9. **The owner checks the app on his phone** and gives feedback. Claude Code carries on with the next pull request.
-10. **When the milestone is done:** mark it in the table below, write its results into `docs/milestones/`, and stop. The next milestone starts in a new chat, in Plan Mode.
+8. **The owner authorizes each merge; Claude Code merges.** Never merge unasked. He may authorize a whole milestone's merges at once ("merge when clean": tests passing, Codex's findings fixed or answered); the milestone's plan records it. Each build chat merges its own pull request once he has said so. Phone checks and pilot decisions still wait for him.
+9. **The owner checks the app on his phone** and gives feedback, in that pull request's chat or the next one.
+10. **When the milestone is done:** the last chat marks it in the table below, writes its results into `docs/milestones/`, and stop. The next milestone starts in a new chat, in Plan Mode.
 
 Rules for Claude Code:
 - **Ask the owner pilot questions, never engineering ones.** Not "what pitch damping?" but "after a stall, should the nose drop harder?" Engineering choices are Claude Code's to make, test and write down.
