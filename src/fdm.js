@@ -8,7 +8,9 @@
 //
 // Milestone 2: the Worker is started when the app opens and lives as long as the page does. It holds one
 // flight at a time (src/sim/flight-run.js). Since milestone 4 (pull request 5) the app opens it only once Hawaii's
-// download is complete (src/main.js), so the fast build's marker below is never held through a long download. The timing runs of milestones 0 and 1 are gone from the app:
+// download is complete (src/main.js), so the fast build's marker below is never held through a long download.
+// Since pull request 6 every flight starts in Hawaii: "fly" carries the start, and the tiles round it are read
+// before the marker is set, so it is not held while they are. The timing runs of milestones 0 and 1 are gone from the app:
 // their numbers are in docs/milestones/, and the debug overlay now shows the flight's own.
 //
 // Nothing here runs until startGame() is called.
@@ -57,11 +59,13 @@ async function fetchBytes(path) {
 
 /**
  * One build, in a fresh Worker: JSBSim started, the aircraft's files given to it, and its first flight
- * started: parked on the numbers and held, so no time passes until it is let go.
+ * started: parked at `start` (src/sim/world.js, runwayStart: { north, east, headingDeg }) and held, so no time
+ * passes until it is let go. The ground round the start is read first, and only then is `starting()` called
+ * (the fast build's marker set) and JSBSim started: the marker is held while JSBSim starts, not while tiles are read.
  * `onState(message)` gets every state the Worker posts (src/sim/flight-run.js); `onFailure(error)` is called
  * if the Worker fails after it has started. Rejects if it does not start.
  */
-async function open(build, aircraft, why, { onState, onFailure }) {
+async function open(build, aircraft, why, start, { onState, onFailure }, starting = () => {}) {
   const worker = new Worker(new URL('./sim/worker.js', import.meta.url), { type: 'module' });
   const client = new WorkerClient((message, transfer) => worker.postMessage(message, transfer ?? []));
   // A state the Worker posts unasked (the game, on the Worker's own clock) is not an answer to a request.
@@ -77,11 +81,16 @@ async function open(build, aircraft, why, { onState, onFailure }) {
   };
   const request = (body, transfer) => (dead ? Promise.reject(dead) : client.request(body, transfer));
   try {
+    // The Worker reads the tiles round the start from the store before JSBSim is started: then the first "fly"
+    // finds its ground there and makes the flight at once (flight-run.js).
+    await request({ type: 'ground', north: start.north, east: start.east });
+    starting();
     const files = new Map();
     for (const path of aircraft.files) files.set(path, await fetchBytes(homeOf(aircraft) + path));
     const pack = buildPack(files);
     const init = await request({ type: 'init', moduleUrl: new URL(BUILDS[build].module, import.meta.url).href, packs: [['/data', pack]] }, [pack.buffer]);
-    const fly = (options = {}) => request({ type: 'fly', aircraft: aircraft.model, ...options });
+    const place = ({ north, east, headingDeg }) => ({ north, east, headingDeg });
+    const fly = ({ start: at = start, ...options } = {}) => request({ type: 'fly', aircraft: aircraft.model, start: place(at), ...options });
     const first = await fly({ held: true });
     started = true;
     return {
@@ -91,7 +100,10 @@ async function open(build, aircraft, why, { onState, onFailure }) {
       says: `${init.version.match(/^JSBSim [\d.]+/)?.[0] ?? init.version}   ${BUILDS[build].name}${why ? `: ${why}` : ''}`,
       /** The first flight's start: the reply to "fly" (its number, the state's names, its first state). */
       first,
-      /** A new flight, parked on the numbers: the restart. `held: true` starts it held. Resolves with its start. */
+      /**
+       * A new flight, parked on the numbers: the restart. `held: true` starts it held; `start` is where (the
+       * first flight's start if left out). Resolves with its start, once the ground there has loaded.
+       */
       fly,
       /** Any of the seven controls; they hold until changed. */
       controls: (controls) => request({ type: 'controls', controls }),
@@ -113,19 +125,19 @@ async function open(build, aircraft, why, { onState, onFailure }) {
 
 /**
  * Starts the game: JSBSim in its Worker with the fast build, or the fallback if the fast one doesn't start,
- * and `aircraft` (src/sim/aircraft/) parked on the numbers, held. Resolves with the game (see open());
- * rejects if neither build starts.
+ * and `aircraft` (src/sim/aircraft/) parked at `start` (src/sim/world.js, runwayStart), held. Resolves with the
+ * game (see open()); rejects if neither build starts.
  */
-export async function startGame(aircraft, handlers = {}) {
+export async function startGame(aircraft, start, handlers = {}) {
   if (marker.get()) {
     marker.set(false);   // one launch on the fallback; the next tries the fast build again
-    return open('jseh', aircraft, WHY.marker, handlers);
+    return open('jseh', aircraft, WHY.marker, start, handlers);
   }
-  marker.set(true);
   try {
-    return await open('weh', aircraft, '', handlers);
+    return await open('weh', aircraft, '', start, handlers, () => marker.set(true));
   } catch (error) {
-    return await open('jseh', aircraft, `${WHY.failed} (${String(error?.message ?? error).slice(0, 80)})`, handlers);
+    marker.set(false);
+    return await open('jseh', aircraft, `${WHY.failed} (${String(error?.message ?? error).slice(0, 80)})`, start, handlers);
   } finally {
     marker.set(false);
   }

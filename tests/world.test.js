@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { C172X } from '../src/sim/aircraft/c172x.js';
 import { Flight } from '../src/sim/game.js';
-import { FIELD, FT, METRES_PER_RAD_LAT, ORIGIN, TRUE_SCALE_LAT_DEG, groundGrid, toLatLon, toWorld } from '../src/sim/world.js';
+import { FIELD, FT, METRES_PER_RAD_LAT, ORIGIN, TRUE_SCALE_LAT_DEG, groundGrid, homeEnd, runwayStart, toLatLon, toWorld } from '../src/sim/world.js';
 import { loadVariant } from '../jsbsim/tests/lib/node.js';
 
 const RAD = Math.PI / 180;
@@ -78,4 +78,14 @@ test('the world against JSBSim\'s own Earth: north is true at Honolulu, east at 
   assert.ok(Math.abs(honolulu) <= 0.006, `drift at Honolulu ${(100 * honolulu).toFixed(2)}%`);
   assert.ok(Math.abs(northEnd) <= 0.01 && Math.abs(southEnd) <= 0.01, `drift at the ends ${(100 * northEnd).toFixed(2)}% and ${(100 * southEnd).toFixed(2)}%`);
   assert.equal(FIELD.start.north, 0);
+});
+
+test('every flight starts on 8R at Honolulu (pull request 6): the home end is the index\'s start, 200 ft in from its threshold, pointing 090 true', () => {
+  const index = JSON.parse(readFileSync(new URL('../terrain/hawaii/index.json', import.meta.url)));
+  const end = homeEnd(index), start = runwayStart(end.way, end.from);
+  assert.deepEqual([end.way.airport, start.runway.ident, start.runway.farIdent], ['PHNL', '08R', '26L']);
+  assert.ok(Math.abs(start.north) < 0.01 && Math.abs(start.east - 200 * FT) < 0.01, `200 ft east of the threshold (${start.north.toFixed(3)} m north, ${(start.east / FT).toFixed(3)} ft east)`);
+  assert.ok(Math.abs(start.headingDeg - 90) < 0.01, `heading ${start.headingDeg.toFixed(4)} true`);
+  assert.ok(Math.abs(start.heightFt - index.start.height / FT) < 1e-9, 'on the runway\'s surface');
+  assert.throws(() => homeEnd({ ...index, start: { ...index.start, ident: '99X' } }), /no runway PHNL 99X/);
 });

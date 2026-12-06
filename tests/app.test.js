@@ -150,15 +150,18 @@ test('each JSBSim build is an Emscripten file with its .wasm beside it, and both
   assert.deepEqual(Object.keys(BUILDS), ['weh', 'jseh'], 'the fast build and the fallback');
 });
 
-test('the credit on the pause screen names the JSBSim that is pinned, and only that', () => {
+test('the credit on the pause screen names the JSBSim that is pinned, and Hawaii\'s photographs', () => {
   const tag = read('jsbsim/pins.env').match(/^JSBSIM_TAG=v(.+)$/m)[1];
   // The credits are the small print at the pause screen's foot (they left its menu so the menu fits a phone's screen).
   // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8), came back with it
   // in the picker (milestone 3 re-planned, pull request 2) on JSBSim's line, and left again with it in version 0.0.28
   // (the owner, 28 November 2026: "I think the C172 has served its purpose"). The model stays in the repo for the
   // headless tests, with its credit beside it.
+  // Hawaii's photographs' credit joined JSBSim's on the one line in milestone 4 (pull request 6), as Wings words it
+  // (index.html, commit 6d689b7); the index's own credits name the photographs' source.
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1</p>`), `JSBSim ${tag}, on one line`);
+  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1 · Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>`), `JSBSim ${tag} and the photographs, on one line`);
+  assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
   assert.doesNotMatch(html, /Cessna|c172p|FlightGear/, 'nothing of the Cessna on the page');
   assert.equal([...html.matchAll(/class="about credits"/g)].length, 1, 'one line of credits');
   assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');
@@ -245,15 +248,19 @@ test('Hawaii\'s store: one name, kept by every update, filled and read by the on
   assert.equal(INDEX, './terrain/hawaii/index.json');
   // The download and the Worker's reader find a sheet by the one key, sheetKey: neither builds it itself.
   const download = code(read('src/hawaii.js'));
-  assert.match(download, /^import \{ APP_BASE, INDEX, STORE, sheetKey \} from '\.\/sim\/hawaii\.js';$/m);
+  assert.match(download, /^import \{ APP_BASE, INDEX, STORE, hawaiiSource, sheetKey \} from '\.\/sim\/hawaii\.js';$/m);
   assert.match(download, /key: sheetKey\(index, name\)/, 'each sheet is fetched and stored under sheetKey');
+  // The picture reads a sheet back by the same key (pull request 6), and the page's own ground with JSBSim's reader.
+  assert.match(download, /store\.match\(sheetKey\(index, name\)\)/, 'the picture reads each sheet by sheetKey');
+  assert.match(download, /const ground = hawaiiSource\(index, /, 'the camera\'s ground is read by the reader JSBSim flies on');
   assert.match(download, /fetch\(w\.key, \{ cache: 'no-store' \}\)[^]*store\.put\(w\.key, answer\)/);
   assert.match(code(read('src/sim/hawaii.js')), /storeReader\(await caches\.open\(STORE\), index, \{ base \}\)/, 'the Worker reads the store with storeReader, which asks by sheetKey');
   const built = sources().flatMap((file) => [...code(read(file)).matchAll(/\?v=\$\{/g)].map(() => file));
   assert.deepEqual(built, ['src/sim/hawaii.js'], 'a key is built in one place, sheetKey');
   // JSBSim's Worker is started only once the download is complete, so its start marker is never held through it.
-  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(openGame\);/);
-  assert.equal([...code(main).matchAll(/\bopenGame\(\)/g)].length, 1, 'and the only other opening is a Restart\'s, after a Worker has failed');
+  // The picture is given Hawaii and the start at the same moment (pull request 6).
+  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(\);\s*\}\);/);
+  assert.equal([...code(main).matchAll(/\bopenGame\(\)/g)].length, 2, 'that one, and a Restart\'s after a Worker has failed: no other');
   // Fly and Settings wait for it: both start dimmed, Settings is let go by the download and Fly by the game.
   assert.match(html, /<button id="fly" class="btn primary" disabled>Fly<\/button>\s*<button id="settings" class="btn" disabled>Settings<\/button>\s*<p id="download" class="sub" hidden><\/p>/);
 });

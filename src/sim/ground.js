@@ -97,11 +97,17 @@ export function postsInside(patch, north, east) {
   return Math.min(r, last - r, c, last - c);
 }
 
-/** The source's own ground height at a place, feet: the straight-line blend of the four posts round it, as JSBSim's grid has it. */
+/**
+ * The source's own ground height at a place, feet: the straight-line blend of the four posts round it, as JSBSim's
+ * grid has it. Null if the source does not have that ground yet (a Hawaii tile not decoded: the page's camera,
+ * src/hawaii.js, asks before its tiles are there).
+ */
 export function heightAt(source, north, east) {
   const first = source.first ?? 0;
   const r = (north - first) / source.post, c = (east - first) / source.post, r0 = Math.floor(r), c0 = Math.floor(c), u = r - r0, s = c - c0;
-  const [h00, h01, h10, h11] = source.heights(r0, c0, 2, 2);
+  const posts = source.heights(r0, c0, 2, 2);
+  if (!posts) return null;
+  const [h00, h01, h10, h11] = posts;
   const a = h00 + u * (h10 - h00), b = h01 + u * (h11 - h01);
   return a + s * (b - a);
 }

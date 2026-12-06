@@ -5,7 +5,7 @@
 //
 // The islands' lines are Wings' own (135crewdog/wings, tests/hawaii.test.js, commit 6d689b7), their
 // tolerances unchanged, read through FSG's source (src/sim/hawaii.js) and FSG's water rule
-// (src/sim/ground.js, waterIn). Wings' two lines about its picture are pull request 6's.
+// (src/sim/ground.js, waterIn). Wings' two lines about its picture are pull request 6's, with "the picture" below.
 //
 // How each line is read, where the plan's words leave a choice (written before these tests were first run):
 //   "across Oahu at 600 knots"   from over the sea off Ewa, heading 040 at 5,000 ft, for 2 minutes: over the
@@ -33,7 +33,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { DT, Flight } from '../src/sim/game.js';
 import { heightAt, postsInside, waterAt, waterIn } from '../src/sim/ground.js';
@@ -250,6 +250,116 @@ test('the HNL VORTAC stands on the Honolulu airport: 0.87 nm from the 8R start, 
   assert.ok(Math.abs(nm - 0.867) < 0.005 && Math.abs(bearing - 84.07) < 0.3, 'where the planning run found it');
   assert.ok(!waterIn(patch, north, east), 'on dry land');
   assert.ok(Math.abs(metresIn(patch, north, east) - HNL_VORTAC.feet * FT) < 5, 'at the airport\'s height');
+});
+
+// ---- the picture (pull request 6): Wings' two lines about it, on FSG's copy of the clipmap ----
+
+test('"Wings\' picture line": every summit as the picture draws it within 5 pixels of its real height, at every distance', async () => {
+  // Wings' line as it is (tests/hawaii.test.js, commit 6d689b7), its tolerance unchanged. The picture's grids are read
+  // from src/render/terrain.js itself so the two can't drift apart. Wings reads a level of the tile pyramid with its
+  // own decoder; here each level's tiles are decoded with terrain/png.mjs, which the reader is held to byte for byte
+  // above, and joined in straight lines between posts as the clipmap's shader joins them (Wings' layout: post (R, C)
+  // at north -(R + 0.5)·p, east (C + 0.5)·p, rows counting south, p the level's post spacing). The real summit is the
+  // highest post of the finest tiles within 1.5 km, as JSBSim has it.
+  const source = readFileSync(new URL('../src/render/terrain.js', import.meta.url), 'utf8');
+  const N = +source.match(/const N = (\d+);/)[1];
+  const EASE_FROM = N / 3, EASE_TO = N / 2 - 4;
+  const tiles = new Map(index.tiles.map(([level, i, j, name, offset, length]) => [`${level}/${i}/${j}`, { name, offset, length }]));
+  const decoded = new Map();
+  const tileAt = (level, i, j) => {
+    const key = `${level}/${i}/${j}`, t = tiles.get(key);
+    if (!t) return null;   // the open sea
+    if (!decoded.has(key)) decoded.set(key, tileFrom(nodesPng(read(t.name, t.offset, t.length)).rgb, index));
+    return decoded.get(key);
+  };
+  // The ground from one level of the pyramid, metres: what the shader's groundAt reads (src/render/terrain.js).
+  const post = (level, R, C) => {
+    const i = -Math.floor(R / index.tile) - 1, j = Math.floor(C / index.tile), t = tileAt(level, i, j);
+    return t ? index.min + t.count[(R + (i + 1) * index.tile) * index.tile + C - j * index.tile] * index.step : 0;
+  };
+  const at = (level, x, z) => {   // three.js axes: x east, z south
+    const p = index.post * 2 ** level, q = x / p - 0.5, r = z / p - 0.5, c0 = Math.floor(q), r0 = Math.floor(r), fx = q - c0, fz = r - r0;
+    const top = post(level, r0, c0) + (post(level, r0, c0 + 1) - post(level, r0, c0)) * fx;
+    const bottom = post(level, r0 + 1, c0) + (post(level, r0 + 1, c0 + 1) - post(level, r0 + 1, c0)) * fx;
+    return top + (bottom - top) * fz;
+  };
+  const reads = (m) => Math.min(Math.max(m - 1, 0), index.levels - 1);
+  // The top of a peak as drawn by mesh level m, from d metres off: the grid's corners lie every `s` metres; toward
+  // the level's edge each eases into the next level's ground, the in-between corners onto its triangles' edges.
+  const drawnTop = (m, d, [north, east], reach) => {
+    const s = index.post * 2 ** m, l = reads(m), k = reads(m + 1);
+    const ease = Math.min(Math.max((d / s - EASE_FROM) / (EASE_TO - EASE_FROM), 0), 1);
+    let top = -Infinity;
+    for (let a = Math.floor((east - reach) / s); a <= Math.ceil((east + reach) / s); a++) {
+      for (let b = Math.floor((-north - reach) / s); b <= Math.ceil((-north + reach) / s); b++) {
+        const x = a * s, z = b * s, ox = Math.abs(a % 2), oz = Math.abs(b % 2);
+        let h = at(l, x, z);
+        if (ease > 0) {
+          const [dx, dz] = ox && oz ? [s, -s] : [ox * s, oz * s];
+          const coarse = ox || oz ? 0.5 * (at(k, x - dx, z - dz) + at(k, x + dx, z + dz)) : at(k, x, z);
+          h += (coarse - h) * ease;
+        }
+        top = Math.max(top, h);
+      }
+    }
+    return top;
+  };
+  // The mesh level that draws ground d metres off: the finest that reaches that far.
+  const meshFor = (d) => {
+    let m = 0;
+    while ((N / 2) * index.post * 2 ** m < d) m++;
+    return m;
+  };
+  const PIXELS_PER_DEGREE = 1179 / 55;   // an iPhone 16's screen, landscape, 55 degrees top to bottom
+  const peaks = [
+    ['Mauna Kea', 'hawaii', 19.8207, -155.4681],
+    ['Haleakala', 'mauinui', 20.7097, -156.2533],
+    ['Kawaikini', 'kauai', 22.0587, -159.4973],
+    ['Kaala', 'oahu', 21.5086, -158.1428],
+    ['Konahuanui', 'oahu', 21.3433, -157.7956],
+    ['Puu Kukui', 'mauinui', 20.8906, -156.5867],
+  ];
+  const kms = [2, 3, 5, 8, 12, 16, 20, 25, 30, 40, 50, 60];
+  console.log(`  feet short of the real summit, and iPhone pixels, from km off (${N} cells a grid):`);
+  console.log(`  ${''.padEnd(11)}${kms.map((k) => `${k} km`.padStart(11)).join('')}`);
+  let worst = 0;
+  for (const [name, group, lat, lon] of peaks) {
+    const place = where(group, lat, lon), reach = 1500;
+    const real = Math.max(...(await ground(...place, reach)).heights) * FT;
+    const row = kms.map((km) => {
+      const d = km * 1000, short = real - drawnTop(meshFor(d), d, place, reach);
+      const px = (Math.atan2(short, d) * DEG) * PIXELS_PER_DEGREE;
+      worst = Math.max(worst, px);
+      return `${Math.round(short / FT)}/${px.toFixed(1)}`.padStart(11);
+    });
+    console.log(`  ${name.padEnd(11)}${row.join('')}`);
+  }
+  assert.ok(worst <= 5, `every summit within 5 pixels of its real height at every distance (worst ${worst.toFixed(1)})`);
+});
+
+test('every runway\'s paint lies on its ground, right to its edges and ends (Wings\' line)', async () => {
+  // Wings' (tests/hawaii.test.js, commit 6d689b7): the paint (src/render/world.js, runwayMesh) is a flat sheet at the
+  // runway's height from end to end and edge to edge; the ground under it, and a post's width beyond, is that height
+  // within 1 cm, so the paint neither floats nor sinks anywhere on it.
+  const reach = index.post * Math.SQRT2;
+  let worst = { off: 0 };
+  for (const way of index.runways) {
+    const [a, b] = way.ends, length = Math.hypot(b.north - a.north, b.east - a.east), out = reach / length, patch = await under(way);
+    for (let f = -out; f <= 1 + out; f += 0.005) {
+      for (const k of [-way.width / 2 - reach, -way.width / 2, way.width / 2, way.width / 2 + reach]) {
+        const off = Math.abs(metresIn(patch, ...on(way, f, k)) - way.surface[0]);
+        if (off > worst.off) worst = { off, where: nameOf(way) };
+      }
+    }
+    for (const f of [0, 1, -out, 1 + out]) {
+      for (let k = -way.width / 2 - reach; k <= way.width / 2 + reach; k += 1) {
+        const off = Math.abs(metresIn(patch, ...on(way, f, k)) - way.surface[0]);
+        if (off > worst.off) worst = { off, where: nameOf(way) };
+      }
+    }
+  }
+  console.log(`  the paint's edges and ends: the ground at most ${(worst.off * 100).toFixed(1)} cm off${worst.where ? ` (${worst.where})` : ''}`);
+  assert.ok(worst.off < 0.01, `within 1 cm everywhere (${(worst.off * 100).toFixed(1)} cm at ${worst.where})`);
 });
 
 // ---- JSBSim over the tiles ----
