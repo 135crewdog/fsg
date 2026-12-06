@@ -1,18 +1,19 @@
-// The flight on screen: the field, the sky and the airplane, drawn on a canvas from the states the Worker
-// sends. New in FSG, milestone 2, after 135crewdog/wings, src/flight.js, commit 557a8d0: the renderer, the
-// fit to the screen, the look-around and the rule "draw only while something is moving" are Wings' (Rage's
-// before it). Wings flew its own simulation here, on the page, and drew between its last two steps. FSG's
+// The flight on screen: Hawaii, the sky and the airplane, drawn on a canvas from the states the Worker sends.
+// After 135crewdog/wings, src/flight.js, commit 6d689b7 (first after commit 557a8d0, milestone 2): the renderer, the
+// fit to the screen, the look-around, the rule "draw only while something is moving" and, since milestone 4 (pull
+// request 6), Hawaii under it with the camera kept above the ground under the airplane and under itself, are Wings'
+// (Rage's before it). Wings flew its own simulation here, on the page, and drew between its last two steps. FSG's
 // flies in a Worker (src/fdm.js), so the picture is drawn between the states that arrive, by its own clock
-// (src/render/between.js).
+// (src/render/between.js). The flat test field of milestones 2 and 3 has left the app.
 
 import * as THREE from 'three';
-import { FIELD, FT, toWorld } from './sim/world.js';
+import { FT, toWorld } from './sim/world.js';
 import { focalLength } from './hud.js';
 import { createVsi, instrumentReader } from './instruments.js';
 import { attachLook, createLook } from './input/look.js';
 import { createAircraft } from './render/aircraft.js';
 import { createBetween } from './render/between.js';
-import { createChaseCamera } from './render/camera.js';
+import { CLEAR, createChaseCamera } from './render/camera.js';
 import { attitude, shownReader, toPicture } from './render/frames.js';
 import { buffetOf } from './sim/buffet.js';
 import { surfaceReader } from './render/surfaces.js';
@@ -23,11 +24,14 @@ const WHEELS = ['wheel_nose', 'wheel_left', 'wheel_right'];
 const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds up to this
 
 /**
- * Puts the flight on a canvas: `aircraft` (src/sim/aircraft/) on `field`. Until a flight has begun the
- * airplane stands parked on the numbers, from the aircraft's settings.
+ * Puts the flight on a canvas: `aircraft` (src/sim/aircraft/), under the sky. Hawaii is laid under it once it is
+ * on the device (land). Until a flight has begun the airplane stands parked on the numbers, from the aircraft's settings.
  * Returns {
  *   ready             resolves when the airplane's model has loaded
- *   began(start)      a new flight: `start` is the Worker's reply to "fly". It is shown standing still
+ *   land(hawaii, at)  Hawaii (src/hawaii.js's, all on the device) under the sky, and the airplane parked at `at`,
+ *                     a start of src/sim/world.js's runwayStart, until a flight begins
+ *   began(start)      a new flight: `start` is the Worker's reply to "fly", its `start` the place, heading and
+ *                     runway height the Worker parked it on. It is shown standing still
  *   state(message)    a state from the Worker; one of an earlier flight is dropped
  *   fly()             time runs: the picture moves, and every frame is drawn
  *   hold()            time stands still (the pause screen): the picture stays as it is
@@ -39,22 +43,36 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  * `project`, which puts a north, east, down direction on the screen as the camera sees it; and the view:
  * { looking, yaw, pitch, focal }, how far it is swung and the camera's focal length in px.
  */
-export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {}) {
+export function startFlight(canvas, aircraft, { onReadout } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new THREE.Scene();
-  const world = createWorld(scene, renderer, field);
+  const world = createWorld(scene, renderer);
   const airplane = createAircraft(aircraft);
   scene.add(airplane);
   const chase = createChaseCamera(FAR);
   const look = createLook();   // a finger dragged across the view looks around; let go and the view comes back
   const between = createBetween();
-  const groundY = field.heightFt * FT;
+  let hawaii = null;    // src/hawaii.js's, once it is on the device: the page's own ground, for the camera
+  let parkedY = 0;      // m: the ground the airplane is parked on before a flight, and a flight's runway: until the page reads its own
 
   // Before any flight: parked on the numbers, on the runway's heading, its centre of gravity as high and its
   // nose as far up as JSBSim stands it (tests/c172p.test.js and tests/f4c.test.js hold the settings to JSBSim's own figures).
-  const { north, east, headingDeg } = field.start;
-  airplane.position.set(...toPicture([north, east, -(field.heightFt + aircraft.standingFt) * FT]));
-  airplane.quaternion.set(...attitude(headingDeg * DEG, aircraft.standingPitchDeg * DEG, 0));
+  const park = ({ north, east, headingDeg, heightFt }) => {
+    parkedY = heightFt * FT;
+    airplane.position.set(...toPicture([north, east, -(heightFt + aircraft.standingFt) * FT]));
+    airplane.quaternion.set(...attitude(headingDeg * DEG, aircraft.standingPitchDeg * DEG, 0));
+  };
+  park({ north: 0, east: 0, headingDeg: 90, heightFt: 0 });
+
+  // The ground, metres, at a place in the picture (x east, z south): the page's own reading of Hawaii's finest
+  // tiles, the very posts JSBSim flies on (src/hawaii.js), or null where that tile is not decoded yet.
+  const pageGround = (x, z) => hawaii?.heightAt(-z, x) ?? null;
+  // The ground under the airplane: the page's, or where its tile is not decoded yet, JSBSim's own under it in the
+  // moment shown (its height less its height above the ground); before a flight, the runway it is parked on.
+  const groundUnderJet = () => pageGround(airplane.position.x, airplane.position.z)
+    ?? (shown && at ? (shown.hud[at.height] - shown.hud[at.agl]) * FT : parkedY);
+  // What the camera keeps clear of: the higher of the ground under the airplane and under the camera's own place.
+  const cameraGround = (place) => Math.max(groundUnderJet(), pageGround(place.x, place.z) ?? -Infinity);
 
   // ---- the flight being shown ----
   let flight = 0, read = null, surfaces = null, at = null, newest = null, flying = false, loaded = false;
@@ -64,18 +82,22 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
   // from Fly until a new flight begins, across any pause, so a slow stretch cannot be lost from a screenshot.
   // `warm` counts the half seconds since time was last let go: the first second after that is not counted.
   const fresh = () => ({ states: 0, missing: 0, outOfOrder: 0, lastN: 0, steps: 0, seconds: 0, lastSeconds: null, dropped: 0,
-    fps: 0, leastFps: Infinity, frameCount: 0, frameSince: null, warm: 0, behind: new Uint32Array(MOST_MS + 1), behindCount: 0, behindNow: 0, behindMost: 0 });
+    fps: 0, leastFps: Infinity, frameCount: 0, frameSince: null, warm: 0, behind: new Uint32Array(MOST_MS + 1), behindCount: 0, behindNow: 0, behindMost: 0,
+    waited: 0, clearance: Infinity, clearanceUnread: 0 });   // seconds waited for ground; the camera's least height over the page's ground, m, and frames it could not be read
   let run = fresh();
 
+  let place = null;   // the start of the flight shown: { north, east, headingDeg, groundFt }, from the Worker
   const began = (start) => {
     flight = start.flight;
+    place = start.start;
+    parkedY = place.groundFt * FT;
     read = shownReader(start.stateNames);
     surfaces = surfaceReader(aircraft.surfaces, start.stateNames);
     instruments = instrumentReader(start.stateNames, aircraft.standingFt);
     vsi.set(instruments(start.state).climb);
     const index = (name) => start.stateNames.indexOf(name);
-    at = { time: index('simulation/sim-time-sec'), lat: index('position/lat-geod-rad'), lon: index('position/long-gc-rad'), agl: index('position/h-agl-ft'),
-      heading: index('attitude/psi-rad'), knots: index('velocities/vc-kts'), alpha: index('aero/alpha-rad'), flaps: index('fcs/flap-pos-norm'), vn: index('velocities/v-north-fps'), ve: index('velocities/v-east-fps'),
+    at = { time: index('simulation/sim-time-sec'), lat: index('position/lat-geod-rad'), lon: index('position/long-gc-rad'), height: index('position/h-sl-ft'), agl: index('position/h-agl-ft'),
+      heading: index('attitude/psi-rad'), pitch: index('attitude/theta-rad'), roll: index('attitude/phi-rad'), down: index('velocities/v-down-fps'), knots: index('velocities/vc-kts'), alpha: index('aero/alpha-rad'), flaps: index('fcs/flap-pos-norm'), vn: index('velocities/v-north-fps'), ve: index('velocities/v-east-fps'),
       wheels: start.stateNames.map((name, i) => (/^gear\/unit\[\d+\]\/WOW$/.test(name) ? i : -1)).filter((i) => i >= 0) };
     newest = { state: start.state, propellerRpm: start.propellerRpm, engines: start.engines ?? null, ended: null, totalSteps: 0 };
     between.reset();
@@ -96,6 +118,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     if (run.lastSeconds !== null) { run.steps += message.steps; run.seconds += message.seconds - run.lastSeconds; }
     run.lastSeconds = message.seconds;
     run.dropped = message.droppedSeconds;
+    run.waited = message.waitedSeconds ?? 0;
     newest = message;
     between.push(message.state[at.time], message.state);
   };
@@ -162,7 +185,14 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     // The buffet shakes the camera near the stall (milestone 3, pull request 10): from the newest state, as the moving parts
     // are, through the aircraft's own band (src/sim/buffet.js). Only while time runs: a paused picture stands still.
     const buffet = read && flying ? buffetOf(aircraft.buffet, newest.state[at.alpha] * 180 / Math.PI, newest.state[at.knots], newest.state[at.flaps]) : 0;
-    chase.update(airplane.position, airplane.quaternion, elapsed, groundY, buffet, look);
+    // The tiles round the airplane, decoded for the camera's ground, ahead of it.
+    hawaii?.near(-airplane.position.z, airplane.position.x);
+    chase.update(airplane.position, airplane.quaternion, elapsed, cameraGround, buffet, look);
+    if (flying) {
+      // For the browser checks: how high the camera has been over the page's ground at its own place, at the least.
+      const under = pageGround(chase.camera.position.x, chase.camera.position.z);
+      if (under === null) run.clearanceUnread++; else run.clearance = Math.min(run.clearance, chase.camera.position.y - under);
+    }
     world.follow(chase.camera);
     renderer.render(scene, chase.camera);
     if (instruments) {
@@ -174,7 +204,7 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     }
     frames++;
     if (loaded) withModel++;
-    settle = flying ? SETTLE : settle - 1;
+    settle = flying || !world.settled ? SETTLE : settle - 1;   // at rest, draw on until all the ground round the camera is in (Wings')
     waiting = settle > 0 ? requestAnimationFrame(draw) : null;
     if (waiting === null) last = null;   // resting: the next frame starts the clock afresh
   };
@@ -205,6 +235,13 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
   return {
     ready, began, state,
     redraw: wake,
+    land(islands, start) {
+      hawaii = islands;
+      world.land(islands);
+      if (!read) park(start);   // a flight already shown stays where it is
+      chase.reset();
+      wake();
+    },
     fly() {
       flying = true;
       between.hold(false);
@@ -223,14 +260,19 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
     /** For the debug overlay and the browser checks. Angles in degrees, distances in feet. */
     status() {
       // `frames` counts every frame drawn; `withModel`, those drawn since the airplane's model arrived.
-      const out = { loaded, frames, withModel, resting: waiting === null, flying, flight, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles };
+      const out = { loaded, frames, withModel, resting: waiting === null, flying, flight, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+        landed: hawaii !== null, settled: world.settled, tilesWaiting: world.terrain?.queued ?? 0, start: place };
       if (loaded) {
         airplane.updateMatrixWorld(true);
-        // How far each tyre's lowest point is above the runway, inches; and which way the nose points (x east, y up, z south).
-        out.wheelsIn = WHEELS.map((name) => (box.setFromObject(airplane.getObjectByName(name)).min.y - groundY) / 0.0254);
+        // How far each tyre's lowest point is above the ground under the airplane, inches; and which way the nose points (x east, y up, z south).
+        const ground = groundUnderJet();
+        out.wheelsIn = WHEELS.map((name) => (box.setFromObject(airplane.getObjectByName(name)).min.y - ground) / 0.0254);
         out.nose = nose.set(0, 0, -1).applyQuaternion(airplane.quaternion).toArray();
         out.sizeM = airplane.size;
         out.camera = chase.camera.position.toArray();
+        // The camera over the ground at its own place, metres: now, and the least since Fly (and frames where the page had not read it).
+        const under = pageGround(chase.camera.position.x, chase.camera.position.z);
+        out.cameraClearM = { now: under === null ? null : chase.camera.position.y - under, least: Number.isFinite(run.clearance) ? run.clearance : null, unread: run.clearanceUnread, line: CLEAR };
         out.propellerTurn = airplane.getObjectByName('propeller')?.rotation.z ?? null;
         out.discShown = airplane.getObjectByName('propeller_disc')?.visible ?? null;
         out.model = airplane.shown();   // where the model's own motions stand, 0 to 1: its flaps, elevator, ailerons and rudder as drawn
@@ -239,11 +281,15 @@ export function startFlight(canvas, aircraft, field = FIELD, { onReadout } = {})
         out.shake = { ...chase.shaking };   // the camera's buffet shake at the last frame drawn: the buffet (0 to 1) and how far it moved the camera, metres
       }
       if (newest) {
-        const s = newest.state, place = toWorld(s[at.lat], s[at.lon]);
+        const s = newest.state, here = toWorld(s[at.lat], s[at.lon]), pageFt = hawaii?.heightAt(here.north, here.east);
         let count = 0, within = 0;   // 99 frames in 100 are no further behind than this
         for (; within <= MOST_MS; within++) { count += run.behind[within]; if (count >= run.behindCount * 0.99) break; }
         Object.assign(out, {
-          time: s[at.time], pictureTime: between.time, northFt: place.north / FT, eastFt: place.east / FT, aboveGroundFt: s[at.agl], headingDeg: s[at.heading] / DEG, knots: s[at.knots],
+          time: s[at.time], pictureTime: between.time, northFt: here.north / FT, eastFt: here.east / FT, aboveGroundFt: s[at.agl],
+          // The newest state's attitude, height and climb, for the browser checks' made-up pilot (the HUD's reading is the picture's, a frame's worth older).
+          pitchDeg: s[at.pitch] / DEG, rollDeg: s[at.roll] / DEG, heightFt: s[at.height], climbFpm: -s[at.down] * 60,
+          // The ground under the airplane in the newest state: JSBSim's own, and the page's at the same place (null until decoded).
+          groundFt: { jsbsim: s[at.height] - s[at.agl], page: pageFt === null || pageFt === undefined ? null : pageFt / FT }, waitedSeconds: run.waited, headingDeg: s[at.heading] / DEG, knots: s[at.knots],
           groundKt: Math.hypot(s[at.vn], s[at.ve]) / KT, wheelsDown: at.wheels.filter((i) => s[i] === 1).length, propellerRpm: newest.propellerRpm,
           engines: newest.engines, surfaces: surfaces(s), ended: newest.ended,
           states: run.states, missing: run.missing, outOfOrder: run.outOfOrder, steps: run.steps, seconds: run.seconds, stepsPerSecond: run.seconds > 0 ? run.steps / run.seconds : 0, droppedSeconds: run.dropped,

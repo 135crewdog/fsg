@@ -236,11 +236,15 @@ const on = (p) => ({
   },
 });
 const app = on(page);
-const parked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && Math.hypot(f.northFt, f.eastFt) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
+// Since milestone 4 (pull request 6) the numbers are 8R's at Honolulu, and the start is 200 ft in from its threshold,
+// the world's origin, down the runway: 200 ft east (the test field had its start at the origin itself).
+const START_EAST_FT = 200;
+const fromStartFt = (f) => Math.hypot(f.northFt, f.eastFt - START_EAST_FT);
+const parked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
   f.surfaces.gear === 1 && f.surfaces.flaps === 0.5 && f.surfaces.speedbrake === 0 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.5) < 1e-5 &&
   f.engines?.thrust.every((lb) => lb > 100 && lb < 1000) && f.engines.afterburner.every((x) => x === 0) && f.reading?.power === 0 && f.ended === null;
-const where = (f) => `${Math.hypot(f.northFt, f.eastFt).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, gear ${f.surfaces.gear}, flaps ${f.surfaces.flaps}, boards ${f.surfaces.speedbrake}, engines ${f.engines?.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb at power ${f.reading?.power}`;
-const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+\n(browser tab|home-screen app)\noffline ready: [a-z ]+ {3}Hawaii: all \\d+ MB, 8R \\d+\\.\\d ft\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what}\n\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d,]+ states, \\d+ missing\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\)\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up, heading \\d{3}, \\d+ kt, [\\d,]+ lb\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
+const where = (f) => `${fromStartFt(f).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, gear ${f.surfaces.gear}, flaps ${f.surfaces.flaps}, boards ${f.surfaces.speedbrake}, engines ${f.engines?.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb at power ${f.reading?.power}`;
+const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+\n(browser tab|home-screen app)\noffline ready: [a-z ]+ {3}Hawaii: all \\d+ MB, 8R \\d+\\.\\d ft\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what}\n\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d.]+ s waited for ground {3}[\\d,]+ states, \\d+ missing\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\) {3}\\d+ tiles waiting\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up, heading \\d{3}, \\d+ kt, [\\d,]+ lb\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
 
 check(await app.ready(), 'Fly is ready: the model has loaded and JSBSim has started');
 let js = await app.jsbsim();
@@ -1547,7 +1551,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await steering(false);
   await hold(4.3, 'level');
   check(off && Math.abs(liftoff.headingDeg - 90) < 3 && Math.abs(liftoff.northFt) < 75,
-    'steered with the tilt to the liftoff: the nose within 3 degrees of the runway\'s heading, the airplane over the runway', `heading ${liftoff.headingDeg.toFixed(2)}, ${Math.abs(liftoff.northFt).toFixed(0)} ft from the centreline (the runway is 75 ft either side); ${parts(liftoff)}`);
+    'steered with the tilt to the liftoff: the nose within 3 degrees of the runway\'s heading, the airplane over the runway', `heading ${liftoff.headingDeg.toFixed(2)}, ${Math.abs(liftoff.northFt).toFixed(0)} ft from the centreline (the line is 75 ft, as on the test field; 8R is 100 ft either side); ${parts(liftoff)}`);
   check(off && lit && backAt.stick.pitch === 1 && backAt.wheelsDown === 3 && backAt.knots < 150 && liftoff.pilot.throttle === 1 && liftoff.surfaces.flaps === 0.5 && liftoff.knots >= 150 && liftoff.knots <= 190,
     'full afterburner and full back tilt, eased after liftoff: off between 150 and 190 knots', `full back from ${backAt.knots.toFixed(0)} kt (stick ${backAt.stick.pitch.toFixed(2)} back); every wheel off at ${liftoff.knots.toFixed(1)} kt, the nose ${liftoff.reading.pitch.toFixed(1)} degrees up, heading ${liftoff.headingDeg.toFixed(1)}, flaps ${liftoff.surfaces.flaps}`);
   // In the air, half a second on, turned 20 degrees clockwise for a moment: the ailerons move on the model.
@@ -1663,11 +1667,156 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     'it all downloads: every sheet fetched once and stored', `${new Set(sheets).size} of ${count} sheets, ${kept} in the store, ${Math.round(h.have / 1e6)} MB in ${seconds.toFixed(0)} s`);
   const said = box14.split('\n').find((l) => l.startsWith('offline ready:'));
   check(said?.endsWith(`   Hawaii: all ${wholeMB} MB, 8R 10.7 ft`) && Math.abs(h.eightRFt - 10.7) <= 0.1, 'the overlay reads it all there, and 8R at 10.7 ft', said);
-  check(done && (await on(b).fly()) && parked(await on(b).flight()), 'and it flies the test field as before', where(await on(b).flight()));
+  check(done && (await on(b).fly()) && parked(await on(b).flight()), 'and it flies from 8R', where(await on(b).flight()));
   if (shots) await b.screenshot({ path: join(shots, 'overlay-hawaii.png') });
   check(errs.length === 0, 'no page errors or console errors on the whole download', errs.join(' | '));
   whole = false;
   await big.close();
+}
+
+// 15. Hawaii on screen (milestone 4, pull request 6; docs/milestones/4.md, PR 6). A visit of its own, on Oahu, offline
+//     once Hawaii and the app are on the device. The plan's lines: offline, Fly puts the F-4C on the numbers of 8R,
+//     200 ft in from the threshold within 1 ft, heading 090 true, its tyres within 1 in of the runway in the picture;
+//     the owner's takeoff is off between 150 and 190 knots; over a minute's flight no frame's camera is below the page's
+//     ground at the camera's own place (the least clearance reported), and the ground the page reads under the jet is
+//     within 0.1 ft of JSBSim's; 0 console errors. Screenshots: on the numbers, climbing out over Honolulu, low along the
+//     Koolau. (The pause menu with an update offered is part 10's last line.)
+//     How it is flown (written before the first run): the owner's takeoff as the plan has it, half flaps, full
+//     afterburner and full back tilt from 80 knots, steered down the centreline with the tilt, eased once every wheel is
+//     off to hold the nose 10 degrees up, wings level. At 1,000 ft above the ground the gear and flaps come up and the
+//     throttle to MIL; a made-up pilot then flies the tilt by the numbers the page shows, as a pilot flies by the HUD:
+//     to 3 km short of the Koolau's south-east end at 3,500 ft (the crest runs 325/145 from about 3.1 km north, 17.6 km
+//     east of the threshold, 1,500 to 2,800 ft high: the tiles), and along it, 1.5 km to its south-west, at 3,000 ft. The made-up
+//     pilot reads the page every 50 ms; in the air the tilt asks for a bank toward the heading wanted and a nose
+//     attitude for the climb wanted. The ground is read every quarter second, from Fly to the end, beside the camera's own record.
+//     Changed after the first runs (the lines above are as written): the made-up pilot, reading the HUD's one-frame-old
+//     numbers, swung the nose 25 degrees either side and ran into the ridge's south-east end in its turn, so it reads the
+//     newest state, damps the nose, and flies to 3,500 ft a little past half throttle, east over Honolulu to 11 km and then
+//     straight for a point 1.5 km south-west of the crest's north-west end, turning onto the ridge from the leeward side.
+{
+  const ctx = await f4cContext({ viewport: { width: 852, height: 393 }, permissions: MOTION });
+  const errs = [];
+  const h = await ctx.newPage();
+  h.on('pageerror', (error) => errs.push(String(error)));
+  h.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await h.addInitScript(() => { try { localStorage.setItem('fsg.dev', 'on'); } catch { /* not yet on the page's origin */ } });
+  await h.goto(base);
+  await on(h).ready();
+  await h.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 });
+  await ctx.setOffline(true);
+  await h.reload();
+  const offlineReady = await on(h).ready();
+  check(offlineReady, 'Hawaii on screen: offline, the app opens and Fly is ready');
+  await h.evaluate(madeUpDevice);
+  // The made-up pilot. window.ap: null, hands off; { back } holds that tilt back; { nose } holds the nose that many degrees
+  // up; { feet } holds that height above the sea. With { heading } or { to: [north, east] metres } it steers: on the
+  // ground with the tilt as pedals (5 degrees a degree off, 20 at most), in the air by banking toward it (1.5 degrees a
+  // degree off, 45 at most). It reads the newest state, every 50 ms (the HUD's reading is a frame old, and this browser
+  // draws a frame every 150 to 500 ms). The nose is held by tilt: a degree of tilt for each degree off, less 0.8 for each
+  // degree a second the nose is already moving, on a slowly found trim, and 4.5 degrees more for each g a bank needs. A height is flown as a nose attitude: the climb
+  // wanted, 2 ft/min for each foot off and 2,500 at most, as a flight path, plus 2 degrees.
+  await h.evaluate(() => {
+    const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+    let back = 0, trim = 0, mode = null, last = null;
+    setInterval(() => {
+      const ap = window.ap, p = window.fsg.picture;
+      if (!ap || p.pitchDeg === undefined) return;
+      if (ap !== mode) { if (mode?.back !== undefined) trim = 0; mode = ap; }
+      const rate = last && p.time > last.time ? (p.pitchDeg - last.pitch) / (p.time - last.time) : 0;
+      last = { time: p.time, pitch: p.pitchDeg };
+      const wanted = ap.to ? (Math.atan2(ap.to[1] - p.eastFt * 0.3048, ap.to[0] - p.northFt * 0.3048) * 180 / Math.PI + 360) % 360 : ap.heading ?? p.headingDeg;
+      const off = ((wanted - p.headingDeg + 540) % 360) - 180;
+      const clockwise = p.wheelsDown > 0 ? clamp(5 * off, -20, 20) : clamp(0.4 * (clamp(1.5 * off, -45, 45) - p.rollDeg), -20, 20);
+      let nose = ap.nose;
+      if (ap.feet !== undefined) nose = clamp((Math.asin(clamp(clamp((ap.feet - p.heightFt) * 2, -2500, 2500) / (101.27 * Math.max(p.knots, 150)), -1, 1)) * 180) / Math.PI + 2, -8, 12);
+      if (ap.back !== undefined) back = trim = ap.back;
+      else {
+        trim = clamp(trim + 0.01 * (nose - p.pitchDeg), -25, 27);
+        back = clamp(trim + (nose - p.pitchDeg) - 0.8 * rate + 4.5 * (1 / Math.cos(Math.min(Math.abs(p.rollDeg), 60) * Math.PI / 180) - 1), -25, 27);
+      }
+      window.held = { back, clockwise };
+    }, 50);
+  });
+  const ap = (set) => h.evaluate((a) => { window.ap = a; }, set);
+  const now = () => h.evaluate(() => ({ ...window.fsg.picture, pilot: window.fsg.pilot, mode: window.fsg.mode }));
+  const until = (test, arg, timeout = 90000) => h.waitForFunction(test, arg, { timeout, polling: 50 }).then(() => true, () => false);
+  const throttleTo = async (place) => {   // the knob dragged to a place along its groove, 0 the bottom and 1 the top
+    const knob = await h.locator('#throttle .thumb').boundingBox(), rail = await h.locator('#throttle .rail').boundingBox();
+    await h.mouse.move(knob.x + knob.width / 2, knob.y + knob.height / 2);
+    await h.mouse.down();
+    await h.mouse.move(knob.x + knob.width / 2, rail.y + (1 - place) * rail.height, { steps: 10 });
+    await h.mouse.up();
+  };
+  const cdp = await ctx.newCDPSession(h);
+  const shot = async (name) => {   // the picture as the owner sees it, the debug overlay out of the way for the moment
+    if (!shots) return;
+    await h.evaluate(() => { document.getElementById('dev').style.visibility = 'hidden'; });
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 852, height: 393, deviceScaleFactor: 2, mobile: false });
+    await h.waitForTimeout(1500);
+    writeFileSync(join(shots, name), Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: 852, height: 393, deviceScaleFactor: 1, mobile: false });
+    await h.evaluate(() => { document.getElementById('dev').style.visibility = ''; });
+  };
+
+  check(await on(h).fly(), 'offline, Fly shows the flight within 3 s');
+  await h.waitForTimeout(800);
+  const numbers = await now();
+  check(parked(numbers) && Math.abs(numbers.eastFt - START_EAST_FT) < 1 && Math.abs(numbers.northFt) < 1 && Math.abs(numbers.headingDeg - 90) < 0.1 && numbers.start?.headingDeg === 90,
+    'offline, Fly puts the F-4C on the numbers of 8R: 200 ft in from the threshold within 1 ft, heading 090 true, its tyres within 1 in of the runway in the picture', where(numbers));
+  // The ground the page reads, and the camera's clearance, sampled from here to the end of the flight.
+  await h.evaluate(() => {
+    window.groundLog = { worst: 0, samples: 0, unread: 0, where: null };
+    window.groundTimer = setInterval(() => {
+      const p = window.fsg.picture, g = p.groundFt;
+      if (!g) return;
+      if (g.page === null) { window.groundLog.unread++; return; }
+      window.groundLog.samples++;
+      const d = Math.abs(g.page - g.jsbsim);
+      if (d > window.groundLog.worst) Object.assign(window.groundLog, { worst: d, where: `${Math.round(p.northFt)} ft N, ${Math.round(p.eastFt)} ft E, the ground ${g.jsbsim.toFixed(1)} ft` });
+    }, 250);
+  });
+  await shot('hawaii-numbers.png');
+
+  // The owner's takeoff.
+  await h.click('#brake');
+  await ap({ heading: 90, back: 0 });
+  await throttleTo(1);
+  await until(() => window.fsg.picture.knots >= 80, null, 60000);
+  await ap({ heading: 90, back: 27 });
+  const off = await until(() => window.fsg.picture.wheelsDown === 0, null, 60000);
+  const liftoff = await now();
+  await ap({ heading: 90, nose: 10 });
+  check(off && liftoff.knots >= 150 && liftoff.knots <= 190 && liftoff.pilot.throttle === 1 && liftoff.surfaces.flaps === 0.5 && Math.abs(liftoff.northFt) < 100,
+    'the owner\'s takeoff from 8R: half flaps, full afterburner, full back tilt from 80 knots: off between 150 and 190 knots, over the runway',
+    `off at ${liftoff.knots.toFixed(1)} kt, ${Math.round(liftoff.eastFt - START_EAST_FT).toLocaleString('en-US')} ft down the runway, ${Math.abs(liftoff.northFt).toFixed(0)} ft from the centreline, the nose ${liftoff.reading.pitch.toFixed(1)} degrees up`);
+  await until(() => window.fsg.picture.reading.aboveGround > 1000, null, 60000);
+  await h.click('#gear');
+  await h.click('#flaps-up');
+  await throttleTo(0.4);
+  await ap({ to: [0, 11000], feet: 3500 });
+  await until(() => window.fsg.picture.reading.feet > 2000, null, 60000);
+  const climbing = await now();
+  await shot('hawaii-climbing-out.png');
+  check(climbing.ended === null && climbing.wheelsDown === 0, 'climbing out over Honolulu', `${Math.round(climbing.reading.feet).toLocaleString('en-US')} ft, ${climbing.knots.toFixed(0)} kt, heading ${climbing.headingDeg.toFixed(0)}, ${(climbing.northFt * 0.3048 / 1000).toFixed(1)} km north and ${(climbing.eastFt * 0.3048 / 1000).toFixed(1)} km east of 8R`);
+  // East over Honolulu, then north-west along the Koolau's leeward side, to a point 1.5 km south-west of the crest's
+  // north-west end (metres north and east of 8R's start; the crest runs from about 3,100 N 17,640 E to 22,355 N 4,003 E).
+  await until(() => { const p = window.fsg.picture; return Math.hypot(p.northFt * 0.3048, p.eastFt * 0.3048 - 11000) < 2000; }, null, 150000);
+  await ap({ to: [21494, 2774], feet: 3500 });
+  await h.waitForTimeout(30000);
+  const ridge = await now();
+  await shot('hawaii-koolau.png');
+  await h.waitForTimeout(5000);
+  const end = await now();
+  const log = await h.evaluate(() => { clearInterval(window.groundTimer); return window.groundLog; });
+  const flown = end.time - numbers.time, clear = end.cameraClearM;
+  check(end.ended === null && flown >= 60, 'a minute\'s flight and more over Oahu, on to the Koolau', `${flown.toFixed(0)} s from Fly; along the ridge: ${Math.round(ridge.reading.feet).toLocaleString('en-US')} ft, ${Math.round(ridge.reading.aboveGround).toLocaleString('en-US')} ft above the ground, ${ridge.knots.toFixed(0)} kt, heading ${ridge.headingDeg.toFixed(0)}`);
+  check(clear.least !== null && clear.least >= 0, 'no frame\'s camera is below the page\'s ground at the camera\'s own place',
+    `least clearance ${clear.least?.toFixed(2)} m (the camera keeps ${clear.line} m), ${clear.unread} frames where the page had not read the ground under the camera`);
+  check(log.samples > 200 && log.worst <= 0.1, 'the ground the page reads under the jet is within 0.1 ft of JSBSim\'s',
+    `at most ${log.worst.toFixed(4)} ft off${log.where ? ` (${log.where})` : ''}, over ${log.samples} readings; ${log.unread} while its tile was not decoded`);
+  check(end.waitedSeconds === 0 && end.tilesWaiting >= 0, 'the flight never waited for ground', `${end.waitedSeconds.toFixed(1)} s waited; ${end.tilesWaiting} tiles waiting for the picture; ${end.fps.toFixed(0)} frames a second (least ${end.leastFps.toFixed(0)})`);
+  check(errs.length === 0, 'no page errors or console errors over Hawaii', errs.join(' | '));
+  await ctx.close();
 }
 
 {

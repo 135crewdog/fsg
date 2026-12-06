@@ -12,6 +12,7 @@ import { buttonText, buttonsFor, controlsFrom, flapLever, flapSettings } from '.
 import { createTilt } from './input/tilt.js';
 import { createThrottle } from './ui/throttle.js';
 import { parkedFor } from './sim/game.js';
+import { homeEnd, runwayStart } from './sim/world.js';
 import { readouts } from './readouts.js';
 import { LIST, aircraftFor } from './sim/aircraft/list.js';
 
@@ -39,17 +40,19 @@ let mode = 'start';   // start, flying, paused or crashed
 // wheels, and below 2,000 ft above the ground it is the radar altitude, with an R.
 const hud = createHud($('hud'), () => $('safe').getBoundingClientRect());
 let hudOn = true;
-const flight = startFlight($('view'), AIRCRAFT, undefined, {
+const flight = startFlight($('view'), AIRCRAFT, {
   onReadout(reading, project, view) {
     if (mode !== 'flying') return;   // the HUD is in flight only: its canvas is hidden with the controls
     const text = readouts(reading.knots, reading.feet, reading.aboveGround);
     hud.draw({ ...reading, airspeed: text.airspeed, altitude: text.radar || text.altitude }, project, view, hudOn);
   },
 });
-// The game: JSBSim in its Worker, with the airplane parked on the numbers and held. It is started when the
-// app opens, so that Fly has nothing to wait for; held, the Worker rests. `jsbsim` is what the debug
-// overlay says about it: null while it starts, then which build (and why, for the fallback), or the error.
-let game = null, jsbsim = null;
+// The game: JSBSim in its Worker, with the airplane parked on the numbers and held. It is started as soon as
+// Hawaii is on the device, so that Fly has nothing more to wait for; held, the Worker rests. `jsbsim` is what the
+// debug overlay says about it: null while it starts, then which build (and why, for the fallback), or the error.
+// `home` is where every flight starts (pull request 6): on the numbers of 8R at Honolulu (index.start), as the
+// Worker is asked to park it; the Worker's reply says where it did, and the picture takes it from there.
+let game = null, jsbsim = null, home = null;
 
 // ---- the pilot's controls (after Wings) ----
 // The throttle and the buttons live here; the stick comes from tilt. They go to the Worker as each sensor
@@ -119,14 +122,15 @@ let touchdown = null;
 // started only once it is complete, so the fast build's start marker (src/fdm.js) is never held through it. If it
 // stops (no signal), it carries on when the device is back online; closed, it carries on at the next visit.
 // `hawaii` is what the debug overlay says about it: the bytes on the device and of them all, and the height of 8R's
-// threshold as JSBSim's Worker reads it from the store, or why it could not.
+// threshold as JSBSim's Worker reads it from the store, or why it could not. It resolves with Hawaii, for the picture.
 const hawaii = { have: null, total: null, ready: false, eightRFt: null, error: null };
 async function prepareHawaii() {
   const line = $('download'), mb = (bytes) => Math.round(bytes / 1e6);
   const progress = (done, total) => { Object.assign(hawaii, { have: done, total }); showDev(); };
+  let opened = null;
   for (;;) {
     try {
-      const opened = await openHawaii();
+      opened = await openHawaii();
       const { have, total } = await opened.missing();
       progress(have, total);
       if (have === total) break;
@@ -143,6 +147,7 @@ async function prepareHawaii() {
   hawaii.ready = true;
   $('settings').disabled = false;
   showDev();
+  return opened;
 }
 
 const openGame = () => {
@@ -151,7 +156,7 @@ const openGame = () => {
   stopped = null;
   pickerLive();
   showDev();
-  return startGame(AIRCRAFT, {
+  return startGame(AIRCRAFT, home, {
     onState(message) {
       flight.state(message);
       for (const event of message.events ?? []) if (event.type === 'touchdown') touchdown = event;
@@ -215,8 +220,10 @@ function showDev() {
     lines.push(
       `${AIRCRAFT.model}   ${mode === 'start' ? 'parked' : mode}`,
       `${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
-      `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${whole(s.states)} states, ${s.missing} missing`,
-      `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})`,
+      // Seconds the flight has stood still for ground that had not loaded (pull request 6): 0 on a phone that keeps up.
+      `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${s.waitedSeconds.toFixed(1)} s waited for ground   ${whole(s.states)} states, ${s.missing} missing`,
+      // And the tiles of Hawaii still to go into the picture.
+      `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})   ${s.tilesWaiting} tiles waiting`,
       `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - AIRCRAFT.standingFt)} ft up, heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
         (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
         (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`),   // a jet: both engines' thrust
@@ -295,7 +302,12 @@ picker.addEventListener('change', () => {
 
 // Fly waits for the two things a flight needs: the airplane's model, and the game in its Worker, which is started
 // once Hawaii is all on the device.
-const opened = prepareHawaii().then(openGame);
+const opened = prepareHawaii().then((islands) => {
+  const end = homeEnd(islands.index);
+  home = runwayStart(end.way, end.from);
+  flight.land(islands, home);
+  return openGame();
+});
 Promise.all([flight.ready, opened]).then(() => {
   pictureReady = true;
   if (game) $('fly').disabled = false;

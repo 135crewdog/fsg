@@ -8,6 +8,8 @@
 // Cessna wider than it is long, and framed by its length alone its tail fell off the bottom of the screen.
 // Wings' buffet shake is kept as Wings has it, and since milestone 3 (pull request 10) it is fed (src/sim/buffet.js,
 // src/flight.js); `shaking` says what the last frame did, for the browser checks.
+// Milestone 4 (pull request 6): the ground it keeps clear of may be given as a function of where the camera is,
+// so over Hawaii it is the ground at the camera's own new place (Wings reads it where the camera was a frame before).
 
 import * as THREE from 'three';
 
@@ -15,7 +17,7 @@ const F4C = 17.7;                                   // m: the airplane Wings' di
 const BEHIND = 21 / F4C, ABOVE = 4.2 / F4C;         // airplane sizes from the airplane's centre of gravity
 const AHEAD = 18 / F4C, AIM_ABOVE = 3.2 / F4C;      // where it looks: ahead of the airplane, so the airplane sits low on screen
 const LAG = 0.12;                  // s: how late the camera follows a change of attitude
-const CLEAR = 1.2;                 // m: the camera never goes lower than this above the ground
+export const CLEAR = 1.2;          // m: the camera never goes lower than this above the ground
 const NEAR = 0.5;                  // m: the nearest thing it draws (Wings had 1 m, behind a jet twice as far off)
 
 const DEG = Math.PI / 180;
@@ -27,6 +29,8 @@ const SHAKE = 0.14;                // m: how far buffet moves the camera at its 
  * near the stall. The shake is after Rage's: a few fast sine waves, so it
  * looks rough but is the same on every phone. `look` is the look-around:
  * { yaw, pitch } in degrees, positive left and up, in the airplane's frame.
+ * `groundY` is the height of the ground in metres, or a function that gives it for a place: groundY(position),
+ * where the camera would stand (three.js axes). The camera stays CLEAR above it.
  * `far` is how far it sees (metres): as far as the haze lets it. `size` is the airplane's, in metres (the
  * larger of its length and span), and can be set again when the model has loaded.
  */
@@ -57,7 +61,7 @@ export function createChaseCamera(far, size = F4C) {
         camera.position.add(shake.multiplyScalar(SHAKE * buffet * buffet).applyQuaternion(q));
         shaking.metres = shake.length();
       }
-      camera.position.y = Math.max(camera.position.y, groundY + CLEAR);
+      camera.position.y = Math.max(camera.position.y, (typeof groundY === 'function' ? groundY(camera.position) : groundY) + CLEAR);
       camera.up.set(0, 1, 0).applyQuaternion(turned);
       camera.lookAt(aim.set(0, AIM_ABOVE * size, -AHEAD * size).applyQuaternion(turned).add(position));
     },

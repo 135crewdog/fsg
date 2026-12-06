@@ -83,6 +83,9 @@ export const FILES = [
   ...['src/sim/hawaii.js', 'tests/hawaii.test.js', 'tests/runways.test.js', 'tests/tiles.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
   // Hawaii's download onto the device, from the same commit (milestone 4, pull request 5); sw.js was brought up to it then.
   adapted('wings', 'src/hawaii.js', 'src/hawaii.js', WINGS_0_0_62),
+  // Hawaii on screen, from the same commit (milestone 4, pull request 6): the clipmap, the sky and the runways, and the
+  // flight's picture brought up to it (FSG's own since milestone 2, after Wings' at 557a8d0).
+  ...['src/render/terrain.js', 'src/render/world.js', 'src/flight.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
 
   // JSBSim's pins and data, from FDM.
   copy('FDM', 'pins.env', 'jsbsim/pins.env'),

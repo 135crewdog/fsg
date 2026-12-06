@@ -103,6 +103,16 @@ export function runwayStart(way, from = 0, startBackFt = 200) {
 /** Every runway end a flight can start from: both ends of every runway, each as { way, from }. Wings'. */
 export const runwayEnds = (runways) => runways.flatMap((way) => [0, 1].map((from) => ({ way, from })));
 
+/**
+ * The runway end every flight starts from (pull request 6), as { way, from }: the index's own start, 8R at
+ * Honolulu (terrain/hawaii/index.json, `start`). After Wings' `home` (src/flight.js, commit 6d689b7).
+ */
+export function homeEnd(index) {
+  const { airport, ident } = index.start;
+  for (const way of index.runways) for (const from of [0, 1]) if (way.airport === airport && way.ends[from].ident === ident) return { way, from };
+  throw new Error(`Hawaii has no runway ${airport} ${ident}`);
+}
+
 /** A runway end picked at random from `ends`, never `not`: the one the flight before started from. Wings'. */
 export function randomEnd(ends, not = null, random = Math.random) {
   const others = ends.filter((end) => end !== not);

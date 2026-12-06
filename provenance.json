@@ -225,6 +225,24 @@
       "original": "78c98763e7104efb6f3f633ddfaacc3c9491a3a322a8616c25fa64bee5b3ba6a",
       "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
+    "src/render/terrain.js": {
+      "from": "wings:src/render/terrain.js",
+      "how": "adapted",
+      "original": "e121456f64af0b3f1157be697149583be1fc3829bb735b4d087a6b5cb15c8674",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "src/render/world.js": {
+      "from": "wings:src/render/world.js",
+      "how": "adapted",
+      "original": "e89ebd88681f5a54a76481deed410c764de7342088933195c52f8843a7010cdc",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "src/flight.js": {
+      "from": "wings:src/flight.js",
+      "how": "adapted",
+      "original": "3b57c4e8cb994b0c6c1f3dee2f0edf89dce53c0648077f4ad1eba959201b558a",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
     "jsbsim/pins.env": {
       "from": "FDM:pins.env",
       "how": "byte for byte",
