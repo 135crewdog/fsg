@@ -78,6 +78,8 @@ export const FILES = [
   ...['terrain/make-hawaii.py', 'terrain/png.mjs', 'terrain/CREDITS.md'].map((f) => ({ ...copy('wings', f), at: WINGS_0_0_62 })),
   // The world's page, from the same commit, with FSG's differences (milestone 4, pull request 2).
   adapted('wings', 'docs/hawaii.md', 'docs/hawaii.md', WINGS_0_0_62),
+  // Hawaii as JSBSim's ground and its tests, from the same commit, rewritten for FSG's patches (milestone 4, pull request 3).
+  ...['src/sim/hawaii.js', 'tests/hawaii.test.js', 'tests/runways.test.js', 'tests/tiles.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
 
   // JSBSim's pins and data, from FDM.
   copy('FDM', 'pins.env', 'jsbsim/pins.env'),

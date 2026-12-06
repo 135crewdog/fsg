@@ -194,6 +194,30 @@
       "original": "ec1e1df24355d9975b64b4746c1f70ecfadbb08bc8c469a38bcf976027473a1d",
       "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
+    "src/sim/hawaii.js": {
+      "from": "wings:src/sim/hawaii.js",
+      "how": "adapted",
+      "original": "ed830aa4a67be9c0f8d9c9313651ee4ca9039d6dbf97f16e7184c2b7fbc5c4f5",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "tests/hawaii.test.js": {
+      "from": "wings:tests/hawaii.test.js",
+      "how": "adapted",
+      "original": "287e351690451f1f08db106c7337c203afdad37441eb01225cf4c02aaa10ba42",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "tests/runways.test.js": {
+      "from": "wings:tests/runways.test.js",
+      "how": "adapted",
+      "original": "687ee02c3fe4363de8464b0a8b2c71e06feb68ee8084f84686d614a9260bdb04",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "tests/tiles.js": {
+      "from": "wings:tests/tiles.js",
+      "how": "adapted",
+      "original": "5c89fd3c5790c9580309781ffe1e8a1ac4f9af2356c63bd6115e3655e4066e7b",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
     "jsbsim/pins.env": {
       "from": "FDM:pins.env",
       "how": "byte for byte",

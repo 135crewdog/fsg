@@ -68,3 +68,43 @@ export const FIELD = {
   runway: { headingDeg: 90, lengthFt: 10000, widthFt: 150, startBackFt: 200 },
   start: { north: 0, east: 0, headingDeg: 90 },
 };
+
+/**
+ * A heading on the game's flat map as the heading on JSBSim's Earth, both in degrees true, at a place. The
+ * map stretches east against north by a little that changes with latitude (above), so a diagonal line on it
+ * points up to a quarter of a degree off the same line on the Earth. Milestone 4 (docs/milestones/4.md):
+ * started on the map's heading, a takeoff roll at Princeville drifted 8.4 ft off the centreline; on this
+ * one, 0.4 ft at worst over all 54 runway ends.
+ */
+export function earthHeadingDeg(mapHeadingDeg, north, east) {
+  const { lat } = toLatLon(north, east), { M, N } = radii(lat / RAD), a = mapHeadingDeg * RAD;
+  const earth = Math.atan2((Math.sin(a) * N * Math.cos(lat)) / METRES_PER_RAD_LON, (Math.cos(a) * M) / METRES_PER_RAD_LAT) / RAD;
+  return (earth + 360) % 360;
+}
+
+/**
+ * A runway end of Hawaii's as a start (src/sim/game.js, Flight.start's `at`): on the numbers, 200 ft in from
+ * the end, pointing down the runway. `way` is an entry of terrain/hawaii/index.json's runways; `from` 0
+ * takes off from its first end, 1 from its second. After Wings' runwayField and startState (135crewdog/wings,
+ * src/field.js, commit 6d689b7). `headingDeg` is the runway's own on JSBSim's Earth, the way the airplane
+ * is pointed; `mapHeadingDeg` is the runway's on the game's map, for drawing it and measuring along it.
+ */
+export function runwayStart(way, from = 0, startBackFt = 200) {
+  const a = way.ends[from], b = way.ends[1 - from], length = Math.hypot(b.north - a.north, b.east - a.east);
+  const along = { north: (b.north - a.north) / length, east: (b.east - a.east) / length }, back = startBackFt * FT;
+  const north = a.north + along.north * back, east = a.east + along.east * back;
+  const mapHeadingDeg = ((Math.atan2(along.east, along.north) / RAD) + 360) % 360;
+  return {
+    north, east, headingDeg: earthHeadingDeg(mapHeadingDeg, north, east), heightFt: a.height / FT,
+    runway: { airport: way.airport, name: way.name, ident: a.ident, farIdent: b.ident, mapHeadingDeg, along, lengthFt: length / FT, widthFt: way.width / FT, startBackFt },
+  };
+}
+
+/** Every runway end a flight can start from: both ends of every runway, each as { way, from }. Wings'. */
+export const runwayEnds = (runways) => runways.flatMap((way) => [0, 1].map((from) => ({ way, from })));
+
+/** A runway end picked at random from `ends`, never `not`: the one the flight before started from. Wings'. */
+export function randomEnd(ends, not = null, random = Math.random) {
+  const others = ends.filter((end) => end !== not);
+  return others[Math.floor(random() * others.length)];
+}

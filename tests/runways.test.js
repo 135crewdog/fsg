@@ -1,0 +1,190 @@
+// Hawaii's runways as starts, and a takeoff from every one of the 54 ends. Milestone 4, pull request 3
+// (docs/milestones/4.md, "Hawaii as JSBSim's ground, headless"). After Wings' tests/runways.test.js
+// (135crewdog/wings, commit 6d689b7), flown through FSG's `Flight` on JSBSim, the test handing it the tiles.
+// The "done" lines were written in the plan before any of this was built; each test that holds one is named
+// for it and asserts what the line says.
+//
+// The plan's words, as these tests read them (written before they were first run):
+//   "the owner's takeoff"   half flaps, full afterburner and brakes off together, full back tilt from 80
+//                     knots, eased to hold the nose 10 degrees up once it flies (tests/checkride/simple-pilot.js,
+//                     wingsTakeoffPilot), the roll never touched.
+//   "liftoff"         the first step with no wheel on the ground, none touching again for a second.
+//   "within 5 ft of the centreline at liftoff"   the centre of gravity, measured on the game's map across
+//                     the line between the runway's two ends.
+//   "lifted off before the runway's end"   runway left at liftoff, to the far end in the index.
+//   "nothing but wheels touches"   from the start to 20 s after liftoff.
+//   "flying, climbing and not stalled"   20 s after liftoff: nothing touching, going up, and the angle of
+//                     attack below the file's stall angle.
+//   "parked"          as every flight starts: on the numbers 200 ft in, settled for 10 s on its brakes.
+//   "a little right tilt from 30 to 45 knots"   Wings' slip of the hand: 15% of the roll stick as held (on the
+//                     ground the tilt is the pedals), in place of steering. "Steered back": Wings' centreline
+//                     pilot from then on, on the ground. "Its main wheels never leave the runway": the centre
+//                     of gravity never further from the centreline than half the runway's width less the
+//                     main wheels' 2.7 m.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { F4C } from '../src/sim/aircraft/f4c.js';
+import { DT, Flight } from '../src/sim/game.js';
+import { heightAt } from '../src/sim/ground.js';
+import { FT, earthHeadingDeg, randomEnd, runwayEnds, runwayStart } from '../src/sim/world.js';
+import { moduleWith } from './checkride/files.js';
+import { clamp, seen, stallAngle } from './checkride/simple-pilot.js';
+import { flyOver, hawaii, index } from './tiles.js';
+
+const KT = 1.6878, DEG = 180 / Math.PI;
+const module = await moduleWith(F4C, 'weh');
+const source = hawaii();
+const feet = (x, to = 10) => (Math.round(x / to) * to).toLocaleString('en-US');
+const turn = (a) => ((a + 540) % 360) - 180;   // an angle as -180..180
+
+/** Every runway end: 27 runways, both ends of each, each with its start and a name a pilot uses. */
+const SHORT = { PHNL: 'Honolulu', PHKO: 'Kona', PHNG: 'Kaneohe Bay', PHDH: 'Kawaihapai (Dillingham)' };
+const fieldName = (way) => SHORT[way.airport] ?? way.name.replace(/ (International )?Airport$| Army Airfield$/, '');
+const ends = runwayEnds(index.runways).map((end) => { const at = runwayStart(end.way, end.from); return { ...end, at, name: `${fieldName(end.way)} ${at.runway.ident}` }; });
+const find = (airport, ident) => ends.find((e) => e.way.airport === airport && e.at.runway.ident === ident);
+
+/** Where a place is against a start's runway, feet: along it from the end behind, and right of its centreline. */
+const against = (at, place) => {
+  const { along, startBackFt } = at.runway, n = (place.north - at.north) / FT, e = (place.east - at.east) / FT;
+  return { along: n * along.north + e * along.east + startBackFt, across: e * along.north - n * along.east };
+};
+/** A flight parked on a runway end, as the game starts one, its ground decoded first. */
+async function parkedOn(end, options) {
+  await source.near(end.at.north, end.at.east);
+  return Flight.start(module, F4C, { at: end.at, terrain: source, ...options });
+}
+
+test('"parked on each of the 54 runway ends": every wheel on the ground, the centre of gravity within 0.05 ft of its standing height above that runway, under 0.1 knot, and JSBSim\'s heading within 0.01 degrees of the runway\'s own on the Earth', async () => {
+  assert.equal(ends.length, 54, 'both ends of all 27 runways');
+  const wheels = F4C.contacts.filter((name) => /wheel/.test(name)).toSorted();
+  let low = Infinity, high = -Infinity, fastest = 0, heading = 0, mapOff = 0;
+  for (const end of ends) {
+    const { at, name } = end, flight = await parkedOn(end), here = flight.where(), r = seen(flight), standing = here.heightFt - at.heightFt, where = against(at, here);
+    const knots = flight.value('velocities/vg-fps') / KT, off = Math.abs(turn(here.headingDeg - at.headingDeg));
+    low = Math.min(low, standing); high = Math.max(high, standing); fastest = Math.max(fastest, knots); heading = Math.max(heading, off);
+    mapOff = Math.max(mapOff, Math.abs(turn(at.runway.mapHeadingDeg - at.headingDeg)));
+    assert.deepEqual(r.touching.toSorted(), wheels, `${name}: every wheel on the ground, and nothing else`);
+    assert.ok(Math.abs(standing - F4C.standingFt) <= 0.05, `${name}: the centre of gravity ${standing.toFixed(3)} ft above the runway (it stands at ${F4C.standingFt})`);
+    assert.ok(knots < 0.1, `${name}: ${knots} knots`);
+    assert.ok(off <= 0.01, `${name}: JSBSim's heading ${here.headingDeg} against the runway's ${at.headingDeg}`);
+    // It is where a start is: on the numbers 200 ft in, on the centreline, on the runway's own ground.
+    assert.ok(Math.abs(where.along - 200) < 1 && Math.abs(where.across) < 0.5, `${name}: on the numbers`);
+    assert.ok(Math.abs(heightAt(source, here.north, here.east) - at.heightFt) < 0.01, `${name}: the ground under it is the runway's height`);
+    flight.dispose();
+  }
+  console.log(`  parked on all ${ends.length}: the centre of gravity ${low.toFixed(3)} to ${high.toFixed(3)} ft above the runway (it stands at ${F4C.standingFt}), ${fastest.toFixed(3)} kt at most, JSBSim's heading within ${heading.toFixed(4)} degrees of the runway's on the Earth (which is up to ${mapOff.toFixed(2)} degrees from its heading on the map)`);
+});
+
+/** Wings' centreline pilot on the ground: tilt that steers toward the line (across in metres, off in degrees). */
+const centreline = (kt, acrossM, offDeg) => clamp(-(0.05 * acrossM + 0.1 * offDeg) * (1 + (kt / 30) ** 2), -0.3, 0.3);
+
+/**
+ * The owner's takeoff from a runway end, crash override off, flown until 20 s after liftoff. `noseUp` is the
+ * pitch held once it flies. With `fumble`, the roll stick slips right from 30 to 45 knots and steers back after.
+ */
+async function takeoff(end, { noseUp = 10, fumble = false } = {}) {
+  const { at, name } = end, flight = await parkedOn(end, { crashOverride: false }), angle = stallAngle(flight), from = against(at, flight.where());
+  const out = { name, at, off: null, at50: null, after: null, touched: new Set(), widest: 0, nose: null };
+  let clear = 0, candidate = null, where = from;
+  await flyOver(flight, source, 120, (r) => {
+    if (out.off && r.t >= out.off.t + 20) return false;
+    const pitch = r.onWheels ? (r.kt > 80 ? 1 : 0) : clamp(0.08 * (noseUp - r.pitch) - 0.03 * r.pitchRate, -1, 1);
+    const groundKt = flight.value('velocities/vg-fps') / KT;
+    const roll = !fumble || !r.onWheels ? 0 : groundKt > 30 && groundKt < 45 ? 0.15 : groundKt >= 45 ? centreline(groundKt, where.across * FT, turn(r.heading - at.headingDeg)) : 0;
+    return { throttle: 1, brake: false, pitch, roll };
+  }, (r) => {
+    where = against(at, flight.where());
+    for (const point of r.touching) if (!/wheel/.test(point)) out.touched.add(point);
+    if (r.onWheels) out.widest = Math.max(out.widest, Math.abs(where.across));
+    if (!out.nose && r.kt > 30 && !r.touching.includes('nose wheel')) out.nose = r.kt;
+    if (!out.off) {
+      if (r.onWheels) { clear = 0; candidate = null; } else {
+        if (clear === 0) candidate = { t: r.t, kt: r.kt, rollFt: where.along - from.along, leftFt: at.runway.lengthFt - where.along, across: where.across };
+        if (++clear >= 1 / DT) out.off = candidate;
+      }
+    }
+    if (out.off && !out.at50 && r.ft - at.heightFt - F4C.standingFt >= 50) out.at50 = { kt: r.kt, leftFt: at.runway.lengthFt - where.along };
+    if (out.off && r.t >= out.off.t + 20) out.after = { ...r, stalled: r.alpha > angle };
+  });
+  out.ended = flight.ended;
+  out.touched = [...out.touched];
+  out.stepsOutside = flight.stepsOutside;
+  flight.dispose();
+  return out;
+}
+
+const line = (o) => [
+  o.name.padEnd(28), feet(o.at.runway.lengthFt).padStart(7), feet(o.at.heightFt).padStart(7), (o.nose ? Math.round(o.nose) : '-').toString().padStart(5),
+  (o.off ? o.off.kt.toFixed(1) : '-').padStart(6), (o.off ? feet(o.off.rollFt) : 'never').padStart(7), (o.off ? feet(o.off.leftFt) : '-').padStart(7),
+  (o.at50 ? feet(o.at50.leftFt) : 'never').padStart(8), (o.off ? Math.abs(o.off.across).toFixed(1) : '-').padStart(6),
+  (o.after ? `${feet(o.after.agl)} ft, ${feet(o.after.fpm)} ft/min, ${o.after.kt.toFixed(0)} kt` : o.ended ? `ended: ${o.ended.reason} (${o.ended.point})` : '-').padStart(32),
+  o.touched.length ? `  touched: ${o.touched.join(', ')}` : '',
+].join(' ');
+const HEAD = `${'runway end'.padEnd(28)} ${'length'.padStart(7)} ${'height'.padStart(7)} ${'nose'.padStart(5)} ${'off'.padStart(6)} ${'roll'.padStart(7)} ${'left'.padStart(7)} ${'left@50'.padStart(8)} ${'off cl'.padStart(6)} ${'20 s after liftoff'.padStart(32)}`;
+const KEY = `  feet and knots. nose: the nosewheel lifts; off: liftoff; roll: ground roll from brakes off to liftoff; left: runway left at liftoff;
+  left@50: runway left when the wheels are 50 ft above the runway (negative: past its end); off cl: feet from the centreline at liftoff.`;
+
+test('"the owner\'s takeoff from each of the 54 ends, crash override off": within 5 ft of the centreline at liftoff and lifted off before the runway\'s end; from every end but Bradshaw\'s 09 nothing but wheels touches and 20 s after liftoff it is flying, climbing and not stalled; Bradshaw\'s 09 the same with the nose held 15 degrees up', async () => {
+  const bradshaw = find('PHSF', '09'), all = [];
+  for (const end of ends) all.push(await takeoff(end));
+  const at15 = await takeoff(bradshaw, { noseUp: 15 });
+  console.log(`\n  ${HEAD}\n${all.map((o) => `  ${line(o)}`).join('\n')}\n  ${line({ ...at15, name: `${at15.name}, nose 15 up` })}\n${KEY}`);
+  const least = (f) => all.reduce((a, b) => (f(a) <= f(b) ? a : b));
+  const short = least((o) => o.off.leftFt), tight = all.filter((o) => !o.at50 || o.at50.leftFt < 1000), good = all.filter((o) => o.after);
+  console.log(`  ${all.length} runway ends. Liftoff at ${Math.min(...all.map((o) => o.off.kt)).toFixed(0)} to ${Math.max(...all.map((o) => o.off.kt)).toFixed(0)} kt after ${feet(Math.min(...all.map((o) => o.off.rollFt)))} to ${feet(Math.max(...all.map((o) => o.off.rollFt)))} ft; the least runway left at liftoff: ${feet(short.off.leftFt)} ft, ${short.name}; furthest from the centreline at liftoff: ${Math.max(...all.map((o) => Math.abs(o.off.across))).toFixed(2)} ft`);
+  console.log(`  under 1,000 ft of runway left at 50 ft up on ${tight.length}: ${tight.map((o) => `${o.name} (${o.at50 ? feet(o.at50.leftFt) : 'never'})`).join(', ')}`);
+  console.log(`  20 s after liftoff, at the least: ${feet(Math.min(...good.map((o) => o.after.agl)))} ft above the ground, ${feet(Math.min(...good.map((o) => o.after.fpm)))} ft/min, ${Math.min(...good.map((o) => o.after.kt)).toFixed(0)} kt`);
+  const hnl = all.find((o) => o.name === 'Honolulu 08R');
+  console.log(`  Honolulu 08R: the nosewheel lifts at ${hnl.nose.toFixed(0)} kt, off at ${hnl.off.kt.toFixed(1)} kt after ${feet(hnl.off.rollFt, 1)} ft`);
+  assert.equal(all.length, 54);
+  for (const o of all) {
+    assert.ok(o.off, `${o.name}: it lifts off`);
+    assert.ok(Math.abs(o.off.across) <= 5, `${o.name}: ${o.off.across} ft from the centreline at liftoff`);
+    assert.ok(o.off.leftFt > 0, `${o.name}: lifted off before the runway's end (${o.off.leftFt} ft left)`);
+    assert.equal(o.stepsOutside, 0, `${o.name}: no step outside its patch`);
+  }
+  const flew = (o, name = o.name) => {
+    assert.deepEqual(o.touched, [], `${name}: nothing but wheels touches`);
+    assert.equal(o.ended, null, `${name}: the flight goes on`);
+    assert.ok(o.after && o.after.touching.length === 0 && o.after.fpm > 0 && !o.after.stalled, `${name}: 20 s after liftoff it is flying, climbing and not stalled`);
+  };
+  for (const o of all) if (o.name !== bradshaw.name) flew(o);
+  flew(at15, 'Bradshaw 09, the nose held 15 degrees up');
+  // Known before the line was written (docs/milestones/4.md, "One pilot finding"): at 10 degrees Bradshaw's 09 meets the ground that rises past its far end.
+  const at10 = all.find((o) => o.name === bradshaw.name);
+  console.log(`  Bradshaw 09 at 10 degrees: ${at10.ended ? `the flight ends ${(at10.ended.time - at10.off.t).toFixed(1)} s after liftoff: ${at10.ended.reason}, ${at10.ended.point}` : `it clears the rise${at10.touched.length ? `, touching ${at10.touched.join(', ')}` : ''}`}`);
+  assert.ok(source.mostHeld <= 64, `never more than 64 tiles decoded (${source.mostHeld})`);
+});
+
+test('"tilt holds the centreline": at Princeville, a little right tilt from 30 to 45 knots pushes the jet more than 1 m off the centreline; steered back, its main wheels never leave the 60 ft runway', async () => {
+  const end = find('HI01', '05'), slipped = await takeoff(end, { fumble: true }), half = end.at.runway.widthFt / 2 - 2.7 / FT;
+  console.log(`  ${slipped.name} (${end.at.runway.widthFt.toFixed(0)} ft wide), a little right tilt from 30 to 45 kt: strays ${slipped.widest.toFixed(1)} ft from the centreline (the main wheels reach the edge at ${half.toFixed(1)}), is ${Math.abs(slipped.off.across).toFixed(1)} ft from it at liftoff`);
+  assert.ok(Math.abs(end.at.runway.widthFt - 60) < 1, 'Princeville is 60 ft wide');
+  assert.ok(slipped.widest * FT > 1, 'the slip does push it more than 1 m off the centreline');
+  assert.ok(slipped.widest < half, 'its main wheels never leave the runway');
+  assert.ok(slipped.off && slipped.ended === null && slipped.touched.length === 0, 'and it takes off');
+});
+
+test('a runway end as a start: 200 ft in, pointing down the runway, its heading worked out on the Earth; a random one, never the last', () => {
+  const all = runwayEnds(index.runways);
+  assert.equal(all.length, 54);
+  assert.equal(new Set(all.map((e) => `${e.way.airport} ${e.way.ends[e.from].ident}`)).size, 54, 'each end once');
+  // Wings' lines. The dice at every value they can show: each end comes up, evenly.
+  const first = Array.from({ length: 5400 }, (_, k) => randomEnd(all, null, () => (k + 0.5) / 5400));
+  for (const end of all) assert.equal(first.filter((e) => e === end).length, 100, 'every end is as likely as any other');
+  for (const last of all) {
+    const next = new Set(Array.from({ length: 530 }, (_, k) => randomEnd(all, last, () => (k + 0.5) / 530)));
+    assert.ok(!next.has(last) && next.size === 53, 'a new runway end every time');
+  }
+  assert.ok(all.includes(randomEnd(all, null, () => 0.999999999)), 'the dice never run off the end of the list');
+  // The two ends of a runway start 200 ft in from opposite ends, facing each other.
+  const way = index.runways.find((w) => w.airport === 'PHNL' && w.ends[0].ident === '08R'), a = runwayStart(way, 0), b = runwayStart(way, 1);
+  assert.deepEqual([a.runway.ident, a.runway.farIdent, b.runway.ident], ['08R', '26L', '26L']);
+  assert.ok(Math.abs(Math.abs(a.headingDeg - b.headingDeg) - 180) < 0.01, '08R and 26L point opposite ways');
+  assert.ok(Math.abs(Math.hypot(a.north - b.north, a.east - b.east) / FT - (a.runway.lengthFt - 400)) < 0.1, 'and start a runway apart, less 200 ft at each end');
+  assert.ok(Math.abs(a.north) < 0.01 && Math.abs(a.east - 200 * FT) < 0.01 && Math.abs(a.heightFt - index.start.height / FT) < 1e-9, '8R\'s start is 200 ft east of the world\'s origin, at the runway\'s height');
+  // The heading on the Earth: north, east, south and west are themselves; a diagonal is up to a quarter of a degree off the map's.
+  for (const heading of [0, 90, 180, 270]) assert.ok(Math.abs(turn(earthHeadingDeg(heading, 30000, -50000) - heading)) < 1e-9);
+  const most = Math.max(...ends.map((e) => Math.abs(turn(e.at.headingDeg - e.at.runway.mapHeadingDeg))));
+  assert.ok(most > 0.2 && most < 0.3, `the most a runway's two headings differ: ${most} degrees`);
+});
