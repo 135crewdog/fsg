@@ -298,6 +298,12 @@ const main = read('src/main.js');
 const pageText = html.replace(/<!--[^]*?-->/g, '').replace(/<script[^]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 const written = ['src/main.js', 'src/flight.js', 'src/fdm.js'].map((f) => code(read(f))).join('\n');
 
+// The pause screen's settings in the owner's order (6 December 2026, milestone 4, pull request 7).
+test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Crash override, Debug overlay', () => {
+  const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
+  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Crash override', 'Debug overlay']);
+});
+
 test('the debug overlay: its switch says so, and nothing a player reads says "Developer"', () => {
   assert.match(html, /<span id="dev-label">Debug overlay<\/span>/);
   assert.doesNotMatch(pageText, /developer/i);

@@ -7,7 +7,8 @@
      download line on the start screen, and Settings waiting for it, are
      Wings' (milestone 4, pull request 5), and so is the pause screen's map on
      the left of its menu, with its zoom button and the photographs' credit
-     along its foot (pull request 7). -->
+     along its foot (pull request 7). FSG's own: the settings in the owner's
+     order (6 December 2026): Airplane, HUD, Crash override, Debug overlay. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -74,23 +75,23 @@
       <button id="resume" class="btn primary">Resume</button>
       <button id="restart" class="btn">Restart</button>
       <button id="recenter" class="btn">Recenter</button>
+      <!-- the airplane picker (milestone 3 re-planned, pull request 2): the device's own picker, filled from
+           src/sim/aircraft/list.js by src/main.js; live once Fly is -->
       <div class="row">
-        <span id="override-label">Crash override</span>
-        <button id="override" class="switch" role="switch" aria-checked="true" aria-labelledby="override-label"></button>
+        <span id="aircraft-label">Airplane</span>
+        <select id="aircraft" class="picker" aria-labelledby="aircraft-label" disabled></select>
       </div>
       <div class="row">
         <span id="hud-label">HUD</span>
         <button id="hud-switch" class="switch" role="switch" aria-checked="true" aria-labelledby="hud-label"></button>
       </div>
       <div class="row">
+        <span id="override-label">Crash override</span>
+        <button id="override" class="switch" role="switch" aria-checked="true" aria-labelledby="override-label"></button>
+      </div>
+      <div class="row">
         <span id="dev-label">Debug overlay</span>
         <button id="dev-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="dev-label"></button>
-      </div>
-      <!-- the airplane picker (milestone 3 re-planned, pull request 2): the device's own picker, filled from
-           src/sim/aircraft/list.js by src/main.js; live once Fly is -->
-      <div class="row">
-        <span id="aircraft-label">Airplane</span>
-        <select id="aircraft" class="picker" aria-labelledby="aircraft-label" disabled></select>
       </div>
       <button class="btn update" hidden>New version, tap to update</button>
     </div>

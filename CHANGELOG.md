@@ -4,7 +4,7 @@ What changed in each version a player can see, newest first.
 
 ## 0.0.37
 
-- The pause screen has Wings' map on its left, beside the menu: the islands from their photographs, north up, a magenta dot on every airport, and the F-4C in green where the jet is, pointing the way it heads. A tap on the map, or on the round magnifier button in its top-right corner, zooms in round the jet; another goes back out. The photographs' credit moved to the map's foot; JSBSim's stays under the menu. The HUD's steerpoint is the HNL VORTAC, as in Wings: its diamond over the station when it is in view, otherwise the tadpole over the flight path marker pointing the way to turn, and its range at the lower right ("0.9 > HNL" on the numbers of 8R).
+- The pause screen has Wings' map on its left, beside the menu: the islands from their photographs, north up, a magenta dot on every airport, and the F-4C in green where the jet is, pointing the way it heads. A tap on the map, or on the round magnifier button in its top-right corner, zooms in round the jet; another goes back out. The photographs' credit moved to the map's foot; JSBSim's stays under the menu. The menu's settings now read, top to bottom: Airplane, HUD, Crash override, Debug overlay. The HUD's steerpoint is the HNL VORTAC, as in Wings: its diamond over the station when it is in view, otherwise the tadpole over the flight path marker pointing the way to turn, and its range at the lower right ("0.9 > HNL" on the numbers of 8R).
 
 ## 0.0.36
 
