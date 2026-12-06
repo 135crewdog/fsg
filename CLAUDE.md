@@ -66,6 +66,7 @@ One home for each kind of thing. Nothing lives in two places.
 | What | Home |
 |---|---|
 | Code, docs, this file, aircraft files, finished 3D models (`.glb`), terrain tiles: anything the app needs | This repo |
+| Hawaii's terrain tiles | `terrain/hawaii/`, made by `terrain/make-hawaii.py` (Wings'), never edited by hand |
 | FSG's own aircraft files | `aircraft/`: `simple/` holds the one physics and control run every airplane of the fleet flies on; each airplane has a folder of its own numbers (`aircraft/f4c/`). JSBSim's own data in `jsbsim/jsbsim-data/` is never edited |
 | The NASA F-4C, set aside whole | `archive/f4c-nasa/`: not part of the app; nothing in the app or the regular tests reads it |
 | Each milestone's approved plan, its "done" lines and its results | `docs/milestones/` |
@@ -122,7 +123,7 @@ Wings stays live at its own address, and the owner keeps improving it. FSG never
   - State goes by `postMessage`. GitHub Pages can't enable shared memory.
 - **Ground:**
   - JSBSim gets the ground the player sees, through its ground callback. The game uploads a height patch around the airplane from the same tiles the picture draws (Sky Hopper's method).
-  - Never feed the physics a tile that hasn't loaded.
+  - Never feed the physics a tile that hasn't loaded. The Worker reads the height tiles itself, the finest only, and the flight waits rather than fly over ground that has not loaded.
   - JSBSim's own gear model is used as it is, at 120 Hz. Change it only if a real landing feels wrong.
   - Contact points on the nose, belly, tail and wingtips make scrapes and crashes register.
   - The model's wheels and the aircraft file's gear must be in the same place. A test checks it.
@@ -131,7 +132,7 @@ Wings stays live at its own address, and the owner keeps improving it. FSG never
 Game rules (kept from Wings):
 - **Standard day:** no wind, weather or turbulence.
 - **Constant weight:** fuel never burns (JSBSim's fuel freeze).
-- **Forgiving crashes:** only a hard impact ends the flight, judged by how fast the airplane closes with the ground. Scrapes and wingtip touches survive. Any touch of the sea or a lake ends the flight. A **crash override** switch, on by default, turns crashes off altogether.
+- **Forgiving crashes:** only a hard impact ends the flight, judged by how fast the airplane closes with the ground. Scrapes and wingtip touches survive. Any touch of the sea or a lake ends the flight. A **crash override** switch, on by default, turns crashes off altogether. With the crash override on, the sea holds the airplane like a runway (the owner, 1 December 2026; Wings ploughs it to a stop).
 - **No consequence** for over-g or overspeed.
 
 ## Controls and assists
@@ -155,14 +156,14 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 ## Screen and looks
 
 **The screen and the world** follow Wings, copied in on purpose as milestones need them:
-- start screen and pause screen with its switches (crash override, HUD, debug overlay) and the islands map
+- start screen and pause screen with its switches (crash override, HUD, debug overlay, and random runway: off by default, kept between visits) and the islands map
 - chase camera with drag-to-look
 - Rage's green HUD and the debug overlay
 - afterburner plumes, with Rage's water and sky
 - US units only, with no units setting
-- an airplane picker on the pause screen, kept between visits. It lists the fleet's airplanes as they arrive; today the F-4C alone.
+- an airplane picker, kept between visits. It lists the fleet's airplanes as they arrive; today the F-4C alone, so it is hidden: it is shown in Settings once there is a second airplane (the owner, 1 December 2026).
 
-**The world** is `docs/hawaii.md`: the real Hawaiian Islands with the channels shortened, USGS heights and Sentinel-2 photographs. Every paved runway of 3,000 feet or more is level and landable. Every flight starts on the numbers of runway 8R at Honolulu and Hickam, with gear down, flaps at the takeoff setting and the brakes on. The tiles download once into their own store on the phone, which app updates never touch.
+**The world** is `docs/hawaii.md`: the real Hawaiian Islands with the channels shortened, USGS heights and Sentinel-2 photographs. Every paved runway of 3,000 feet or more is level and landable. Every flight starts on the numbers of a runway, with gear down, flaps at the takeoff setting and the brakes on: runway 8R at Honolulu and Hickam or, with the random runway switch on, a runway end picked at random at Fly and at every Restart. The tiles download once into their own store on the phone, which app updates never touch.
 
 **Airplanes must look right to a pilot.** 3D models are built in Blender in separate Claude chats on the owner's laptop, never by Claude Code. `docs/models.md` is the handoff: what the app needs from a model. A test checks every model against it. One exception, the owner's: milestone 2's stand-in Cessna is FlightGear's model, converted to the handoff by a script kept in the repo.
 
@@ -233,6 +234,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
   - Prefix every cache with `fsg-` and every storage key with `fsg.`.
   - Only ever delete caches that start with `fsg-`.
   - Every path is relative (`./`).
+  - Hawaii's tiles live in the store `fsg-hawaii`, which no update deletes.
 - The service worker never calls `skipWaiting()` on its own. New versions are offered on the start or pause screen, never mid-flight.
 - **Versions:** `APP_VERSION`, the service worker's cache name and a `CHANGELOG.md` line change together on every deploy a player would notice. A test fails if they disagree.
 
@@ -248,4 +250,4 @@ Claude Code plans each milestone in Plan Mode when the one before is done. The l
 | 3, done | **The F-4C.** The F-4C on the shared simple physics, with the owner's model, plumes and buttons; tilt through one speed curve, the softer middle in roll, a trim speed for each flap setting; tilt steering on the ground; an airplane picker; the NASA F-4C set aside in `archive/f4c-nasa/` | The F-4C's speeds are within about 10% of the book and its energy makes sense, and on the test field the owner flies a takeoff, a closed pattern to a landing, a loop and a low pass on his iPhone and says it is fun |
 | 4 | **Hawaii.** The real islands under the F-4C, ground callback fed from the tiles, the islands map, crash rules on real terrain | The owner flies from Hickam to every island on his iPhone, lands on another island, rips down a valley and says it is fun, and the game is the minimum viable FSG |
 
-Milestones 0 to 3 are done. The plans and results of 0, 1 and 2 are in `docs/milestones/0.md`, `docs/milestones/1.md` and `docs/milestones/2.md`. Milestone 3 was re-planned on 28 November 2026 after the owner's first flights: `docs/milestones/3-feel-findings.md` has what was found, `docs/milestones/3-replan.md` is the approved plan with its results, `docs/milestones/3-feel-round-1.md` is the feel round (the owner's flights of 0.0.24 and 0.0.27), and `docs/milestones/3.md` is the record of the NASA F-4C. Milestone 4 starts in a new chat, in Plan Mode.
+Milestones 0 to 3 are done. The plans and results of 0, 1 and 2 are in `docs/milestones/0.md`, `docs/milestones/1.md` and `docs/milestones/2.md`. Milestone 3 was re-planned on 28 November 2026 after the owner's first flights: `docs/milestones/3-feel-findings.md` has what was found, `docs/milestones/3-replan.md` is the approved plan with its results, `docs/milestones/3-feel-round-1.md` is the feel round (the owner's flights of 0.0.24 and 0.0.27), and `docs/milestones/3.md` is the record of the NASA F-4C. Milestone 4's plan, approved on 6 December 2026, is `docs/milestones/4.md`; its merges are "merge when clean" (the owner, 1 December 2026).
