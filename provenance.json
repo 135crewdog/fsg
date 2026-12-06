@@ -26,7 +26,8 @@
     "sw.js": {
       "from": "wings:sw.js",
       "how": "adapted",
-      "original": "13ed87c9dfe0106eeb9405a7a79dc28e42126d4bdef64f2cc61f8e887438b9f7"
+      "original": "e0dbbb26bd2e306d89952f1e6840e17cbc11f27e7a99c163a96e724b800bbf26",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
     "manifest.webmanifest": {
       "from": "wings:manifest.webmanifest",
@@ -216,6 +217,12 @@
       "from": "wings:tests/tiles.js",
       "how": "adapted",
       "original": "5c89fd3c5790c9580309781ffe1e8a1ac4f9af2356c63bd6115e3655e4066e7b",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "src/hawaii.js": {
+      "from": "wings:src/hawaii.js",
+      "how": "adapted",
+      "original": "78c98763e7104efb6f3f633ddfaacc3c9491a3a322a8616c25fa64bee5b3ba6a",
       "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
     "jsbsim/pins.env": {

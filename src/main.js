@@ -5,6 +5,7 @@
 // (src/fdm.js), which this file starts when the app opens and speaks to with a few messages.
 import { APP_VERSION } from './version.js';
 import { startGame } from './fdm.js';
+import { openHawaii } from './hawaii.js';
 import { startFlight } from './flight.js';
 import { createHud } from './hud.js';
 import { buttonText, buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot.js';
@@ -113,6 +114,37 @@ parkControls();
 // The last touchdown, for the debug overlay: how hard, how fast, how much g.
 let touchdown = null;
 
+// ---- Hawaii: downloaded once, then always on the device (milestone 4, pull request 5; after Wings' prepareHawaii, src/main.js, commit 6d689b7) ----
+// The start screen says how far the download has got; Fly and Settings wait for it all, and JSBSim's Worker is
+// started only once it is complete, so the fast build's start marker (src/fdm.js) is never held through it. If it
+// stops (no signal), it carries on when the device is back online; closed, it carries on at the next visit.
+// `hawaii` is what the debug overlay says about it: the bytes on the device and of them all, and the height of 8R's
+// threshold as JSBSim's Worker reads it from the store, or why it could not.
+const hawaii = { have: null, total: null, ready: false, eightRFt: null, error: null };
+async function prepareHawaii() {
+  const line = $('download'), mb = (bytes) => Math.round(bytes / 1e6);
+  const progress = (done, total) => { Object.assign(hawaii, { have: done, total }); showDev(); };
+  for (;;) {
+    try {
+      const opened = await openHawaii();
+      const { have, total } = await opened.missing();
+      progress(have, total);
+      if (have === total) break;
+      line.hidden = false;
+      await opened.download((done, all) => { line.textContent = `Hawaii: ${mb(done)} of ${mb(all)} MB`; progress(done, all); });
+      break;
+    } catch {
+      line.hidden = false;
+      line.textContent = 'Hawaii’s download stopped. It carries on when the device is back online.';
+      await new Promise((resolve) => { window.addEventListener('online', resolve, { once: true }); setTimeout(resolve, 15000); });
+    }
+  }
+  line.hidden = true;
+  hawaii.ready = true;
+  $('settings').disabled = false;
+  showDev();
+}
+
 const openGame = () => {
   game = null;
   jsbsim = null;
@@ -135,6 +167,9 @@ const openGame = () => {
     touchdown = null;
     if (!overrideOn) game.override(false).catch(() => {});   // a new Worker starts with the override on
     showDev();
+    // The device's proof of the reader (pull request 5): the height of 8R's threshold, the start, as the Worker reads it from the store.
+    Object.assign(hawaii, { eightRFt: null, error: null });
+    opened.ground(0, 0).then((ft) => { hawaii.eightRFt = ft; }, (error) => { hawaii.error = String(error?.message ?? error); }).then(showDev);
   }, (error) => {
     jsbsim = { error: String(error?.message ?? error) };
     crashed({ reason: 'JSBSim did not start' });
@@ -157,13 +192,22 @@ let stopped = null;        // the error's own words, when the flight model or it
 const installed = () => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
 const fixed = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '-');
 const whole = (x) => (Math.round(x) || 0).toLocaleString('en-US');   // never "-0"
+const hawaiiSays = () => {
+  const mb = (bytes) => Math.round(bytes / 1e6);
+  if (hawaii.total === null) return 'Hawaii: looking';
+  if (hawaii.have < hawaii.total) return `Hawaii: ${mb(hawaii.have)} of ${mb(hawaii.total)} MB`;
+  const eightR = hawaii.eightRFt !== null ? `, 8R ${hawaii.eightRFt.toFixed(1)} ft` : hawaii.error ? `, 8R: ${hawaii.error}` : '';
+  return `Hawaii: all ${mb(hawaii.total)} MB${eightR}`;
+};
 function showDev() {
   if (!devOn) return;
   const lines = [
     `FSG ${APP_VERSION}`,
     installed() ? 'home-screen app' : 'browser tab',
-    `offline ready: ${offline}`,
-    jsbsim === null ? 'JSBSim: starting' : jsbsim.error ? `JSBSim did not start: ${jsbsim.error}` : jsbsim.says,
+    // What is on the device: the app, and Hawaii with 8R's height as the Worker reads it (one line, so the box still
+    // fits below the HUD's airspeed and altitude).
+    `offline ready: ${offline}   ${hawaiiSays()}`,
+    jsbsim === null ? (hawaii.ready ? 'JSBSim: starting' : 'JSBSim: starts once Hawaii is here') : jsbsim.error ? `JSBSim did not start: ${jsbsim.error}` : jsbsim.says,
   ];
   if (stopped && !jsbsim?.error) lines.push(`stopped: ${stopped}`);
   const s = flight.status();
@@ -249,8 +293,9 @@ picker.addEventListener('change', () => {
   location.reload();
 });
 
-// Fly waits for the two things a flight needs: the airplane's model, and the game in its Worker.
-const opened = openGame();
+// Fly waits for the two things a flight needs: the airplane's model, and the game in its Worker, which is started
+// once Hawaii is all on the device.
+const opened = prepareHawaii().then(openGame);
 Promise.all([flight.ready, opened]).then(() => {
   pictureReady = true;
   if (game) $('fly').disabled = false;
@@ -267,6 +312,7 @@ window.fsg = Object.freeze({
   get stick() { return { ...tilt.stick }; },
   get pilot() { return { ...pilot }; },
   get touchdown() { return touchdown; },
+  get hawaii() { return { ...hawaii }; },   // how much of Hawaii is on the device, and 8R's height as the Worker reads it
   aircraft: AIRCRAFT.model,   // the airplane this visit flies: the picker's choice (fsg.aircraft), or the first in its list
 });
 

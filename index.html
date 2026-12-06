@@ -3,7 +3,9 @@
      cut down to the picture, the pause button, the start, pause and crashed
      screens, the HUD, the throttle and buttons, the motion-access screen, the
      debug overlay and the rotate screen. FSG's own since: the airplane picker
-     on the pause screen (milestone 3 re-planned, pull request 2). -->
+     on the pause screen (milestone 3 re-planned, pull request 2). Hawaii's
+     download line on the start screen, and Settings waiting for it, are
+     Wings' (milestone 4, pull request 5). -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -51,7 +53,8 @@
       <h1>FSG</h1>
       <p class="sub">Hold the device like a steering wheel.</p>
       <button id="fly" class="btn primary" disabled>Fly</button>
-      <button id="settings" class="btn">Settings</button>
+      <button id="settings" class="btn" disabled>Settings</button>
+      <p id="download" class="sub" hidden></p>
       <button class="btn update" hidden>New version, tap to update</button>
       <p class="about version"></p>
     </div>

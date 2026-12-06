@@ -353,6 +353,18 @@ test('what the handler refuses, and the flat test field as before', async () => 
   assert.equal(timer.running, false);
 });
 
+test('"ground": the height of 8R\'s threshold as the Worker reads it from the store, the debug overlay\'s proof (pull request 5)', async () => {
+  const { source } = await fromStore();
+  const { request, timer } = await workerWith('weh', source);
+  const { groundFt } = await request({ type: 'ground', north: 0, east: 0 });
+  assert.ok(Math.abs(groundFt - index.start.height / FT) < 1e-9, `${groundFt} ft against the index's ${index.start.height / FT}`);
+  assert.ok(Math.abs(groundFt - 10.7) <= 0.1, 'within 0.1 ft of 10.7');
+  assert.equal(timer.running, false, 'and no flight, no clock');
+  const bare = await workerWith('weh', null);
+  await assert.rejects(bare.request({ type: 'ground', north: 0, east: 0 }), /no ground but the test field/);
+  console.log(`  8R's threshold: ${groundFt.toFixed(3)} ft, read from the store`);
+});
+
 // ---- the ground keeps up ----
 
 const module = await moduleWith(F4C, 'weh');
