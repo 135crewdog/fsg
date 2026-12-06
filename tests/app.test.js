@@ -262,8 +262,9 @@ test('Hawaii\'s store: one name, kept by every update, filled and read by the on
   assert.deepEqual(built, ['src/sim/hawaii.js'], 'a key is built in one place, sheetKey');
   // JSBSim's Worker is started only once the download is complete, so its start marker is never held through it.
   // The picture is given Hawaii and the start at the same moment (pull request 6).
-  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(\);\s*\}\);/);
-  assert.equal([...code(main).matchAll(/\bopenGame\(\)/g)].length, 2, 'that one, and a Restart\'s after a Worker has failed: no other');
+  // Since pull request 8 the start is handed to openGame: 8R's here, and a new flight's (newFlight) after a Worker has failed.
+  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(home\);\s*\}\);/);
+  assert.deepEqual([...code(main).matchAll(/\bopenGame\((\w*)\)/g)].map((m) => m[1]), ['home', 'start'], 'that one, and a new flight\'s after a Worker has failed: no other');
   // Fly and Settings wait for it: both start dimmed, Settings is let go by the download and Fly by the game.
   assert.match(html, /<button id="fly" class="btn primary" disabled>Fly<\/button>\s*<button id="settings" class="btn" disabled>Settings<\/button>\s*<p id="download" class="sub" hidden><\/p>/);
 });
@@ -298,10 +299,26 @@ const main = read('src/main.js');
 const pageText = html.replace(/<!--[^]*?-->/g, '').replace(/<script[^]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
 const written = ['src/main.js', 'src/flight.js', 'src/fdm.js'].map((f) => code(read(f))).join('\n');
 
-// The pause screen's settings in the owner's order (6 December 2026, milestone 4, pull request 7).
-test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Crash override, Debug overlay', () => {
+// The pause screen's settings in the owner's order (6 December 2026, milestone 4, pull requests 7 and 8): until
+// pull request 8, Airplane, HUD, Crash override, Debug overlay; it set Random runway between HUD and Crash override.
+test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random runway, Crash override, Debug overlay', () => {
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Crash override', 'Debug overlay']);
+  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Random runway', 'Crash override', 'Debug overlay']);
+});
+
+// Milestone 4, pull request 8 (docs/milestones/4.md): the random runway switch, as Wings has it, and the Airplane row
+// hidden while the list has one airplane (the owner, 1 December 2026).
+test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane', () => {
+  const m = code(main);
+  assert.match(html, /<button id="random-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="random-label"><\/button>/, 'off in the page as it opens');
+  assert.match(m, /const RANDOM_KEY = 'fsg\.randomRunway';/);
+  assert.match(m, /setRandom\(savedRandom === 'on'\);/, 'off unless the pilot turned it on');
+  assert.match(m, /startedFrom = randomOn \? randomEnd\(ends, startedFrom\) : homeFrom;/, 'a random end, never the one the flight before started from; off, 8R');
+  assert.match(m, /homeFrom = startedFrom = ends\.find\(/, 'the first flight starts from 8R, so the first random end is never 8R');
+  assert.equal(m.match(/newFlight\(nextStart\(\)\)/g)?.length, 2, 'Fly (with the switch on) and Restart');
+  assert.match(m, /if \(randomOn\) \{\s*await newFlight\(nextStart\(\)\);/, 'Fly moves the airplane only with the switch on: off, it is already parked on 8R');
+  assert.match(m, /picker\.closest\('\.row'\)\.hidden = LIST\.length < 2;/);
+  assert.equal(LIST.length, 1, 'the F-4C alone: the row is hidden');
 });
 
 test('the debug overlay: its switch says so, and nothing a player reads says "Developer"', () => {

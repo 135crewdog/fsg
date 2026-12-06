@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.38
+
+- The pause screen has a Random runway switch, as in Wings, between HUD and Crash override. It is off until you turn it on, and kept between visits. On, Fly and every Restart start on a runway end picked at random from both ends of every runway in Hawaii (54 of them), never the one the flight before started from; the screen you tapped stays up for the moment it takes to get the ground there ready. Off, every flight starts on 8R at Honolulu, as before. The Airplane row is gone from the menu while the F-4C is the one airplane; it comes back when there is a second.
+
 ## 0.0.37
 
 - The pause screen has Wings' map on its left, beside the menu: the islands from their photographs, north up, a magenta dot on every airport, and the F-4C in green where the jet is, pointing the way it heads. A tap on the map, or on the round magnifier button in its top-right corner, zooms in round the jet; another goes back out. The photographs' credit moved to the map's foot; JSBSim's stays under the menu. The menu's settings now read, top to bottom: Airplane, HUD, Crash override, Debug overlay. The HUD's steerpoint is the HNL VORTAC, as in Wings: its diamond over the station when it is in view, otherwise the tadpole over the flight path marker pointing the way to turn, and its range at the lower right ("0.9 > HNL" on the numbers of 8R).
