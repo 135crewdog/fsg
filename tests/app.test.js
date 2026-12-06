@@ -158,9 +158,12 @@ test('the credit on the pause screen names the JSBSim that is pinned, and Hawaii
   // (the owner, 28 November 2026: "I think the C172 has served its purpose"). The model stays in the repo for the
   // headless tests, with its credit beside it.
   // Hawaii's photographs' credit joined JSBSim's on the one line in milestone 4 (pull request 6), as Wings words it
-  // (index.html, commit 6d689b7); the index's own credits name the photographs' source.
+  // (index.html, commit 6d689b7); the index's own credits name the photographs' source. Since pull request 7 the
+  // photographs' credit is along the foot of the pause screen's map, as in Wings, and JSBSim's stays under the menu.
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1 · Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>`), `JSBSim ${tag} and the photographs, on one line`);
+  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1</p>`), `JSBSim ${tag}, on its line`);
+  const map = pause.slice(pause.indexOf('<div class="map">'), pause.indexOf('<div class="card"'));
+  assert.ok(map.includes('<p class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the photographs, along the map\'s foot');
   assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
   assert.doesNotMatch(html, /Cessna|c172p|FlightGear/, 'nothing of the Cessna on the page');
   assert.equal([...html.matchAll(/class="about credits"/g)].length, 1, 'one line of credits');

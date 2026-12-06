@@ -1819,6 +1819,106 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await ctx.close();
 }
 
+// 16. The map, and the VORTAC on the HUD (milestone 4, pull request 7; docs/milestones/4.md, PR 7). A visit of its own,
+//     on Oahu. The plan's lines: the pause screen shows the map with the jet at Honolulu; a tap zooms in round it and
+//     another goes back; the map keeps its shape after a turn of the device; the menu still fits 348 points; the
+//     switches work as before; 0 console errors. Screenshots. Written before the first run: the jet is found on the map
+//     by its colour, the HUD's green, and its place checked, within 4 px, against src/map.js's own sums for the index
+//     this visit is served and the place the newest state has the jet; "at Honolulu" is the jet within 3 km of
+//     Honolulu's dot. The map is looked at from Settings before the first flight, and from Pause in flight; the turn is
+//     to portrait and back, paused. In flight the HUD's steerpoint is read: "0.9 > HNL", as tests/hud.test.js has it.
+{
+  const { extent, wholeView, zoomView, toMap, airports } = await import('../../src/map.js');
+  const served = JSON.parse(oahuIndex), chain = extent(served), honolulu = airports(served).find((f) => f.airport === 'PHNL');
+  const ctx = await f4cContext({ viewport: { width: 852, height: 393 }, permissions: MOTION });
+  const errs = [];
+  const h = await ctx.newPage();
+  h.on('pageerror', (error) => errs.push(String(error)));
+  h.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+  await h.goto(base);
+  check(await on(h).ready(), 'the map: the app opens and Fly is ready');
+  // The jet on the map: the pixels of the HUD's green (#7cff4f), their middle in points, with where the map shows it.
+  const looked = () => h.evaluate(() => {
+    const c = document.getElementById('map'), ratio = c.width / c.clientWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0, x = 0, y = 0;
+    for (let k = 0; k < d.length; k += 4) {
+      if (d[k + 1] > 225 && d[k] > 94 && d[k] < 154 && d[k + 2] < 110) { n++; x += (k / 4) % c.width; y += Math.floor(k / 4 / c.width); }
+    }
+    const p = window.fsg.picture;
+    return { n, x: n ? x / n / ratio : null, y: n ? y / n / ratio : null, width: c.clientWidth, height: c.clientHeight, canvas: [c.width, c.height], ratio,
+      label: document.getElementById('zoom').getAttribute('aria-label'), north: p.northFt * 0.3048, east: p.eastFt * 0.3048 };
+  });
+  const jetDrawn = () => h.waitForFunction(() => {
+    const c = document.getElementById('map'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0;
+    for (let k = 0; k < d.length; k += 4) if (d[k + 1] > 225 && d[k] > 94 && d[k] < 154 && d[k + 2] < 110) n++;
+    return n > 20;
+  }, null, { timeout: 10000, polling: 100 }).then(() => true, () => false);
+  // Where src/map.js puts the jet on this map, zoomed or not, and how far the green is from it, in points.
+  const placed = (m, zoomed) => {
+    const view = zoomed ? zoomView(chain, m.width, m.height, m.north, m.east) : wholeView(chain, m.width, m.height);
+    const want = toMap(view, m.width, m.height, m.north, m.east), dot = toMap(view, m.width, m.height, honolulu.north, honolulu.east);
+    return { want, off: m.n ? Math.hypot(m.x - want.x, m.y - want.y) : Infinity, toDot: Math.hypot(m.north - honolulu.north, m.east - honolulu.east), dotPx: Math.hypot(want.x - dot.x, want.y - dot.y) };
+  };
+  const says = (m, at) => `${m.n} green pixels, their middle ${at.off.toFixed(1)} pt from where the map puts the jet (${at.want.x.toFixed(0)}, ${at.want.y.toFixed(0)} on a ${m.width} by ${m.height} map), ${(at.toDot / 1000).toFixed(2)} km and ${at.dotPx.toFixed(0)} pt from Honolulu's dot`;
+  const shot = async (name) => { if (shots) { await h.waitForTimeout(2500); await h.screenshot({ path: join(shots, name) }); } };
+
+  // From Settings, before the first flight.
+  await h.click('#settings');
+  const drawn = await jetDrawn();
+  let m = await looked(), at = placed(m, false);
+  check(drawn && await h.locator('#map').isVisible() && m.label === 'Zoom in' && at.off <= 4 && at.toDot < 3000,
+    'Settings, before the first flight: the pause screen shows the map, zoomed out, with the jet at Honolulu', says(m, at));
+  await shot('map.png');
+  await h.click('#map');
+  m = await looked(); at = placed(m, true);
+  check(m.label === 'Zoom out' && at.off <= 4, 'a tap on the map zooms in round the jet, and the button says so', `${says(m, at)}; the button reads "${m.label}"`);
+  await shot('map-zoomed.png');
+  await h.click('#zoom');
+  m = await looked(); at = placed(m, false);
+  check(m.label === 'Zoom in' && at.off <= 4, 'a tap on the round button goes back out', `${says(m, at)}; the button reads "${m.label}"`);
+
+  // In flight: the HUD's steerpoint, and the map from Pause.
+  await h.evaluate(madeUpDevice);
+  check(await on(h).fly('#resume'), 'Fly from the pause screen opened with Settings');
+  await h.waitForTimeout(1000);
+  const steer = await h.evaluate(() => window.fsg.picture.reading?.steer ?? null);
+  check(steer !== null && `${steer.range.toFixed(1)} > ${steer.name}` === '0.9 > HNL' && Math.abs(steer.bearing - 84) <= 2,
+    'parked on 8R, the HUD\'s steerpoint is the HNL VORTAC: "0.9 > HNL", bearing 084 true within 2 degrees', steer ? `${steer.range.toFixed(3)} nm, ${steer.bearing.toFixed(2)} true` : 'no steerpoint');
+  if (shots) { await h.waitForTimeout(1500); await h.screenshot({ path: join(shots, 'hud-steerpoint.png') }); }
+  await h.click('#pause');
+  const paused = await jetDrawn();
+  m = await looked(); at = placed(m, false);
+  check(paused && (await on(h).mode()) === 'paused' && m.label === 'Zoom in' && at.off <= 4 && at.toDot < 3000, 'Pause in flight: the map, zoomed out, with the jet at Honolulu', says(m, at));
+  const menu = await h.evaluate(() => {
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    return { card: box('#screen-pause .card'), map: box('#screen-pause .map'), credits: box('.credits'), height: innerHeight };
+  });
+  check(menu.card.bottom <= 12 + 348 && menu.map.right <= menu.card.left && menu.credits.top >= menu.card.bottom - 1 && menu.credits.bottom <= menu.height,
+    'the menu still fits 348 points, on the map\'s right, with JSBSim\'s credit under it', `the menu ${Math.round(menu.card.left)} to ${Math.round(menu.card.right)} across and down to ${Math.round(menu.card.bottom)} px; the map ${Math.round(menu.map.left)} to ${Math.round(menu.map.right)} across; the credit ${Math.round(menu.credits.top)} to ${Math.round(menu.credits.bottom)} px down`);
+  // A turn of the device, to portrait and back, paused.
+  await h.setViewportSize({ width: 393, height: 852 });
+  await h.waitForTimeout(500);
+  await h.setViewportSize({ width: 852, height: 393 });
+  await h.waitForTimeout(1000);
+  m = await looked(); at = placed(m, false);
+  check(m.canvas[0] === Math.round(m.width * m.ratio) && m.canvas[1] === Math.round(m.height * m.ratio) && at.off <= 4,
+    'after a turn of the device the map keeps its shape: drawn for its own box, the jet where it was', `the canvas ${m.canvas.join(' by ')} for a ${m.width} by ${m.height} box at ${m.ratio}x; ${says(m, at)}`);
+  // The switches work as before: each turns and turns back.
+  const flips = await h.evaluate(async () => {
+    const out = [];
+    for (const id of ['override', 'hud-switch', 'dev-switch']) {
+      const el = document.getElementById(id), was = el.getAttribute('aria-checked');
+      el.click(); const flipped = el.getAttribute('aria-checked');
+      el.click(); out.push(flipped !== was && el.getAttribute('aria-checked') === was);
+    }
+    return out;
+  });
+  check(flips.every(Boolean), 'the switches work as before, beside the map', flips.join(', '));
+  check(errs.length === 0, 'no page errors or console errors with the map', errs.join(' | '));
+  await ctx.close();
+}
+
 {
   const places = Object.entries(overlayPlaces), [, first] = places[0];
   check(places.length === 4 && places.every(([, at]) => Math.abs(at.left - first.left) < 1 && Math.abs(at.fromBottom - first.fromBottom) < 1), 'the debug overlay is in one place on the start, flight, pause and crashed screens',

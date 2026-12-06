@@ -1,7 +1,7 @@
 /* FSG. The picture, the screens (which carry the name, version and update
    offer), the debug overlay and the rotate screen. After 135crewdog/wings,
-   style.css, commit 557a8d0, cut down: the flight's controls, the HUD and the
-   map are left out until there is something to fly. The platform rules (no scrolling,
+   style.css, commit 6d689b7 (first copied at 557a8d0, cut down; the pause
+   screen's map and its zoom button since milestone 4, pull request 7). The platform rules (no scrolling,
    zooming or selecting; everything inside the safe area) are Rage's, by way
    of Wings. */
 
@@ -143,12 +143,23 @@ button:active { opacity: 0.6; }
 .card .sub, .card .about { font-size: 13px; color: #aeaeb2; }
 .btn { width: 100%; padding: 11px 16px; border-radius: 12px; font-size: 17px; font-weight: 600; background: rgba(255, 255, 255, 0.16); }
 .btn.primary, .btn.update { background: #007aff; }
-/* the pause screen's menu, as compact as Wings': four buttons (with an update offered), three switches and the
-   airplane picker fit an iPhone's landscape safe area, 348 points tall */
-#screen-pause .card { padding: 10px 16px; gap: 5px; }
+/* the pause screen (Wings'): the map on the left, the menu on the right. The menu is as compact as Wings': four
+   buttons (with an update offered), three switches and the airplane picker fit an iPhone's landscape safe area,
+   348 points tall */
+#screen-pause { gap: 12px; }
+#screen-pause .card { width: 280px; flex: none; margin: 0 0 auto; padding: 10px 16px; gap: 5px; }
 #screen-pause .btn { padding: 9px 8px; white-space: nowrap; }
 #screen-pause .row { padding: 0 4px 0 16px; }
-/* the credits: small print at the pause screen's foot, on the right, as a map's attribution (Wings' are along its map's foot) */
+.map { flex: 1; min-width: 0; position: relative; border-radius: 14px; overflow: hidden; background: #18466f; }
+#map { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the zoom button (Wings' Ideas doc, picked 25 Nov 2026): the map's top-right corner, in the flight buttons' see-through
+   dark. A magnifier with a plus in it; zoomed in, the plus loses its upright and is a minus. */
+#zoom { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; padding: 0; border-radius: 18px; background: rgba(0, 0, 0, 0.3); display: grid; place-items: center; }
+#zoom svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
+#zoom[aria-label="Zoom out"] .plus { display: none; }
+/* the photographs' credit, in small print along the map's foot, as a map's attribution */
+.map .about { position: absolute; left: 10px; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 2px #000; pointer-events: none; }
+/* JSBSim's credit: small print at the pause screen's foot, on the right, under the menu (the photographs' is along the map's foot) */
 .credits {
   position: absolute; right: calc(env(safe-area-inset-right, 0px) + 16px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
   margin: 0; font-size: 11px; line-height: 1.35; text-align: right; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 2px #000; pointer-events: none;

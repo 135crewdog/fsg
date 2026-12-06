@@ -1,20 +1,24 @@
 // The HUD, headless: what it writes, and the readings it is drawn from.
 // After 135crewdog/wings, tests/hud.test.js, commit 6d689b7. Wings' tests are kept as they are for everything
 // FSG's HUD keeps: the heading's text and the apex symbols, the magnetic tape, the tape over the horizon and
-// following the view, the mirrored numbers, the bank scale and the VSI's text. Not kept: the steerpoint's
-// (milestone 4), and the two that flew Wings' own flight model. In their place the readings are taken from
+// following the view, the mirrored numbers, the bank scale, the steerpoint's (since milestone 4, pull request 7)
+// and the VSI's text. Not kept: the two that flew Wings' own flight model. In their place the readings are taken from
 // JSBSim's states (src/instruments.js), to the lines of docs/milestones/2.md, pull request 6. FSG's own: the bank
 // scale drawn through the chase camera with the view dragged about (issue #55).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { apexFor, headingText, powerText, magnetic, tapeMarks, tapeX, focalLength, viewHeading, vsiText, numberPlaces, bankTickAngle, BANK_TICKS, longBankTick } from '../src/hud.js';
-import { VSI_SECONDS, createVsi, instrumentReader } from '../src/instruments.js';
+import { apexFor, headingText, powerText, magnetic, tapeMarks, tapeX, focalLength, viewHeading, cueDirection, relativeBearing, steerText, vsiText, numberPlaces, bankTickAngle, BANK_TICKS, longBankTick } from '../src/hud.js';
+import { VSI_SECONDS, createVsi, instrumentReader, steerpointOf } from '../src/instruments.js';
 import { readouts } from '../src/readouts.js';
 import { C172P } from '../src/sim/aircraft/c172p.js';
 import { DT, Flight, STATE } from '../src/sim/game.js';
 import { VARIANTS, loadVariant } from '../jsbsim/tests/lib/node.js';
 import { three } from './three.js';
+import { F4C } from '../src/sim/aircraft/f4c.js';
+import { homeEnd, runwayStart } from '../src/sim/world.js';
+import { moduleWith } from './checkride/files.js';
+import { hawaii, index } from './tiles.js';
 
 test('the HUD writes heading and the apex symbols as a fighter HUD does', () => {
   assert.equal(headingText(0), '000');
@@ -222,6 +226,30 @@ test('seen from straight behind, the bank scale sits where it always did: the ar
       }
     }
   }
+});
+
+test('the steerpoint: which way to turn, and how far', () => {
+  assert.equal(relativeBearing(80, 100), 20);
+  assert.equal(relativeBearing(350, 10), 20, 'across north');
+  assert.equal(relativeBearing(10, 350), -20);
+  assert.deepEqual(cueDirection({ visible: false }, { x: 0, y: 0 }, -90), { x: -1, y: 0 }, 'behind and to the left: the tail points left');
+  const up = cueDirection({ visible: true, x: 100, y: 0 }, { x: 100, y: 100 }, 0);
+  assert.ok(Math.abs(up.y + 1) < 1e-9, 'in view: the tail points at it');
+  assert.equal(steerText(12.44, 'HNL'), '12.4 > HNL');
+});
+
+// Milestone 4, pull request 7 (docs/milestones/4.md): the HNL VORTAC as the HUD's steerpoint, read from JSBSim's
+// state with the F-4C parked on the numbers of 8R over Hawaii, where every flight starts. The sum: 0.87 nm, 084.1 true.
+test('the steerpoint parked on 8R reads "0.9 > HNL" and bears 084 true within 2 degrees', async () => {
+  const at = runwayStart(homeEnd(index).way, homeEnd(index).from), source = hawaii();
+  await source.near(at.north, at.east);
+  const flight = Flight.start(await moduleWith(F4C, 'weh'), F4C, { at, terrain: source });
+  const steer = instrumentReader(flight.stateNames, F4C.standingFt, steerpointOf(index))(flight.state).steer;
+  console.log(`  parked on 8R: "${steerText(steer.range, steer.name)}", ${steer.range.toFixed(3)} nm, bearing ${steer.bearing.toFixed(2)} true`);
+  assert.equal(steerText(steer.range, steer.name), '0.9 > HNL');
+  assert.ok(Math.abs(steer.bearing - 84) <= 2, `bears 084 within 2 degrees (${steer.bearing.toFixed(2)})`);
+  assert.ok(Math.abs(Math.hypot(...steer.dir) - 1) < 1e-9 && steer.dir[2] > 0 === (flight.value('position/h-sl-ft') > 10), 'the way to it is a unit direction, down to the station below the jet');
+  flight.dispose();
 });
 
 test('the VSI reads feet per minute to the nearest 50, signed, with a true minus sign and "0" near level', () => {

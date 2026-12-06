@@ -21,7 +21,8 @@
     "style.css": {
       "from": "wings:style.css",
       "how": "adapted",
-      "original": "0ddfb347ed2a0145ce3c2d6b76645180ddc0da2b23502ca1968da1d40db10b60"
+      "original": "319d87476704b6dadf72fb364682ac5a88c80cdb56a76add482b97b65173487d",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
     "sw.js": {
       "from": "wings:sw.js",
@@ -241,6 +242,18 @@
       "from": "wings:src/flight.js",
       "how": "adapted",
       "original": "3b57c4e8cb994b0c6c1f3dee2f0edf89dce53c0648077f4ad1eba959201b558a",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "src/map.js": {
+      "from": "wings:src/map.js",
+      "how": "adapted",
+      "original": "13b01f49e0e5444eb917133bff26dacee41f784fa70a3c629be8054a6e81de0d",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
+    "tests/map.test.js": {
+      "from": "wings:tests/map.test.js",
+      "how": "adapted",
+      "original": "42400c67d9b59b9c88f12935b16b643e26cc314d07be8e6c2b5a3948e46ac31b",
       "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
     "jsbsim/pins.env": {

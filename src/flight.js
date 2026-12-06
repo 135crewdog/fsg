@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { FT, toWorld } from './sim/world.js';
 import { focalLength } from './hud.js';
-import { createVsi, instrumentReader } from './instruments.js';
+import { createVsi, instrumentReader, steerpointOf } from './instruments.js';
 import { attachLook, createLook } from './input/look.js';
 import { createAircraft } from './render/aircraft.js';
 import { createBetween } from './render/between.js';
@@ -37,9 +37,12 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  *   hold()            time stands still (the pause screen): the picture stays as it is
  *   redraw()          something outside the flight changed what is drawn (the HUD's switch): draw again
  *   status()          what is on screen and how it is running, for the debug overlay and the browser checks
+ *   silhouette()      the airplane seen from above, nose up, for the pause screen's map (src/map.js); null until
+ *                     the model has loaded (Wings')
  * }
  * `onReadout(reading, project, view)` is called every frame drawn once a flight has begun, for the HUD (as in
- * Wings): the readings at the moment the picture shows (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`);
+ * Wings): the readings at the moment the picture shows (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`,
+ * and once Hawaii is laid, `steer`, the way to the HNL VORTAC, as Wings' HUD has it: milestone 4, pull request 7);
  * `project`, which puts a north, east, down direction on the screen as the camera sees it; and the view:
  * { looking, yaw, pitch, focal }, how far it is swung and the camera's focal length in px.
  */
@@ -53,6 +56,8 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   const look = createLook();   // a finger dragged across the view looks around; let go and the view comes back
   const between = createBetween();
   let hawaii = null;    // src/hawaii.js's, once it is on the device: the page's own ground, for the camera
+  let steerpoint = null;   // the HUD's steerpoint, the HNL VORTAC, once Hawaii is laid
+  let silhouette = null;   // the airplane from above, for the pause screen's map (Wings')
   let parkedY = 0;      // m: the ground the airplane is parked on before a flight, and a flight's runway: until the page reads its own
 
   // Before any flight: parked on the numbers, on the runway's heading, its centre of gravity as high and its
@@ -76,7 +81,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
 
   // ---- the flight being shown ----
   let flight = 0, read = null, surfaces = null, at = null, newest = null, flying = false, loaded = false;
-  let instruments = null, reading = null, drawnParts = null, shown = null;   // drawnParts: where the moving parts were set at the last frame drawn
+  let instruments = null, names = null, reading = null, drawnParts = null, shown = null;   // drawnParts: where the moving parts were set at the last frame drawn
   const vsi = createVsi();
   // How it is running, over the whole flight: for the debug overlay. The worst of each number is kept
   // from Fly until a new flight begins, across any pause, so a slow stretch cannot be lost from a screenshot.
@@ -93,7 +98,8 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
     parkedY = place.groundFt * FT;
     read = shownReader(start.stateNames);
     surfaces = surfaceReader(aircraft.surfaces, start.stateNames);
-    instruments = instrumentReader(start.stateNames, aircraft.standingFt);
+    names = start.stateNames;
+    instruments = instrumentReader(names, aircraft.standingFt, steerpoint);
     vsi.set(instruments(start.state).climb);
     const index = (name) => start.stateNames.indexOf(name);
     at = { time: index('simulation/sim-time-sec'), lat: index('position/lat-geod-rad'), lon: index('position/long-gc-rad'), height: index('position/h-sl-ft'), agl: index('position/h-agl-ft'),
@@ -226,6 +232,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   attachLook(canvas, look, () => flying);
   const ready = airplane.ready.then(() => {
     chase.frame(airplane.size);
+    silhouette = airplane.silhouette(renderer);
     loaded = true;
     wake();
   });
@@ -235,8 +242,11 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   return {
     ready, began, state,
     redraw: wake,
+    silhouette: () => silhouette,
     land(islands, start) {
       hawaii = islands;
+      steerpoint = steerpointOf(islands.index);
+      if (names) instruments = instrumentReader(names, aircraft.standingFt, steerpoint);   // a flight already shown gets it too
       world.land(islands);
       if (!read) park(start);   // a flight already shown stays where it is
       chase.reset();

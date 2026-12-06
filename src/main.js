@@ -1,6 +1,6 @@
 // The app: the flight on screen, the game in its Worker, the screens, the debug overlay, and the update offer.
 // After 135crewdog/wings, src/main.js, commit 6d689b7 (first copied at 557a8d0): the screens, the pause and restart logic, the wake
-// lock and the update offer are Wings'. The platform rules and the update logic are Rage's
+// lock, the update offer and the pause screen's map are Wings'. The platform rules and the update logic are Rage's
 // (135crewdog/rage, src/main.js), by way of Wings. FSG's flight is not on the page: it is JSBSim in a Worker
 // (src/fdm.js), which this file starts when the app opens and speaks to with a few messages.
 import { APP_VERSION } from './version.js';
@@ -8,11 +8,12 @@ import { startGame } from './fdm.js';
 import { openHawaii } from './hawaii.js';
 import { startFlight } from './flight.js';
 import { createHud } from './hud.js';
+import { createMap } from './map.js';
 import { buttonText, buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot.js';
 import { createTilt } from './input/tilt.js';
 import { createThrottle } from './ui/throttle.js';
 import { parkedFor } from './sim/game.js';
-import { homeEnd, runwayStart } from './sim/world.js';
+import { FT, homeEnd, runwayStart } from './sim/world.js';
 import { readouts } from './readouts.js';
 import { LIST, aircraftFor } from './sim/aircraft/list.js';
 
@@ -300,9 +301,22 @@ picker.addEventListener('change', () => {
   location.reload();
 });
 
+// ---- the map on the pause screen (milestone 4, pull request 7; after Wings' src/main.js, commit 6d689b7) ----
+// The islands from their photographs, north up, a dot on every airport, and the airplane where it is, pointing the
+// way it heads: where the newest state has it, or before JSBSim has parked it, where it is to be parked. Made once
+// Hawaii is on the device, and its photographs put together then, while the pilot is still on the start screen.
+let map = null;
+const showMap = () => {
+  if (!map) return;
+  const s = flight.status();
+  map.show(s.northFt === undefined ? { north: home.north, east: home.east, heading: home.headingDeg } : { north: s.northFt * FT, east: s.eastFt * FT, heading: s.headingDeg });
+};
+
 // Fly waits for the two things a flight needs: the airplane's model, and the game in its Worker, which is started
 // once Hawaii is all on the device.
 const opened = prepareHawaii().then((islands) => {
+  map = createMap($('map'), $('zoom'), islands, flight.silhouette);
+  map.prepare();
   const end = homeEnd(islands.index);
   home = runwayStart(end.way, end.from);
   flight.land(islands, home);
@@ -373,6 +387,7 @@ const pause = () => {
   game?.hold(true).catch(() => {});
   flight.hold();
   show('pause');
+  showMap();
   devClock();
   showDev();
   checkForUpdate();
@@ -414,12 +429,13 @@ const fly = () => {
       menu(false);
       letSleep();
       show('pause');
+      showMap();
       showDev();
     } else takeOff();
   });
 };
 $('fly').addEventListener('click', fly);
-$('settings').addEventListener('click', () => { menu(true); show('pause'); checkForUpdate(); });
+$('settings').addEventListener('click', () => { menu(true); show('pause'); showMap(); checkForUpdate(); });
 $('pause').addEventListener('click', pause);
 $('resume').addEventListener('click', () => {
   if (mode === 'start') { fly(); return; }
@@ -454,6 +470,7 @@ for (const id of ['restart', 'crash-restart']) {
         menu(false);
         letSleep();
         show('pause');
+        showMap();
         showDev();
       } else takeOff();
     } catch (error) {

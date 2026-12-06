@@ -40,14 +40,14 @@ const rebuilt = (source, from, to = from) => ({ source, from, to, how: 'rebuilt'
 const typesRemoved = (from, to, extra = {}) => ({ source: 'FDM', from, to, how: 'types removed', ...extra });
 
 const WINGS_0_0_62 = '6d689b789fedb783d7ad6ae8cc990904a12fe32e';
-const AT_WINGS_0_0_62 = ['index.html', 'sw.js', 'manifest.webmanifest', 'src/main.js', '.github/workflows/test.yml', '.github/workflows/pages.yml', '.github/dependabot.yml'];
+const AT_WINGS_0_0_62 = ['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'src/main.js', '.github/workflows/test.yml', '.github/workflows/pages.yml', '.github/dependabot.yml'];
 
 export const FILES = [
   // The app shell, from Wings. (Wings' four icons were copied here too until the owner's own icon replaced them, 23 November 2026.)
   // Wings is not frozen (CLAUDE.md): before anything more is copied from it, the file is brought up to
   // Wings' main as it then is, and that commit is recorded with the file. Brought up to 6d689b7 (Wings
   // 0.0.62) on 26 November 2026: the page, the app, the manifest, the workflows, and Dependabot's file; the service
-  // worker on 6 December 2026 (milestone 4, pull request 5).
+  // worker on 6 December 2026 (milestone 4, pull request 5), and the stylesheet the same day (pull request 7).
   ...['index.html', 'style.css', 'sw.js', 'manifest.webmanifest', 'src/main.js', 'src/version.js', 'tests/app.test.js',
     '.github/workflows/test.yml', '.github/workflows/pages.yml', '.github/dependabot.yml']
     .map((f) => adapted('wings', f, f, AT_WINGS_0_0_62.includes(f) ? WINGS_0_0_62 : undefined)),
@@ -86,6 +86,8 @@ export const FILES = [
   // Hawaii on screen, from the same commit (milestone 4, pull request 6): the clipmap, the sky and the runways, and the
   // flight's picture brought up to it (FSG's own since milestone 2, after Wings' at 557a8d0).
   ...['src/render/terrain.js', 'src/render/world.js', 'src/flight.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
+  // The pause screen's map and its test, from the same commit (milestone 4, pull request 7); style.css was brought up to it then.
+  ...['src/map.js', 'tests/map.test.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
 
   // JSBSim's pins and data, from FDM.
   copy('FDM', 'pins.env', 'jsbsim/pins.env'),
