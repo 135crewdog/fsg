@@ -9,7 +9,7 @@
 // under it, it is a landing or a scrape and the flight carries on. Water is the exception: any touch of the
 // sea or a lake ends the flight. With the crash override on (the default), nothing ends a flight but a broken
 // state; every touch is still reported.
-import { slopeIn, waterAt } from './ground.js';
+import { slopeIn, waterIn } from './ground.js';
 
 const KT = 1.6878;   // ft/s in a knot
 const SLOPE_STEP = 5;   // m: the ground's slope is measured this far either side of the airplane (Wings')
@@ -87,17 +87,18 @@ export class Rules {
 
   /**
    * Judges one step: `before` and `after` are the state either side of it, `place` where the airplane is now
-   * (metres north and east), `patch` the ground JSBSim has and `terrain` its source. Returns null, or what
+   * (metres north and east) and `patch` the ground JSBSim has: the slope and the water are read from it (water
+   * by Wings' rule, src/sim/ground.js waterIn), never from its source. Returns null, or what
    * ends the flight: { reason: 'hard impact' or 'water', point, closingFpm, knots }. It is the caller's to
    * honour (the flight does, unless the crash override is on).
    */
-  judge(before, after, place, patch, terrain) {
+  judge(before, after, place, patch) {
     const s = this.#s, time = after[s.time];
     let verdict = null, anyBefore = false, wheelTouched = false, water = null, closing = null;
     for (const point of this.#points) if (before[point.at] === 1) { anyBefore = true; break; }
     for (const point of this.#points) {
       if (after[point.at] !== 1) continue;
-      water ??= waterAt(terrain, place.north, place.east);
+      water ??= waterIn(patch, place.north, place.east);
       const fresh = before[point.at] !== 1;
       if (fresh) {
         // How fast the airplane was closing with the ground here, before the touch: its velocity into the surface.

@@ -321,7 +321,7 @@ export class Flight {
         this.recorded.inputs.push(inputs);
         this.recorded.states.push(Float64Array.from(this.state));
       }
-      const verdict = this.rules.judge(this.#good, this.state, place, this.patch, this.terrain);
+      const verdict = this.rules.judge(this.#good, this.state, place, this.patch);
       this.#good.set(this.state);
       if (verdict && !this.rules.crashOverride) {
         this.state = this.#good;

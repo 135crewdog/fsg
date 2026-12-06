@@ -12,7 +12,11 @@
 //   source.post                               metres between posts
 //   source.heights(row0, column0, rows, columns)   Float64Array of rows * columns heights in feet above sea
 //                                             level, row by row; or null if that ground has not loaded yet
-//   source.water(row, column)                 true if the post is sea or lake
+//   source.water(row, column)                 true if the post is sea or lake, as the map has it
+// Two more, which a source may leave out (milestone 4, docs/milestones/4.md, pull request 3):
+//   source.first                              metres north and east of the origin that post (0, 0) stands:
+//                                             Hawaii's posts are the middles of their squares, half a post off
+//   source.waters(row0, column0, rows, columns)    Uint8Array of the posts' water, 1 or 0, row by row
 import { groundGrid } from './world.js';
 
 /** Posts along each side of a patch, and how near its edge (in posts) the airplane may come before a new one is cut. */
@@ -20,15 +24,16 @@ export const PATCH_POSTS = 129;
 export const PATCH_MARGIN = 32;
 
 /** A terrain source from a height function of (north, east) in metres, feet above sea level; always loaded. */
-export function sourceFrom(heightFt, { post = 10, water = () => false } = {}) {
+export function sourceFrom(heightFt, { post = 10, water = () => false, first = 0 } = {}) {
   return {
     post,
+    first,
     heights(row0, column0, rows, columns) {
       const out = new Float64Array(rows * columns);
-      for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) out[r * columns + c] = heightFt((row0 + r) * post, (column0 + c) * post);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < columns; c++) out[r * columns + c] = heightFt(first + (row0 + r) * post, first + (column0 + c) * post);
       return out;
     },
-    water: (row, column) => water(row * post, column * post),
+    water: (row, column) => water(first + row * post, first + column * post),
   };
 }
 
@@ -69,25 +74,33 @@ export function testTerrain() {
 
 /**
  * A patch of a source round a place: `posts` posts square, centred on the post nearest the place.
- * Returns null if the source has not loaded that ground.
+ * Returns null if the source has not loaded that ground. A patch carries its posts' water as the map has it
+ * (`water`, 1 or 0), so the rules read water from the ground JSBSim has, never from a source that may have
+ * let that ground go; `first` is the source's.
  */
 export function cutPatch(source, north, east, posts = PATCH_POSTS) {
-  const half = (posts - 1) / 2;
-  const row0 = Math.round(north / source.post) - half, column0 = Math.round(east / source.post) - half;
+  const half = (posts - 1) / 2, first = source.first ?? 0;
+  const row0 = Math.round((north - first) / source.post) - half, column0 = Math.round((east - first) / source.post) - half;
   const heights = source.heights(row0, column0, posts, posts);
   if (!heights) return null;
-  return { source, row0, column0, posts, heights, grid: groundGrid(row0 * source.post, column0 * source.post, source.post, posts, posts, heights) };
+  let water = source.waters?.(row0, column0, posts, posts);
+  if (!water) {
+    water = new Uint8Array(posts * posts);
+    for (let r = 0; r < posts; r++) for (let c = 0; c < posts; c++) if (source.water(row0 + r, column0 + c)) water[r * posts + c] = 1;
+  }
+  return { source, first, row0, column0, posts, heights, water, grid: groundGrid(first + row0 * source.post, first + column0 * source.post, source.post, posts, posts, heights) };
 }
 
 /** How many posts a place is inside a patch: the distance to its nearest edge, negative if outside. */
 export function postsInside(patch, north, east) {
-  const r = north / patch.source.post - patch.row0, c = east / patch.source.post - patch.column0, last = patch.posts - 1;
+  const r = (north - patch.first) / patch.source.post - patch.row0, c = (east - patch.first) / patch.source.post - patch.column0, last = patch.posts - 1;
   return Math.min(r, last - r, c, last - c);
 }
 
 /** The source's own ground height at a place, feet: the straight-line blend of the four posts round it, as JSBSim's grid has it. */
 export function heightAt(source, north, east) {
-  const r = north / source.post, c = east / source.post, r0 = Math.floor(r), c0 = Math.floor(c), u = r - r0, s = c - c0;
+  const first = source.first ?? 0;
+  const r = (north - first) / source.post, c = (east - first) / source.post, r0 = Math.floor(r), c0 = Math.floor(c), u = r - r0, s = c - c0;
   const [h00, h01, h10, h11] = source.heights(r0, c0, 2, 2);
   const a = h00 + u * (h10 - h00), b = h01 + u * (h11 - h01);
   return a + s * (b - a);
@@ -101,7 +114,7 @@ export function heightAt(source, north, east) {
 export function slopeIn(patch, north, east, step) {
   const { post } = patch.source, last = patch.posts - 1;
   const height = (n, e) => {
-    const r = Math.min(Math.max(n / post - patch.row0, 0), last), c = Math.min(Math.max(e / post - patch.column0, 0), last);
+    const r = Math.min(Math.max((n - patch.first) / post - patch.row0, 0), last), c = Math.min(Math.max((e - patch.first) / post - patch.column0, 0), last);
     const r0 = Math.min(Math.floor(r), last - 1), c0 = Math.min(Math.floor(c), last - 1), u = r - r0, s = c - c0, h = patch.heights, w = patch.posts;
     const a = h[r0 * w + c0] + u * (h[(r0 + 1) * w + c0] - h[r0 * w + c0]), b = h[r0 * w + c0 + 1] + u * (h[(r0 + 1) * w + c0 + 1] - h[r0 * w + c0 + 1]);
     return a + s * (b - a);
@@ -110,7 +123,30 @@ export function slopeIn(patch, north, east, step) {
   return { north: (height(north + step, east) - height(north - step, east)) / run, east: (height(north, east + step) - height(north, east - step)) / run };
 }
 
-/** True if the post nearest a place is water. */
+/** True if the post nearest a place is water, as the source's map has it. */
 export function waterAt(source, north, east) {
-  return source.water(Math.round(north / source.post), Math.round(east / source.post));
+  const first = source.first ?? 0;
+  return source.water(Math.round((north - first) / source.post), Math.round((east - first) / source.post));
+}
+
+/**
+ * Water lies level. Hawaii's map of water comes from a survey of land cover whose coastline can sit a post
+ * or two off the survey of heights, and on a sea cliff that is hundreds of feet up the face. So where the
+ * four posts round a point differ in height by more than this times their spacing (about 17 degrees), the
+ * ground there is land whatever the map says. Wings' rule and Wings' number (135crewdog/wings,
+ * src/sim/hawaii.js, commit 6d689b7); the one place it is written, for the rules and for the picture.
+ */
+export const STEEP = 0.3;
+
+/**
+ * True if a place in a patch is water: the post nearest it is water on the map, and the ground round it
+ * lies level (STEEP). From the patch, which is always there. A place outside the patch reads as its edge.
+ */
+export function waterIn(patch, north, east) {
+  const { post } = patch.source, last = patch.posts - 1, w = patch.posts, h = patch.heights;
+  const r = Math.min(Math.max((north - patch.first) / post - patch.row0, 0), last), c = Math.min(Math.max((east - patch.first) / post - patch.column0, 0), last);
+  if (!patch.water[Math.round(r) * w + Math.round(c)]) return false;
+  const r0 = Math.min(Math.floor(r), last - 1), c0 = Math.min(Math.floor(c), last - 1), k = r0 * w + c0;
+  const low = Math.min(h[k], h[k + 1], h[k + w], h[k + w + 1]), high = Math.max(h[k], h[k + 1], h[k + w], h[k + w + 1]);
+  return (high - low) * FT <= STEEP * post;
 }
