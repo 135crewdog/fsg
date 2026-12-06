@@ -167,6 +167,33 @@
       "how": "adapted",
       "original": "3e1cfb6df28e1fbbf856308026d1197d77394072c5a11d6eb0d6c2834e7ca609"
     },
+    "terrain/make-hawaii.py": {
+      "from": "wings:terrain/make-hawaii.py",
+      "how": "byte for byte",
+      "original": "7bc85db94a38fcea9bded573ea4da0648f0b682d63a88d6088441716c3ed794a",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e",
+      "copy": "7bc85db94a38fcea9bded573ea4da0648f0b682d63a88d6088441716c3ed794a"
+    },
+    "terrain/png.mjs": {
+      "from": "wings:terrain/png.mjs",
+      "how": "byte for byte",
+      "original": "ece262bdeac3290f6c20b86219e612b0e5321ccd73b39aacfd702c165be56cda",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e",
+      "copy": "ece262bdeac3290f6c20b86219e612b0e5321ccd73b39aacfd702c165be56cda"
+    },
+    "terrain/CREDITS.md": {
+      "from": "wings:terrain/CREDITS.md",
+      "how": "byte for byte",
+      "original": "acf1cf6f3c022feb51b636cf111cef3be834f3e60e7eea870e188a69bd48e1da",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e",
+      "copy": "acf1cf6f3c022feb51b636cf111cef3be834f3e60e7eea870e188a69bd48e1da"
+    },
+    "docs/hawaii.md": {
+      "from": "wings:docs/hawaii.md",
+      "how": "adapted",
+      "original": "ec1e1df24355d9975b64b4746c1f70ecfadbb08bc8c469a38bcf976027473a1d",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
+    },
     "jsbsim/pins.env": {
       "from": "FDM:pins.env",
       "how": "byte for byte",
@@ -627,6 +654,13 @@
       "how": "byte for byte",
       "files": 7,
       "tree": "c19cae23583686f629826c1ee612e26a26818b59"
+    },
+    "terrain/hawaii": {
+      "from": "wings:terrain/hawaii",
+      "how": "byte for byte",
+      "files": 158,
+      "tree": "a6a2fd9d4d6f732b1b2536fa39f9db91288407f3",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     }
   }
 }

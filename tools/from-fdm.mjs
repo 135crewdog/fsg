@@ -73,6 +73,11 @@ export const FILES = [
   adapted('wings', 'tests/controls.test.js', 'tests/tilt.test.js', WINGS_0_0_62),
   adapted('FDM', 'tests/page.chromium.mjs', 'tests/browser/app.chromium.mjs'),
   adapted('FDM', 'web/page.ts', 'src/fdm.js'),   // how the page starts the Worker, and the fallback marker
+  // The script that makes Hawaii's tiles, the PNG reader it and the tests use, and the tiles' credits, from Wings'
+  // main at 0.0.62 (milestone 4, pull request 2), as they are: the tiles below are theirs.
+  ...['terrain/make-hawaii.py', 'terrain/png.mjs', 'terrain/CREDITS.md'].map((f) => ({ ...copy('wings', f), at: WINGS_0_0_62 })),
+  // The world's page, from the same commit, with FSG's differences (milestone 4, pull request 2).
+  adapted('wings', 'docs/hawaii.md', 'docs/hawaii.md', WINGS_0_0_62),
 
   // JSBSim's pins and data, from FDM.
   copy('FDM', 'pins.env', 'jsbsim/pins.env'),
@@ -173,6 +178,8 @@ export const TREES = [
   { source: 'FDM', from: 'jsbsim-data', to: 'jsbsim/jsbsim-data' },
   // Three.js 0.187.0 as Wings vendored it (milestone 2): only the files the app needs. vendor/three/VERSION says which.
   { source: 'wings', from: 'vendor/three', to: 'vendor/three' },
+  // Hawaii's tiles, from Wings' main at 0.0.62 (milestone 4, pull request 2): made by terrain/make-hawaii.py, never edited by hand.
+  { source: 'wings', from: 'terrain/hawaii', to: 'terrain/hawaii', at: WINGS_0_0_62 },
 ];
 
 // ---- helpers ----
@@ -328,7 +335,7 @@ function main() {
   }
 
   for (const tree of TREES) {
-    const { commit } = SOURCES[tree.source];
+    const commit = tree.at ?? SOURCES[tree.source].commit;
     const id = git(repos[tree.source], ['rev-parse', `${commit}:${tree.from}`], { encoding: 'utf8' }).trim();
     const files = git(repos[tree.source], ['ls-tree', '-r', '--name-only', commit, '--', tree.from], { encoding: 'utf8' }).trim().split('\n').length;
     if (!check) {
@@ -340,7 +347,7 @@ function main() {
     }
     const onDisk = existsSync(join(ROOT, tree.to)) ? treeOnDisk(tree.to) : 'missing';
     say(onDisk === id, `${tree.to}/  (${files} files, byte for byte, from ${tree.source}:${tree.from}; git tree ${id})`);
-    record.trees[tree.to] = { from: `${tree.source}:${tree.from}`, how: 'byte for byte', files, tree: id };
+    record.trees[tree.to] = { from: `${tree.source}:${tree.from}`, how: 'byte for byte', files, tree: id, ...(tree.at ? { commit: tree.at } : {}) };
   }
 
   const text = `${JSON.stringify(record, null, 2)}\n`;
