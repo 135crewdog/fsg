@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.37
+
+- The pause screen has Wings' map on its left, beside the menu: the islands from their photographs, north up, a magenta dot on every airport, and the F-4C in green where the jet is, pointing the way it heads. A tap on the map, or on the round magnifier button in its top-right corner, zooms in round the jet; another goes back out. The photographs' credit moved to the map's foot; JSBSim's stays under the menu. The menu's settings now read, top to bottom: Airplane, HUD, Crash override, Debug overlay. The HUD's steerpoint is the HNL VORTAC, as in Wings: its diamond over the station when it is in view, otherwise the tadpole over the flight path marker pointing the way to turn, and its range at the lower right ("0.9 > HNL" on the numbers of 8R).
+
 ## 0.0.36
 
 - Hawaii is under the F-4C. Every flight starts on the numbers of runway 8R at Honolulu, 200 ft in, and the whole of the islands is there to fly over: the real ground under the satellite photographs, the sea round them, haze out to 43 nm, and every paved runway of 3,000 ft or more painted on and landable. The flat test field is gone. The flight model flies on the same ground the picture draws, and the camera never dips into a hillside. The photographs' credit is beside JSBSim's on the pause screen. The debug overlay also says how many seconds the flight has stood still waiting for ground (0 on a phone that keeps up) and how many tiles are still to go into the picture.

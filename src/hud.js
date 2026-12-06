@@ -1,9 +1,9 @@
 // After 135crewdog/wings, src/hud.js, commit 6d689b7 (Wings 0.0.62). Changed for FSG in four places, all
 // marked "FSG": the power's text for an airplane with no MIL or afterburner, the readings it is drawn from
 // come from a JSBSim state (src/instruments.js), the bank pointer, and the air data below a slow taxi (issue
-// #77, version 0.0.34): angle of attack and the flight path marker. The steerpoint is Wings' and is fed
-// nothing until Hawaii (milestone 4), so it is not drawn. The bank pointer is FSG's own change (issue #55,
-// version 0.0.25): it is set from the jet's bank against the arc, not from the jet's up as the camera sees it,
+// #77, version 0.0.34): angle of attack and the flight path marker. The steerpoint is Wings', fed since
+// milestone 4, pull request 7 (src/instruments.js, steerpointOf), and drawn as Wings draws it. The bank
+// pointer is FSG's own change (issue #55, version 0.0.25): it is set from the jet's bank against the arc, not from the jet's up as the camera sees it,
 // so it reads the true bank however the view is dragged. Wings has the same fault; FSG never changes Wings.
 //
 // The head-up display: thin green symbols over the view, the way a fighter

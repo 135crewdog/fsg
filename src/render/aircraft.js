@@ -3,8 +3,9 @@
 // After 135crewdog/wings, src/render/aircraft.js, commits 557a8d0 and, for its afterburner plumes, commit 6d689b7
 // (itself after Rage's). Changed for FSG: the aircraft's settings are handed in (src/sim/aircraft/), with its
 // model's file and its plumes; each plume is lit by its own engine's afterburner, as JSBSim gives it, where
-// Wings lit all of them from one number; Wings' map silhouette is left out until Hawaii needs it; and a
-// propeller is turned, as docs/models.md has it.
+// Wings lit all of them from one number; a propeller is turned, as docs/models.md has it; and Wings' map
+// silhouette (milestone 4, pull request 7) puts the moving parts and the plumes back as they were when it is done,
+// since FSG's airplane stands parked, its gear down, before any flight sets them.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -24,6 +25,8 @@ const FT = 0.3048;
  * `burner(afterburners, dt)` lights the plume at each engine's exit (the settings' `plumes`) from what that
  * engine's afterburner gives, in the engines' order: 0 at dry power, up to 1 at full afterburner. `plumes` is
  * the plumes themselves (src/render/plume.js), for what they show. An airplane with no plumes has none.
+ * `silhouette(renderer)`, once loaded, draws the airplane from straight above, gear and flaps up, onto a canvas
+ * just its size, nose up: opaque where the airplane is, clear elsewhere (the pause screen's map, src/map.js). Wings'.
  */
 export function createAircraft(aircraft) {
   const airplane = new THREE.Group();
@@ -69,6 +72,52 @@ export function createAircraft(aircraft) {
       if (action) action.time = Math.min(Math.max(position, 0), 1) * action.getClip().duration * 0.999999;
     }
     mixer.update(0);
+  };
+  airplane.silhouette = (renderer, tall = 256) => {
+    if (!mixer) return null;
+    const parent = airplane.parent, position = airplane.position.clone(), quaternion = airplane.quaternion.clone();
+    const parts = airplane.shown(), lit = plumes.map((plume) => plume.mesh.visible);   // FSG: put back when done
+    const looks = new THREE.Scene();
+    looks.add(airplane);
+    airplane.position.set(0, 0, 0);
+    airplane.quaternion.identity();
+    for (const plume of plumes) plume.mesh.visible = false;
+    airplane.set({ gear: 0, flaps: 0, speedbrake: 0, elevator: 0.5, aileron: 0.5, rudder: 0.5 });
+    airplane.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(airplane);
+    // Looking straight down, the nose (-z) at the top of the picture and the right wing (+x) on the right.
+    const camera = new THREE.OrthographicCamera(box.min.x, box.max.x, -box.min.z, -box.max.z, 0.1, 2 * (box.max.y - box.min.y) + 10);
+    camera.position.set(0, box.max.y + 5, 0);
+    camera.up.set(0, 0, -1);
+    camera.lookAt(0, box.min.y, 0);
+    const wide = Math.max(1, Math.round((tall * (box.max.x - box.min.x)) / (box.max.z - box.min.z)));
+    const target = new THREE.WebGLRenderTarget(wide, tall);
+    const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0x000000, 0);
+    renderer.clear();
+    renderer.render(looks, camera);
+    const pixels = new Uint8Array(wide * tall * 4);
+    renderer.readRenderTargetPixels(target, 0, 0, wide, tall, pixels);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(clear, alpha);
+    target.dispose();
+    parent?.add(airplane);
+    airplane.position.copy(position);
+    airplane.quaternion.copy(quaternion);
+    airplane.set(parts);
+    plumes.forEach((plume, k) => { plume.mesh.visible = lit[k]; });
+    // WebGL's rows run bottom up; a canvas's top down. Opaque where anything was drawn.
+    const image = new ImageData(wide, tall);
+    for (let y = 0; y < tall; y++) {
+      for (let x = 0; x < wide; x++) {
+        const from = ((tall - 1 - y) * wide + x) * 4, to = (y * wide + x) * 4;
+        if (pixels[from + 3] > 32) image.data.set([255, 255, 255, 255], to);
+      }
+    }
+    const canvas = new OffscreenCanvas(wide, tall);
+    canvas.getContext('2d').putImageData(image, 0, 0);
+    return canvas;
   };
   airplane.shown = () => Object.fromEntries(Object.entries(actions).map(([name, action]) => [name, action.time / action.getClip().duration]));
   // The propeller, as FlightGear draws its Cessna's (c172p-team, Models/c172p.xml): the solid blades below
