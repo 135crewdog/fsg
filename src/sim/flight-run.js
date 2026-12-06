@@ -162,13 +162,21 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
         const mine = wanted = { ask, made: null, changed: null };
         mine.made = (async () => {
           try {
+            // Everything it waits for is raced against word that it is no longer wanted as it was: an "end",
+            // or a later "fly" in its place. So an "end" is answered at once, whatever is still being read.
+            const or = (waitedFor) => Promise.race([waitedFor, new Promise((resolve) => { mine.changed = resolve; })]);
+            const gone = () => { if (wanted !== mine) throw new Error("the flight was ended before its ground had loaded"); };
             hawaii ??= Promise.resolve(env.terrain());
-            const terrain = await hawaii.catch((error) => { hawaii = null; throw error; });   // asked for again at the next "fly"
+            const opening = hawaii;
+            opening.catch(() => { if (hawaii === opening) hawaii = null; });   // asked for again at the next "fly"
+            let got = null;
+            while (!got) { got = await or(opening.then((terrain) => ({ terrain }))); gone(); }   // a later "fly" meanwhile: go on waiting, for its sake
+            const { terrain } = got;
             for (;;) {
-              // Its ground, or word that it is no longer wanted: an "end", or a later "fly" in its place.
-              const now = mine.ask, changed = new Promise((resolve) => { mine.changed = resolve; });
-              if (wanted === mine) await Promise.race([terrain.near(now.at.north, now.at.east), changed]);
-              if (wanted !== mine) throw new Error("the flight was ended before its ground had loaded");
+              gone();
+              const now = mine.ask;
+              await or(terrain.near(now.at.north, now.at.east));
+              gone();
               if (mine.ask !== now) continue;   // a later "fly" took its place: its ground, then
               wanted = null;
               return make(now, held, terrain);

@@ -334,6 +334,21 @@ test('what the handler refuses, and the flat test field as before', async () => 
   const { request, timer } = await workerWith('weh', hawaiiSource(index, storeReader(short, index, { base: BASE })));
   await assert.rejects(request({ type: 'fly', aircraft: 'f4c', start: startOf(at) }), new RegExp(`sheet ${gone} is not in the store`));
   await assert.rejects(request({ type: 'fly', aircraft: 'f16', start: startOf(at) }), /unknown aircraft: f16/);
+  // Hawaii itself still being opened (the store, the index): "end" is answered at once and the "fly" refused, not left
+  // unanswered; a second "fly" in that time takes the first's place; and when Hawaii opens the flight is made.
+  let opened;
+  const slow = await workerWith('weh', new Promise((resolve) => { opened = resolve; }));
+  const early = slow.request({ type: 'fly', aircraft: 'f4c', start: startOf(at) });
+  await ticks(20);
+  await slow.request({ type: 'end' });
+  await assert.rejects(early, /ended before its ground had loaded/);
+  const one = slow.request({ type: 'fly', aircraft: 'f4c', start: startOf(end('PHOG', '02')) }), two = slow.request({ type: 'fly', aircraft: 'f4c', start: startOf(at), held: true });
+  await ticks(20);
+  opened(hawaii());
+  const [a, b] = [await one, await two];
+  assert.ok(a.flight === 1 && b.flight === 1 && slow.timer.running === false, 'one flight, the second\'s, held');
+  assertParked(reader(b.stateNames)(b.state), at, at.heightFt, '8R');
+  await slow.request({ type: 'end' });
   await assert.rejects(request({ type: 'controls', controls: {} }), /send fly first/);
   assert.equal(timer.running, false);
 });
