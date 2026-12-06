@@ -18,6 +18,9 @@
 // east from j·S to (j+1)·S, S = tile·post, with its row 0 along its north edge. A tile that is not in the
 // index is open sea. North and east are metres from the threshold of runway 8R at Honolulu.
 //
+// The store (pull request 4): the one key a sheet is kept under (`sheetKey`) and the reader that takes a
+// store handed to it (`storeReader`), both after Wings' src/hawaii.js at the same commit (`urlOf`, `sheet`).
+//
 // As a terrain source the posts are numbered FSG's way, rows counting north: post (row, column) stands
 // (row + 0.5)·post north and (column + 0.5)·post east of the origin, so the source's first post is half a
 // post off the origin both ways (`first`). Row r is in tile i = floor(r / tile), and is that tile's own
@@ -42,6 +45,48 @@ export function toWorld(index, group, lat, lon) {
 
 /** The Honolulu VORTAC (114.8), on the airport: OurAirports' position and elevation. Wings'. */
 export const HNL_VORTAC = Object.freeze({ name: 'HNL', group: 'oahu', lat: 21.3083, lon: -157.9300, feet: 10 });
+
+/** Where the app's own folder is, from this file: the same address on the page, in JSBSim's Worker and in Node. */
+export const APP_BASE = new URL('../../', import.meta.url).href;
+
+/**
+ * The key a sheet of tiles has in the store: its address under the app's folder, with the start of its
+ * SHA-256 after it, so a sheet that is made again is a new key. The one function for it: the download puts
+ * each sheet under this key and the Worker's reader asks for it by this key, so the two cannot disagree.
+ * After Wings' `urlOf` and `href` (135crewdog/wings, src/hawaii.js, commit 6d689b7). Wings works it out from the page's
+ * `location`; a Worker's `location` is its own file's, so here the app's folder is handed in (APP_BASE).
+ */
+export const sheetKey = (index, name, base = APP_BASE) => {
+  const sheet = index.sheets[name];
+  if (!sheet) throw new Error(`Hawaii has no sheet ${name}`);
+  return new URL(`./terrain/hawaii/${name}?v=${sheet.sha256}`, base).href;
+};
+
+/**
+ * A source's `read` from a store handed in: anything with the Cache store's `match(key)`, which gives a
+ * Response or nothing (the store `fsg-hawaii` in the app, a made-up one in tests). A sheet is asked for
+ * once and kept as a Blob, of which a tile's bytes are a slice, as Wings' `sheet` does (the same file and
+ * commit): a tile then costs its own bytes, not a look in the store. The last `kept` sheets stay open
+ * (Wings keeps sixteen). A sheet that is not in the store is an error that names it: the flight then
+ * waits, and says why (src/sim/game.js, groundError).
+ */
+export function storeReader(store, index, { base = APP_BASE, kept = 16 } = {}) {
+  const sheets = new Map();   // name to a promise of its Blob, the longest unused first
+  return async (name, offset, length) => {
+    let blob = sheets.get(name);
+    if (blob) sheets.delete(name);
+    else {
+      blob = Promise.resolve(store.match(sheetKey(index, name, base))).then((response) => {
+        if (!response) throw new Error(`Hawaii's sheet ${name} is not in the store`);
+        return response.blob();
+      });
+      blob.catch(() => sheets.delete(name));   // asked for again the next time
+      if (sheets.size >= kept) sheets.delete(sheets.keys().next().value);
+    }
+    sheets.set(name, blob);
+    return new Uint8Array(await (await blob).slice(offset, offset + length).arrayBuffer());
+  };
+}
 
 const SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -108,7 +153,8 @@ export function tileFrom(rgb, index) {
  * 13 MB). Its promise settles when the ground round that place is there. Open sea, beyond the data, is
  * always there: sea level, water.
  *
- * For reports: `held` tiles are decoded now, `mostHeld` the most there have been, `decodes` how many were decoded.
+ * For reports: `held` tiles are decoded now, `mostHeld` the most there have been, `decodes` how many were
+ * decoded, `loading` how many are being read and decoded now.
  */
 export function hawaiiSource(index, read, { reach = 4000, most = 64 } = {}) {
   const { tile, post } = index, side = tile * post;
@@ -152,23 +198,22 @@ export function hawaiiSource(index, read, { reach = 4000, most = 64 } = {}) {
   source.water = (row, column) => source.waters(row, column, 1, 1)?.[0] === 1;
 
   const load = async (key) => {
-    try {
-      const { sheet, offset, length } = where.get(key);
-      const t = tileFrom((await decodePng(await read(sheet, offset, length))).rgb, index);
-      t.used = clock;
-      decoded.set(key, t);
-      source.decodes++;
-      // Let the longest-unused go. The ones just asked for carry the latest stamp, so they stay.
-      while (decoded.size > most) {
-        let oldest = null;
-        for (const [k, held] of decoded) if (oldest === null || held.used < decoded.get(oldest).used) oldest = k;
-        decoded.delete(oldest);
-      }
-      source.mostHeld = Math.max(source.mostHeld, decoded.size);
-    } finally {
-      loading.delete(key);
+    const { sheet, offset, length } = where.get(key);
+    const t = tileFrom((await decodePng(await read(sheet, offset, length))).rgb, index);
+    t.used = clock;
+    decoded.set(key, t);
+    source.decodes++;
+    // Let the longest-unused go. The ones just asked for carry the latest stamp, so they stay.
+    while (decoded.size > most) {
+      let oldest = null;
+      for (const [k, held] of decoded) if (oldest === null || held.used < decoded.get(oldest).used) oldest = k;
+      decoded.delete(oldest);
     }
+    source.mostHeld = Math.max(source.mostHeld, decoded.size);
   };
+  // A tile being read is forgotten when its read is over, either way, so one that failed is asked for again.
+  // (Forgotten here and not inside `load`: a read that fails at once would be forgotten before it was noted.)
+  const loadOnce = (key) => loading.get(key) ?? loading.set(key, load(key).finally(() => loading.delete(key))).get(key);
   source.near = (north, east) => {
     clock++;
     const waits = [];
@@ -176,11 +221,12 @@ export function hawaiiSource(index, read, { reach = 4000, most = 64 } = {}) {
       for (let j = Math.floor((east - reach) / side); j <= Math.floor((east + reach) / side); j++) {
         const key = `${i}/${j}`, t = decoded.get(key);
         if (t) t.used = clock;
-        else if (where.has(key)) waits.push(loading.get(key) ?? loading.set(key, load(key)).get(key));
+        else if (where.has(key)) waits.push(loadOnce(key));
       }
     }
     return Promise.all(waits);
   };
   Object.defineProperty(source, 'held', { get: () => decoded.size });
+  Object.defineProperty(source, 'loading', { get: () => loading.size });
   return source;
 }

@@ -3,10 +3,22 @@
 // the state out. New in FSG, milestone 1 (pull request 11); it replaces the clock measurement of pull request 3.
 //
 // After "init" (FDM's, which loads JSBSim and the aircraft's files):
-//   request   { type: "fly", aircraft, crashOverride?, held? }   a new flight, parked on the runway; a flight already
+//   request   { type: "fly", aircraft, start?, crashOverride?, held? }   a new flight, parked; a flight already
 //                                                            going is ended first, so this is also the restart.
-//                                                            held: it starts held, and runs no step until let go
-//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines }
+//                                                            held: it starts held, and runs no step until let go.
+//                                                            start: { north, east, headingDeg }, a place in Hawaii
+//                                                            (src/sim/world.js, runwayStart); with none it is
+//                                                            parked on the flat test field's runway
+//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, start }
+//             start: { north, east, headingDeg, groundFt }: where the flight was parked, and the height of the
+//             ground there, feet above sea level (the runway's height), as the terrain has it
+//
+// A flight with a start waits for its ground (milestone 4, pull request 4; docs/milestones/4.md): the tiles
+// round the start are read first and the flight is made only then, as FlightGear holds its flight model
+// until the scenery at the start is there (fdm_shell.cxx). "fly" replies only when the flight is made.
+// What arrives while it waits is kept for that flight: "controls", "hold" and "override" take effect on
+// it; a second "fly" takes its place, and both are answered with the flight that is made; "end" gives it
+// up, and its "fly" is refused.
 //   request   { type: "controls", controls }                 any of the seven controls; they hold until changed
 //   request   { type: "hold", on }                           on: the flight stands still (the pause screen), and
 //                                                            the Worker rests: its timer is stopped, so a paused
@@ -17,7 +29,7 @@
 //   reply     { steps, seconds, droppedSeconds, fires, states }
 //   request   { type: "game-bench", aircraft, steps?, batches? }   times whole batches of game steps of a parked airplane
 //   reply     { usPerStep, steps }
-//   unasked   { type: "state", flight, n, steps, totalSteps, seconds, state, propellerRpm, engines, events, waiting, ended, droppedSeconds }
+//   unasked   { type: "state", flight, n, steps, totalSteps, seconds, state, propellerRpm, engines, events, waiting, waitedSeconds, groundError, ended, droppedSeconds }
 //             after every firing of the clock that ran a step: n counts these messages from 1, `seconds` is
 //             the Worker's clock since its first firing, `state` is the flight's state (game.js, STATE),
 //             `events` what the rules reported in those steps, `ended` why the flight is over, or null.
@@ -27,13 +39,18 @@
 //             state's list is the same for every aircraft (milestone 2). `engines` goes beside it the same way
 //             (milestone 3, pull request 8): { thrust, afterburner }, one number for each engine, for an
 //             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null.
+//             `waiting` is true while the flight stands still for ground that has not loaded; `waitedSeconds`
+//             is how long it has done so in all, in steps it was due and did not run (0 on a phone that
+//             keeps up); `groundError` is null, or why the ground could not be read.
 //
 // ("pause" and "resume" are FDM's own messages, for its own loop; the game's is "hold".)
 import { BY_MODEL } from "./aircraft/list.js";
 import { CLOCK_PERIOD_MS, startClock } from "./clock.js";
 import { StepResult } from "./codes.js";
 import { DT, Flight } from "./game.js";
+import { heightAt } from "./ground.js";
 import { FixedStepLoop } from "./loop.js";
+import { FIELD } from "./world.js";
 
 /**
  * The aircraft the app flies, by their model names: the airplane picker's list (src/sim/aircraft/list.js), the
@@ -43,7 +60,14 @@ import { FixedStepLoop } from "./loop.js";
  */
 export const AIRCRAFT = BY_MODEL;
 
-/** The Worker's own time and timer. Tests hand in made-up ones. */
+/**
+ * The Worker's own time and timer. Tests hand in made-up ones.
+ *
+ * `terrain` is how Hawaii is handed in: a function that gives the terrain source a flight with a start is
+ * flown over (src/sim/hawaii.js, hawaiiSource), or a promise of it. It is asked once, at the first such
+ * "fly". Tests hand in the tiles on disk; the app's Worker gets the tile store with the download (pull
+ * request 5), and until then has none: only the flat test field.
+ */
 const workerEnv = () => ({
   now: () => performance.now() / 1000,
   every: (fn, ms) => setInterval(fn, ms),
@@ -53,7 +77,9 @@ const workerEnv = () => ({
 /** Returns the function createHandler() hands the requests it does not know. */
 export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
   let flight = null, loop = null, clock = null, first = null, last = null, states = 0, steps = 0;
-  let flights = 0, fires = 0, start = null, propellerRpm = null, engines = null;
+  let flights = 0, fires = 0, start = null, propellerRpm = null, engines = null, waited = 0;
+  /** Hawaii, once a flight has asked for it; and the "fly" that waits for its ground now, if one does. */
+  let hawaii = null, wanted = null;
   /** The Worker rests: its timer is stopped. The firings it made are kept for the count. */
   const rest = () => {
     if (!clock) return;
@@ -74,49 +100,99 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
     rest();
     const did = { steps, seconds: first === null ? 0 : last - first, droppedSeconds: loop ? loop.droppedSeconds : 0, fires, states };
     if (flight) flight.dispose();
-    flight = loop = first = last = start = propellerRpm = engines = null;
-    states = steps = fires = 0;
+    const givenUp = wanted;   // a "fly" still waiting is given up, and told so
+    flight = loop = first = last = start = propellerRpm = engines = wanted = null;
+    givenUp?.changed?.();
+    states = steps = fires = waited = 0;
     return did;
+  };
+
+  /** Makes the flight asked for, its ground being there, and starts its clock unless it is held. Returns the reply to "fly". */
+  const make = (ask, held, terrain) => {
+    const now = flight = Flight.start(held.module(), ask.aircraft, { crashOverride: ask.crashOverride, ...(terrain ? { at: ask.at, terrain } : null) });
+    if (!now) throw new Error("the ground at the start did not load");
+    if (ask.controls) now.fly(ask.controls);
+    // The loop drives the flight as it would drive JSBSim itself. A flight that has ended, or that waits
+    // for ground, runs fewer steps than asked: the steps counted are the ones it ran, and the ones a
+    // waiting flight did not run are the time it has waited.
+    loop = new FixedStepLoop({ dt: DT, step: (n) => {
+      const result = now.step(n);
+      steps += now.stepsRun;
+      if (now.waiting) waited += n - now.stepsRun;
+      return now.ended ? StepResult.TERMINATE : result;
+    } });
+    const id = ++flights, rpm = now.aircraft.propellerRpm;
+    const readRpm = () => { if (rpm && !now.ended) propellerRpm = now.get(rpm); return propellerRpm; };   // an ended flight keeps its last
+    const engineNames = now.aircraft.engines ?? null;
+    const readEngines = () => {   // the same: an ended flight keeps its last
+      if (engineNames && !now.ended) engines = { thrust: engineNames.thrust.map((name) => now.get(name)), afterburner: engineNames.afterburner.map((name) => now.get(name)) };
+      return engines;
+    };
+    start = () => {
+      clock = startClock({
+        loop, now: env.now, every: env.every, cancel: env.cancel, periodMs: ask.periodMs ?? CLOCK_PERIOD_MS,
+        onFire: (asked, t) => {
+          if (first === null) first = t;   // the loop's clock starts at the first firing
+          last = t;
+          if (asked === 0) return;
+          // A copy: the view points into WebAssembly memory, which never leaves the Worker.
+          const state = Float64Array.from(now.state);
+          held.post({ type: "state", flight: id, n: ++states, steps: now.stepsRun, totalSteps: steps, seconds: t - first, state, propellerRpm: readRpm(), engines: readEngines(), events: now.rules.takeEvents(),
+            waiting: now.waiting, waitedSeconds: waited * DT, groundError: now.groundError, ended: now.ended, droppedSeconds: loop.droppedSeconds }, [state.buffer]);
+          if (now.ended) rest();   // the flight is over: nothing more to run until the next "fly"
+        },
+      });
+    };
+    if (ask.held) loop.pause();
+    else start();
+    const at = ask.at ? { north: ask.at.north, east: ask.at.east, headingDeg: ask.at.headingDeg } : FIELD.start;
+    return { aircraft: ask.name, flight: id, dt: DT, stateNames: now.stateNames, inputNames: now.inputNames, state: Float64Array.from(now.state), propellerRpm: readRpm(), engines: readEngines(),
+      start: { ...at, groundFt: heightAt(now.terrain, at.north, at.east) } };
   };
 
   return (req, held) => {
     switch (req.type) {
       case "fly": {
+        const ask = { name: req.aircraft, aircraft: named(req.aircraft), at: req.start ?? null, crashOverride: req.crashOverride ?? true, held: Boolean(req.held), controls: null, periodMs: req.periodMs };
+        if (ask.at && !env.terrain) throw new Error("this Worker has no ground but the test field: fly with no start");
+        // A "fly" that is waiting for its ground already: this one takes its place, and both get the flight that is made.
+        if (ask.at && wanted) { wanted.ask = ask; wanted.changed?.(); return wanted.made; }
         end();
-        const now = flight = Flight.start(held.module(), named(req.aircraft), { crashOverride: req.crashOverride ?? true });
-        // The loop drives the flight as it would drive JSBSim itself. A flight that has ended, or that waits
-        // for ground, runs fewer steps than asked: the steps counted are the ones it ran.
-        loop = new FixedStepLoop({ dt: DT, step: (n) => { const result = now.step(n); steps += now.stepsRun; return now.ended ? StepResult.TERMINATE : result; } });
-        const id = ++flights, rpm = now.aircraft.propellerRpm;
-        const readRpm = () => { if (rpm && !now.ended) propellerRpm = now.get(rpm); return propellerRpm; };   // an ended flight keeps its last
-        const engineNames = now.aircraft.engines ?? null;
-        const readEngines = () => {   // the same: an ended flight keeps its last
-          if (engineNames && !now.ended) engines = { thrust: engineNames.thrust.map((name) => now.get(name)), afterburner: engineNames.afterburner.map((name) => now.get(name)) };
-          return engines;
-        };
-        start = () => {
-          clock = startClock({
-            loop, now: env.now, every: env.every, cancel: env.cancel, periodMs: req.periodMs ?? CLOCK_PERIOD_MS,
-            onFire: (asked, t) => {
-              if (first === null) first = t;   // the loop's clock starts at the first firing
-              last = t;
-              if (asked === 0) return;
-              // A copy: the view points into WebAssembly memory, which never leaves the Worker.
-              const state = Float64Array.from(now.state);
-              held.post({ type: "state", flight: id, n: ++states, steps: now.stepsRun, totalSteps: steps, seconds: t - first, state, propellerRpm: readRpm(), engines: readEngines(), events: now.rules.takeEvents(),
-                waiting: now.waiting, ended: now.ended, droppedSeconds: loop.droppedSeconds }, [state.buffer]);
-              if (now.ended) rest();   // the flight is over: nothing more to run until the next "fly"
-            },
-          });
-        };
-        if (req.held) loop.pause();
-        else start();
-        return { aircraft: req.aircraft, flight: id, dt: DT, stateNames: flight.stateNames, inputNames: flight.inputNames, state: Float64Array.from(flight.state), propellerRpm: readRpm(), engines: readEngines() };
+        if (!ask.at) return make(ask, held, null);   // the flat test field is always there
+        const mine = wanted = { ask, made: null, changed: null };
+        mine.made = (async () => {
+          try {
+            // Everything it waits for is raced against word that it is no longer wanted as it was: an "end",
+            // or a later "fly" in its place. So an "end" is answered at once, whatever is still being read.
+            const or = (waitedFor) => Promise.race([waitedFor, new Promise((resolve) => { mine.changed = resolve; })]);
+            const gone = () => { if (wanted !== mine) throw new Error("the flight was ended before its ground had loaded"); };
+            hawaii ??= Promise.resolve(env.terrain());
+            const opening = hawaii;
+            opening.catch(() => { if (hawaii === opening) hawaii = null; });   // asked for again at the next "fly"
+            let got = null;
+            while (!got) { got = await or(opening.then((terrain) => ({ terrain }))); gone(); }   // a later "fly" meanwhile: go on waiting, for its sake
+            const { terrain } = got;
+            for (;;) {
+              gone();
+              const now = mine.ask;
+              await or(terrain.near(now.at.north, now.at.east));
+              gone();
+              if (mine.ask !== now) continue;   // a later "fly" took its place: its ground, then
+              wanted = null;
+              return make(now, held, terrain);
+            }
+          } finally {
+            if (wanted === mine) wanted = null;
+          }
+        })();
+        return mine.made;
       }
       case "controls":
-        flying().fly(req.controls);
+        if (wanted) wanted.ask.controls = { ...wanted.ask.controls, ...req.controls };
+        else flying().fly(req.controls);
         return {};
       case "hold":
+        if (wanted) { wanted.ask.held = Boolean(req.on); return {}; }
         flying();
         if (req.on) {
           loop.pause();
@@ -127,7 +203,8 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
         }
         return {};
       case "override":
-        flying().rules.crashOverride = Boolean(req.on);
+        if (wanted) wanted.ask.crashOverride = Boolean(req.on);
+        else flying().rules.crashOverride = Boolean(req.on);
         return {};
       case "end":
         return end();
