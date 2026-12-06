@@ -439,7 +439,7 @@ async function offTheSouthEdge(knots, crashOverride) {
   return { flight, events, wet, steps, fast, touchedWet };
 }
 
-test('"crash rules on real ground, override off": the Koolau\'s face at 300 knots is a hard impact; the open sea at 150 knots and 300 ft/min is water; a touchdown on 8R at 600 ft/min or less goes on; rolled south off 8R at 20, 50 and 80 knots is water, never a hard impact, on the step the place is water and not before (at 80 knots the line as written is not met: one step later, at the first touch)', async () => {
+test('"crash rules on real ground, override off": the Koolau\'s face at 300 knots is a hard impact; the open sea at 150 knots and 300 ft/min is water; a touchdown on 8R at 600 ft/min or less goes on; rolled south off 8R at 20, 50 and 80 knots is water, never a hard impact, at the first touch of the sea and never before the place is water', async () => {
   {
     const { flight, first } = await intoTheKoolau(false), at = flight.where();
     console.log(`  into the Koolau: ${first.point} first, ${first.knots.toFixed(0)} kt, closing at ${feet(first.closingFpm)} ft/min, ${feet(at.heightFt - at.aboveGroundFt)} ft up its face, ${((KANEOHE.north - at.north) / 1000).toFixed(1)} km south of Kaneohe Bay's runway: ${flight.ended?.reason}`);
@@ -467,7 +467,7 @@ test('"crash rules on real ground, override off": the Koolau\'s face at 300 knot
   for (const knots of [20, 50, 80]) {
     const { flight, events, wet, steps, fast, touchedWet } = await offTheSouthEdge(knots, false), asWritten = wet.step === steps;
     console.log(`  south off 8R at ${knots} kt (${fast.toFixed(0)} at most): ${touches(events).filter((e) => !e.wheel).map((e) => e.point).join(', ') || 'nothing but wheels'} touched on the way; the sea ${feet(-wet.north)} m south of the centreline, reached at ${wet.kt.toFixed(0)} kt on step ${wet.step} with ${wet.touching ? 'a wheel on it' : `the wheels ${wet.wheelsUpFt.toFixed(1)} ft in the air off the bank`}; the flight ended on step ${steps}: ${flight.ended?.reason}, ${flight.ended?.point}`
-      + (asWritten ? '' : `. THE PLAN'S LINE AS WRITTEN IS NOT MET: ${steps - wet.step} step later, at the first touch of the sea`));
+      + (asWritten ? '' : `: ${steps - wet.step} step after reaching it, at the first touch of the sea`));
     assert.ok(fast < knots + 5 && wet.kt > knots - 5, `at ${knots} knots`);
     assert.ok(!touches(events).some((e) => e.hard), 'never a hard impact');
     assert.equal(flight.ended?.reason, 'water');
@@ -477,7 +477,8 @@ test('"crash rules on real ground, override off": the Koolau\'s face at 300 knot
     // falls away under the jet, its wheels are a foot in the air on that step, and the flight ends one step
     // (1/120 s) later, when the nosewheel touches the sea. The line was wrong: a rule that ends a flight on a
     // touch cannot end one in the air. The line added in its place, held at all three speeds: the flight ends
-    // at the first touch on water, the very step of it, and never on a step before the place is water.
+    // at the first touch on water, the very step of it, and never on a step before the place is water. The owner,
+    // 6 December 2026: a non-issue; with the override off, touching water is a crash, and that is the rule.
     if (knots < 80) assert.ok(asWritten && wet.touching > 0, 'on the step the place is water');
     assert.equal(touchedWet, 0, 'no step touches water and goes on');
     assert.ok(steps - wet.step <= 0.5 / DT, 'within half a second of reaching the water');
