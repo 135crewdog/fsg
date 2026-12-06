@@ -17,6 +17,9 @@ import { FIELD, toLatLon, toWorld } from './world.js';
 export const DT = 1 / 120;
 const DEG = 180 / Math.PI;
 
+/** How often a flight tells its terrain where the airplane is, in steps: ten times a second (66 m at Mach 2). */
+export const NEAR_EVERY = 12;
+
 /** The controls of a parked airplane: every flight starts with these (after Wings' PARKED, src/field.js). */
 export const PARKED = { pitch: 0, roll: 0, throttle: 0, gear: true, flaps: true, speedbrake: false, brake: true };
 
@@ -127,6 +130,12 @@ export class Flight {
   patchMargin;
   /** True while the flight is held still because the ground ahead has not loaded. */
   waiting = false;
+  /**
+   * Null, or why the ground round the airplane could not be read the last time it was asked for (a sheet
+   * missing from the store, say). The ground is asked for again as the flight goes on; if it never comes
+   * the flight waits at the edge of what it has, and this says why.
+   */
+  groundError = null;
   /** How many patches have been cut after the first, and how many steps ended outside the patch they were run on (0, or the patch logic is wrong). */
   swaps = 0;
   stepsOutside = 0;
@@ -340,9 +349,21 @@ export class Flight {
   /** Steps run by the last step() call. */
   stepsRun = 0;
 
-  /** Keeps the patch round the airplane. False if the flight must wait for ground that has not loaded. */
+  /**
+   * Keeps the ground round the airplane, and the patch of it JSBSim has. False if the flight must wait for
+   * ground that has not loaded.
+   *
+   * A terrain that loads its ground as it is flown over (Hawaii: src/sim/hawaii.js) is told where the
+   * airplane is ten times a second, and reads what is near while the flight goes on: the flight never waits
+   * for the answer here, only at the edge of a patch, below. (WebFlight's Worker does the same: it "owns
+   * the terrain" and reads a 4 km square ahead; docs/milestones/4.md, section 1.)
+   */
   #groundReady() {
     const { north, east } = toWorld(this.state[this.#lat], this.state[this.#lon]);
+    if (this.terrain.near && this.#sinceNear-- <= 0) {
+      this.#sinceNear = NEAR_EVERY - 1;
+      this.terrain.near(north, east).then(() => { this.groundError = null; }, (error) => { this.groundError = String(error?.message ?? error); });
+    }
     const inside = postsInside(this.patch, north, east);
     if (inside < this.patchMargin) {
       const next = cutPatch(this.terrain, north, east, this.patchPosts);
@@ -362,6 +383,7 @@ export class Flight {
   }
   #lat = 0;
   #lon = 0;
+  #sinceNear = 0;   // looks at the ground left before the terrain is next told where the airplane is
 
   /**
    * The recorded flight: its start (aircraft, step, ground, the values set before the first step) and its tape
