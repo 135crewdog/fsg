@@ -1568,6 +1568,15 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     so the same turn of the device moves the rudder and the ailerons less. The device is turned further, 26 degrees
 //     where it was 20 and 20 where it was 10, so that the surfaces still go as far over as these lines look for; what
 //     the lines look for is as it was.)
+//     (Milestone 4.5, pull request 8, version 0.0.42; docs/milestones/4.5.md; the owner, 7 December 2026: the slider
+//     steers and the tilt is the ailerons, always. The plan's line "tilted right on the runway the rudder moves on the
+//     model and the ailerons do not" is replaced by that decision; it was met from 0.0.23 to 0.0.41. In its place:
+//     tilted right on the runway the ailerons move on the model and the rudder does not; the rudder slider slid right
+//     there moves the rudder and not the ailerons, and on the roll brings the nose right. How it is flown now: where
+//     the device was turned on the ground, the slider is slid full right, 50 points, and the device is turned too,
+//     standing, to see the ailerons; from 100 knots the made-up pilot steers for the runway's heading with the
+//     slider, his thumb down on it to the liftoff, a quarter of it for each degree the nose is off, and the tilt
+//     holds the wings level.)
 //     (First written with the pictures taken in the one takeoff: this browser, drawing in software, takes three or
 //     four seconds over a picture at two pixels to the point, so the tilt meant for a moment at 100 knots was held to
 //     135 or 158 and the full back tilt went in at 186: off at 193 and 196 knots. The airplane was not at fault: a
@@ -1580,18 +1589,15 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   s.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await s.goto(base);
   await s.evaluate(madeUpDevice);
-  // The made-up pilot's steering: while window.steering is set, the device is turned toward the runway's heading,
-  // 5 degrees of tilt for each degree the nose is off, 20 at the most. On the ground the tilt is the pedals.
-  await s.evaluate(() => {
-    setInterval(() => {
-      if (!window.steering) return;
-      const off = 90 - window.fsg.picture.headingDeg;
-      window.held.clockwise = Math.max(-20, Math.min(20, 5 * off));
-    }, 50);
-  });
+  // The rudder slider under a thumb: down on its middle, slid `points` right of where it landed, and lifted.
+  const thumb = {
+    at: null,
+    async down() { const b = await s.locator('#rudder').boundingBox(); this.at = [b.x + b.width / 2, b.y + b.height / 2]; await s.mouse.move(...this.at); await s.mouse.down(); },
+    async slide(points) { await s.mouse.move(this.at[0] + points, this.at[1], { steps: 2 }); },
+    async lift() { await s.mouse.up(); },
+  };
   const simple = on(s);
   const hold = (back, clockwise) => s.evaluate(([b, cw]) => { window.held = cw === 'level' ? { back: b, clockwise: window.held.clockwise, level: true } : { back: b, clockwise: cw }; }, [back, clockwise]);
-  const steering = (yes) => s.evaluate((y) => { window.steering = y; }, yes);
   const now = () => s.evaluate(() => ({ ...window.fsg.picture, stick: window.fsg.stick, pilot: window.fsg.pilot, mode: window.fsg.mode }));
   const until = (test, arg, timeout = 90000) => s.waitForFunction(test, arg, { timeout, polling: 50 }).then(() => true, () => false);
   // A picture at an iPhone's own sharpness: the page is shown at two pixels a point for the moment, and put back at one.
@@ -1622,14 +1628,23 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(numbers.surfaces.rudder === 0.5 && numbers.surfaces.aileron === 0.5 && drawnAs(numbers, 'rudder') && drawnAs(numbers, 'aileron'), 'phone level, parked: the rudder and the ailerons are neutral', parts(numbers));
   await shot('f4c-first-flight-numbers.png');
 
-  // Parked on the brakes, the device turned 26 degrees clockwise: the rudder goes over, the ailerons stay where they are.
+  // Parked on the brakes, the device turned 26 degrees clockwise: the ailerons go over, the rudder stays where it is.
   await hold(0, 26);
-  const overParked = await until(() => { const p = window.fsg.picture; return p.surfaces.rudder > 0.8 && p.drawn && p.drawn.rudder > 0.8 && Math.abs(p.model.rudder - p.drawn.rudder) < 1e-5; }, null, 5000);
+  const overParked = await until(() => { const p = window.fsg.picture; return p.surfaces.aileron > 0.8 && p.drawn && p.drawn.aileron > 0.8 && Math.abs(p.model.aileron - p.drawn.aileron) < 1e-5; }, null, 5000);
   const standing = await now();
   await hold(0, 0);
-  const backParked = await until(() => window.fsg.picture.surfaces.rudder === 0.5, null, 5000);
-  check(overParked && backParked && standing.wheelsDown === 3 && standing.groundKt < 0.1 && standing.stick.roll > 0.6 && standing.surfaces.aileron === 0.5 && Math.abs(standing.model.aileron - 0.5) < 1e-5,
-    'tilted right standing on the runway: the rudder moves on the model and the ailerons do not', `stick ${standing.stick.roll.toFixed(2)} right; ${parts(standing)}`);
+  const backParked = await until(() => window.fsg.picture.surfaces.aileron === 0.5, null, 5000);
+  check(overParked && backParked && standing.wheelsDown === 3 && standing.groundKt < 0.1 && standing.stick.roll > 0.6 && standing.surfaces.rudder === 0.5 && Math.abs(standing.model.rudder - 0.5) < 1e-5,
+    'tilted right standing on the runway: the ailerons move on the model and the rudder does not', `stick ${standing.stick.roll.toFixed(2)} right; ${parts(standing)}`);
+  // The same, the slider slid full right: the rudder goes over, the ailerons stay where they are; lifted, it comes back.
+  await thumb.down();
+  await thumb.slide(50);
+  const sliderParked = await until(() => { const p = window.fsg.picture; return p.surfaces.rudder > 0.8 && p.drawn && p.drawn.rudder > 0.8 && Math.abs(p.model.rudder - p.drawn.rudder) < 1e-5; }, null, 5000);
+  const slid = await now();
+  await thumb.lift();
+  const sliderBack = await until(() => window.fsg.picture.surfaces.rudder === 0.5, null, 5000);
+  check(sliderParked && sliderBack && slid.wheelsDown === 3 && slid.groundKt < 0.1 && slid.pilot.rudder === 1 && slid.surfaces.aileron === 0.5 && Math.abs(slid.model.aileron - 0.5) < 1e-5,
+    'the slider slid right standing on the runway: the rudder moves on the model and the ailerons do not', `slider ${slid.pilot.rudder} right; ${parts(slid)}`);
 
   // The takeoff: Brakes off, the throttle to the top.
   await s.click('#brake');
@@ -1642,25 +1657,30 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   }
   const lit = await until(() => window.fsg.picture.engines.afterburner.every((x) => x === 1) && window.fsg.picture.plumes.every((p) => p.lit), null, 20000);
   await until(() => window.fsg.picture.knots >= 100, null, 60000);
-  // On the roll at 100 knots, turned 26 degrees clockwise for a moment.
-  await hold(0, 26);
+  // On the roll at 100 knots, the slider slid full right for a moment.
+  await thumb.down();
+  await thumb.slide(50);
   const overRolling = await until(() => { const p = window.fsg.picture; return p.surfaces.rudder > 0.8 && p.drawn.rudder > 0.8 && Math.abs(p.model.rudder - p.drawn.rudder) < 1e-5; }, null, 5000);
   const rolling = await now();
   await s.waitForTimeout(300);
   const rolled = await now();
-  // From here the pilot steers for the runway's heading with the tilt, and tips the device full back until every wheel is off; then eases.
-  await hold(27, 0);
-  await steering(true);
-  check(overRolling && rolling.wheelsDown === 3 && rolled.wheelsDown === 3 && rolling.knots >= 100 && rolling.knots < 115 && rolling.pilot.throttle === 1 && rolling.surfaces.aileron === 0.5 && rolled.surfaces.aileron === 0.5 && Math.abs(rolling.model.aileron - 0.5) < 1e-5 && Math.abs(rolled.model.aileron - 0.5) < 1e-5 && rolled.headingDeg > rolling.headingDeg,
-    'tilted right on the roll: the rudder moves on the model and the ailerons do not, and the nose comes right', `at ${rolling.knots.toFixed(0)} kt, stick ${rolling.stick.roll.toFixed(2)} right: ${parts(rolling)}; heading ${rolling.headingDeg.toFixed(2)}, then ${rolled.headingDeg.toFixed(2)} at ${rolled.knots.toFixed(0)} kt`);
-  await until(() => window.fsg.stick.pitch === 1, null, 3000);
-  const backAt = await now();
-  const off = await until(() => window.fsg.picture.wheelsDown === 0, null, 30000);
-  const liftoff = await now();
-  await steering(false);
+  // From here the pilot steers for the runway's heading with the slider, his thumb still down on it, and tips the device
+  // full back until every wheel is off; then lifts his thumb and eases. The tilt holds the wings level on the roll.
+  await hold(27, 'level');
+  check(overRolling && rolling.wheelsDown === 3 && rolled.wheelsDown === 3 && rolling.knots >= 100 && rolling.knots < 115 && rolling.pilot.throttle === 1 && rolling.pilot.rudder === 1 && rolling.surfaces.aileron === 0.5 && rolled.surfaces.aileron === 0.5 && Math.abs(rolling.model.aileron - 0.5) < 1e-5 && Math.abs(rolled.model.aileron - 0.5) < 1e-5 && rolled.headingDeg > rolling.headingDeg,
+    'the slider slid right on the roll: the rudder moves on the model and the ailerons do not, and the nose comes right', `at ${rolling.knots.toFixed(0)} kt, slider ${rolling.pilot.rudder} right: ${parts(rolling)}; heading ${rolling.headingDeg.toFixed(2)}, then ${rolled.headingDeg.toFixed(2)} at ${rolled.knots.toFixed(0)} kt`);
+  let backAt = null, liftoff = null, off = false;
+  for (const until = Date.now() + 30000; Date.now() < until;) {
+    const p = await now();
+    if (!backAt && p.stick.pitch === 1) backAt = p;
+    if (p.wheelsDown === 0) { liftoff = p; off = true; break; }
+    await thumb.slide(Math.max(-40, Math.min(40, 12.5 * (90 - p.headingDeg))));   // a quarter of the slider for each degree off, four fifths at the most
+  }
+  await thumb.lift();
+  backAt ??= await now(); liftoff ??= await now();
   await hold(4.3, 'level');
   check(off && Math.abs(liftoff.headingDeg - 90) < 3 && Math.abs(liftoff.northFt) < 75,
-    'steered with the tilt to the liftoff: the nose within 3 degrees of the runway\'s heading, the airplane over the runway', `heading ${liftoff.headingDeg.toFixed(2)}, ${Math.abs(liftoff.northFt).toFixed(0)} ft from the centreline (the line is 75 ft, as on the test field; 8R is 100 ft either side); ${parts(liftoff)}`);
+    'steered with the slider to the liftoff: the nose within 3 degrees of the runway\'s heading, the airplane over the runway', `heading ${liftoff.headingDeg.toFixed(2)}, ${Math.abs(liftoff.northFt).toFixed(0)} ft from the centreline (the line is 75 ft, as on the test field; 8R is 100 ft either side); ${parts(liftoff)}`);
   check(off && lit && backAt.stick.pitch === 1 && backAt.wheelsDown === 3 && backAt.knots < 150 && liftoff.pilot.throttle === 1 && liftoff.surfaces.flaps === 0.5 && liftoff.knots >= 150 && liftoff.knots <= 190,
     'full afterburner and full back tilt, eased after liftoff: off between 150 and 190 knots', `full back from ${backAt.knots.toFixed(0)} kt (stick ${backAt.stick.pitch.toFixed(2)} back); every wheel off at ${liftoff.knots.toFixed(1)} kt, the nose ${liftoff.reading.pitch.toFixed(1)} degrees up, heading ${liftoff.headingDeg.toFixed(1)}, flaps ${liftoff.surfaces.flaps}`);
   // In the air, half a second on, turned 20 degrees clockwise for a moment: the ailerons move on the model.
@@ -1685,7 +1705,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(pausedPicker.mode === 'paused' && !pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C',
     'paused: the picker, its row not shown, reads "F-4C", the list\'s one airplane', pausedPicker.names.join(', '));
   await shot('f4c-first-flight-pause-picker.png');
-  // For the picture alone: a second roll after a Restart, the device turned 26 degrees clockwise at 100 knots.
+  // For the picture alone: a second roll after a Restart, the slider slid full right at 100 knots.
   if (shots) {
     const flightBefore = (await now()).flight;
     await hold(0, 0);
@@ -1699,12 +1719,13 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await s.mouse.move(knob.x + knob.width / 2, 2, { steps: 10 });
     await s.mouse.up();
     await until(() => window.fsg.picture.knots >= 100, null, 60000);
-    await hold(0, 26);
+    await thumb.down();
+    await thumb.slide(50);
     await until(() => window.fsg.picture.drawn.rudder > 0.8, null, 5000);
     const before = await now();
-    await shot('f4c-first-flight-roll-tilt-right.png', 300);
+    await shot('f4c-first-flight-roll-slider-right.png', 300);
     const after = await now();
-    await hold(0, 0);
+    await thumb.lift();
     check(before.wheelsDown === 3 && after.wheelsDown === 3 && before.surfaces.rudder > 0.8 && after.surfaces.rudder > 0.8 && before.surfaces.aileron === 0.5 && after.surfaces.aileron === 0.5,
       'the picture on the roll: every wheel down, the rudder over and the ailerons neutral before it and after', `${before.knots.toFixed(0)} kt before and ${after.knots.toFixed(0)} after; ${parts(after)}; heading ${before.headingDeg.toFixed(1)} and ${after.headingDeg.toFixed(1)}`);
   }
@@ -1791,7 +1812,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     within 0.1 ft of JSBSim's; 0 console errors. Screenshots: on the numbers, climbing out over Honolulu, low along the
 //     Koolau. (The pause menu with an update offered is part 10's last line.)
 //     How it is flown (written before the first run): the owner's takeoff as the plan has it, half flaps, full
-//     afterburner and full back tilt from 80 knots, steered down the centreline with the tilt, eased once every wheel is
+//     afterburner and full back tilt from 80 knots, steered down the centreline with the tilt (until 0.0.41; since then nothing steers it and it keeps the centreline), eased once every wheel is
 //     off to hold the nose 10 degrees up, wings level. At 1,000 ft above the ground the gear and flaps come up and the
 //     throttle to MIL; a made-up pilot then flies the tilt by the numbers the page shows, as a pilot flies by the HUD:
 //     to 3 km short of the Koolau's south-east end at 3,500 ft (the crest runs 325/145 from about 3.1 km north, 17.6 km
@@ -1818,9 +1839,11 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(offlineReady, 'Hawaii on screen: offline, the app opens and Fly is ready');
   await h.evaluate(madeUpDevice);
   // The made-up pilot. window.ap: null, hands off; { back } holds that tilt back; { nose } holds the nose that many degrees
-  // up; { feet } holds that height above the sea. With { heading } or { to: [north, east] metres } it steers: on the
-  // ground with the tilt as pedals (5 degrees a degree off, 20 at most), in the air by banking toward it (1.5 degrees a
-  // degree off, 45 at most). It reads the newest state, every 50 ms (the HUD's reading is a frame old, and this browser
+  // up; { feet } holds that height above the sea. With { heading } or { to: [north, east] metres } it steers in the air,
+  // by banking toward it (1.5 degrees a degree off, 45 at most). On the ground it holds the phone level in roll and
+  // steers nothing: since 0.0.42 the tilt is the ailerons there and only the rudder slider steers, and hands off the
+  // F-4C keeps the centreline to within a foot (tests/f4c-ground.test.js). Until then it steered with the tilt as
+  // pedals (5 degrees a degree off, 20 at most). It reads the newest state, every 50 ms (the HUD's reading is a frame old, and this browser
   // draws a frame every 150 to 500 ms). The nose is held by tilt: a degree of tilt for each degree off, less 0.8 for each
   // degree a second the nose is already moving, on a slowly found trim, and 4.5 degrees more for each g a bank needs. A height is flown as a nose attitude: the climb
   // wanted, 2 ft/min for each foot off and 2,500 at most, as a flight path, plus 2 degrees.
@@ -1835,7 +1858,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       last = { time: p.time, pitch: p.pitchDeg };
       const wanted = ap.to ? (Math.atan2(ap.to[1] - p.eastFt * 0.3048, ap.to[0] - p.northFt * 0.3048) * 180 / Math.PI + 360) % 360 : ap.heading ?? p.headingDeg;
       const off = ((wanted - p.headingDeg + 540) % 360) - 180;
-      const clockwise = p.wheelsDown > 0 ? clamp(5 * off, -20, 20) : clamp(0.4 * (clamp(1.5 * off, -45, 45) - p.rollDeg), -20, 20);
+      const clockwise = p.wheelsDown > 0 ? 0 : clamp(0.4 * (clamp(1.5 * off, -45, 45) - p.rollDeg), -20, 20);
       let nose = ap.nose;
       if (ap.feet !== undefined) nose = clamp((Math.asin(clamp(clamp((ap.feet - p.heightFt) * 2, -2500, 2500) / (101.27 * Math.max(p.knots, 150)), -1, 1)) * 180) / Math.PI + 2, -8, 12);
       if (ap.back !== undefined) back = trim = ap.back;

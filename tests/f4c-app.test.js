@@ -4,8 +4,8 @@
 // F-4C, word for word, since it is about the app: the Worker's list, the page's files and what goes beside the state.
 // That airplane's other two tests there are its own: its six motions' travel (its ailerons only go down; the F-4C's
 // are an ordinary pair) and its parts following JSBSim's as each control is moved (parked at its copilot's trim, and
-// its ailerons moved by the tilt on the ground; on the F-4C the stabilator stands where the flaps' trim puts it and on
-// the ground the tilt is the pedals). The browser test (tests/browser/app.chromium.mjs) holds the F-4C's model to
+// its ailerons moved by the tilt on the ground; on the F-4C the stabilator stands where the flaps' trim puts it and,
+// until 0.0.41, on the ground the tilt was the pedals; since then the rudder slider is). The browser test (tests/browser/app.chromium.mjs) holds the F-4C's model to
 // JSBSim's parts in flight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -2,7 +2,7 @@
 // answers (7 December 2026): in the air the rudder asks for a slip and the copilot holds it (the Airbus A350's
 // way), rudder centred is coordinated as today; a slip adds drag and takes a little lift. The control is the
 // eighth, `rudder`, -1 to 1, right positive; an airplane has it only if its settings give it (the F-4C does).
-// Nothing on the screen sends it yet: the slider is pull request 7, and the tilt still steers until pull request 8.
+// The slider on the screen is pull request 7; since pull request 8 it alone steers on the ground.
 // The rule is in aircraft/simple/ (controls.xml, "Yaw"; aero.xml, "A slip"), the copilot's part in
 // src/sim/assists.js ("The slip asked"), the F-4C's one new number in aircraft/f4c/f4c.xml.
 //
@@ -244,27 +244,31 @@ function taxi(m, pilot) {
   return { from, rows, end };
 }
 
-test('f4c rudder: "On the ground at 10 knots, full rudder turns the nosewheel as far as full tilt does today (read back)."', async () => {
-  const m = await module(), NOSEWHEEL = Number(file.match(/<max_steer unit="DEG"> (\d+) <\/max_steer>/)[1]), RUDDER = declared('simple/rudder-deg');
+// Pull request 6's line compared the rudder with the tilt, which steered then. Since pull request 8 (the owner, 7
+// December 2026: the slider steers, the tilt is the ailerons, always) the tilt steers nothing, so the line is held
+// to the figure full tilt gave when it was written: all of the rudder, and all of the nosewheel's travel by its
+// share at that speed. What the two did together (added, to the pedals' stops) is replaced by that decision.
+test('f4c rudder: "On the ground at 10 knots, full rudder turns the nosewheel as far as full tilt does today (read back)": as far as full tilt did until pull request 8; since then the tilt turns neither', async () => {
+  const m = await module(), NOSEWHEEL = Number(file.match(/<max_steer unit="DEG"> (\d+) <\/max_steer>/)[1]), RUDDER = declared('simple/rudder-deg'), AILERON = declared('simple/aileron-deg');
   const tilt = taxi(m, { roll: 1 }), rudder = taxi(m, { rudder: 1 }), both = taxi(m, { roll: 1, rudder: 1 }), against = taxi(m, { roll: 1, rudder: -1 }), part = taxi(m, { roll: 0.3, rudder: 0.3 }), left = taxi(m, { rudder: -1 });
   assert.ok(Math.abs(tilt.from.kt - 10) < 0.1 && tilt.from.kt === rudder.from.kt && Math.abs(tilt.from.heading - 90) < 0.01, `a straight taxi to ${tilt.from.kt} kt`);
   const first = rudder.rows[0], last = rudder.rows.at(-1);
-  say(`on the ground at ${f1(rudder.from.kt)} kt, full right rudder: the nosewheel ${f2(first.wheel)} degrees right at once (${f0(first.share * 100)}% of its ${NOSEWHEEL}) and ${f2(last.wheel)} 2 s on at ${f1(last.kt)} kt, the rudder ${f1(-last.rudder)} degrees right, the heading ${f1(rudder.end.heading - rudder.from.heading)} degrees round; full right tilt: the nosewheel ${f2(tilt.rows[0].wheel)} and ${f2(tilt.rows.at(-1).wheel)}, the rudder ${f1(-tilt.rows.at(-1).rudder)}, ${f1(tilt.end.heading - tilt.from.heading)} degrees round`);
+  say(`on the ground at ${f1(rudder.from.kt)} kt, full right rudder: the nosewheel ${f2(first.wheel)} degrees right at once (${f0(first.share * 100)}% of its ${NOSEWHEEL}) and ${f2(last.wheel)} 2 s on at ${f1(last.kt)} kt, the rudder ${f1(-last.rudder)} degrees right, the heading ${f1(rudder.end.heading - rudder.from.heading)} degrees round; full right tilt: the nosewheel ${f2(tilt.rows[0].wheel)} and ${f2(tilt.rows.at(-1).wheel)}, the rudder ${f1(-tilt.rows.at(-1).rudder)}, the left aileron ${f1(tilt.rows.at(-1).aileron)}, ${f2(tilt.end.heading - tilt.from.heading)} degrees round`);
   assert.ok(first.wheel > 60 && rudder.end.heading - rudder.from.heading > 10 && rudder.end.onWheels, 'it steers, to the right');
   rudder.rows.forEach((row, k) => {
-    assert.equal(row.wheel, tilt.rows[k].wheel, `step ${k}: the nosewheel as far as full tilt turns it`);
-    assert.equal(row.rudder, tilt.rows[k].rudder, `step ${k}: and the rudder`);
-    assert.ok(Math.abs(row.wheel - row.share * NOSEWHEEL) < 1e-9 && Math.abs(row.rudder + RUDDER) < 1e-9, 'all of the rudder, and the nosewheel\'s share at this speed');
-    assert.ok(row.aileron === 0 && tilt.rows[k].aileron === 0, 'the ailerons neutral, either way');
+    assert.ok(Math.abs(row.wheel - row.share * NOSEWHEEL) < 1e-9 && Math.abs(row.rudder + RUDDER) < 1e-9, `step ${k}: all of the rudder, and the nosewheel's share at this speed, as full tilt turned them`);
+    assert.equal(row.aileron, 0, 'the slider does not move the ailerons');
+    assert.ok(tilt.rows[k].wheel === 0 && tilt.rows[k].rudder === 0 && Math.abs(tilt.rows[k].aileron - AILERON) < 1e-9, `step ${k}: full tilt turns neither, and is all of the ailerons`);
   });
-  assert.equal(rudder.end.heading, tilt.end.heading, 'the same turn, to the last digit');
-  // The two add, to the pedals' stops; against each other they cancel; and left is right in a mirror.
-  assert.ok(both.rows.every((row, k) => row.wheel === tilt.rows[k].wheel && row.rudder === tilt.rows[k].rudder), 'full tilt and full rudder together: the stops, no further');
-  assert.ok(against.rows.every((row) => row.wheel === 0 && row.rudder === 0) && Math.abs(against.end.heading - against.from.heading) < 0.01, 'full tilt against full rudder: straight ahead');
-  assert.ok(Math.abs(part.rows[0].wheel - 0.6 * part.rows[0].share * NOSEWHEEL) < 1e-9 && Math.abs(part.rows[0].rudder + 0.6 * RUDDER) < 1e-9, 'three tenths of each: six tenths of the pedals');
+  assert.ok(Math.abs(tilt.end.heading - tilt.from.heading) < 0.5, `full tilt: straight ahead (${tilt.end.heading - tilt.from.heading} degrees)`);
+  // The tilt adds nothing to the slider and takes nothing from it; and left is right in a mirror.
+  // (The ailerons lean the airplane a little, so its speed and the nosewheel's share are its own from the second step on.)
+  assert.ok(both.rows[0].wheel === rudder.rows[0].wheel && both.rows.every((row) => Math.abs(row.wheel - row.share * NOSEWHEEL) < 1e-9 && Math.abs(row.rudder + RUDDER) < 1e-9), 'full tilt and full rudder together: the rudder\'s alone');
+  assert.ok(against.rows[0].wheel === left.rows[0].wheel && against.rows.every((row) => Math.abs(row.wheel + row.share * NOSEWHEEL) < 1e-9 && Math.abs(row.rudder - RUDDER) < 1e-9), 'full right tilt against full left rudder: the rudder\'s alone, to the left');
+  assert.ok(Math.abs(part.rows[0].wheel - 0.3 * part.rows[0].share * NOSEWHEEL) < 1e-9 && Math.abs(part.rows[0].rudder + 0.3 * RUDDER) < 1e-9, 'three tenths of each: three tenths of the pedals');
   const mirror = { wheel: Math.max(...left.rows.map((row, k) => Math.abs(row.wheel + rudder.rows[k].wheel))), heading: Math.abs((left.end.heading - left.from.heading) + (rudder.end.heading - rudder.from.heading)) };
   assert.ok(mirror.wheel < 0.01 && mirror.heading < 0.01, `full left rudder: the same, to the left (the nosewheel within ${mirror.wheel} degrees of the mirror, the turn within ${mirror.heading})`);
-  say(`full tilt and full rudder together: the nosewheel ${f2(both.rows[0].wheel)} degrees (the stops); full right tilt against full left rudder: ${f2(against.rows[0].wheel)}; three tenths of each: ${f2(part.rows[0].wheel)}`);
+  say(`full tilt and full rudder together: the nosewheel ${f2(both.rows[0].wheel)} degrees (the rudder's alone); full right tilt against full left rudder: ${f2(against.rows[0].wheel)}; three tenths of each: ${f2(part.rows[0].wheel)}`);
 });
 
 for (const variant of VARIANTS) {
