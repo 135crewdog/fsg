@@ -34,9 +34,12 @@ button:active { opacity: 0.6; }
    Apple's least for a target (40 until 0.0.40). */
 #pause {
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); top: calc(env(safe-area-inset-top, 0px) + 10px);
-  width: 44px; height: 44px; border-radius: 22px; background: rgba(0, 0, 0, 0.3);
-  font-size: 13px; font-weight: 700; letter-spacing: -1px; pointer-events: auto;
+  width: 44px; height: 44px; border-radius: 22px; background: rgba(0, 0, 0, 0.3); padding: 0;
+  display: grid; place-items: center; pointer-events: auto;
 }
+/* Apple's pause symbol (SF Symbols' pause.fill): two upright bars with rounded ends (the owner, 7 December 2026;
+   until 0.0.40 the letters "II") */
+#pause svg { width: 14px; height: 16px; fill: #fff; }
 
 /* the throttle: the left edge (Wings', after Rage's): a knob in a narrow groove. Under the pause button, 20 points
    clear of it, as Brakes is of the rudder slider, so a thumb reaching for full afterburner does not pause the flight;
