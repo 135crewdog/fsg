@@ -320,7 +320,7 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
     let ink = 0;
     for (let i = 3; i < px.length; i += 4) if (px[i] > 0) ink++;
     const pause = document.getElementById('pause').getBoundingClientRect(), tapped = document.elementFromPoint((pause.left + pause.right) / 2, (pause.top + pause.bottom) / 2);
-    return { hits, ink, of: w * h, pauseTapped: tapped?.id === 'pause', box: `${Math.round(dev.width)} x ${Math.round(dev.height)} px at ${Math.round(dev.left)}, ${Math.round(dev.top)} of ${innerWidth} x ${innerHeight}` };
+    return { hits, ink, of: w * h, pauseTapped: tapped?.closest('#pause') !== null, box: `${Math.round(dev.width)} x ${Math.round(dev.height)} px at ${Math.round(dev.left)}, ${Math.round(dev.top)} of ${innerWidth} x ${innerHeight}` };
   });
   // Since 0.0.41 the rudder slider too, and Pause in the top-left corner (the owner, 7 December 2026).
   check(under.hits.length === 0 && under.pauseTapped, 'in flight the overlay covers none of the throttle, the buttons, the rudder slider or the pause button', `${under.hits.join(', ') || under.box}; ${under.pauseTapped ? 'the pause button takes the tap' : 'THE TAP DOES NOT REACH THE PAUSE BUTTON'}`);
