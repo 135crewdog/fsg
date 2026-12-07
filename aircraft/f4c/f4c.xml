@@ -442,6 +442,17 @@
 
   <property value="0.8"> fcs/mil-throttle-norm </property>
 
+  <!--
+   Phone level in full afterburner, clean: 450 knots (the owner, 7 December 2026, issue #75, knowing the flown
+   figures of docs/milestones/4.5.md, section 1). FSG's own: no real F-4 moves its trim with the afterburner.
+   It is there so that a fast run in afterburner takes less forward tilt. The trim speed moves from the clean
+   350 to here with the afterburner the engines give, as it lights and goes out (about 0.6 s), with no easing
+   of its own ("Afterburner trim", below). Only the clean speed moves: the flaps' two are theirs whatever the
+   afterburner. The number is this airplane's own system's, so it is here and not among "the numbers" above:
+   the shared files do not read it.
+  -->
+  <property value="450"> fcs/afterburner-trim-speed-kt </property>
+
   <channel name="Left throttle">
    <fcs_function name="fcs/afterburner-share">
     <function>
@@ -644,6 +655,24 @@
     <input> fcs/afterburner-norm[1] </input>
     <output> fcs/throttle-pos-norm[1] </output>
    </summer>
+  </channel>
+
+  <!--
+   The afterburner trim (milestone 4.5, issue #75): the knots the clean trim speed rises, from nothing at MIL to
+   all of the way to the afterburner trim speed with both afterburners fully in: their mean, as they give it
+   this step. The shared files do the rest (aircraft/simple/controls.xml, "Trim").
+  -->
+  <channel name="Afterburner trim">
+   <fcs_function name="fcs/afterburner-trim-rise-kt">
+    <function>
+     <product>
+      <difference> <property> fcs/afterburner-trim-speed-kt </property> <property> simple/trim-speed-kt </property> </difference>
+      <value> 0.5 </value>
+      <sum> <property> fcs/afterburner-norm </property> <property> fcs/afterburner-norm[1] </property> </sum>
+     </product>
+    </function>
+    <output> fcs/trim-speed-rise-kt </output>
+   </fcs_function>
   </channel>
 
   <channel name="Flaps">

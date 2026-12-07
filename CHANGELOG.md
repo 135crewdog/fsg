@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.40
+
+- In full afterburner with the flaps up, phone level now holds 450 knots, not 350, so a fast run takes less forward tilt: at 740 knots about 8 degrees of lean where it took 12. The trim moves as the afterburner lights and goes out, in a little over half a second: light it with the phone still and the nose nudges down, cancel it and it nudges up. With the flaps down nothing changes, and full back tilt gives the same g as before.
+
 ## 0.0.39
 
 - The start screen's heading reads "Flight Sim Game". Everywhere else the app is still FSG: its name on the home screen, the browser tab and the debug overlay.

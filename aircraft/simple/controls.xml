@@ -26,9 +26,20 @@
             the airplane's rigging, as a real flap lever that re-trims the tail is: the copilot does no trimming
             and writes nothing for it. It is added to the stick before the curve and before the stops, so full
             back stick is the same stabilator whatever the flaps, and forward stick takes it out again.
-  The trim and the stick are summed before the curve. So they add one for one, which is what the tests'
+            An airplane's own systems may raise the clean trim speed (milestone 4.5, docs/milestones/4.5.md, pull
+            request 5; the owner, 7 December 2026: the F-4C holds 450 knots in full afterburner, issue #75): they
+            write the knots to add as fcs/trim-speed-rise-kt, declared below as nothing, so an airplane that
+            has no such thing needs no number for it. (It is written, not read from the airplane's numbers,
+            because JSBSim stops dead on a number no file declares.) A faster trim speed is a forward trim. It
+            moves the stick's neutral forward, and each half of the stick is stretched to reach its own stop:
+            full back stick is still all of the back stick (added plainly, a forward trim would stop it short
+            and cost g), full forward still all of the forward stick. Forward of neutral the stabilator goes
+            through the forward curve, and the neutral is set so that the stabilator's angle there is the same
+            at any speed, as a real trim's is: phone level then holds the faster trim speed however fast the
+            airplane is going when the trim comes in.
+  JSBSim's own trim and the stick are summed before the curve. So they add one for one, which is what the tests'
   airborne start assumes when it turns JSBSim's own trim into a stick position (src/sim/game.js,
-  Flight.start); and the trim, like the stick, moves the stabilator less the faster the airplane goes.
+  Flight.start); and the flaps' trim, like the stick, moves the stabilator less the faster the airplane goes.
 
   In: JSBSim's own commands, fcs/elevator-cmd-norm (positive nose down), fcs/pitch-trim-cmd-norm,
   fcs/aileron-cmd-norm (positive right), fcs/roll-trim-cmd-norm, fcs/rudder-cmd-norm (positive nose left).
@@ -140,17 +151,45 @@
  </function>
 
  <!--
-  The trim the flaps add: the share of the back stick that holds the nose at the angle of attack of the flaps'
-  trim speed (aero.xml: simple/trim-angle-now-rad). The way from the trim angle to there, over the way from the
-  trim angle to the full-back angle, which is what all of the back stick holds when slow (aero.xml, the nose's
-  stiffness). Nothing with the flaps up. (Never less than a hundredth below the line: before the physics has run
-  once, both ways read nothing.)
+  Knots added to the clean trim speed by the airplane's own systems: nothing, unless they write it (the F-4C's
+  afterburner does). Declared here because the control run loads before an airplane's own systems and the
+  physics after them.
  -->
- <function name="simple/flap-trim">
+ <property value="0"> fcs/trim-speed-rise-kt </property>
+
+ <!--
+  The rigging's trim: the share of the back stick that holds the nose at the angle of attack of the trim speed
+  as it is now (aero.xml: simple/trim-angle-now-rad). The way from the trim angle to there, over the way from the
+  trim angle to the full-back angle, which is what all of the back stick holds when slow (aero.xml, the nose's
+  stiffness). Nothing with the flaps up and no rise; back stick (positive) with the flaps down; forward stick
+  (negative) for a trim speed faster than the clean one. (Never less than a hundredth below the line: before the
+  physics has run once, both ways read nothing.)
+ -->
+ <function name="simple/rigging-trim">
   <quotient>
    <difference> <sin> <property> simple/trim-angle-now-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference>
    <max> <value> 0.01 </value> <difference> <sin> <property> simple/full-back-angle-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference> </max>
   </quotient>
+ </function>
+ <!--
+  The stick's neutral, -1 full back to 1 full forward (JSBSim's sense): the rigging's trim. A back trim is that
+  share of the back stick. A forward trim is the same push from the tail through the forward stick: more of it,
+  by the travel up over the travel down, because the forward stick's full travel is the smaller; and more again
+  when fast, by the forward curve's share, so that the stabilator's angle is the same at any speed. Never past
+  the forward stop.
+ -->
+ <function name="simple/stick-neutral">
+  <ifthen>
+   <ge> <property> simple/rigging-trim </property> <value> 0 </value> </ge>
+   <product> <value> -1 </value> <property> simple/rigging-trim </property> </product>
+   <min>
+    <value> 1 </value>
+    <quotient>
+     <product> <value> -1 </value> <property> simple/rigging-trim </property> <property> simple/elevator-up-deg </property> </product>
+     <product> <property> simple/elevator-down-deg </property> <property> simple/push-gearing </property> </product>
+    </quotient>
+   </min>
+  </ifthen>
  </function>
 
  <!--
@@ -213,16 +252,37 @@
  </channel>
 
  <channel name="Pitch">
-  <!-- The stick, the trim and the trim the flaps add (a share of the back stick, so taken off), summed before the curve: -1 full back to 1 full forward (JSBSim's sense). -->
-  <summer name="simple/pitch-asked">
+  <!-- The stick and JSBSim's own trim, which add one for one: -1 full back to 1 full forward (JSBSim's sense). -->
+  <summer name="simple/stick-asked">
    <input> fcs/elevator-cmd-norm </input>
    <input> fcs/pitch-trim-cmd-norm </input>
-   <input> -simple/flap-trim </input>
+  </summer>
+  <!--
+   What the stabilator is asked: the stick, from the neutral the rigging's trim gives it. With the neutral at or
+   back of the middle (the flaps' trim, or none) the two are added plainly and stopped at the stops, as they
+   always were. With it forward of the middle (a faster trim speed) each half of the stick is stretched from the
+   neutral to its own stop: all of the trim with the stick at neutral, less of it the further the stick is held
+   either way, none at either stop. So full back is still full back, to the last digit, and full forward full forward.
+  -->
+  <fcs_function name="simple/pitch-asked">
+   <function>
+    <sum>
+     <property> simple/stick-asked </property>
+     <product>
+      <property> simple/stick-neutral </property>
+      <ifthen>
+       <gt> <property> simple/stick-neutral </property> <value> 0 </value> </gt>
+       <difference> <value> 1 </value> <min> <value> 1 </value> <abs> <property> simple/stick-asked </property> </abs> </min> </difference>
+       <value> 1 </value>
+      </ifthen>
+     </product>
+    </sum>
+   </function>
    <clipto>
     <min> -1 </min>
     <max> 1 </max>
    </clipto>
-  </summer>
+  </fcs_function>
   <!-- The stabilator, degrees, trailing edge down positive: back stick through its curve to the travel up, forward stick through its own to the travel down. -->
   <fcs_function name="simple/stabilator-deg">
    <function>
