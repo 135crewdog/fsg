@@ -1332,7 +1332,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await r.waitForTimeout(300);
     const after = await held();
     const back = await r.waitForFunction((was) => Math.abs(window.fsg.picture.surfaces.rudder - was) < 0.01, before.surface, { timeout: 3000 }).then(() => true, () => false);
-    check(landed.rudder === 0 && full.rudder === 1 && full.knob === 'translateX(50.0px)', 'a finger that lands 20 points right of the middle asks for nothing; 50 points further right is full right rudder, and the knob is at the groove\'s right end',
+    check(landed.rudder === 0 && full.rudder === 1 && /^translateX\(50(\.0)?px\)$/.test(full.knob), 'a finger that lands 20 points right of the middle asks for nothing; 50 points further right is full right rudder, and the knob is at the groove\'s right end',
       `landed: ${landed.rudder}; 50 points on: ${full.rudder}, the knob ${full.knob || 'in the middle'}`);
     check(turned, 'JSBSim\'s rudder goes to its stop as the slider is held full', `${before.surface.toFixed(3)} parked (0.5 is neutral), ${surfaceFull.toFixed(3)} held`);
     const wanted = path.map((p) => Math.max(-1, Math.min(1, (p.x - (x0 + 20)) / 50)));
