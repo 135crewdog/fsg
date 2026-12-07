@@ -111,7 +111,7 @@ One home for each kind of thing. Nothing lives in two places.
 - Wings in turn came from `135crewdog/wings-v1` and `135crewdog/rage`. Go to them only when Wings points there.
 
 Wings stays live at its own address, and the owner keeps improving it. FSG never changes it. **Before copying anything from Wings:**
-- Fetch Wings `main`. Read its `CHANGELOG.md` and its commits since the commit FSG last copied that file from.
+- Run `node tools/wings-drift.mjs --wings <a clone of Wings>` first. It fetches Wings `main` and lists every copy whose source has changed since the commit on record, with those commits. Read them and Wings' `CHANGELOG.md`.
 - Copy from current `main`, never from an old pin.
 - Adapt FSG's own version of the file rather than overwrite it: FSG's copies have been changed for JSBSim.
 - Record the new commit in the file's header and in `provenance.json`.
