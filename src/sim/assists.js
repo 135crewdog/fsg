@@ -12,6 +12,17 @@
 //   Automatic feet   Wings' law (135crewdog/wings, src/sim/sim.js `coordinate`, commit 557a8d0): rudder against
 //                    the sideslip and against where the sideslip is going a second ahead. An aircraft whose
 //                    own systems do this (the F-16's flight computer) is left to them, as X-Plane does.
+//   The slip asked   Where the pilot has a rudder of his own (milestone 4.5, docs/milestones/4.5.md, pull
+//                    request 6; issue #42; an aircraft's `feet.slip` chooses it), the feet hold the slip he
+//                    asks for, in place of none: the same law, on the sideslip less the slip asked. His rudder
+//                    goes to the airplane by its own command, and the control run adds the two. The slip asked
+//                    is what the airplane's own numbers say that much rudder holds, so at that slip the feet
+//                    ask nothing, and take nothing of his rudder back. With his rudder centred the slip asked
+//                    is none: coordinated, as it always was. After the Airbus A350's pedals: "the rudder pedal
+//                    input is converted into a sideslip angle target" (Airbus Safety First, April 2025, "Use
+//                    of rudder"); Boeing's patent US5170969 is the same idea. The plan flew the other ways:
+//                    the feet left as they were take a third of his rudder back, and the feet switched off
+//                    while he holds rudder leave the nose swinging (section 1, "Rudder").
 //   Steering         on the ground the roll stick steers: the nosewheel where a pilot can steer it, and the
 //                    rudder and the wheel brake on the inside of the turn where he cannot (see c172x.js).
 //   The copilot's feet on the ground (milestone 3, docs/milestones/3.md, PR 2; an aircraft's `steer.hold`
@@ -90,6 +101,8 @@ export class Assists {
   #feet;
   #air = { beta: 0, alpha: 0, bank: 0, pitch: 0, p: 0, r: 0, vtrueFps: 0, roll: 0 };
   #dt;
+  /** The sideslip the airplane holds with full rudder and no help, rad: its own numbers. 0 where the pilot has no rudder. */
+  #fullSlip = 0;
   /**
    * How far the nose has swung, unasked, on the ground (rad), forgotten slowly: the copilot's sense of the
    * heading it is holding. It is moved on by `advance`, once for every physics step and never by `apply`, so
@@ -99,8 +112,17 @@ export class Assists {
    */
   #drift = 0;
 
-  constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120) {
+  /**
+   * `numberOf` gives one of the airplane's own numbers by JSBSim's name, as it is before the first step: needed
+   * only for an aircraft whose feet hold a slip the pilot asks for (`feet.slip`: the names of its rudder's power
+   * and of its fin's stiffness, whose ratio is the slip full rudder holds).
+   */
+  constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120, numberOf = null) {
     this.#dt = dt;
+    if (settings.feet?.slip) {
+      this.#fullSlip = numberOf(settings.feet.slip.power) / numberOf(settings.feet.slip.stiffness);
+      if (!(this.#fullSlip > 0 && this.#fullSlip < 1)) throw new Error(`the slip full rudder holds reads ${this.#fullSlip} rad`);
+    }
     this.#settings = settings;
     this.#wheels = wheels;
     this.#feet = settings.feet ? settings.feet.law ?? wingsFeet : null;
@@ -163,7 +185,9 @@ export class Assists {
       let rudder = 0;   // right rudder positive
       if (this.#feet) {
         const air = this.#air;
-        air.beta = state[s.beta]; air.alpha = state[s.alpha]; air.bank = state[s.bank]; air.pitch = state[s.pitch];
+        // The slip the pilot's rudder asks for: right rudder, nose right, the air from the left (JSBSim's negative).
+        air.beta = this.#fullSlip ? state[s.beta] + clamp(controls.rudder ?? 0, -1, 1) * this.#fullSlip : state[s.beta];
+        air.alpha = state[s.alpha]; air.bank = state[s.bank]; air.pitch = state[s.pitch];
         air.p = state[s.p]; air.r = state[s.r]; air.vtrueFps = state[s.vtrue] * KT; air.roll = stick;
         let held = 0;
         if (hold && onGround) {

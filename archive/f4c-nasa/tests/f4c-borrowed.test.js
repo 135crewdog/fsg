@@ -33,8 +33,13 @@ test('f4c beside the NASA F-4C: what is borrowed from the NASA F-4C is the same 
 
 // New in 0.0.28: what the F-4C's settings held by reference to the NASA F-4C's until then, and now hold themselves.
 test('f4c beside the NASA F-4C: the settings the F-4C borrowed are still the NASA F-4C\'s, value for value', () => {
-  for (const key of ['stepping', 'controls', 'flaps', 'mil', 'glb', 'crash', 'limits', 'engines', 'plumes', 'contacts']) assert.deepEqual(A[key], NASA[key], key);
-  assert.deepEqual(A.assists.feet, NASA.assists.feet, 'the copilot\'s feet');
+  for (const key of ['stepping', 'flaps', 'mil', 'glb', 'crash', 'limits', 'engines', 'plumes', 'contacts']) assert.deepEqual(A[key], NASA[key], key);
+  // But for the pilot's rudder, the F-4C's own since milestone 4.5, pull request 6 (docs/milestones/4.5.md; issue #42): an
+  // eighth control, and the copilot's feet holding the slip it asks for. The NASA F-4C, set aside, has neither.
+  const { rudder, ...seven } = A.controls, { slip, ...feet } = A.assists.feet;
+  assert.ok(rudder && slip && !('rudder' in NASA.controls) && !('slip' in NASA.assists.feet), 'the pilot\'s rudder is the F-4C\'s alone');
+  assert.deepEqual(seven, NASA.controls, 'the seven controls');
+  assert.deepEqual(feet, NASA.assists.feet, 'the copilot\'s feet');
   const { aileron, ...rest } = A.surfaces, { aileron: theirs, ...others } = NASA.surfaces;
   assert.deepEqual(rest, others, 'the model\'s moving parts, but for the ailerons (an ordinary pair on the F-4C)');
   assert.deepEqual([aileron.from, aileron.minus], [theirs.from, theirs.minus]);

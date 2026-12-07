@@ -50,6 +50,11 @@ export const F4C = {
    * Which JSBSim command each of the game's seven controls drives. The one throttle works both engines. The flaps
    * and the speedbrakes drive the aircraft file's own systems. The pitch stick is a position: the shared control run
    * adds it to the trim and moves the stabilator through one curve against speed (aircraft/simple/controls.xml).
+   *
+   * And an eighth, the pilot's rudder (milestone 4.5, docs/milestones/4.5.md, pull request 6; issue #42): -1 to 1,
+   * right positive. It drives a command of its own, which the shared control run declares and adds to the
+   * copilot's in the air and to the tilt's steering on the ground. An airplane has the control only if its
+   * settings name it here. Nothing on the screen sends it yet (pull request 7 is the slider).
    */
   controls: {
     pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 },   // JSBSim: positive is nose down
@@ -59,6 +64,7 @@ export const F4C = {
     flaps: { to: ['fcs/flap-cmd-norm'] },
     speedbrake: { to: ['fcs/speedbrake-cmd-norm'] },
     brake: { to: ['fcs/left-brake-cmd-norm', 'fcs/right-brake-cmd-norm'] },
+    rudder: { to: ['fcs/pilot-rudder-cmd-norm'], sign: -1 },   // the control run's own, in JSBSim's sense: positive is nose left
   },
   /**
    * How the tilt's stick is sent (src/input/pilot.js, controlsFrom). Pitch as a straight line, as Wings did (the
@@ -98,13 +104,17 @@ export const F4C = {
    *   feet   Wings' feet (src/sim/assists.js, wingsFeet): the rudder against sideslip, and the nose's swing
    *          damped. JSBSim's rudder command is positive nose left. They count only in the air: on the ground
    *          the control run leaves the copilot's rudder out, and the pedals are the pilot's tilt alone.
+   *          `slip`: they hold the slip the pilot's rudder asks for, in place of none (the owner, 7 December
+   *          2026: the Airbus A350's way). All of the rudder asks for the slip full rudder holds by itself,
+   *          the airplane's own numbers: its rudder's power over its fin's stiffness, read from its file
+   *          at the start (6.0 degrees). Rudder centred, coordinated, as always.
    * No `steer`: nothing in the game steers a simple airplane. On the ground the tilt steers, rudder and
    * nosewheel, in the shared control run (aircraft/simple/controls.xml; pull request 4). So the copilot's only
    * moving command is the rudder.
    */
   assists: {
     trim: { knots: 350, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
-    feet: { to: 'fcs/rudder-cmd-norm', sign: -1 },
+    feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
   },
   /**
    * The buffet the chase camera shakes with near the stall (src/sim/buffet.js), by the angle of attack, set by the

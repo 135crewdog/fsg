@@ -1,5 +1,6 @@
 // One flight: a fresh JSBSim, one aircraft, standing where the game put it. New in FSG, milestone 1.
-// It starts a flight parked on the runway, takes the seven controls in, flies them with the game's assists,
+// It starts a flight parked on the runway, takes the controls in (seven, and the pilot's rudder for an airplane
+// that gives him one: milestone 4.5, pull request 6), flies them with the game's assists,
 // gives the state out, keeps a patch of ground under the airplane and judges what happens by the game's
 // rules. Each step: controls, then assists, then JSBSim, then rules.
 //
@@ -28,8 +29,16 @@ export const PARKED = { pitch: 0, roll: 0, throttle: 0, gear: true, flaps: true,
  * src/sim/aircraft/c172p.js has) starts at its takeoff setting, not fully down: the real F-4C takes off on half
  * flaps (milestone 3, PR F). Its flaps control is then a number, 0 to 1: the setting's `at`. An airplane
  * with none starts as it always has, flaps down.
+ *
+ * An airplane whose settings give the pilot a rudder (`controls.rudder`: the eighth control, -1 to 1, right
+ * positive; milestone 4.5, docs/milestones/4.5.md, pull request 6) starts with it centred. An airplane without
+ * has no such control at all, and is parked as it always was.
  */
-export const parkedFor = (aircraft) => (aircraft.flaps ? { ...PARKED, flaps: aircraft.flaps.settings[aircraft.flaps.takeoff].at } : PARKED);
+export function parkedFor(aircraft) {
+  const flaps = aircraft.flaps ? { flaps: aircraft.flaps.settings[aircraft.flaps.takeoff].at } : null;
+  const rudder = aircraft.controls?.rudder ? { rudder: 0 } : null;
+  return flaps || rudder ? { ...PARKED, ...flaps, ...rudder } : PARKED;
+}
 
 /**
  * How long a new flight is run before it is handed over, seconds of its own time (a few thousandths of a
@@ -82,7 +91,7 @@ export const STATE = [
 ];
 
 /**
- * The value JSBSim gets for each command the seven controls drive, as [name, value] pairs, in a fixed order.
+ * The value JSBSim gets for each command the controls drive, as [name, value] pairs, in a fixed order.
  * A control that is true or false sends 1 or 0; a number goes as it is (the stick, the throttle, a flap setting).
  */
 export function commandsFor(aircraft, controls) {
@@ -106,7 +115,7 @@ export class Flight {
   /** The names of the numbers in the state, and the state after the last step (a view: it changes with every step). */
   stateNames;
   state;
-  /** The seven controls as last given to fly(). */
+  /** The controls as last given to fly(): the seven, and `rudder` on an airplane that has it. */
   controls;
   /**
    * Set by an airborne start: the throttle and stick that hold the trimmed flight (the checkride starts from
@@ -186,7 +195,7 @@ export class Flight {
       const { lat, lon } = toLatLon(at.north, at.east);
       flight.controls = { ...parkedFor(aircraft), ...(airborne ? { gear: false, flaps: false, brake: false } : null), ...controls };
       const commands = commandsFor(aircraft, flight.controls);
-      // The inputs: the commands the seven controls drive, then any the assists alone write.
+      // The inputs: the commands the controls drive, then any the assists alone write.
       flight.inputNames = [...new Set([...commands.map(([name]) => name), ...(assists ? assistWrites(assists) : [])])];
       const inputAt = (name) => flight.inputNames.indexOf(name);
       for (const [control, { to, sign = 1 }] of Object.entries(aircraft.controls)) for (const name of to) flight.#drives.push([inputAt(name), control, sign]);
@@ -201,7 +210,9 @@ export class Flight {
       flight.stateNames.forEach((name, i) => flight.#at.set(name, i));
       flight.#lat = flight.#at.get('position/lat-geod-rad');
       flight.#lon = flight.#at.get('position/long-gc-rad');
-      if (assists) flight.assists = new Assists(assists, (name) => flight.#at.get(name), inputAt, wheels, DT);
+      // The copilot may read the airplane's own numbers (the slip full rudder holds), here, before the first step.
+      const numberOf = (name) => fdm.getByName(name);
+      if (assists) flight.assists = new Assists(assists, (name) => flight.#at.get(name), inputAt, wheels, DT, numberOf);
       flight.rules = new Rules(aircraft, (name) => flight.#at.get(name), flight.stateNames, DT);
       flight.rules.crashOverride = crashOverride;
       flight.startSets = [
@@ -257,7 +268,7 @@ export class Flight {
         };
         if (keeps && flight.assists) {
           const settings = { ...assists, trim: { ...assists.trim, sets: assists.trim.sets.map(([name, value]) => [name, name === pitchTrimName ? pitchTrim : value]) } };
-          flight.assists = new Assists(settings, (name) => flight.#at.get(name), inputAt, wheels, DT);
+          flight.assists = new Assists(settings, (name) => flight.#at.get(name), inputAt, wheels, DT, numberOf);
         }
         Object.assign(flight.controls, { throttle: flight.trimmed.throttle, pitch: flight.trimmed.pitch, roll: flight.trimmed.roll });
         // The state was read at the start, before the trim changed it: read it again, without a step.
@@ -277,8 +288,15 @@ export class Flight {
     return flight;
   }
 
-  /** Gives the seven controls: they hold until the next call. Any left out stay as they were. */
+  /**
+   * Gives the controls: they hold until the next call. Any left out stay as they were. A control the airplane's
+   * settings do not give it (the pilot's rudder, on any airplane but one that has it) is not taken at all.
+   */
   fly(controls) {
+    if (controls && 'rudder' in controls && !this.aircraft.controls.rudder) {
+      controls = { ...controls };
+      delete controls.rudder;
+    }
     Object.assign(this.controls, controls);
     this.#write();
   }

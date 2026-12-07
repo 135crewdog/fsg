@@ -19,7 +19,10 @@
 // What arrives while it waits is kept for that flight: "controls", "hold" and "override" take effect on
 // it; a second "fly" takes its place, and both are answered with the flight that is made; "end" gives it
 // up, and its "fly" is refused.
-//   request   { type: "controls", controls }                 any of the seven controls; they hold until changed
+//   request   { type: "controls", controls }                 any of the seven controls, and `rudder` (the pilot's,
+//                                                            -1 to 1, right positive) for an airplane whose
+//                                                            settings give it (milestone 4.5, pull request 6);
+//                                                            they hold until changed
 //   request   { type: "hold", on }                           on: the flight stands still (the pause screen), and
 //                                                            the Worker rests: its timer is stopped, so a paused
 //                                                            game costs the battery nothing;
