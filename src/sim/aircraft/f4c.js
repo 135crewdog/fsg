@@ -92,7 +92,9 @@ export const F4C = {
    *          that is checked (tests/f4c.test.js flies it hands off for a minute). With the flaps down
    *          the stabilator moves with them, in the shared control run, to hold the flap setting's own trim
    *          speed (feel round 1: about 200 knots at 1/2 and 150 at Full; tests/f4c-feel.test.js). That
-   *          too is the airplane's: the copilot writes nothing for it.
+   *          too is the airplane's: the copilot writes nothing for it. So is the afterburner's trim (milestone
+   *          4.5, issue #75): flaps up, the trim speed goes to 450 knots as the afterburners come in, by the
+   *          airplane's own systems (aircraft/f4c/f4c.xml, "Afterburner trim"; tests/f4c-trim.test.js).
    *   feet   Wings' feet (src/sim/assists.js, wingsFeet): the rudder against sideslip, and the nose's swing
    *          damped. JSBSim's rudder command is positive nose left. They count only in the air: on the ground
    *          the control run leaves the copilot's rudder out, and the pedals are the pilot's tilt alone.

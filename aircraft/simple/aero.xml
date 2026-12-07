@@ -32,7 +32,8 @@
                feel round 1 (the owner, 28 November 2026, docs/milestones/3-feel-round-1.md): each flap
                setting has its own trim speed. The air's part is as it was; the control run moves the
                stabilator with the flaps (aircraft/simple/controls.xml), and this file works out the angle
-               of attack that holds the flaps' trim speed, for it. Simpler than Wings:
+               of attack that holds the flaps' trim speed, for it. An airplane's own systems may raise the
+               clean trim speed the same way (the F-4C's afterburner, milestone 4.5). Simpler than Wings:
                no extra bite on the runway (card.js, rotateBite): one tail power lifts the nosewheel and
                stops the pull in the air, and the nose is about twice as stiff as Wings' for it.
     Roll, yaw  Wings' plain numbers for the wing's and the fin's effects (card.js: CYb, Clb, Cnb, Cnr), the
@@ -88,7 +89,7 @@
   What this file gives back, for the control run, the tests and the game's settings:
       simple/stall-angle-rad   the stall angle (the tests' "stalled" is an angle of attack beyond it)
       simple/trim-angle-rad    the angle of attack that holds the trim speed
-      simple/trim-speed-now-kt the trim speed with the flaps where they are now
+      simple/trim-speed-now-kt the trim speed with the flaps where they are now, and any rise the airplane's systems give
       simple/trim-angle-now-rad   the angle of attack that holds it, with the lift the flaps give now
       simple/nose-stiffness    how hard the nose is pulled back to that angle (negative)
       simple/stalled           0 flying, 1 fully stalled
@@ -161,6 +162,10 @@
  <!--
   The trim speed follows the flaps (feel round 1): the clean one with them up, the airplane's half-flap one
   with them half down and its landing one with them fully down, on straight lines between as they travel.
+  The clean one may be raised by the airplane's own systems (fcs/trim-speed-rise-kt: the F-4C's afterburner,
+  milestone 4.5; the knots to add: nothing, unless its systems write them. The control run declares the name,
+  aircraft/simple/controls.xml, "Trim"). The flaps blend from the raised speed, so the rise is all there with the flaps up and gone
+  by half flaps: the half-flap and landing speeds are the file's whatever the rise, to the last digit.
   And the angle of attack that holds that speed in a glide, with the lift the flaps give now. With the flaps
   up it is the trim angle, to the last digit. The control run holds the nose there with the stabilator.
  -->
@@ -174,6 +179,10 @@
    <product>
     <max> <value> 0 </value> <difference> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> <value> 1 </value> </difference> </max>
     <difference> <property> simple/trim-speed-landing-kt </property> <property> simple/trim-speed-half-flaps-kt </property> </difference>
+   </product>
+   <product>
+    <difference> <value> 1 </value> <min> <value> 1 </value> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> </min> </difference>
+    <property> fcs/trim-speed-rise-kt </property>
    </product>
   </sum>
  </function>

@@ -41,6 +41,7 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
 
   // Trim speeds, clean and with the flaps (the table rounds 203.3 and 153.7 to the knot).
   has(`${declared('simple/trim-speed-kt')} knots clean`, 'simple/trim-speed-kt');
+  has(`${Number(xml.match(/<property value="([^"]+)"> fcs\/afterburner-trim-speed-kt <\/property>/)[1])} in full afterburner`, 'fcs/afterburner-trim-speed-kt');
   has(`${Math.round(declared('simple/trim-speed-half-flaps-kt'))} knots at 1/2 and ${Math.round(declared('simple/trim-speed-landing-kt'))} at Full`, 'the flap trim speeds');
   // The g limit, and the stabilator's travel either way.
   has(`holds ${declared('simple/g-limit')} g`, 'simple/g-limit');

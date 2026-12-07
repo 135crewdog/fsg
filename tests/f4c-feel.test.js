@@ -216,15 +216,16 @@ const WITHIN = 0.1, LANDING_STALL = 125;
 /** A pitch stick as a pilot holds it: degrees of tilt, back positive, the way "10.6 back" was made; a stick of nothing is the phone level. */
 const tiltText = (stick) => (Math.abs(stick) < 0.0005 ? `the phone level (${f2(stick * 100)}% of the stick)` : `${f1(Math.abs(tiltForPitchStick(stick)))} degrees ${stick > 0 ? 'back' : 'forward'} (${f1(Math.abs(stick) * 100)}% of the stick)`);
 /**
- * 0.0.24's airplane, to fly beside this one: the same files with the flaps' trim taken out of the control run's sum,
+ * 0.0.24's airplane, to fly beside this one: the same files with the rigging's trim (the flaps', and since 0.0.40 the
+ * afterburner's) held at nothing in the control run,
  * and (since issue #63, 0.0.33) the afterburner's light: 0.0.24's afterburner came in at once, which is the light's
  * share of the way to go each step held at 1.
  */
 let before024;
 const before = () => (before024 ??= (async () => {
-  const m = mount(await loadVariant('weh'), A), path = 'aircraft/simple/controls.xml', text = bytesOf(A, path).toString(), input = '   <input> -simple/flap-trim </input>\n';
-  assert.equal(text.split(input).length, 2, 'the control run sums the flaps\' trim once');
-  m.writeFile(`/data/${path}`, text.replace(input, ''));
+  const m = mount(await loadVariant('weh'), A), path = 'aircraft/simple/controls.xml', text = bytesOf(A, path).toString(), trim = /<function name="simple\/rigging-trim">[^]*?<\/function>/;
+  assert.equal(text.split(trim).length, 2, 'the control run works out the rigging\'s trim once');
+  m.writeFile(`/data/${path}`, text.replace(trim, '<function name="simple/rigging-trim"> <value> 0 </value> </function>'));
   const own = bytesOf(A, A.files[0]).toString(), light = /<fcs_function name="fcs\/afterburner-share">[^]*?<\/fcs_function>/;
   assert.equal(own.split(light).length, 2, 'the airplane\'s file has the afterburner\'s light once');
   m.writeFile(`/data/${A.files[0]}`, own.replace(light, '<fcs_function name="fcs/afterburner-share"> <function> <value> 1 </value> </function> </fcs_function>'));
@@ -241,7 +242,7 @@ test('f4c feel (b): the trim speeds are the airplane\'s own numbers; the shared 
   for (const [flaps, gear] of [[0, false], [0.5, true], [1, true]]) {
     const flight = P.inTheAir(m, A, 3000, 250, { controls: { gear, flaps } });
     P.fly(flight, 1, () => ({ pitch: flight.trimmed.pitch }));
-    read.push({ flaps, trim: flight.get('simple/flap-trim'), speed: flight.get('simple/trim-speed-now-kt'), angle: flight.get('simple/trim-angle-now-rad') * 180 / Math.PI, clean: flight.get('simple/trim-angle-rad') * 180 / Math.PI, copilot: flight.get('fcs/pitch-trim-cmd-norm') });
+    read.push({ flaps, trim: flight.get('simple/rigging-trim'), speed: flight.get('simple/trim-speed-now-kt'), angle: flight.get('simple/trim-angle-now-rad') * 180 / Math.PI, clean: flight.get('simple/trim-angle-rad') * 180 / Math.PI, copilot: flight.get('fcs/pitch-trim-cmd-norm') });
     flight.dispose();
   }
   report.line(`f4c feel (b): the trim speeds declared: ${speeds[0]} kt clean, ${speeds[1]} with the flaps half down, ${speeds[2]} fully down (gliding at idle); read back from JSBSim: ${read.map((r) => `flaps ${r.flaps}: ${f1(r.speed)} kt, held at ${f2(r.angle)} degrees of angle of attack by ${f1(r.trim * 100)}% of the back stick`).join('; ')}; the copilot's pitch trim reads ${read.map((r) => r.copilot).join(', ')}`);
