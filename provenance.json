@@ -45,7 +45,8 @@
     "src/version.js": {
       "from": "wings:src/version.js",
       "how": "adapted",
-      "original": "402da74acfdfff6fbb0fc98b02216dbe3b1cb1d62e765a6757ce6cdc517e73e0"
+      "original": "93cda2a6f40c46b4b229a55694eae564c95dcefcdbadfb037edc7bbe439426c5",
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
     "tests/app.test.js": {
       "from": "wings:tests/app.test.js",
