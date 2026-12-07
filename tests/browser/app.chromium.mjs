@@ -778,7 +778,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   });
   check(insideSafe, 'every button, the indicator, the throttle, the pause button and the rudder slider are inside the safe area');
   // The buttons' width (#70): one width for all, set by the widest name. Every button's name sits on one line with at least
-  // 12 px to spare each side; the buttons are narrower than the 101 px they were with their states in words (0.0.40); the
+  // 8 px to spare each side (the owner, 7 December 2026: 64 points wide; 12 px before); the buttons are narrower than the 101 px they were with their states in words (0.0.40); the
   // column's right edge is 14 px from the screen's, where it was; and the indicator is in the middle of the lever.
   const fits = await c.evaluate(() => {
     const shown = [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0 && b.textContent);   // the rocker's halves carry chevrons, not words
@@ -798,8 +798,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     return { widths, labels, right: innerWidth - document.getElementById('toggles').getBoundingClientRect().right, middle: (pill.left + pill.right) / 2 - (lever.left + lever.right) / 2 };
   });
   const widest = Math.max(...fits.widths);
-  check(fits.widths.every((w) => w === fits.widths[0]) && widest < 101 && fits.labels.length === 3 && fits.labels.every((k) => k.lines === 1 && k.spare >= 12 && k.same) && Math.abs(fits.right - 14) < 0.5 && Math.abs(fits.middle) < 0.5,
-    'the buttons are one width, set by the widest name (#70): every button\'s name fits on one line with 12 px or more to spare each side, the buttons are narrower than the 101 px they were, the column\'s right edge stays 14 px in, and the indicator sits in the middle of the lever',
+  check(fits.widths.every((w) => w === fits.widths[0]) && widest < 101 && fits.labels.length === 3 && fits.labels.every((k) => k.lines === 1 && k.spare >= 7.5 && k.same) && Math.abs(fits.right - 14) < 0.5 && Math.abs(fits.middle) < 0.5,
+    'the buttons are one width, set by the widest name (#70): every button\'s name fits on one line with 8 px to spare each side, the buttons are narrower than the 101 px they were, the column\'s right edge stays 14 px in, and the indicator sits in the middle of the lever',
     `${widest.toFixed(1)} px wide (was 101); ${fits.labels.map((k) => `"${k.label}" ${k.spare.toFixed(1)} px to spare${k.lines === 1 ? '' : `, ${k.lines} LINES`}${k.same ? '' : ', THE BUTTON CHANGED SIZE'}`).join('; ')}${fits.widths.every((w) => w === fits.widths[0]) ? '' : `; NOT ONE WIDTH: ${fits.widths.join(', ')}`}; right edge ${fits.right.toFixed(1)} px in; the indicator ${fits.middle.toFixed(1)} px off the middle`);
   const groove = async () => c.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();

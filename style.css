@@ -76,9 +76,9 @@ button:active { opacity: 0.6; }
 #controls.has-rudder #toggles { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
 /* Each button says only its name, and its colour says whether it is down, out or on: white when pressed,
    see-through when not (the owner, 7 December 2026; until 0.0.40, "Gear Dn", "Boards In"). The column is as wide
-   as its widest name, with 13 px each side. */
+   as its widest name, with 8 px each side: 64 points (the owner, 7 December 2026; 13 px and 74 points before). */
 #toggles button {
-  height: 44px; padding: 0 13px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  height: 44px; padding: 0 8px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
   background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.85);
 }
 #toggles button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
