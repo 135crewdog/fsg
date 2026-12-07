@@ -34,8 +34,8 @@ button:active { opacity: 0.6; }
    Wings'). With the debug overlay on, the overlay is drawn over it, so none of its numbers is hidden, and a tap
    still reaches it through the overlay. */
 #pause {
-  position: absolute; left: 50%; margin-left: -20px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-  width: 40px; height: 40px; border-radius: 20px; background: rgba(0, 0, 0, 0.3);
+  position: absolute; left: 50%; margin-left: -22px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  width: 44px; height: 44px; border-radius: 22px; background: rgba(0, 0, 0, 0.3);   /* 44 points, Apple's least for a target (40 until 0.0.40) */
   font-size: 13px; font-weight: 700; letter-spacing: -1px; pointer-events: auto;
 }
 
