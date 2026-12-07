@@ -1576,7 +1576,10 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     the device was turned on the ground, the slider is slid full right, 50 points, and the device is turned too,
 //     standing, to see the ailerons; from 100 knots the made-up pilot steers for the runway's heading with the
 //     slider, his thumb down on it to the liftoff, a quarter of it for each degree the nose is off, and the tilt
-//     holds the wings level.)
+//     holds the wings level. First written with the thumb moved from outside the page, a look and a move at a time:
+//     this browser took so long over each that the slide meant for 100 knots went in at 143 and the steering ran
+//     seconds late, 4 degrees off at the liftoff. The thumb's moves on the roll are now made in the page, every 50 ms,
+//     as the tilt's steering was.)
 //     (First written with the pictures taken in the one takeoff: this browser, drawing in software, takes three or
 //     four seconds over a picture at two pixels to the point, so the tilt meant for a moment at 100 knots was held to
 //     135 or 158 and the full back tilt went in at 186: off at 193 and 196 knots. The airplane was not at fault: a
@@ -1596,6 +1599,25 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     async slide(points) { await s.mouse.move(this.at[0] + points, this.at[1], { steps: 2 }); },
     async lift() { await s.mouse.up(); },
   };
+  // The made-up pilot's thumb on the roll, moved in the page every 50 ms (this browser, drawing in software, is too slow
+  // to steer by from outside): once the real thumb is down on the slider (thumb.down, the mouse: pointer 1), its moves
+  // are made here. window.thumbs: 'right at 100' slides it full right from 100 knots, keeps what the page shows at the
+  // first frame drawn with the rudder over (window.nudge.first) and, once the nose has come a degree and a half right,
+  // what it shows then (window.nudge.last), and goes on to 'steer'; 'steer' slides it toward the runway's heading, a
+  // quarter of the slider for each degree the nose is off, four fifths at the most.
+  const thumbs = (how) => s.evaluate(([h, at]) => {
+    window.thumbs = h;
+    window.thumbsTimer ??= setInterval(() => {
+      const p = window.fsg.picture, mode = window.thumbs;
+      const points = mode === 'steer' ? Math.max(-40, Math.min(40, 12.5 * (90 - p.headingDeg))) : mode === 'right at 100' && p.knots >= 100 ? 50 : null;
+      if (points !== null) document.getElementById('rudder').dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, clientX: at[0] + points, clientY: at[1], bubbles: true }));
+      if (mode !== 'right at 100' || points === null) return;
+      const seen = () => JSON.parse(JSON.stringify({ ...p, stick: window.fsg.stick, pilot: window.fsg.pilot, mode: window.fsg.mode }));
+      window.nudge ??= {};
+      if (!window.nudge.first && p.surfaces.rudder > 0.8 && p.drawn.rudder > 0.8 && Math.abs(p.model.rudder - p.drawn.rudder) < 1e-5) window.nudge.first = seen();
+      if (window.nudge.first && p.headingDeg >= 91.5) { window.nudge.last = seen(); window.thumbs = 'steer'; }
+    }, 50);
+  }, [how, thumb.at]);
   const simple = on(s);
   const hold = (back, clockwise) => s.evaluate(([b, cw]) => { window.held = cw === 'level' ? { back: b, clockwise: window.held.clockwise, level: true } : { back: b, clockwise: cw }; }, [back, clockwise]);
   const now = () => s.evaluate(() => ({ ...window.fsg.picture, stick: window.fsg.stick, pilot: window.fsg.pilot, mode: window.fsg.mode }));
@@ -1655,29 +1677,25 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await s.mouse.move(knob.x + knob.width / 2, 2, { steps: 10 });
     await s.mouse.up();
   }
+  // On the roll at 100 knots, the slider slid full right for a moment: the thumb goes down on it now, before there is any speed.
+  await thumb.down();
+  await thumbs('right at 100');
   const lit = await until(() => window.fsg.picture.engines.afterburner.every((x) => x === 1) && window.fsg.picture.plumes.every((p) => p.lit), null, 20000);
   await until(() => window.fsg.picture.knots >= 100, null, 60000);
-  // On the roll at 100 knots, the slider slid full right for a moment.
-  await thumb.down();
-  await thumb.slide(50);
-  const overRolling = await until(() => { const p = window.fsg.picture; return p.surfaces.rudder > 0.8 && p.drawn.rudder > 0.8 && Math.abs(p.model.rudder - p.drawn.rudder) < 1e-5; }, null, 5000);
-  const rolling = await now();
-  await s.waitForTimeout(300);
-  const rolled = await now();
+  const overRolling = await until(() => Boolean(window.nudge?.last), null, 8000);
+  const { first: rolling, last: rolled } = await s.evaluate(() => window.nudge ?? {});
   // From here the pilot steers for the runway's heading with the slider, his thumb still down on it, and tips the device
   // full back until every wheel is off; then lifts his thumb and eases. The tilt holds the wings level on the roll.
   await hold(27, 'level');
-  check(overRolling && rolling.wheelsDown === 3 && rolled.wheelsDown === 3 && rolling.knots >= 100 && rolling.knots < 115 && rolling.pilot.throttle === 1 && rolling.pilot.rudder === 1 && rolling.surfaces.aileron === 0.5 && rolled.surfaces.aileron === 0.5 && Math.abs(rolling.model.aileron - 0.5) < 1e-5 && Math.abs(rolled.model.aileron - 0.5) < 1e-5 && rolled.headingDeg > rolling.headingDeg,
+  await thumbs('steer');
+  check(overRolling && rolling && rolled && rolling.wheelsDown === 3 && rolled.wheelsDown === 3 && rolling.knots >= 100 && rolling.knots < 115 && rolling.pilot.throttle === 1 && rolling.pilot.rudder === 1 && rolling.surfaces.aileron === 0.5 && rolled.surfaces.aileron === 0.5 && Math.abs(rolling.model.aileron - 0.5) < 1e-5 && Math.abs(rolled.model.aileron - 0.5) < 1e-5 && rolled.headingDeg > rolling.headingDeg,
     'the slider slid right on the roll: the rudder moves on the model and the ailerons do not, and the nose comes right', `at ${rolling.knots.toFixed(0)} kt, slider ${rolling.pilot.rudder} right: ${parts(rolling)}; heading ${rolling.headingDeg.toFixed(2)}, then ${rolled.headingDeg.toFixed(2)} at ${rolled.knots.toFixed(0)} kt`);
-  let backAt = null, liftoff = null, off = false;
-  for (const until = Date.now() + 30000; Date.now() < until;) {
-    const p = await now();
-    if (!backAt && p.stick.pitch === 1) backAt = p;
-    if (p.wheelsDown === 0) { liftoff = p; off = true; break; }
-    await thumb.slide(Math.max(-40, Math.min(40, 12.5 * (90 - p.headingDeg))));   // a quarter of the slider for each degree off, four fifths at the most
-  }
+  await until(() => window.fsg.stick.pitch === 1, null, 3000);
+  const backAt = await now();
+  const off = await until(() => window.fsg.picture.wheelsDown === 0, null, 30000);
+  const liftoff = await now();
+  await thumbs(null);
   await thumb.lift();
-  backAt ??= await now(); liftoff ??= await now();
   await hold(4.3, 'level');
   check(off && Math.abs(liftoff.headingDeg - 90) < 3 && Math.abs(liftoff.northFt) < 75,
     'steered with the slider to the liftoff: the nose within 3 degrees of the runway\'s heading, the airplane over the runway', `heading ${liftoff.headingDeg.toFixed(2)}, ${Math.abs(liftoff.northFt).toFixed(0)} ft from the centreline (the line is 75 ft, as on the test field; 8R is 100 ft either side); ${parts(liftoff)}`);
