@@ -71,7 +71,9 @@ button:active { opacity: 0.6; }
   position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
   display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
 }
-#controls.has-rudder #toggles { bottom: calc(env(safe-area-inset-bottom, 0px) + 64px); }   /* the slider's 44 and 10 either side */
+/* 20 points clear between Brakes and the slider's groove (the owner, 7 December 2026), the lower half of it the slider's own:
+   a thumb that lands a little high, reaching for rudder, gets rudder, not brakes */
+#controls.has-rudder #toggles { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
 /* Each button says only its name, and its colour says whether it is down, out or on: white when pressed,
    see-through when not (the owner, 7 December 2026; until 0.0.40, "Gear Dn", "Boards In"). The column is as wide
    as its widest name, with 13 px each side. */
@@ -104,12 +106,12 @@ button:active { opacity: 0.6; }
    50 points) and a knob. A groove like the throttle's, across, with a mark at its middle; the knob springs back. */
 #rudder {
   position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-  width: 132px; height: 44px; pointer-events: auto; touch-action: none;
+  width: 132px; height: 54px; pointer-events: auto; touch-action: none;   /* its groove in the lower 44, and 10 more above */
 }
-#rudder .track { position: absolute; top: 50%; left: 16px; right: 16px; height: 14px; margin-top: -7px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); }
-#rudder .mid { position: absolute; left: 50%; top: 50%; width: 2px; height: 22px; margin: -11px 0 0 -1px; border-radius: 1px; background: rgba(255, 255, 255, 0.7); }
+#rudder .track { position: absolute; top: 32px; left: 16px; right: 16px; height: 14px; margin-top: -7px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); }
+#rudder .mid { position: absolute; left: 50%; top: 32px; width: 2px; height: 22px; margin: -11px 0 0 -1px; border-radius: 1px; background: rgba(255, 255, 255, 0.7); }
 #rudder .thumb {
-  position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px;
+  position: absolute; left: 50%; top: 32px; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px;
   background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
