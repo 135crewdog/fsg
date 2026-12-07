@@ -15,19 +15,22 @@ export const GENTLE = 2 / 3;
 /** The stick as it is sent, from the stick as it is held (-1 to 1): (1 - e) x + e x^3. A game assist: it acts only through the controls. */
 export const gentle = (x, e = GENTLE) => (1 - e) * x + e * x * x * x;
 
-/** The four buttons, as Wings has them: [control, its name, what it says on, what it says off], in title case. */
-export const BUTTONS = [['gear', 'Gear', 'Dn', 'Up'], ['flaps', 'Flaps', 'Dn', 'Up'], ['speedbrake', 'Boards', 'Out', 'In'], ['brake', 'Brakes', 'On', 'Off']];
+/**
+ * The four buttons: [control, its name], in title case. Each says only its name; whether it is down, out or on
+ * shows in its colour, white when pressed and see-through when not (the owner, 7 December 2026, milestone 4.5,
+ * pull request 7; until 0.0.40 each also said its state, "Gear Dn", "Boards In", after Wings).
+ */
+export const BUTTONS = [['gear', 'Gear'], ['flaps', 'Flaps'], ['speedbrake', 'Boards'], ['brake', 'Brakes']];
 
 /** The buttons an airplane has: those whose control drives something in its aircraft file. (Its flaps may be drawn as a lever instead: `flapSettings`.) */
 export const buttonsFor = (aircraft) => BUTTONS.filter(([control]) => aircraft.controls[control].to.length > 0);
 
-/** What a button says: "Flaps Dn", "Brakes Off". ("Dn", as gear levers and flap indicators are placarded: the owner, 29 November 2026, #70.) */
-export const buttonText = ([, name, on, off], pressed) => `${name} ${pressed ? on : off}`;
 
 /**
  * The flap lever (milestone 3, PR F; the owner's design, 26 November 2026). An airplane with more than one
- * flap setting has, in place of the Flaps button, two buttons, Flaps Up and Flaps Down, and between them an
- * indicator that reads the setting. It is the cockpit's way: a lever with a stop for each setting, and a
+ * flap setting has, in place of the Flaps button, two buttons, Up and Dn, and between them an indicator that
+ * reads the setting. (A rocker, Up over the reading over Dn, since 0.0.41: the owner, 7 December 2026. "Dn", as
+ * flap levers are placarded: the owner, 29 November 2026, #70.) It is the cockpit's way: a lever with a stop for each setting, and a
  * separate indicator (docs/milestones/3.md, PR F, "How others solved this").
  *
  * The phone sims do the same two things, a control that moves the flaps a stage at a time and a number that
@@ -62,8 +65,8 @@ export function flapSetting(settings, flaps) {
  * The flap lever as it stands with the flaps control `flaps`:
  *   at      the control to send: always one of the airplane's settings, whatever came in
  *   reads   what the indicator says: the setting chosen, which the flaps are at or on their way to
- *   up      the control after a press of Flaps Up: one setting up, or null at the last (the button is dim and does nothing)
- *   down    the same for Flaps Down
+ *   up      the control after a press of Up: one setting up, or null at the last (the button is dim and does nothing)
+ *   down    the same for Dn
  */
 export function flapLever(settings, flaps) {
   const k = flapSetting(settings, flaps);
@@ -73,7 +76,9 @@ export function flapLever(settings, flaps) {
 /**
  * The seven controls to send: the stick from the tilt ({ pitch, roll }, back and right positive), its middle made
  * gentler (`gentle`), and the
- * throttle and the four buttons from `pilot`. Whatever comes in, what goes out is a number from -1 to 1 for
+ * throttle and the four buttons from `pilot`. And an eighth for an airplane whose settings give the pilot a rudder
+ * (`controls.rudder`): the rudder slider's place (`pilot.rudder`, -1 to 1, right positive; src/ui/rudder.js), its
+ * middle made gentler as the roll's is, so half the slider sends a quarter (milestone 4.5, pull request 7). Whatever comes in, what goes out is a number from -1 to 1 for
  * the stick, 0 to 1 for the throttle, and true or false for each button: a control that is not a number
  * ends a JSBSim flight. For an `aircraft` with a flap lever the flaps are not true or false but one of its
  * settings, a number from 0 to 1.
@@ -88,8 +93,10 @@ export function flapLever(settings, flaps) {
 export function controlsFrom(pilot, stick, aircraft = null) {
   const settings = aircraft && flapSettings(aircraft);
   const sent = (axis) => (aircraft?.stick?.[axis] === 'straight' ? (x) => x : gentle);
-  return {
+  const controls = {
     pitch: sent('pitch')(clamp(stick?.pitch, -1, 1)), roll: sent('roll')(clamp(stick?.roll, -1, 1)), throttle: clamp(pilot.throttle, 0, 1),
     gear: Boolean(pilot.gear), flaps: settings ? flapLever(settings, pilot.flaps).at : Boolean(pilot.flaps), speedbrake: Boolean(pilot.speedbrake), brake: Boolean(pilot.brake),
   };
+  if (aircraft?.controls?.rudder) controls.rudder = gentle(clamp(pilot.rudder, -1, 1));
+  return controls;
 }

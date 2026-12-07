@@ -2,6 +2,12 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.41
+
+- A rudder slider in the bottom-right corner, under the buttons. Put your thumb down anywhere on it and slide: right for right rudder, left for left, full about a third of an inch either way. In the air it asks for a slip and the copilot holds it, up to about 6 degrees at full slider; lift your thumb and it centres at once and the copilot coordinates the jet again. A slip adds drag, so it steepens an approach. On the ground it adds to the tilt's steering. Your thumb can wander over the buttons while it slides; they ignore it.
+- The pause button moved to the bottom's middle, out of the way of everything else.
+- Each button says only its name, Gear, Boards and Brakes: white means down, out or on, see-through up, in or off. The flaps are an Up and Dn rocker with the setting between them.
+
 ## 0.0.40
 
 - In full afterburner with the flaps up, phone level now holds 450 knots, not 350, so a fast run takes less forward tilt: at 740 knots about 8 degrees of lean where it took 12. The trim moves as the afterburner lights and goes out, in a little over half a second: light it with the phone still and the nose nudges down, cancel it and it nudges up. With the flaps down nothing changes, and full back tilt gives the same g as before.

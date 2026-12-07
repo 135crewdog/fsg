@@ -292,7 +292,7 @@ check((await app.mode()) === 'flying' && !(await visible('#screen-pause')) && !(
 await page.waitForTimeout(500);
 later = await app.flight();
 // Milestone 3, PR 8: the F-4C (until 0.0.19 the Cessna, its propeller turning at 700 to 900 RPM and its flaps at 10 degrees, PR F's takeoff setting).
-const brakesOn = (await page.evaluate(() => window.fsg.pilot.brake)) === true && (await text('#brake')) === 'Brakes On';
+const brakesOn = (await page.evaluate(() => window.fsg.pilot.brake)) === true && (await text('#brake')) === 'Brakes' && (await page.getAttribute('#brake', 'aria-pressed')) === 'true';
 check(parked(f) && parked(later) && brakesOn, 'Fly shows the F-4C on the numbers within 3 s, and half a second later it is still there: within 1 ft of the numbers on heading 090, wheels on the runway within 1 in, gear down, flaps at 1/2, boards in, brakes on, engines at idle',
   `at once: ${where(f)}; half a second later: ${where(later)}; brakes ${brakesOn ? 'on' : 'NOT ON'}`);
 if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
@@ -311,7 +311,7 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
   overlayPlaces.flying = await overlayAt(page);
   const under = await page.evaluate(() => {
     const dev = document.getElementById('dev').getBoundingClientRect();
-    const hits = ['throttle', 'toggles', 'pause'].filter((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left < dev.right && r.right > dev.left && r.top < dev.bottom && r.bottom > dev.top; });
+    const hits = ['throttle', 'toggles', 'rudder'].filter((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left < dev.right && r.right > dev.left && r.top < dev.bottom && r.bottom > dev.top; });
     // The HUD's canvas under the box: how many of its pixels carry any drawing.
     const hud = document.getElementById('hud'), box = hud.getBoundingClientRect(), k = hud.width / box.width;
     const x = Math.max(0, Math.round((dev.left - box.left) * k)), y = Math.max(0, Math.round((dev.top - box.top) * k));
@@ -319,9 +319,13 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
     const px = hud.getContext('2d').getImageData(x, y, w, h).data;
     let ink = 0;
     for (let i = 3; i < px.length; i += 4) if (px[i] > 0) ink++;
-    return { hits, ink, of: w * h, box: `${Math.round(dev.width)} x ${Math.round(dev.height)} px at ${Math.round(dev.left)}, ${Math.round(dev.top)} of ${innerWidth} x ${innerHeight}` };
+    const pause = document.getElementById('pause').getBoundingClientRect(), tapped = document.elementFromPoint((pause.left + pause.right) / 2, (pause.top + pause.bottom) / 2);
+    return { hits, ink, of: w * h, pauseTapped: tapped?.id === 'pause', box: `${Math.round(dev.width)} x ${Math.round(dev.height)} px at ${Math.round(dev.left)}, ${Math.round(dev.top)} of ${innerWidth} x ${innerHeight}` };
   });
-  check(under.hits.length === 0, 'in flight the overlay covers none of the throttle, the buttons or the pause button', under.hits.join(', ') || under.box);
+  // Until 0.0.41 the line was "none of the throttle, the buttons or the pause button". The owner moved Pause to the bottom's
+  // middle (7 December 2026), where no twelve-line box clear of the HUD's numbers can miss it: the overlay is drawn over it and
+  // a tap goes through to it.
+  check(under.hits.length === 0 && under.pauseTapped, 'in flight the overlay covers none of the throttle, the buttons or the rudder slider, and a tap on the pause button under it reaches the button', `${under.hits.join(', ') || under.box}; ${under.pauseTapped ? 'the pause button takes the tap' : 'THE TAP DOES NOT REACH THE PAUSE BUTTON'}`);
   // The plan's line "it covers none of the HUD's numbers" failed (docs/milestones/3.md, PR 2): a twelve-line box does not fit
   // anywhere on a phone's screen clear of the HUD. What is true is checked: it sits wholly below the airspeed and altitude,
   // which are on the screen's middle line. What it does cover is reported.
@@ -725,6 +729,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const until = (test, arg, timeout = 90000) => c.waitForFunction(test, arg, { timeout, polling: 50 }).then(() => true, () => false);
   const shown = (selector) => c.locator(selector).isVisible();
   const says = (selector) => c.locator(selector).textContent();
+  const pressed = async (selector) => (await c.getAttribute(selector, 'aria-pressed')) === 'true';   // the button white: down, out or on
   // The owner's pictures: taken with the debug overlay's box out of the way for the moment, so the airplane shows.
   const shot = async (name) => {
     if (!shots) return;
@@ -758,26 +763,29 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(startEdges.off < 0.5 && turnedEdges.off < 0.5, 'the picture and the page reach all four edges of the screen, at the start and after a turn to portrait and back (#64)',
     `${startEdges.off.toFixed(1)} px off at the start, ${turnedEdges.off.toFixed(1)} px after the turn, at ${turnedEdges.size}`);
 
-  // What is on the screen: Gear, the two Flaps buttons with the indicator between them, Boards and Brakes, in title case; the throttle's groove and knob.
+  // What is on the screen: Gear, the flap rocker (Up and Dn with the indicator between them), Boards and Brakes, each saying only its name, in
+  // title case, and white when down, out or on (the owner, 7 December 2026); the throttle's groove and knob; the rudder slider.
   check(await on(c).fly(), 'Fly: motion is allowed (Chromium does not ask), and the flight is on screen');
   const buttons = await c.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent));
   const reads = () => says('#flaps-reads');
-  check(buttons.join(', ') === 'Gear Dn, Flaps Up, Flaps Dn, Boards In, Brakes On' && (await reads()) === '1/2' && !(await shown('#flaps')) && buttons.every((b) => /^([A-Z][a-z]+ )+[A-Z][a-z]+$/.test(b)),
-    'the F-4C shows Gear, the flap lever (Flaps Up and Flaps Down, and between them "1/2", its takeoff setting), Boards and Brakes, in title case, each because it has the thing', `${buttons.join(', ')}; the indicator reads "${await reads()}"`);
+  const states = [await pressed('#gear'), await pressed('#speedbrake'), await pressed('#brake')];
+  check(buttons.join(', ') === 'Gear, Up, Dn, Boards, Brakes' && (await reads()) === '1/2' && !(await shown('#flaps')) && buttons.every((b) => /^[A-Z][a-z]+$/.test(b)) && states.join() === 'true,false,true' && (await shown('#rudder')),
+    'the F-4C shows Gear, the flap rocker (Up and Dn, and between them "1/2", its takeoff setting), Boards and Brakes, each its name alone in title case and each because it has the thing; Gear and Brakes white (down, on), Boards see-through (in); and the rudder slider',
+    `${buttons.join(', ')}; the indicator reads "${await reads()}"; gear, boards, brakes pressed: ${states.join(', ')}; the slider ${(await shown('#rudder')) ? 'shown' : 'NOT SHOWN'}`);
   const insideSafe = await c.evaluate(() => {
     const safe = document.getElementById('safe').getBoundingClientRect();
-    return [...document.querySelectorAll('#toggles button, #flaps-reads, #throttle, #pause')].filter((b) => b.getClientRects().length > 0).every((b) => { const r = b.getBoundingClientRect(); return r.left >= safe.left && r.right <= safe.right && r.top >= safe.top && r.bottom <= safe.bottom; });
+    return [...document.querySelectorAll('#toggles button, #flaps-reads, #throttle, #pause, #rudder')].filter((b) => b.getClientRects().length > 0).every((b) => { const r = b.getBoundingClientRect(); return r.left >= safe.left && r.right <= safe.right && r.top >= safe.top && r.bottom <= safe.bottom; });
   });
-  check(insideSafe, 'every button, the indicator, the throttle and the pause button are inside the safe area');
-  // The buttons' width (#70): one width for all, set by the widest label any of them can show. Every label of every button,
-  // shown in turn, sits on one line with at least 12 px to spare each side; the buttons are narrower than the 104 px they were;
-  // the column's right edge is 14 px from the screen's, where it was; and the indicator is in the middle of the lever.
+  check(insideSafe, 'every button, the indicator, the throttle, the pause button and the rudder slider are inside the safe area');
+  // The buttons' width (#70): one width for all, set by the widest name. Every button's name sits on one line with at least
+  // 12 px to spare each side; the buttons are narrower than the 101 px they were with their states in words (0.0.40); the
+  // column's right edge is 14 px from the screen's, where it was; and the indicator is in the middle of the lever.
   const fits = await c.evaluate(() => {
     const shown = [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0);
     const widths = shown.map((b) => b.getBoundingClientRect().width), labels = [];
     for (const b of shown) {
       const was = b.textContent, height = b.getBoundingClientRect().height;
-      for (const label of b.dataset.on ? [b.dataset.on, b.dataset.off] : [was]) {
+      for (const label of [was]) {
         b.textContent = label;
         const range = document.createRange();
         range.selectNodeContents(b);
@@ -790,9 +798,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     return { widths, labels, right: innerWidth - document.getElementById('toggles').getBoundingClientRect().right, middle: (pill.left + pill.right) / 2 - (lever.left + lever.right) / 2 };
   });
   const widest = Math.max(...fits.widths);
-  check(fits.widths.every((w) => w === fits.widths[0]) && widest < 104 && fits.labels.length === 8 && fits.labels.every((k) => k.lines === 1 && k.spare >= 12 && k.same) && Math.abs(fits.right - 14) < 0.5 && Math.abs(fits.middle) < 0.5,
-    'the buttons are one width, set by the widest label (#70): every label of every button fits on one line with 12 px or more to spare each side, the buttons are narrower than 104 px, the column\'s right edge stays 14 px in, and the indicator sits in the middle of the lever',
-    `${widest.toFixed(1)} px wide (was 104); ${fits.labels.map((k) => `"${k.label}" ${k.spare.toFixed(1)} px to spare${k.lines === 1 ? '' : `, ${k.lines} LINES`}${k.same ? '' : ', THE BUTTON CHANGED SIZE'}`).join('; ')}${fits.widths.every((w) => w === fits.widths[0]) ? '' : `; NOT ONE WIDTH: ${fits.widths.join(', ')}`}; right edge ${fits.right.toFixed(1)} px in; the indicator ${fits.middle.toFixed(1)} px off the middle`);
+  check(fits.widths.every((w) => w === fits.widths[0]) && widest < 101 && fits.labels.length === 5 && fits.labels.every((k) => k.lines === 1 && k.spare >= 12 && k.same) && Math.abs(fits.right - 14) < 0.5 && Math.abs(fits.middle) < 0.5,
+    'the buttons are one width, set by the widest name (#70): every button\'s name fits on one line with 12 px or more to spare each side, the buttons are narrower than the 101 px they were, the column\'s right edge stays 14 px in, and the indicator sits in the middle of the lever',
+    `${widest.toFixed(1)} px wide (was 101); ${fits.labels.map((k) => `"${k.label}" ${k.spare.toFixed(1)} px to spare${k.lines === 1 ? '' : `, ${k.lines} LINES`}${k.same ? '' : ', THE BUTTON CHANGED SIZE'}`).join('; ')}${fits.widths.every((w) => w === fits.widths[0]) ? '' : `; NOT ONE WIDTH: ${fits.widths.join(', ')}`}; right edge ${fits.right.toFixed(1)} px in; the indicator ${fits.middle.toFixed(1)} px off the middle`);
   const groove = async () => c.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const track = box('#throttle .track'), thumb = box('#throttle .thumb'), rail = box('#throttle .rail'), stripes = document.querySelector('#throttle .ab');
@@ -898,7 +906,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(rolling.stick.roll > 0.3 && rolling.surfaces.aileron > 0.6 && follows(rolling, 'aileron'), 'stick right: the left aileron is down and the right spoiler up, on the model as in JSBSim', `stick ${rolling.stick.roll.toFixed(2)} right; aileron motion ${rolling.surfaces.aileron.toFixed(2)} (0.5 is neutral), the model's ${rolling.model.aileron.toFixed(2)}`);
   check(banked.behindWithinMs > 0 && banked.behindWithinMs <= 40 && banked.missing === 0, 'in the air the picture still trails the newest state as it did on the ground', `99 frames in 100 within ${banked.behindWithinMs} ms`);
   await c.waitForTimeout(3000);
-  // Boards Out: the speedbrakes open on the model as JSBSim opens them (1.5 s), and Boards In closes them.
+  // Boards: white, the speedbrakes open on the model as JSBSim opens them (1.5 s); see-through, they close.
   {
     await c.click('#speedbrake');
     await c.waitForTimeout(500);
@@ -906,11 +914,11 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     const open = await until(() => window.fsg.picture.model.speedbrake > 0.99999 && window.fsg.picture.surfaces.speedbrake === 1, null, 3000);
     await c.waitForTimeout(300);
     await shot('f4c-boards.png');
-    const out = await now(), outSays = await says('#speedbrake');
+    const out = await now(), outWhite = await pressed('#speedbrake');
     await c.click('#speedbrake');
     const closed = await until(() => window.fsg.picture.model.speedbrake < 1e-5 && window.fsg.picture.surfaces.speedbrake === 0, null, 3000);
-    check(outSays === 'Boards Out' && (await says('#speedbrake')) === 'Boards In' && open && closed && opening.model.speedbrake > 0 && opening.model.speedbrake < 1 && follows(opening, 'speedbrake'),
-      'Boards Out: the speedbrakes open on the model as JSBSim opens them; Boards In closes them', `half a second after the tap the model's at ${opening.model.speedbrake.toFixed(3)}, JSBSim's at ${opening.drawn.speedbrake.toFixed(3)} in the state it was drawn from and ${opening.surfaces.speedbrake.toFixed(3)} in the newest; out ${out.model.speedbrake.toFixed(3)}; then in`);
+    check(outWhite && !(await pressed('#speedbrake')) && (await says('#speedbrake')) === 'Boards' && open && closed && opening.model.speedbrake > 0 && opening.model.speedbrake < 1 && follows(opening, 'speedbrake'),
+      'Boards, white: the speedbrakes open on the model as JSBSim opens them; Boards again, see-through, closes them', `half a second after the tap the model's at ${opening.model.speedbrake.toFixed(3)}, JSBSim's at ${opening.drawn.speedbrake.toFixed(3)} in the state it was drawn from and ${opening.surfaces.speedbrake.toFixed(3)} in the newest; out ${out.model.speedbrake.toFixed(3)}; then in`);
   }
   // A finger in the detent band gives exactly MIL: three places in it, from its foot to its top (src/ui/throttle.js: 0.66 to 0.80 of the knob's travel).
   // The HUD writes what the engines give: since issue #63 their afterburners go out over about 0.6 s, as Wings' do, and are out
@@ -937,7 +945,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await c.waitForTimeout(300);
     const dirty = await now();
     await shot('f4c-flaps-full.png');
-    check(there && (await reads()) === 'Full' && (await says('#gear')) === 'Gear Dn' && dirty.wheelsDown === 0, 'in the air, Gear Down and Flaps Down: the indicator reads "Full", and the model\'s gear and flaps are down as JSBSim\'s are',
+    check(there && (await reads()) === 'Full' && (await pressed('#gear')) && dirty.wheelsDown === 0, 'in the air, Gear (white) and Dn: the indicator reads "Full", and the model\'s gear and flaps are down as JSBSim\'s are',
       `flaps ${dirty.surfaces.flaps} (model ${dirty.model.flaps.toFixed(3)}), gear ${dirty.surfaces.gear} (model ${dirty.model.gear.toFixed(3)}), at ${dirty.knots.toFixed(0)} kt, ${(dirty.aboveGroundFt - F4C_STANDING_FT).toFixed(0)} ft up, nose ${dirty.reading.pitch.toFixed(1)} degrees`);
   }
   // Recenter: however the device is held then is neutral.
@@ -966,7 +974,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await c.waitForTimeout(1500);
   const again = await now(), knobAgain = await groove();
   check(again.mode === 'flying' && parked(again) && again.pilot.throttle === 0 && again.pilot.brake === true && again.pilot.gear === true && again.pilot.speedbrake === false && again.pilot.flaps === 0.5 && (await reads()) === '1/2' &&
-    Math.abs(knobAgain.knob - knobAgain.bottom) <= 1 && !knobAgain.burner && (await says('#brake')) === 'Brakes On' && (await says('#gear')) === 'Gear Dn' && Math.abs(again.stick.pitch) < 0.05,
+    Math.abs(knobAgain.knob - knobAgain.bottom) <= 1 && !knobAgain.burner && (await pressed('#brake')) && (await pressed('#gear')) && Math.abs(again.stick.pitch) < 0.05 && again.pilot.rudder === 0,
     'Restart parks it with the throttle closed, the gear down, the flaps back at 1/2 (from "Full") and the brakes on', `${where(again)}; throttle ${again.pilot.throttle}; the indicator "${await reads()}"`);
   // The plumes (docs/milestones/3.md, PR 9), on the runway with the brakes on: none at any dry power (idle, 50%, MIL), both at full
   // afterburner, and gone within 1 s of the throttle chopped to idle. What is drawn is read from the scene (src/render/plume.js,
@@ -1109,7 +1117,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(third.off && down && sinking < -1575 && survived.mode === 'flying' && !(await shown('#screen-crashed')) && (await c.getAttribute('#override', 'aria-checked')) === 'true',
     'crash override on: the same dive into the ground, and the flight carries on', `arriving at ${Math.round(-sinking).toLocaleString('en-US')} ft/min; at the ground (under 10 ft): ${down}; off at ${third.liftoff.knots.toFixed(1)} kt: ${third.off}; mode ${survived.mode} two seconds later, ${Math.round(survived.aboveGroundFt)} ft up`);
   const box10 = await c.locator('#dev').textContent();
-  check(/\nsensor β .+ screen \d+ +tilt .+\nstick -?[\d.]+ back, -?[\d.]+ right +throttle [\d.]+\nlast touchdown: /.test(box10), 'the overlay shows the tilt, the stick and the last touchdown', box10.split('\n').slice(-3).join(' | '));
+  check(/\nsensor β .+ screen \d+ +tilt .+\nstick -?[\d.]+ back, -?[\d.]+ right +rudder -?[\d.]+ right +throttle [\d.]+\nlast touchdown: /.test(box10), 'the overlay shows the tilt, the stick, the rudder and the last touchdown', box10.split('\n').slice(-3).join(' | '));
   console.log(`     reported: the three takeoffs lifted off at ${[first, second, third].map((t) => t.liftoff.knots.toFixed(1)).join(', ')} kt`);
   check(errs.length === 0, 'no page errors or console errors in the flight', errs.join(' | '));
   await flown.close();
@@ -1163,9 +1171,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     // Where it is: inside the safe area; over none of the throttle, the pause button or the other buttons; and no part of the HUD under it.
     const placed = await v.evaluate(() => {
       const box = (id) => document.getElementById(id).getBoundingClientRect();
-      const safe = box('safe'), lever = box('flap-lever'), parts = ['flaps-up', 'flaps-down', 'flaps-reads'].map(box), below = box('speedbrake');
+      const safe = box('safe'), lever = box('flap-lever'), parts = ['flaps-up', 'flaps-down', 'flaps-reads'].map(box), band = document.querySelector('#flap-lever .seam').getBoundingClientRect(), below = box('speedbrake');
       const inside = (r) => r.width > 0 && r.left >= safe.left && r.right <= safe.right && r.top >= safe.top && r.bottom <= safe.bottom;
-      const others = ['throttle', 'pause', 'gear', 'flaps', 'speedbrake', 'brake'].filter((id) => { const r = box(id); return r.width > 0 && r.left < lever.right && r.right > lever.left && r.top < lever.bottom && r.bottom > lever.top; });
+      const others = ['throttle', 'pause', 'gear', 'flaps', 'speedbrake', 'brake', 'rudder'].filter((id) => { const r = box(id); return r.width > 0 && r.left < lever.right && r.right > lever.left && r.top < lever.bottom && r.bottom > lever.top; });
       // The HUD's canvas: its drawn pixels under the lever, and how far right its drawing goes in the airspeed and altitude's row (the VSI over the altitude with it).
       const hud = document.getElementById('hud'), at = hud.getBoundingClientRect(), k = hud.width / at.width, px = hud.getContext('2d').getImageData(0, 0, hud.width, hud.height).data;
       const ink = (x, y) => px[(Math.round(y * k) * hud.width + Math.round(x * k)) * 4 + 3] > 0;
@@ -1184,8 +1192,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       return {
         inside: parts.every(inside) && inside(lever), within: parts.every((r) => r.left >= lever.left && r.right <= lever.right && r.top >= lever.top && r.bottom <= lever.bottom), others, under, rowRight, rowInk, underButtons,
         lever: { left: lever.left, right: lever.right, top: lever.top, bottom: lever.bottom, width: lever.width, height: lever.height }, below: { left: below.left, right: below.right, top: below.top },
-        seam: parts[1].top - parts[0].bottom, safe: { right: safe.right, bottom: safe.bottom },
-        cut: [up.maskImage || up.webkitMaskImage, down.maskImage || down.webkitMaskImage].map((m) => String(m).startsWith('url(')),
+        gaps: [band.top - parts[0].bottom, parts[1].top - band.bottom], inBand: parts[2].top >= band.top && parts[2].bottom <= band.bottom, safe: { right: safe.right, bottom: safe.bottom },
         corners: [up.borderTopLeftRadius, up.borderBottomLeftRadius, down.borderTopLeftRadius, down.borderBottomLeftRadius].join(' '),
       };
     });
@@ -1195,7 +1202,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       'it is over none of the throttle, the pause button or the other buttons: it stands in the buttons\' column, as wide as they are, 10 px above Boards', placed.others.join(', ') || `${placed.lever.left} to ${placed.lever.right} px across, as Boards; ${placed.below.top - placed.lever.bottom} px above it`);
     check(placed.under === 0 && placed.underButtons === 0 && placed.rowInk > 0 && placed.rowRight < placed.lever.left, 'no button covers any of the HUD: nothing of the HUD is drawn under the lever or any other button, and the altitude\'s row ends to the lever\'s left',
       `${placed.under} HUD pixels under the lever, ${placed.underButtons} under the buttons; the altitude and the VSI over it end ${placed.lever.left - placed.rowRight} px left of it`);
-    check(placed.seam === 2 && placed.cut.every(Boolean) && placed.corners === '10px 0px 0px 10px', 'the two buttons are pushed together, 2 px apart, rounded only on the outside, and each is cut away round the indicator', `seam ${placed.seam} px; corners ${placed.corners}`);
+    check(placed.gaps.join() === '2,2' && placed.inBand && placed.corners === '10px 0px 0px 10px', 'a rocker (the owner, 7 December 2026): Up, the indicator in a band of its own, then Dn, 2 px apart and rounded only on the outside of the block', `gaps ${placed.gaps.join(' and ')} px; the indicator ${placed.inBand ? 'inside' : 'NOT INSIDE'} its band; corners ${placed.corners}`);
     // The words fit the indicator: at least 4 px to spare each side of each of the F-4C's, "Up", "1/2" and "Full".
     const SAYS = ['Up', '1/2', 'Full'];
     const spare = await v.evaluate((all) => {
@@ -1217,10 +1224,10 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     // (`flapWire`, above): from the press reaching JSBSim to the first state with the flaps there.
     const AT = { Up: 0, '1/2': 0.5, Full: 1 };
     const middle = async (id) => { const r = await v.locator(id).boundingBox(); return [r.x + r.width / 2, r.y + r.height / 2]; };
-    // The indicator's shading (#69): the same background and opacity as Flaps Up, which is dim when the flaps are up and a working button otherwise.
+    // The indicator's shading (#69): its band has the same background and opacity as Up, which is dim when the flaps are up and a working button otherwise.
     const shade = () => v.evaluate(() => {
-      const look = (id) => { const k = getComputedStyle(document.getElementById(id)); return { background: k.backgroundColor, opacity: Number(k.opacity) }; };
-      const pill = look('flaps-reads'), up = look('flaps-up'), upDim = document.getElementById('flaps-up').disabled;
+      const look = (q) => { const k = getComputedStyle(document.querySelector(q)); return { background: k.backgroundColor, opacity: Number(k.opacity) }; };
+      const pill = look('#flap-lever .seam'), up = look('#flaps-up'), upDim = document.getElementById('flaps-up').disabled;
       return { pill, want: up, upDim, same: pill.background === up.background && pill.opacity === up.opacity };
     });
     const shades = [];
@@ -1253,19 +1260,101 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await v.mouse.click(...await middle('#flaps-reads'));
     await v.waitForTimeout(300);
     check((await reads()) === '1/2' && (await now()).pilot.flaps === 0.5, 'a tap on the indicator does nothing');
-    // Down gives "Full"; there Flaps Down is dim and does nothing. The flight manual: 8 s for the whole travel down, so 4 s from 1/2.
+    // Dn gives "Full"; there Dn is dim and does nothing. The flight manual: 8 s for the whole travel down, so 4 s from 1/2.
     const down = await press('#flaps-down'), downAgain = await press('#flaps-down');
     check(down.says === 'Full' && down.there && down.moved > 0.49 && down.seconds <= 5 && downAgain.dimmed && downAgain.says === 'Full' && downAgain.there && downAgain.nothingSent,
-      'Flaps Down from "1/2" reads "Full", and JSBSim\'s flaps and the model\'s are fully down; there Flaps Down is dim and a press of it changes nothing', `${told(down)}; ${told(downAgain)}`);
+      'Dn from "1/2" reads "Full", and JSBSim\'s flaps and the model\'s are fully down; there Dn is dim and a press of it changes nothing', `${told(down)}; ${told(downAgain)}`);
     // Up twice gives "Up". The flight manual: 6 s for the whole travel up, so 3 s each half.
     const ups = [await press('#flaps-up'), await press('#flaps-up')], upAgain = await press('#flaps-up');
     check(ups.map((p) => p.says).join(', ') === '1/2, Up' && ups.every((p) => p.there && p.moved < -0.49 && p.seconds <= 4) && [0.5, 0].every((at, k) => ups[k].sent === at) && upAgain.dimmed && upAgain.nothingSent && upAgain.there,
-      'Flaps Up twice from "Full" reads "1/2", then "Up", and the model\'s flaps follow JSBSim\'s; there Flaps Up is dim and a press changes nothing', `${ups.map(told).join('; ')}; ${told(upAgain)}`);
+      'Up twice from "Full" reads "1/2", then "Up", and the model\'s flaps follow JSBSim\'s; there Up is dim and a press changes nothing', `${ups.map(told).join('; ')}; ${told(upAgain)}`);
     check(shades.length === 6 && shades.every((k) => k.same && k.pill.background === 'rgba(0, 0, 0, 0.3)' && (k.says === 'Up' ? k.upDim && k.pill.opacity === 0.4 : !k.upDim && k.pill.opacity === 1)) && shades.some((k) => k.says === 'Up') && shades.some((k) => k.says === 'Full'),
-      'the indicator is shaded as the buttons are (#69): with flaps up, the dimmed Flaps Up button\'s background and opacity; at "1/2" and "Full", a working button\'s',
+      'the indicator\'s band is shaded as the buttons are (#69): with flaps up, the dimmed Up button\'s background and opacity; at "1/2" and "Full", a working button\'s',
       shades.map((k) => `"${k.says}": the indicator ${k.pill.background} at ${k.pill.opacity}, the button ${k.want.background} at ${k.want.opacity}`).join('; '));
     check(leverErrs.length === 0, 'no page errors with the lever', leverErrs.join(' | '));
     await levered.close();
+  }
+
+  // The rudder slider (milestone 4.5, pull request 7), in a flight of its own with an iPhone 16's landscape safe areas: 59 points
+  // each side and 21 at the foot. Headless Chromium has none, so the stylesheet is served with them written in. Its "done" lines:
+  // Pause, the four button rows and the slider inside the safe area and none over another; every target at least 44 points tall
+  // (the rocker's halves 42, as before); a drag that starts on the slider and wanders over the buttons presses none. And, as the
+  // app sends it: 50 points from the first touch is full rudder, JSBSim's rudder goes there, lifting centres it, Pause centres it.
+  {
+    const INSET = { top: 0, right: 59, bottom: 21, left: 59 };
+    const ruddered = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
+    await ruddered.addInitScript(() => { try { localStorage.setItem('fsg.dev', 'on'); } catch { /* not yet on the page's origin */ } });   // the debug overlay on, to hold its place too
+    await ruddered.route('**/style.css', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace(/env\(safe-area-inset-(\w+), 0px\)/g, (_, side) => `${INSET[side]}px`) });
+    });
+    const r = await ruddered.newPage();
+    const rudderErrs = [];
+    r.on('pageerror', (error) => rudderErrs.push(String(error)));
+    r.on('console', (m) => { if (m.type() === 'error') rudderErrs.push(m.text()); });
+    await r.goto(base);
+    await on(r).ready();
+    check(await on(r).fly(), 'the rudder slider: a flight of its own, parked, with an iPhone\'s safe areas');
+    const laid = await r.evaluate(() => {
+      const safe = document.getElementById('safe').getBoundingClientRect();
+      const rows = ['pause', 'gear', 'flap-lever', 'speedbrake', 'brake', 'rudder', 'throttle'].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return { id, left: b.left, right: b.right, top: b.top, bottom: b.bottom }; });
+      const inside = rows.filter((b) => !(b.left >= safe.left && b.right <= safe.right && b.top >= safe.top && b.bottom <= safe.bottom)).map((b) => b.id);
+      const over = [];
+      rows.forEach((a, i) => rows.slice(i + 1).forEach((b) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) over.push(`${a.id} and ${b.id}`); }));
+      const targets = [...document.querySelectorAll('#pause, #toggles button, #rudder')].filter((e) => e.getClientRects().length > 0).map((e) => ({ id: e.id, tall: e.getBoundingClientRect().height }));
+      const short = targets.filter((t) => t.tall < (t.id.startsWith('flaps-') ? 42 : 44)).map((t) => `${t.id} ${t.tall} pt`);
+      const dev = document.getElementById('dev').getBoundingClientRect(), devOver = rows.filter((b) => b.id !== 'pause' && b.left < dev.right && dev.left < b.right && b.top < dev.bottom && dev.top < b.bottom).map((b) => b.id);
+      return { safe: [safe.left, safe.top, innerWidth - safe.right, innerHeight - safe.bottom], inside, over, short, targets, rows, devOver, dev: { id: 'the overlay', left: dev.left, right: dev.right, top: dev.top, bottom: dev.bottom } };
+    });
+    const pt = (b) => `${b.id} ${Math.round(b.left)} to ${Math.round(b.right)} across, ${Math.round(b.top)} to ${Math.round(b.bottom)} down`;
+    check(laid.safe.join() === '59,0,59,21', 'the safe areas are an iPhone 16\'s in landscape: 59 points each side, 21 at the foot', laid.safe.join(', '));
+    check(laid.inside.length === 0 && laid.over.length === 0, 'Pause, Gear, the flap rocker, Boards, Brakes, the rudder slider and the throttle are all inside the safe area, and none is over another', `${laid.inside.length ? `OUTSIDE: ${laid.inside.join(', ')}; ` : ''}${laid.over.length ? `OVERLAPPING: ${laid.over.join('; ')}; ` : ''}${laid.rows.map(pt).join('; ')}`);
+    check(laid.devOver.length === 0 && laid.dev.right > laid.dev.left, 'with the debug overlay on, it covers none of the throttle, the buttons or the slider on an iPhone either', `${laid.devOver.length ? `OVER ${laid.devOver.join(', ')}; ` : ''}${pt(laid.dev)}`);
+    check(laid.short.length === 0 && laid.targets.length === 7, 'every target is at least 44 points tall (the rocker\'s halves 42)', laid.short.join(', ') || laid.targets.map((t) => `${t.id} ${t.tall}`).join(', '));
+    const middle = async (q) => { const b = await r.locator(q).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const held = () => r.evaluate(() => ({ rudder: window.fsg.pilot.rudder, gear: window.fsg.pilot.gear, flaps: window.fsg.pilot.flaps, boards: window.fsg.pilot.speedbrake, brake: window.fsg.pilot.brake, surface: window.fsg.picture.surfaces.rudder, knob: document.querySelector('#rudder .thumb').style.transform, mode: window.fsg.mode }));
+    const before = await held();
+    const [x0, y0] = await middle('#rudder');
+    await r.mouse.move(x0 + 20, y0);
+    await r.mouse.down();
+    const landed = await held();
+    await r.mouse.move(x0 + 70, y0, { steps: 5 });
+    const full = await held();
+    const turned = await r.waitForFunction((was) => Math.abs(window.fsg.picture.surfaces.rudder - was) > 0.4, before.surface, { timeout: 3000 }).then(() => true, () => false);
+    const surfaceFull = (await held()).surface;
+    if (shots) await r.screenshot({ path: join(shots, 'rudder-slider.png') });
+    // Wander up over the buttons, Brakes to Gear, and lift over Gear.
+    const path = [];
+    for (const q of ['#brake', '#speedbrake', '#flaps-down', '#flaps-up', '#gear']) { const [x, y] = await middle(q); await r.mouse.move(x, y, { steps: 4 }); path.push({ q, x, rudder: (await held()).rudder }); }
+    await r.mouse.up();
+    await r.waitForTimeout(300);
+    const after = await held();
+    const back = await r.waitForFunction((was) => Math.abs(window.fsg.picture.surfaces.rudder - was) < 0.01, before.surface, { timeout: 3000 }).then(() => true, () => false);
+    check(landed.rudder === 0 && full.rudder === 1 && full.knob === 'translateX(50.0px)', 'a finger that lands 20 points right of the middle asks for nothing; 50 points further right is full right rudder, and the knob is at the groove\'s right end',
+      `landed: ${landed.rudder}; 50 points on: ${full.rudder}, the knob ${full.knob || 'in the middle'}`);
+    check(turned, 'JSBSim\'s rudder goes to its stop as the slider is held full', `${before.surface.toFixed(3)} parked (0.5 is neutral), ${surfaceFull.toFixed(3)} held`);
+    const wanted = path.map((p) => Math.max(-1, Math.min(1, (p.x - (x0 + 20)) / 50)));
+    check(path.every((p, k) => Math.abs(p.rudder - wanted[k]) < 0.01) && after.rudder === 0 && after.knob === '' && back,
+      'wandering over the buttons, the finger still works the rudder, measured from where it landed; lifted over Gear, the rudder is centred, the knob springs back and JSBSim\'s rudder comes back to neutral',
+      `${path.map((p) => `over ${p.q} ${p.rudder.toFixed(2)}`).join(', ')}; lifted: ${after.rudder}, JSBSim's ${after.surface.toFixed(3)}`);
+    check(after.gear === before.gear && after.flaps === before.flaps && after.boards === before.boards && after.brake === before.brake && after.mode === 'flying',
+      'and that drag pressed none of the buttons: gear, flaps, boards and brakes as they were', `gear ${after.gear}, flaps ${after.flaps}, boards ${after.boards}, brakes ${after.brake}`);
+    // Pause with the slider held: the rudder is centred, and the finger, still down, asks for nothing more.
+    await r.mouse.move(x0, y0);
+    await r.mouse.down();
+    await r.mouse.move(x0 - 50, y0, { steps: 3 });
+    const left = await held();
+    await r.evaluate(() => document.getElementById('pause').click());
+    const paused = await held();
+    await r.mouse.move(x0 - 30, y0);
+    await r.mouse.up();
+    await r.click('#resume');
+    await r.waitForTimeout(300);
+    const resumed = await held();
+    check(left.rudder === -1 && paused.mode === 'paused' && paused.rudder === 0 && paused.knob === '' && resumed.mode === 'flying' && resumed.rudder === 0,
+      'Pause with full left rudder held centres it; resumed, it is still centred', `held ${left.rudder}; paused ${paused.rudder}; resumed ${resumed.rudder}`);
+    check(rudderErrs.length === 0, 'no page errors with the slider', rudderErrs.join(' | '));
+    await ruddered.close();
   }
 
   // The flap lever's pictures, on a screen as sharp as a phone's (two device pixels to the point; the flight above is
@@ -1519,7 +1608,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const numbers = await now();
   const buttons12 = await s.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent));
   const reads12 = await s.locator('#flaps-reads').textContent();
-  check(parked(numbers) && reads12 === '1/2' && buttons12.join(', ') === 'Gear Dn, Flaps Up, Flaps Dn, Boards In, Brakes On' && numbers.plumes.length === 2 && numbers.plumes.every((p) => !p.lit) && numbers.sizeM > 15,
+  check(parked(numbers) && reads12 === '1/2' && buttons12.join(', ') === 'Gear, Up, Dn, Boards, Brakes' && numbers.plumes.length === 2 && numbers.plumes.every((p) => !p.lit) && numbers.sizeM > 15,
     'Fly shows the F-4C on the numbers, wheels within 1 in, flaps "1/2", with the owner\'s model, its five buttons and its two plumes, out at idle', `${where(numbers)}; the lever reads "${reads12}"; buttons ${buttons12.join(', ')}; ${numbers.sizeM?.toFixed(1)} m long; ${numbers.plumes.length} plumes`);
   check(numbers.surfaces.rudder === 0.5 && numbers.surfaces.aileron === 0.5 && drawnAs(numbers, 'rudder') && drawnAs(numbers, 'aileron'), 'phone level, parked: the rudder and the ailerons are neutral', parts(numbers));
   await shot('f4c-first-flight-numbers.png');
