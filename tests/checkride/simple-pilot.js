@@ -128,7 +128,7 @@ export function takeoff(module, aircraft, stick, { flaps, seconds = 60 } = {}) {
  * level. At idle the airplane cannot hold its height and lose only a knot a second, so it descends as it must.
  * `until(r, stick)` ends it. Returns the flight, still flying, and what was seen.
  */
-function slowDown(module, aircraft, { gear = false, flaps = 0, fromKt, heightFt, until }) {
+export function slowDown(module, aircraft, { gear = false, flaps = 0, fromKt, heightFt, until }) {
   const flight = inTheAir(module, aircraft, heightFt, fromKt, { controls: { gear, flaps } }), angle = stallAngle(flight);
   const level = levelPilot(heightFt, flight.trimmed.pitch), power = flight.trimmed.throttle;
   // Level and steady for 5 s first, so the trim's start is flown, not assumed.

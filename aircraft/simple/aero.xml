@@ -6,7 +6,7 @@
       <aerodynamics file="../simple/aero.xml"/>
   and declares the numbers below. Nothing here belongs to one airplane.
 
-  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-six
+  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-seven
   numbers of the kind a spec sheet has (stall speeds, trim speed, g limit, roll rate) and a few set by
   feel. It stalls, it bleeds speed in a hard turn, and it comes back to its trim speed. Nothing is scripted.
 
@@ -24,6 +24,18 @@
                speedbrakes'. Stalled: a flat plate's drag. Simpler than Wings: above the drag rise the two
                drag numbers are flat, where Wings has a line through two top speeds and a lift slope that
                changes with Mach; and there is no ground effect.
+    A slip     Not Wings' (milestone 4.5, docs/milestones/4.5.md, pull request 6; the owner, 7 December 2026:
+               "A slip adds drag and takes a little lift"). Drag in proportion to the sideslip, one number, as
+               JSBSim's own aircraft carry it (its c172p: 0.17 for each radian; its F4N: 0.05 at 0.26 rad).
+               Lift by the cosine of the sideslip, squared: only the air's speed square to the wing makes
+               lift (R. T. Jones, NACA Report 863, 1947: for "an airfoil of infinite aspect ratio moving at an
+               angle of sideslip, the pressure distribution is determined solely by that component of the
+               motion in a direction normal to the leading edge"). That component is the speed times the
+               cosine of the sideslip, and the pressure it makes goes as its square; JSBSim's angle of attack
+               is already the angle in the plane square to the span, so nothing else changes. It is Jones's
+               rule for a straight wing: 1.1% of the lift at 6 degrees. Simpler than a real swept wing, whose
+               two halves meet the air at different angles in a slip (one gains about what the other loses,
+               which is what rolls it): one wing here, and every simple airplane loses the same little.
     Pitch      The nose comes back to the angle of attack that holds the trim speed (Wings: Cm0 and Cma,
                "Stick neutral, the airplane balances at the lift it needs at the neutral speed"), with
                Wings' two kinds of damping. The tail's push is in proportion to the stabilator's angle.
@@ -56,6 +68,7 @@
       simple/drag-in-a-pull        the drag that comes with lift, below Mach 0.85: how much speed a hard turn costs
       simple/drag-in-a-pull-supersonic   the same above Mach 1.05
       simple/drag-gear, simple/drag-flaps, simple/drag-boards   what the gear, full flaps and open speedbrakes add
+      simple/drag-in-a-slip        what a sideslip adds, for each radian of it
       simple/boards-pitch          how the open speedbrakes pitch the nose (negative: down)
     Pitch
       simple/trim-speed-kt         the speed it holds with the stick at neutral, clean, knots
@@ -93,6 +106,8 @@
       simple/trim-angle-now-rad   the angle of attack that holds it, with the lift the flaps give now
       simple/nose-stiffness    how hard the nose is pulled back to that angle (negative)
       simple/stalled           0 flying, 1 fully stalled
+      simple/lift-in-a-slip    the share of its lift the wing keeps in the sideslip it is in: 1 with none
+      simple/drag-slip         the drag the sideslip adds now
       simple/corner-speed-kt   the stall speed times the square root of the g limit
 
   Units and signs are JSBSim's: angles in radians unless a name says degrees, speeds in ft/s, forces in lb.
@@ -235,11 +250,18 @@
  <function name="simple/lift-stalled">
   <product> <property> simple/mush-lift </property> <sin> <product> <value> 2 </value> <property> aero/alpha-rad </property> </product> </sin> </product>
  </function>
+ <!-- In a sideslip the wing keeps the cosine of the slip, squared, of its lift: only the air's speed square to the wing makes lift (Jones, NACA Report 863). -->
+ <function name="simple/lift-in-a-slip">
+  <product> <cos> <property> aero/beta-rad </property> </cos> <cos> <property> aero/beta-rad </property> </cos> </product>
+ </function>
  <function name="simple/lift">
-  <sum>
-   <product> <difference> <value> 1 </value> <property> simple/stalled </property> </difference> <property> simple/lift-flying </property> </product>
-   <product> <property> simple/stalled </property> <property> simple/lift-stalled </property> </product>
-  </sum>
+  <product>
+   <property> simple/lift-in-a-slip </property>
+   <sum>
+    <product> <difference> <value> 1 </value> <property> simple/stalled </property> </difference> <property> simple/lift-flying </property> </product>
+    <product> <property> simple/stalled </property> <property> simple/lift-stalled </property> </product>
+   </sum>
+  </product>
  </function>
 
  <!-- ==== drag ==== -->
@@ -271,10 +293,15 @@
    <product> <property> simple/mach-rise </property> <difference> <property> simple/drag-in-a-pull-supersonic </property> <property> simple/drag-in-a-pull </property> </difference> </product>
   </sum>
  </function>
- <!-- All of it. Flying: lift squared. Stalled: a flat plate's drag, twice the mush lift times the sine of the angle squared (Wings). -->
+ <!-- What a sideslip adds: in proportion to the slip, either way. -->
+ <function name="simple/drag-slip">
+  <product> <property> simple/drag-in-a-slip </property> <abs> <property> aero/beta-rad </property> </abs> </product>
+ </function>
+ <!-- All of it. Flying: lift squared. Stalled: a flat plate's drag, twice the mush lift times the sine of the angle squared (Wings). And the slip's. -->
  <function name="simple/drag">
   <sum>
    <property> simple/drag-own </property>
+   <property> simple/drag-slip </property>
    <product> <difference> <value> 1 </value> <property> simple/stalled </property> </difference> <property> simple/drag-per-lift2 </property> <property> simple/lift-flying </property> <property> simple/lift-flying </property> </product>
    <product> <property> simple/stalled </property> <value> 2 </value> <property> simple/mush-lift </property> <sin> <property> aero/alpha-rad </property> </sin> <sin> <property> aero/alpha-rad </property> </sin> </product>
   </sum>

@@ -51,7 +51,7 @@ test('which airplane has the lever: more than one flap setting, the two buttons;
   // the F-4C is the one that took the name, with the same flaps: the NASA F-4C's are in archive/f4c-nasa/).
   assert.equal(flapSettings(F4C), F4C.flaps.settings, 'the F-4C: the lever');
   assert.deepEqual(F4C.flaps.settings.map((s) => s.reads), ['Up', '1/2', 'Full']);
-  assert.deepEqual(parkedFor(F4C), { ...PARKED, flaps: 0.5 }, 'it parks at 1/2 flaps');
+  assert.deepEqual(parkedFor(F4C), { ...PARKED, flaps: 0.5, rudder: 0 }, 'it parks at 1/2 flaps, the pilot\'s rudder centred (milestone 4.5, pull request 6)');
 });
 
 for (const [name, aircraft, reads] of LEVERS) {

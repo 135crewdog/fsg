@@ -351,6 +351,14 @@
   <property value="0.05"> simple/drag-flaps </property>
   <property value="0.06"> simple/drag-boards </property>
   <!--
+   A sideslip's drag, for each radian of it (milestone 4.5, docs/milestones/4.5.md, pull request 6; the owner,
+   7 December 2026: "A slip adds drag and takes a little lift"): JSBSim's own F-4, its bundled F4N, has 0.05 at
+   0.26 rad of sideslip, which is 0.19 a radian (its bundled c172p has 0.17). At the 6 degrees full rudder holds
+   it is 0.02, about the gear's. Flown: full rudder on a 150 knot final adds a couple of hundred feet a minute of
+   sink at a fixed throttle (tests/f4c-rudder.test.js reports it).
+  -->
+  <property value="0.19"> simple/drag-in-a-slip </property>
+  <!--
    The open speedbrakes push the nose down a little: Wings (card.js, speedbrake: their drag acting halfway
    between the centre of gravity and the panels, 1.245 ft below it, the owner's choice of 17 November 2026):
    0.06 x 1.245 ft over the 16.04 ft chord.
@@ -721,7 +729,9 @@
 
  <!--
   The shared control run: stick to stabilator, ailerons and rudder, through one curve against speed; and on
-  the ground the tilt to the rudder and the nosewheel, with the ailerons neutral (pull request 4).
+  the ground the tilt to the rudder and the nosewheel, with the ailerons neutral (pull request 4). The pilot's
+  rudder is in it too (milestone 4.5, pull request 6): added to the copilot's in the air and to the tilt's
+  steering on the ground.
  -->
  <system file="../simple/controls"/>
 
