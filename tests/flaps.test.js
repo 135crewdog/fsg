@@ -123,15 +123,9 @@ test('an airplane with no lever sends its flaps down or up, as it always has; a 
   assert.deepEqual([command({ flaps: true }), command({ flaps: false }), command({ flaps: 2 / 3 })], [1, 0, 2 / 3]);
 });
 
-test('the page: the lever is in the buttons\' column after the Flaps button, with Flaps Up, Flaps Down and the indicator; its buttons are cut away round the indicator in Safari\'s way and the standard way', () => {
-  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8'), style = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
-  assert.match(page, /<button id="flaps"><\/button>\s*(<!--[\s\S]*?-->\s*)?<div id="flap-lever" class="lever" hidden>\s*<button id="flaps-up" class="up">Flaps Up<\/button>\s*<button id="flaps-down" class="down">Flaps Dn<\/button>\s*<div id="flaps-reads" class="pill"><\/div>\s*<\/div>/);
-  for (const button of ['up', 'down']) {
-    const rule = style.match(new RegExp(`#toggles \\.lever \\.${button} \\{([^}]*)\\}`))?.[1] ?? '';
-    const masks = [...rule.matchAll(/(-webkit-mask|(?<!-)mask): (url\("[^"]+"\));/g)];
-    assert.deepEqual(masks.map((m) => m[1]), ['-webkit-mask', 'mask'], `Flaps ${button}`);
-    assert.equal(masks[0][2], masks[1][2], 'the same shape both ways');
-  }
+test('the page: the lever is in the buttons\' column after the Flaps button, a rocker: a chevron up, a chevron down and the indicator over their joint (the owner, 7 December 2026)', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /<button id="flaps"><\/button>\s*(<!--[\s\S]*?-->\s*)?<div id="flap-lever" class="lever" hidden>\s*<button id="flaps-up" class="up" aria-label="Flaps up"><svg [^>]*><path d="M2 8\.5 8 2\.5l6 6"\/><\/svg><\/button>\s*<button id="flaps-down" class="down" aria-label="Flaps down"><svg [^>]*><path d="M2 1\.5 8 7\.5l6-6"\/><\/svg><\/button>\s*<div id="flaps-reads" class="pill"><\/div>\s*<\/div>/);
 });
 
 // ---- on JSBSim's c172p, in both builds ----

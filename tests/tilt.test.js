@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { MAPPING, createTilt, smooth, stickFrom, tiltOf, upInScreen } from '../src/input/tilt.js';
-import { BUTTONS, GENTLE, buttonText, buttonsFor, controlsFrom, gentle } from '../src/input/pilot.js';
+import { BUTTONS, GENTLE, buttonsFor, controlsFrom, gentle } from '../src/input/pilot.js';
 import { DT, Flight } from '../src/sim/game.js';
 import { VARIANTS, loadVariant } from '../jsbsim/tests/lib/node.js';
 import { positionFromThrottle, throttleFromPosition } from '../src/ui/throttle.js';
@@ -190,12 +190,10 @@ test('the throttle: idle at the bottom, full at the top, a straight line between
   assert.equal(positionFromThrottle(mil, mil), 0.72, 'at MIL the knob sits on the mark');
 });
 
-test('a button shows only if the airplane has the thing, and reads in title case', () => {
+test('a button shows only if the airplane has the thing, and says only its name, in title case (its colour says whether it is down, out or on)', () => {
   assert.deepEqual(buttonsFor(C172P).map(([control]) => control), ['flaps', 'brake'], 'the Cessna: Flaps and Brakes');
   assert.deepEqual(buttonsFor(F16).map(([control]) => control), ['gear', 'flaps', 'speedbrake', 'brake'].filter((c) => F16.controls[c].to.length > 0));
-  const says = (control, pressed) => buttonText(BUTTONS.find(([c]) => c === control), pressed);
-  assert.deepEqual([says('flaps', true), says('flaps', false), says('brake', true), says('brake', false)], ['Flaps Dn', 'Flaps Up', 'Brakes On', 'Brakes Off']);
-  assert.deepEqual([says('gear', true), says('gear', false), says('speedbrake', true), says('speedbrake', false)], ['Gear Dn', 'Gear Up', 'Boards Out', 'Boards In']);
+  assert.deepEqual(BUTTONS.map(([, name]) => name), ['Gear', 'Flaps', 'Boards', 'Brakes'], 'the owner, 7 December 2026: "Boards In/Out becomes just Boards"');
 });
 
 test('the motion-access screen and the start screen say it in Wings\' few words', () => {

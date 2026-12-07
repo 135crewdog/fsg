@@ -33,7 +33,8 @@ export function createThrottle(root, onChange, { mil = null } = {}) {
   const rail = root.querySelector('.rail'), thumb = root.querySelector('.thumb'), stripes = root.querySelector('.ab');
   // The caution stripes run from the knob's place at MIL to the top of the groove; with no afterburner there are none.
   stripes.hidden = mil === null;
-  if (mil !== null) stripes.style.bottom = `${MARK * 100}%`;
+  // (The knob travels between the middles of the groove's rounded ends, 7 px in from each: 0.0.41.)
+  if (mil !== null) stripes.style.bottom = `calc(7px + ${MARK} * (100% - 14px))`;
   let finger = null;
   const set = (throttle) => {
     const value = Number.isFinite(throttle) ? Math.max(0, Math.min(1, throttle)) : 0;

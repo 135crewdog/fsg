@@ -29,21 +29,32 @@ button:active { opacity: 0.6; }
 
 /* what is on screen in flight, inside the safe area. Touches beside it fall through to the picture, where a drag looks around. */
 #controls { position: absolute; inset: 0; pointer-events: none; }
+/* the pause button: the top-left corner, above the throttle, out of the picture and away from the buttons and the
+   rudder the right hand flies with (the owner, 7 December 2026; until 0.0.40 top right, as Wings'). 44 points,
+   Apple's least for a target (40 until 0.0.40). */
 #pause {
-  position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); top: calc(env(safe-area-inset-top, 0px) + 10px);
-  width: 40px; height: 40px; border-radius: 20px; background: rgba(0, 0, 0, 0.3);
-  font-size: 13px; font-weight: 700; letter-spacing: -1px; pointer-events: auto;
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); top: calc(env(safe-area-inset-top, 0px) + 10px);
+  width: 44px; height: 44px; border-radius: 22px; background: rgba(0, 0, 0, 0.3); padding: 0;
+  display: grid; place-items: center; pointer-events: auto;
 }
+/* Apple's pause symbol (SF Symbols' pause.fill): two upright bars with rounded ends (the owner, 7 December 2026;
+   until 0.0.40 the letters "II") */
+#pause svg { width: 14px; height: 16px; fill: #fff; }
 
-/* the throttle: the left edge (Wings', after Rage's): a knob in a narrow groove */
+/* the throttle: the left edge (Wings', after Rage's): a knob in a narrow groove. Under the pause button, 20 points
+   clear of it, as Brakes is of the rudder slider, so a thumb reaching for full afterburner does not pause the flight;
+   and its groove's foot level with the rudder groove's (the owner, 7 December 2026): 16 px of touch area below the
+   groove, so 9 here puts the groove's foot 25 points up, where the rudder groove's is. */
 .throttle {
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); width: 44px;
-  top: calc(env(safe-area-inset-top, 0px) + 28px); bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
+  top: calc(env(safe-area-inset-top, 0px) + 74px); bottom: calc(env(safe-area-inset-bottom, 0px) + 9px);
   pointer-events: auto; touch-action: none;
 }
 /* the groove: 14 px, rounded ends, in the buttons' see-through dark. It runs
-   exactly the knob's travel, so the knob's middle reaches each end and the
-   knob covers the end at idle and at full throttle. */
+   the knob's travel and a groove's half-width more each end: the knob stops at
+   the middle of each rounded end, and covers the end at idle and at full
+   throttle (the owner, 7 December 2026, so the throttle's knob and groove line
+   up with the rudder's; until 0.0.40 the knob's middle reached the very end). */
 .throttle .track {
   position: absolute; left: 50%; top: 16px; bottom: 16px; width: 14px; margin-left: -7px; border-radius: 7px;
   background: rgba(0, 0, 0, 0.3); overflow: hidden;
@@ -53,67 +64,73 @@ button:active { opacity: 0.6; }
   position: absolute; left: 0; right: 0; top: 0;
   background: repeating-linear-gradient(-45deg, rgba(255, 204, 0, 0.6) 0 4px, rgba(0, 0, 0, 0.5) 4px 8px);
 }
-/* the knob's travel: a knob's radius in from each end of the throttle, so the knob stays inside its touch area */
-.throttle .rail { position: absolute; left: 0; right: 0; top: 16px; bottom: 16px; }
+/* the knob's travel: from the middle of the groove's rounded foot to the middle of its rounded top */
+.throttle .rail { position: absolute; left: 0; right: 0; top: 23px; bottom: 23px; }
 .throttle .thumb {
   position: absolute; left: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px;
   background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 .throttle.burner .thumb { background: #ff9f0a; }
 
-/* the buttons: bottom right (Wings'). Only the ones the airplane has are shown. */
+/* the buttons: bottom right (Wings'), above the rudder slider where the airplane has one (the owner, 7 December
+   2026: Infinite Flight's place for it). Only the ones the airplane has are shown. */
 #toggles {
   position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 28px);
   display: flex; flex-direction: column; gap: 10px; pointer-events: auto;
 }
-/* One width for every button, set by the widest label any of them can show (#70): the column is as wide as its
-   widest button, and each button holds room for both its labels (data-on and data-off, from src/main.js), laid
-   out unseen and no taller than nothing. So the width is the phone's own font's, measured as it lays out, with
-   13 px each side: what "Flaps Down" had in 104 px. The column's right edge stays where it was. */
+/* 20 points clear between Brakes and the slider's groove (the owner, 7 December 2026), the lower half of it the slider's own:
+   a thumb that lands a little high, reaching for rudder, gets rudder, not brakes */
+#controls.has-rudder #toggles { bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+/* Each button says only its name, and its colour says whether it is down, out or on: white when pressed,
+   see-through when not (the owner, 7 December 2026; until 0.0.40, "Gear Dn", "Boards In"). The column is as wide
+   as its widest name, with 8 px each side: 64 points (the owner, 7 December 2026; 13 px and 74 points before). */
 #toggles button {
-  height: 44px; padding: 0 13px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  height: 44px; padding: 0 8px; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
   background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.85);
 }
-#toggles button::before, #toggles button::after { display: block; height: 0; overflow: hidden; visibility: hidden; }
-#toggles button[data-on]::before { content: attr(data-on); }
-#toggles button[data-off]::after { content: attr(data-off); }
 #toggles button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
 /* the flap lever (milestone 3, PR F), in the Flaps button's place on an airplane with more than one flap
-   setting. The owner's pick from the prototypes, 26 November 2026: Flaps Up over Flaps Down, pushed together
-   2 px apart with rounded corners only on the outside of the block, and a pill set into the seam that reads
-   the setting. Each button is cut away round the pill (the mask: all of the button but a pill-shaped hole
-   2 px bigger than the pill all round), so the picture shows in the gap. The pill is not a button: a tap on
-   it does nothing. At the last setting that button is dim and does nothing. */
-#toggles .lever { position: relative; display: flex; flex-direction: column; gap: 2px; }
-#toggles .lever button { height: 42px; }
+   setting: a rocker, as an iOS stepper stood on end (the owner, 7 December 2026: smaller, Apple's way). One
+   capsule the height of two buttons, its halves the two buttons, 44 points each and joined with no gap: a
+   chevron up near its top, a chevron down near its foot, and across its middle the setting in plain type. The
+   setting is not a button: a tap on it does nothing. At the last setting that half is dim and does nothing.
+   (Until 0.0.40, Flaps Up over Flaps Dn with an outlined pill set into the seam, the owner's pick of 26 November.) */
+#toggles .lever { position: relative; display: flex; flex-direction: column; }
+#toggles .lever button { height: 44px; display: flex; justify-content: center; }
 #toggles .lever button:disabled { opacity: 0.4; }
-#toggles .lever .up {
-  border-radius: 10px 10px 0 0; padding-bottom: 9px;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 28h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 28h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
-}
-#toggles .lever .down {
-  border-radius: 0 0 10px 10px; padding-top: 9px;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 -16h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='42'%3E%3Cpath fill-rule='evenodd' d='M0 0H200V42H0Z M84 -16h32a15 15 0 0 1 0 30h-32a15 15 0 0 1 0-30z'/%3E%3C/svg%3E");
-}
-/* the masks are 200 px wide with the hole in the middle, centred on the button, so the hole stays under the
-   pill at whatever width the labels set (#70) */
-#toggles .lever .up, #toggles .lever .down { -webkit-mask-position: center top; mask-position: center top; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+#toggles .lever .up { border-radius: 10px 10px 0 0; align-items: flex-start; padding-top: 8px; }
+#toggles .lever .down { border-radius: 0 0 10px 10px; align-items: flex-end; padding-bottom: 8px; }
+#toggles .lever svg { width: 16px; height: 10px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 #toggles .lever .pill {
-  position: absolute; left: 0; right: 0; margin: 0 auto; top: 30px; width: 58px; height: 26px; border-radius: 13px;
-  display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: #fff;
-  background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  position: absolute; left: 0; right: 0; top: 50%; height: 20px; margin-top: -10px;
+  display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; color: #fff;
 }
-/* the pill is shaded as the buttons are (the owner, 29 November 2026, #69): a working button's background, and
-   with flaps up dimmed with the Flaps Up button, which does nothing then */
+/* the setting is shaded as the buttons are (the owner, 29 November 2026, #69): dimmed with the up half, which
+   does nothing when the flaps are up */
 #toggles .lever .pill[data-up] { opacity: 0.4; }
 
+/* the rudder slider: the bottom-right corner, under the buttons. A groove like the throttle's, across, and a knob
+   that springs back to its middle (no centre mark: the owner, 7 December 2026, "it doesn't add any information").
+   The groove ends flush with the buttons' right edge (the owner), and is as long as full rudder each way
+   (src/ui/rudder.js: 50 points) and its own half-width each end: the knob at full rudder stops at the middle of
+   the groove's rounded end, as the throttle's does (the owner, 7 December 2026). The touch area runs 16 points on
+   past the groove's left end. */
+#rudder {
+  position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  width: 130px; height: 54px; pointer-events: auto; touch-action: none;   /* its groove in the lower 44, and 10 more above */
+}
+#rudder .track { position: absolute; top: 32px; left: 16px; right: 0; height: 14px; margin-top: -7px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); }
+#rudder .thumb {   /* at rest in the groove's middle: 16 + 114 / 2 */
+  position: absolute; left: 73px; top: 32px; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px;
+  background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
 /* the debug overlay (after Rage's ?debug=1): small, bottom left, in one place on every screen (the owner's
-   advice, milestone 3): clear of the throttle on the left edge and of the screens' cards */
+   advice, milestone 3): clear of the throttle on the left edge and of the screens' cards. In 10 px type since
+   0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. */
 #dev {
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 64px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-  margin: 0; padding: 6px 8px; font: 11px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff;
+  margin: 0; padding: 6px 8px; font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff;
   background: rgba(0, 0, 0, 0.45); border-radius: 6px; pointer-events: none; white-space: pre;
 }
 

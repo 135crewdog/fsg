@@ -9,8 +9,9 @@ import { openHawaii } from './hawaii.js';
 import { startFlight } from './flight.js';
 import { createHud } from './hud.js';
 import { createMap } from './map.js';
-import { buttonText, buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot.js';
+import { buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot.js';
 import { createTilt } from './input/tilt.js';
+import { createRudder } from './ui/rudder.js';
 import { createThrottle } from './ui/throttle.js';
 import { parkedFor } from './sim/game.js';
 import { FT, homeEnd, randomEnd, runwayEnds, runwayStart } from './sim/world.js';
@@ -61,7 +62,7 @@ let game = null, jsbsim = null, home = null;
 // reading and each touch arrives, not once a frame, so a slow screen adds no delay to the hands.
 // `flaps` is down or up (true or false), or for an airplane with a flap lever the setting chosen, 0 to 1.
 const PARKED = parkedFor(AIRCRAFT);
-const pilot = { throttle: PARKED.throttle, gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake };
+const pilot = { throttle: PARKED.throttle, gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake, rudder: 0 };
 const send = () => { if (mode === 'flying' && game) game.controls(controlsFrom(pilot, tilt.stick, AIRCRAFT)).catch(() => {}); };
 const recenterButton = $('recenter');
 let recenterTimer = null;
@@ -76,30 +77,26 @@ const tilt = createTilt({
 });
 const throttle = createThrottle($('throttle'), (value) => { pilot.throttle = value; send(); }, { mil: AIRCRAFT.mil ?? null });
 // A button shows only if the airplane has the thing: the Cessna has flaps and brakes. An airplane with more
-// than one flap setting has the flap lever in the Flaps button's place: Flaps Up, Flaps Down, and between them
-// what the setting is (milestone 3, PR F).
+// than one flap setting has the flap lever in the Flaps button's place: up and down, and between them what the
+// setting is (milestone 3, PR F; a rocker with chevrons since 0.0.41). Each button says only its name; its colour says
+// whether it is down, out or on (aria-pressed; the owner, 7 December 2026).
 const flapStops = flapSettings(AIRCRAFT);
 const buttons = buttonsFor(AIRCRAFT).filter(([control]) => !(flapStops && control === 'flaps'));
 for (const el of $('toggles').children) el.hidden = el.id === 'flap-lever' ? !flapStops : !buttons.some(([control]) => control === el.id);
+for (const [control, name] of buttons) $(control).textContent = name;
 const showButtons = () => {
-  for (const button of buttons) {
-    $(button[0]).textContent = buttonText(button, pilot[button[0]]);
-    $(button[0]).setAttribute('aria-pressed', String(Boolean(pilot[button[0]])));   // on or off, also when a parked setting came as a number
-  }
+  for (const [control] of buttons) $(control).setAttribute('aria-pressed', String(Boolean(pilot[control])));   // on or off, also when a parked setting came as a number
   if (flapStops) {
     // The indicator reads the setting chosen: while the flaps travel, the one they are going to.
     const lever = flapLever(flapStops, pilot.flaps);
     $('flaps-reads').textContent = lever.reads;
-    $('flaps-reads').toggleAttribute('data-up', lever.up === null);   // shaded as Flaps Up is: dim when the flaps are up (#69)
+    $('flaps-reads').toggleAttribute('data-up', lever.up === null);   // shaded as the up half is: dim when the flaps are up (#69)
     $('flaps-up').disabled = lever.up === null;
     $('flaps-down').disabled = lever.down === null;
   }
 };
-// Each button holds room for both its labels, so the column is as wide as the widest label any button can show,
-// measured by the phone's own font (style.css, #toggles; #70).
-for (const button of buttons) Object.assign($(button[0]).dataset, { on: buttonText(button, true), off: buttonText(button, false) });
 for (const [control] of buttons) $(control).addEventListener('click', () => { pilot[control] = !pilot[control]; showButtons(); send(); });
-// Each press of Flaps Up or Flaps Down moves one setting; at the last one the button does nothing.
+// Each press of Up or Dn moves one setting; at the last one the button does nothing.
 for (const way of flapStops ? ['up', 'down'] : []) {
   $(`flaps-${way}`).addEventListener('click', () => {
     const next = flapLever(flapStops, pilot.flaps)[way];
@@ -109,10 +106,16 @@ for (const way of flapStops ? ['up', 'down'] : []) {
     send();
   });
 }
+// The rudder slider, for an airplane whose settings give the pilot a rudder (milestone 4.5, pull request 7): bottom
+// right, the buttons above it. Centred whenever the flight is not running: paused, hidden, crashed or new.
+const rudder = AIRCRAFT.controls.rudder ? createRudder($('rudder'), (value) => { pilot.rudder = value; send(); }) : null;
+$('rudder').hidden = !rudder;
+$('controls').classList.toggle('has-rudder', Boolean(rudder));
 // As every flight starts: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap lever), speedbrakes in, brakes on.
 const parkControls = () => {
   Object.assign(pilot, { gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake });
   throttle.set(PARKED.throttle);
+  rudder?.centre();
   showButtons();
 };
 parkControls();
@@ -230,7 +233,8 @@ function showDev() {
         (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
         (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`),   // a jet: both engines' thrust
       `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
-      `stick ${fixed(tilt.stick.pitch, 2)} back, ${fixed(tilt.stick.roll, 2)} right   throttle ${fixed(pilot.throttle, 2)}`,   // the stick as held; what is sent has its middle made gentler, or not, as the airplane's settings say (controlsFrom)
+      // The stick and the rudder as held; what is sent has its middle made gentler, or not, as the airplane's settings say (controlsFrom).
+      `stick ${fixed(tilt.stick.pitch, 2)} back, ${fixed(tilt.stick.roll, 2)} right   ${rudder ? `rudder ${fixed(pilot.rudder, 2)} right   ` : ''}throttle ${fixed(pilot.throttle, 2)}`,
       touchdown ? `last touchdown: ${whole(touchdown.sinkFpm)} ft/min, ${whole(touchdown.knots)} kt, ${fixed(touchdown.g)} g` : 'last touchdown: none yet',
     );
   }
@@ -410,6 +414,7 @@ const pause = () => {
   mode = 'paused';
   menu(false);
   letSleep();
+  rudder?.centre();   // and sent so as the flight resumes (takeOff): a thumb on the slider when the app was left asks for nothing
   game?.hold(true).catch(() => {});
   flight.hold();
   show('pause');
@@ -426,6 +431,7 @@ const CRASHES = { 'hard impact': (e) => `Hard impact: ${whole(e.closingFpm)} ft/
 function crashed(ended) {
   mode = 'crashed';
   letSleep();
+  rudder?.centre();
   flight.hold();
   const crash = CRASHES[ended.reason];
   stopped = crash ? null : ended.reason;
