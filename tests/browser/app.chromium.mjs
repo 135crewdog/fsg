@@ -133,7 +133,18 @@ const shots = process.argv[2];
 slow = 100;   // so the download is slow enough to be seen: each sheet a tenth of a second late
 await page.goto(base);
 check(await visible('#screen-start') && !(await visible('#screen-pause')), 'the start screen shows');
-check((await text('#screen-start h1')) === 'FSG', 'the name is FSG');
+check((await text('#screen-start h1')) === 'Flight Sim Game', 'the name is Flight Sim Game');
+// On one line, on an iPhone 16 and on the smallest landscape iPhone (milestone 4.5, pull request 3).
+for (const size of [{ width: 852, height: 393 }, { width: 667, height: 375 }]) {
+  await page.setViewportSize(size);
+  const lines = await page.locator('#screen-start h1').evaluate((h) => {
+    const range = document.createRange();
+    range.selectNodeContents(h);
+    return range.getClientRects().length;
+  });
+  check(lines === 1, `the name is on one line at ${size.width} by ${size.height}`, `${lines} lines`);
+}
+await page.setViewportSize({ width: 852, height: 393 });
 check((await text('#screen-start .version')) === version, 'the version shows', version);
 check(!(await visible('#rotate')), 'no rotate screen in landscape');
 check(!(await visible('#screen-start .update')), 'no update offered on a first visit');

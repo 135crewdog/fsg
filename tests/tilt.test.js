@@ -201,7 +201,21 @@ test('a button shows only if the airplane has the thing, and reads in title case
 test('the motion-access screen and the start screen say it in Wings\' few words', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(page, /<section id="screen-denied" class="screen" hidden>\s*<div class="card">\s*<h2>Motion access denied<\/h2>\s*<p>Reopen FSG, tap Fly and allow motion\. If it doesn't ask, allow motion in your browser's settings\.<\/p>/);
-  assert.match(page, /<h1>FSG<\/h1>\s*<p class="sub">Hold the device like a steering wheel\.<\/p>/);
+  assert.match(page, /<h1>Flight Sim Game<\/h1>\s*<p class="sub">Hold the device like a steering wheel\.<\/p>/);
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /const allowed = tilt\.request\(\);\s*keepAwake\(\);/, 'motion access is asked for inside the Fly tap, before anything that waits');
+});
+
+// Milestone 4.5, pull request 3 (docs/milestones/4.5.md): the start screen's heading reads "Flight Sim Game";
+// everything else stays "FSG", the short name the home screen has room for.
+test('only the start screen\'s heading says "Flight Sim Game": the title, the home-screen name, the manifest and "Reopen FSG" still say FSG', () => {
+  const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(page, /<section id="screen-start" class="screen">\s*<div class="card">\s*<h1>Flight Sim Game<\/h1>/);
+  assert.equal(page.match(/Flight Sim Game/g).length, 1, 'once, in the start screen\'s heading');
+  assert.match(page, /<title>FSG<\/title>/);
+  assert.match(page, /<meta name="apple-mobile-web-app-title" content="FSG">/);
+  assert.match(page, /<p>Reopen FSG, tap Fly and allow motion\./);
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.webmanifest', import.meta.url), 'utf8'));
+  assert.equal(manifest.name, 'FSG');
+  assert.equal(manifest.short_name, 'FSG');
 });
