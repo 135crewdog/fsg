@@ -82,6 +82,7 @@ One home for each kind of thing. Nothing lives in two places.
 | Hawaii's terrain tiles | `terrain/hawaii/`, made by `terrain/make-hawaii.py` (Wings'), never edited by hand |
 | FSG's own aircraft files | `aircraft/`: `simple/` holds the one physics and control run every airplane of the fleet flies on; each airplane has a folder of its own numbers (`aircraft/f4c/`). JSBSim's own data in `jsbsim/jsbsim-data/` is never edited |
 | The NASA F-4C, set aside whole | `archive/f4c-nasa/`: not part of the app; nothing in the app or the regular tests reads it |
+| Who does what in each airplane: the pilot, the copilot, its FCS, its aerodynamic design, or what the game simplifies. A pull request that changes who does what changes the table | `docs/who-does-what.md` |
 | Each milestone's approved plan, its "done" lines and its results | `docs/milestones/` |
 | Ideas | GitHub Issues, labelled `idea` |
 | Reference photos, drawings, Blender files | The owner's Google Drive, synced to his laptop |
