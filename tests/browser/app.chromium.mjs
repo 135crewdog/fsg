@@ -802,7 +802,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const groove = async () => c.evaluate(() => {
     const box = (q) => document.querySelector(q).getBoundingClientRect();
     const track = box('#throttle .track'), thumb = box('#throttle .thumb'), rail = box('#throttle .rail'), stripes = document.querySelector('#throttle .ab');
-    return { width: track.width, top: track.top, bottom: track.bottom, rail: { top: rail.top, height: rail.height }, knob: thumb.top + thumb.height / 2, knobHeight: thumb.height,
+    // The groove's ends as the knob meets them: the middles of its rounded ends (0.0.41; its very ends before).
+    return { width: track.width, top: track.top + track.width / 2, bottom: track.bottom - track.width / 2, rail: { top: rail.top, height: rail.height }, knob: thumb.top + thumb.height / 2, knobHeight: thumb.height,
       stripes: !stripes.hidden && stripes.getBoundingClientRect().height > 0, colour: getComputedStyle(document.querySelector('#throttle .thumb')).backgroundColor, burner: document.getElementById('throttle').classList.contains('burner') };
   });
   // The model's part is exactly where JSBSim had it in the state the frame was drawn from (within the clip's last millionth). And
@@ -1309,6 +1310,14 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     const pt = (b) => `${b.id} ${Math.round(b.left)} to ${Math.round(b.right)} across, ${Math.round(b.top)} to ${Math.round(b.bottom)} down`;
     check(laid.safe.join() === '59,0,59,21', 'the safe areas are an iPhone 16\'s in landscape: 59 points each side, 21 at the foot', laid.safe.join(', '));
     check(laid.inside.length === 0 && laid.over.length === 0, 'Pause, Gear, the flap rocker, Boards, Brakes, the rudder slider and the throttle are all inside the safe area, and none is over another', `${laid.inside.length ? `OUTSIDE: ${laid.inside.join(', ')}; ` : ''}${laid.over.length ? `OVERLAPPING: ${laid.over.join('; ')}; ` : ''}${laid.rows.map(pt).join('; ')}`);
+    const lined = await r.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect(), mid = (b) => (b.top + b.bottom) / 2;
+      const tt = box('#throttle .track'), tk = box('#throttle .thumb'), rt = box('#rudder .track'), rk = box('#rudder .thumb'), pause = box('#pause'), throttle = box('#throttle');
+      return { grooves: tt.bottom - rt.bottom, knobs: mid(tk) - mid(rk), clear: throttle.top - pause.bottom, flush: document.getElementById('brake').getBoundingClientRect().right - rt.right };
+    });
+    check([lined.grooves, lined.knobs, lined.flush].every((d) => Math.abs(d) < 0.5) && lined.clear >= 20,
+      'the owner\'s lines (7 December 2026): the throttle groove\'s foot level with the rudder groove\'s, the throttle\'s knob at idle level with the rudder\'s at rest, the rudder groove flush with the buttons\' right edge, and 20 points clear under Pause',
+      `grooves ${lined.grooves.toFixed(1)}, knobs ${lined.knobs.toFixed(1)}, right edges ${lined.flush.toFixed(1)} points apart; ${lined.clear.toFixed(0)} points under Pause`);
     check(laid.devOver.length === 0 && laid.dev.right > laid.dev.left, 'with the debug overlay on, it covers none of the throttle, the buttons or the slider on an iPhone either', `${laid.devOver.length ? `OVER ${laid.devOver.join(', ')}; ` : ''}${pt(laid.dev)}`);
     check(laid.short.length === 0 && laid.targets.length === 7, 'every target is at least 44 points tall (the rocker\'s halves too: 42 until 0.0.40)', laid.short.join(', ') || laid.targets.map((t) => `${t.id} ${t.tall}`).join(', '));
     const middle = async (q) => { const b = await r.locator(q).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
