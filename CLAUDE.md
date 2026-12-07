@@ -167,7 +167,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - **JSBSim's `c172p`,** a headless test aircraft, keeps the copilot and stick it was flown with in milestone 2: the softer middle on both, the copilot's neutral trim and feet, and its hold on the ground.
 - **Throttle:** a slider on the left edge.
 - **Four toggles:** gear, flaps, speedbrakes and wheel brakes, in a column on the right. A button shows only if the airplane has the thing: one with fixed gear and no speedbrakes shows only Flaps and Brakes. Each says only its name ("Gear", "Boards", "Brakes"); white means down, out or on, see-through up, in or off. An airplane with more than one flap setting gets a rocker in the Flaps button's place, as an iOS stepper stood on end: one capsule the height of two buttons, a chevron up at its top, a chevron down at its foot, and the setting across its middle (the owner, 7 December 2026: smaller, Apple's way).
-- **Pause:** a small round button at the bottom's middle, away from every other control (the owner, 7 December 2026).
+- **Pause:** a small round button in the top-left corner, above the throttle, out of the picture and away from the controls the right hand flies with (the owner, 7 December 2026).
 
 ## Screen and looks
 

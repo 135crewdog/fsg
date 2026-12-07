@@ -5,7 +5,7 @@ What changed in each version a player can see, newest first.
 ## 0.0.41
 
 - A rudder slider in the bottom-right corner, under the buttons. Put your thumb down anywhere on it and slide: right for right rudder, left for left, full about a third of an inch either way. In the air it asks for a slip and the copilot holds it, up to about 6 degrees at full slider; lift your thumb and it centres at once and the copilot coordinates the jet again. A slip adds drag, so it steepens an approach. On the ground it adds to the tilt's steering. Your thumb can wander over the buttons while it slides; they ignore it.
-- The pause button moved to the bottom's middle, out of the way of everything else.
+- The pause button moved to the top-left corner, above the throttle, out of the way of the buttons and the rudder. The throttle starts below it and ends level with the rudder slider.
 - Each button says only its name, Gear, Boards and Brakes: white means down, out or on, see-through up, in or off. The flaps are a rocker, smaller than before: a chevron up at its top, a chevron down at its foot, and the setting (Up, 1/2, Full) across its middle.
 
 ## 0.0.40

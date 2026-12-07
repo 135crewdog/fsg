@@ -29,20 +29,21 @@ button:active { opacity: 0.6; }
 
 /* what is on screen in flight, inside the safe area. Touches beside it fall through to the picture, where a drag looks around. */
 #controls { position: absolute; inset: 0; pointer-events: none; }
-/* the pause button: the bottom's middle, away from every other control so it is not tapped by mistake, and
-   leaving the right side to the buttons and the rudder (the owner, 7 December 2026; until 0.0.40 top right, as
-   Wings'). With the debug overlay on, the overlay is drawn over it, so none of its numbers is hidden, and a tap
-   still reaches it through the overlay. */
+/* the pause button: the top-left corner, above the throttle, out of the picture and away from the buttons and the
+   rudder the right hand flies with (the owner, 7 December 2026; until 0.0.40 top right, as Wings'). 44 points,
+   Apple's least for a target (40 until 0.0.40). */
 #pause {
-  position: absolute; left: 50%; margin-left: -22px; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-  width: 44px; height: 44px; border-radius: 22px; background: rgba(0, 0, 0, 0.3);   /* 44 points, Apple's least for a target (40 until 0.0.40) */
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); top: calc(env(safe-area-inset-top, 0px) + 10px);
+  width: 44px; height: 44px; border-radius: 22px; background: rgba(0, 0, 0, 0.3);
   font-size: 13px; font-weight: 700; letter-spacing: -1px; pointer-events: auto;
 }
 
-/* the throttle: the left edge (Wings', after Rage's): a knob in a narrow groove */
+/* the throttle: the left edge (Wings', after Rage's): a knob in a narrow groove. Under the pause button, and its
+   groove's foot level with the foot of the rudder slider's groove (the owner, 7 December 2026): 16 px of touch area
+   below the groove, so 9 here puts the groove's foot 25 points up, where the rudder groove's is. */
 .throttle {
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 10px); width: 44px;
-  top: calc(env(safe-area-inset-top, 0px) + 28px); bottom: calc(env(safe-area-inset-bottom, 0px) + 40px);
+  top: calc(env(safe-area-inset-top, 0px) + 64px); bottom: calc(env(safe-area-inset-bottom, 0px) + 9px);
   pointer-events: auto; touch-action: none;
 }
 /* the groove: 14 px, rounded ends, in the buttons' see-through dark. It runs
@@ -102,14 +103,15 @@ button:active { opacity: 0.6; }
    does nothing when the flaps are up */
 #toggles .lever .pill[data-up] { opacity: 0.4; }
 
-/* the rudder slider: the bottom-right corner, under the buttons, as wide as full rudder each way (src/ui/rudder.js:
-   50 points) and a knob. A groove like the throttle's, across, and a knob that springs back to its middle (no centre mark: the owner,
-   7 December 2026, "it doesn't add any information"). */
+/* the rudder slider: the bottom-right corner, under the buttons. A groove like the throttle's, across, and a knob
+   that springs back to its middle (no centre mark: the owner, 7 December 2026, "it doesn't add any information").
+   The groove ends flush with the buttons' right edge (the owner), and is as long as full rudder each way
+   (src/ui/rudder.js: 50 points) and a knob, so the knob at full rudder covers its end, as the throttle's does. */
 #rudder {
   position: absolute; right: calc(env(safe-area-inset-right, 0px) + 14px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-  width: 132px; height: 54px; pointer-events: auto; touch-action: none;   /* its groove in the lower 44, and 10 more above */
+  width: 130px; height: 54px; pointer-events: auto; touch-action: none;   /* its groove in the lower 44, and 10 more above */
 }
-#rudder .track { position: absolute; top: 32px; left: 16px; right: 16px; height: 14px; margin-top: -7px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); }
+#rudder .track { position: absolute; top: 32px; left: 0; right: 0; height: 14px; margin-top: -7px; border-radius: 7px; background: rgba(0, 0, 0, 0.3); }
 #rudder .thumb {
   position: absolute; left: 50%; top: 32px; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 15px;
   background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
@@ -117,8 +119,7 @@ button:active { opacity: 0.6; }
 
 /* the debug overlay (after Rage's ?debug=1): small, bottom left, in one place on every screen (the owner's
    advice, milestone 3): clear of the throttle on the left edge and of the screens' cards. In 10 px type since
-   0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons; the
-   pause button at the bottom's middle is under it, and a tap reaches it through. */
+   0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. */
 #dev {
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 64px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
   margin: 0; padding: 6px 8px; font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff;

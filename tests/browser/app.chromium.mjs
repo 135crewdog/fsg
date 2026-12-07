@@ -311,7 +311,7 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
   overlayPlaces.flying = await overlayAt(page);
   const under = await page.evaluate(() => {
     const dev = document.getElementById('dev').getBoundingClientRect();
-    const hits = ['throttle', 'toggles', 'rudder'].filter((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left < dev.right && r.right > dev.left && r.top < dev.bottom && r.bottom > dev.top; });
+    const hits = ['throttle', 'toggles', 'rudder', 'pause'].filter((id) => { const r = document.getElementById(id).getBoundingClientRect(); return r.width > 0 && r.left < dev.right && r.right > dev.left && r.top < dev.bottom && r.bottom > dev.top; });
     // The HUD's canvas under the box: how many of its pixels carry any drawing.
     const hud = document.getElementById('hud'), box = hud.getBoundingClientRect(), k = hud.width / box.width;
     const x = Math.max(0, Math.round((dev.left - box.left) * k)), y = Math.max(0, Math.round((dev.top - box.top) * k));
@@ -322,10 +322,8 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
     const pause = document.getElementById('pause').getBoundingClientRect(), tapped = document.elementFromPoint((pause.left + pause.right) / 2, (pause.top + pause.bottom) / 2);
     return { hits, ink, of: w * h, pauseTapped: tapped?.id === 'pause', box: `${Math.round(dev.width)} x ${Math.round(dev.height)} px at ${Math.round(dev.left)}, ${Math.round(dev.top)} of ${innerWidth} x ${innerHeight}` };
   });
-  // Until 0.0.41 the line was "none of the throttle, the buttons or the pause button". The owner moved Pause to the bottom's
-  // middle (7 December 2026), where no twelve-line box clear of the HUD's numbers can miss it: the overlay is drawn over it and
-  // a tap goes through to it.
-  check(under.hits.length === 0 && under.pauseTapped, 'in flight the overlay covers none of the throttle, the buttons or the rudder slider, and a tap on the pause button under it reaches the button', `${under.hits.join(', ') || under.box}; ${under.pauseTapped ? 'the pause button takes the tap' : 'THE TAP DOES NOT REACH THE PAUSE BUTTON'}`);
+  // Since 0.0.41 the rudder slider too, and Pause in the top-left corner (the owner, 7 December 2026).
+  check(under.hits.length === 0 && under.pauseTapped, 'in flight the overlay covers none of the throttle, the buttons, the rudder slider or the pause button', `${under.hits.join(', ') || under.box}; ${under.pauseTapped ? 'the pause button takes the tap' : 'THE TAP DOES NOT REACH THE PAUSE BUTTON'}`);
   // The plan's line "it covers none of the HUD's numbers" failed (docs/milestones/3.md, PR 2): a twelve-line box does not fit
   // anywhere on a phone's screen clear of the HUD. What is true is checked: it sits wholly below the airspeed and altitude,
   // which are on the screen's middle line. What it does cover is reported.
