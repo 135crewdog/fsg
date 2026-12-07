@@ -21,6 +21,11 @@
 //                     pilot from then on, on the ground. "Its main wheels never leave the runway": the centre
 //                     of gravity never further from the centreline than half the runway's width less the
 //                     main wheels' 2.7 m.
+//                     Since milestone 4.5, pull request 8 (docs/milestones/4.5.md; the owner, 7 December 2026:
+//                     the slider steers, the tilt is the ailerons, always) the line is flown by the rudder
+//                     slider in the tilt's place, at the same figures: the slip is 15% of the slider, and the
+//                     centreline pilot steers with it. The line as milestone 4 wrote it, with the tilt, was met
+//                     from 0.0.31 to 0.0.41 and is replaced by that decision.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { F4C } from '../src/sim/aircraft/f4c.js';
@@ -75,12 +80,12 @@ test('"parked on each of the 54 runway ends": every wheel on the ground, the cen
   console.log(`  parked on all ${ends.length}: the centre of gravity ${low.toFixed(3)} to ${high.toFixed(3)} ft above the runway (it stands at ${F4C.standingFt}), ${fastest.toFixed(3)} kt at most, JSBSim's heading within ${heading.toFixed(4)} degrees of the runway's on the Earth (which is up to ${mapOff.toFixed(2)} degrees from its heading on the map)`);
 });
 
-/** Wings' centreline pilot on the ground: tilt that steers toward the line (across in metres, off in degrees). */
+/** Wings' centreline pilot on the ground: the pedals that steer toward the line (across in metres, off in degrees). Since milestone 4.5, pull request 8, on the rudder slider. */
 const centreline = (kt, acrossM, offDeg) => clamp(-(0.05 * acrossM + 0.1 * offDeg) * (1 + (kt / 30) ** 2), -0.3, 0.3);
 
 /**
  * The owner's takeoff from a runway end, crash override off, flown until 20 s after liftoff. `noseUp` is the
- * pitch held once it flies. With `fumble`, the roll stick slips right from 30 to 45 knots and steers back after.
+ * pitch held once it flies. With `fumble`, the rudder slider slips right from 30 to 45 knots and steers back after.
  */
 async function takeoff(end, { noseUp = 10, fumble = false } = {}) {
   const { at, name } = end, flight = await parkedOn(end, { crashOverride: false }), angle = stallAngle(flight), from = against(at, flight.where());
@@ -90,8 +95,8 @@ async function takeoff(end, { noseUp = 10, fumble = false } = {}) {
     if (out.off && r.t >= out.off.t + 20) return false;
     const pitch = r.onWheels ? (r.kt > 80 ? 1 : 0) : clamp(0.08 * (noseUp - r.pitch) - 0.03 * r.pitchRate, -1, 1);
     const groundKt = flight.value('velocities/vg-fps') / KT;
-    const roll = !fumble || !r.onWheels ? 0 : groundKt > 30 && groundKt < 45 ? 0.15 : groundKt >= 45 ? centreline(groundKt, where.across * FT, turn(r.heading - at.headingDeg)) : 0;
-    return { throttle: 1, brake: false, pitch, roll };
+    const rudder = !fumble || !r.onWheels ? 0 : groundKt > 30 && groundKt < 45 ? 0.15 : groundKt >= 45 ? centreline(groundKt, where.across * FT, turn(r.heading - at.headingDeg)) : 0;
+    return { throttle: 1, brake: false, pitch, roll: 0, rudder };
   }, (r) => {
     where = against(at, flight.where());
     for (const point of r.touching) if (!/wheel/.test(point)) out.touched.add(point);
@@ -156,9 +161,9 @@ test('"the owner\'s takeoff from each of the 54 ends, crash override off": withi
   assert.ok(source.mostHeld <= 64, `never more than 64 tiles decoded (${source.mostHeld})`);
 });
 
-test('"tilt holds the centreline": at Princeville, a little right tilt from 30 to 45 knots pushes the jet more than 1 m off the centreline; steered back, its main wheels never leave the 60 ft runway', async () => {
+test('"tilt holds the centreline", with the slider in the tilt\'s place: at Princeville, a little right slider from 30 to 45 knots pushes the jet more than 1 m off the centreline; steered back, its main wheels never leave the 60 ft runway', async () => {
   const end = find('HI01', '05'), slipped = await takeoff(end, { fumble: true }), half = end.at.runway.widthFt / 2 - 2.7 / FT;
-  console.log(`  ${slipped.name} (${end.at.runway.widthFt.toFixed(0)} ft wide), a little right tilt from 30 to 45 kt: strays ${slipped.widest.toFixed(1)} ft from the centreline (the main wheels reach the edge at ${half.toFixed(1)}), is ${Math.abs(slipped.off.across).toFixed(1)} ft from it at liftoff`);
+  console.log(`  ${slipped.name} (${end.at.runway.widthFt.toFixed(0)} ft wide), a little right slider from 30 to 45 kt: strays ${slipped.widest.toFixed(1)} ft from the centreline (the main wheels reach the edge at ${half.toFixed(1)}), is ${Math.abs(slipped.off.across).toFixed(1)} ft from it at liftoff`);
   assert.ok(Math.abs(end.at.runway.widthFt - 60) < 1, 'Princeville is 60 ft wide');
   assert.ok(slipped.widest * FT > 1, 'the slip does push it more than 1 m off the centreline');
   assert.ok(slipped.widest < half, 'its main wheels never leave the runway');

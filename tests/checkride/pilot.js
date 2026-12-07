@@ -18,6 +18,11 @@
 //     pilot pulls full back from 80 knots and then holds 10 degrees);
 //   on the ground the tilt steers, and on a simple airplane that is the rudder and the nosewheel with the
 //     ailerons neutral (aircraft/simple/controls.xml). The pilot's steering is the same as it was.
+//
+// Milestone 4.5, pull request 8 (docs/milestones/4.5.md; the owner, 7 December 2026): on an airplane whose pilot
+// has a rudder slider the slider steers on the ground and the tilt is the ailerons, always. For an aircraft with
+// `rudderSteers` the same steering goes to the eighth control, `rudder`, in the roll stick's place, and the roll
+// stick is left alone on the runway. The other aircraft are flown exactly as before.
 import { FIELD, FT, toWorld } from '../../src/sim/world.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
@@ -77,6 +82,8 @@ export function circuitPilot(how, { field = FIELD, hand = -1 } = {}) {   // hand
   // On the ground the stick steers: toward the centreline, then along it. Gently once there is speed: on the
   // ground the stick still moves the ailerons, and a big push at speed rocks the airplane onto a wingtip.
   const steer = (r) => { const most = r.groundKt < how.steer.slowKt ? 1 : how.steer.most; return clamp(-how.steer.heading * r.heading - how.steer.across * r.right, -most, most); };
+  // What steers: the roll stick, or the rudder slider on an aircraft with `rudderSteers` (the roll stick then left alone).
+  const steered = (r) => (how.rudderSteers ? { roll: 0, rudder: steer(r) } : { roll: steer(r) });
   // The owner's takeoff, for an aircraft with `fullBackFromKt`: full back tilt from that speed while any wheel is on the runway.
   const fullBack = (r) => how.fullBackFromKt !== undefined && r.onGround && r.knots > how.fullBackFromKt;
 
@@ -89,11 +96,11 @@ export function circuitPilot(how, { field = FIELD, hand = -1 } = {}) {   // hand
     switch (phase) {
       case 'roll':      // brakes off, full power, keep straight, rotate
         if (r.knots > how.rotateKt) phase = 'rotate';
-        return { throttle: 1, gear: true, flaps: how.takeoffFlaps, speedbrake: false, brake: false, pitch: fullBack(r) ? 1 : 0, roll: steer(r) };
+        return { throttle: 1, gear: true, flaps: how.takeoffFlaps, speedbrake: false, brake: false, pitch: fullBack(r) ? 1 : 0, ...steered(r) };
       case 'rotate':
         if (!r.onGround) mark('liftoff', r);
         if (r.aboveGround > 200) phase = 'climb';
-        return { throttle: 1, gear: true, flaps: how.takeoffFlaps, brake: false, pitch: fullBack(r) ? 1 : pitchTo(r, how.climbPitch, dt), roll: r.onGround ? steer(r) : headTo(r, 0, dt, 10) };
+        return { throttle: 1, gear: true, flaps: how.takeoffFlaps, brake: false, pitch: fullBack(r) ? 1 : pitchTo(r, how.climbPitch, dt), ...(r.onGround ? steered(r) : { roll: headTo(r, 0, dt, 10) }) };
       case 'climb':     // clean up, climb straight ahead to pattern altitude
         if (r.feet > pattern - 200 && r.along > how.turnAfterFt) phase = 'crosswind';
         return { throttle: r.feet < pattern - 300 ? how.climbPower : speedTo(r, how.downwindKt, dt), gear: false, flaps: false, pitch: r.feet < pattern - 300 ? pitchTo(r, how.climbPitch, dt) : climbTo(r, pattern, dt), roll: headTo(r, 0, dt) };
@@ -124,10 +131,11 @@ export function circuitPilot(how, { field = FIELD, hand = -1 } = {}) {   // hand
       }
       default:          // on the runway: nose down, brakes on, keep straight
         if (r.groundKt < 1) mark('stopped', r);
-        return { throttle: 0, gear: true, flaps: true, speedbrake: how.speedbrakeOnRunway ?? false, brake: true, pitch: 0, roll: steer(r) };
+        return { throttle: 0, gear: true, flaps: true, speedbrake: how.speedbrakeOnRunway ?? false, brake: true, pitch: 0, ...steered(r) };
     }
   };
-  const pilot = (r) => { const c = fly(r); return hand === 1 ? c : { ...c, roll: -c.roll }; };
+  // The slider is centred whenever the pilot is not steering with it: it springs back when the thumb lifts.
+  const pilot = (r) => { const c = how.rudderSteers ? { rudder: 0, ...fly(r) } : fly(r); return hand === 1 ? c : { ...c, roll: -c.roll, ...('rudder' in c ? { rudder: -c.rudder } : {}) }; };
   Object.defineProperty(pilot, 'phase', { get: () => phase });
   pilot.events = events;
   return pilot;

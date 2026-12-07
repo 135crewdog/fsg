@@ -128,8 +128,8 @@ test('f4c: the settings name its contact points, and the copilot holds the pitch
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   // The copilot on a simple airplane: it writes the rudder, and holds the pitch trim at zero. (Until pull request 4
-  // it wrote the nosewheel too: 'fcs/steer-cmd-norm' was the third name here. Since then the tilt steers on the
-  // ground in the shared control run: tests/f4c-ground.test.js.)
+  // it wrote the nosewheel too: 'fcs/steer-cmd-norm' was the third name here. Since then the steering on the
+  // ground is in the shared control run, the tilt's until 0.0.41 and the rudder slider's since: tests/f4c-ground.test.js.)
   assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm']);
   assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
   assert.equal(A.airborneTrim, undefined, 'the stick and the trim add: no special airborne trim');

@@ -34,12 +34,13 @@ export const CIRCUIT = new Map([
   // before this was written: the turn to downwind at 35 degrees of bank (at 45 this pilot let it climb 95 ft
   // in the turn, 5 ft inside the line); the flare from 50 ft, slower and a little firmer on the stick (from 40 ft it arrived at 490 ft/min, inside the line but firm; so it arrives at about
   // 250); and the nose never above 12 degrees in the flare (at 14 the stabilator's tips touched the runway).
-  // On the ground the pilot's steering is the same stick as before; on this airplane it is the pedals.
+  // On the ground the pilot's steering was the same stick as before until milestone 4.5, pull request 8; since
+  // then it is the rudder slider, with the same numbers (`rudderSteers`), and the roll stick is left alone there.
   [F4C, {
     patternFt: 1500, downwindKt: 250, baseKt: 150, finalKt: 150,
     rotateKt: 145, fullBackFromKt: 80, climbPitch: 10, climbPower: 0.8, takeoffFlaps: 0.5, turnAfterFt: 20000, turnBank: 35, baseBank: 30, baseFt: 30000, aimFt: 1000, lineUp: 0.08,
     flareFt: 50, wheelsFt: 7, flare: { fpmPerFt: 12, leastFpm: 150, mostFpm: 800, gain: 0.008, mostChange: 2, leastPitch: 4, mostPitch: 12, idleFt: 10 },
-    pitch: { p: 0.06, i: 0.03, d: 0.025 }, power: { p: 0.02, i: 0.004 }, roll: { p: 0.03, i: 0.01, d: 0.012 }, steer: { heading: 0.1, across: 0.005, most: 0.3, slowKt: 0 }, cruisePower: 0.5, mostPower: 0.8,
+    pitch: { p: 0.06, i: 0.03, d: 0.025 }, power: { p: 0.02, i: 0.004 }, roll: { p: 0.03, i: 0.01, d: 0.012 }, steer: { heading: 0.1, across: 0.005, most: 0.3, slowKt: 0 }, cruisePower: 0.5, mostPower: 0.8, rudderSteers: true,
   }],
 ]);
 
@@ -80,7 +81,7 @@ export function flyCircuit(module, aircraft, { record = false, field = FIELD, mo
   const end = readout(flight, field);
   Object.assign(out, {
     ended: flight.ended, phase: pilot.phase, marks: pilot.events, end, brakeOn: flight.controls.brake, seconds: end.t,
-    fuelChange: flight.value('propulsion/total-fuel-lbs') - fuel, onlyTheSeven: [...out.controls].every((control) => SEVEN.includes(control)),
+    fuelChange: flight.value('propulsion/total-fuel-lbs') - fuel, onlyTheSeven: [...out.controls].every((control) => SEVEN.includes(control) || (control === 'rudder' && Boolean(aircraft.controls?.rudder))),
     touches: out.events.filter((e) => e.type === 'touch'), touchdowns: out.events.filter((e) => e.type === 'touchdown'),
     tape: record ? flight.tape() : null,
   });

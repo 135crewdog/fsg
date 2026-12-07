@@ -60,6 +60,8 @@ const hold = (kt) => (r) => ({ throttle: r.knots < kt - 0.3 ? 0.3 : 0, brake: r.
 
 // The runs: the issue's list (stopped on the brakes at idle and MIL, creeping, taxiing with turns, a slow roll up
 // through 50 knots), and the stops after them, where the throwaway runs found the worst. `controls(t, reading)`.
+// Since milestone 4.5, pull request 8 (docs/milestones/4.5.md) the turns are steered by the rudder slider, as the
+// app steers them: the same share of the pedals the tilt asked for before, so the runs are the ones first measured.
 const turns = (tilt) => (t) => (t > 15 ? tilt * Math.sign(Math.sin((t * Math.PI) / 6)) : 0);   // side to side every 6 s
 const RUNS = [
   { name: 'stopped on the brakes at idle', seconds: 20, below: true, controls: () => ({ brake: true, throttle: 0 }) },
@@ -67,12 +69,12 @@ const RUNS = [
   { name: 'MIL on the brakes for 10 s, let go and idle', seconds: 60, controls: (t) => ({ brake: t < 10, throttle: t < 10 ? A.mil : 0 }) },
   { name: 'creeping at idle from a stop', seconds: 60, below: true, controls: () => ({ brake: false, throttle: 0 }) },
   ...[3, 5, 8, 12, 16, 20].flatMap((kt) => [1, 0.5].map((tilt) => ({
-    name: `taxiing at ${kt} knots, the tilt ${tilt === 1 ? 'full' : 'half'} over, side to side`, seconds: 60, below: kt <= 5,
-    controls: (t, r) => ({ ...hold(kt)(r), roll: turns(tilt)(t) }),
+    name: `taxiing at ${kt} knots, the slider ${tilt === 1 ? 'full' : 'half'} over, side to side`, seconds: 60, below: kt <= 5,
+    controls: (t, r) => ({ ...hold(kt)(r), rudder: turns(tilt)(t) }),
   }))),
   { name: 'a slow roll at a quarter throttle up through 50 knots', seconds: 120, controls: (t, r) => ({ brake: false, throttle: r.knots < 60 ? 0.25 : 0 }) },
   { name: 'half throttle for 30 s, then idle and the brakes to a stop', seconds: 90, controls: (t) => ({ brake: t > 30, throttle: t > 30 ? 0 : 0.5 }) },
-  { name: '0.4 throttle for 25 s, then idle and the brakes in a full turn to a stop', seconds: 90, controls: (t) => ({ brake: t > 25, throttle: t > 25 ? 0 : 0.4, roll: t > 25 ? 1 : 0 }) },
+  { name: '0.4 throttle for 25 s, then idle and the brakes in a full turn to a stop', seconds: 90, controls: (t) => ({ brake: t > 25, throttle: t > 25 ? 0 : 0.4, rudder: t > 25 ? 1 : 0 }) },
 ];
 
 /** Flies a run from the numbers; every(frame) for each step, { k, r } with the HUD's reading after it. */
@@ -80,7 +82,7 @@ async function fly(run, every) {
   const flight = Flight.start(await module(), A);
   for (let k = 0; k < run.seconds / DT; k++) {
     const r0 = read(flight.state);
-    flight.fly({ pitch: 0, roll: 0, ...run.controls(k * DT, r0) });
+    flight.fly({ pitch: 0, roll: 0, rudder: 0, ...run.controls(k * DT, r0) });
     assert.equal(flight.step(1), 0, 'JSBSim stepped');
     every({ k, r: read(flight.state) });
   }

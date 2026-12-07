@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.42
+
+- On the runway the rudder slider steers, and nothing else does: the rudder and the nosewheel, the nosewheel less the faster you roll. Slide it a little: at 100 knots the rudder alone is doing the work.
+- The tilt is the ailerons everywhere, on the ground as in the air. Tilting the phone on the roll no longer turns the jet; it holds the wings level, as a stick does. Hold a lot of tilt through a takeoff and it will lean onto one main wheel.
+
 ## 0.0.41
 
 - A rudder slider in the bottom-right corner, under the buttons. Put your thumb down anywhere on it and slide: right for right rudder, left for left, full about a third of an inch either way. In the air it asks for a slip and the copilot holds it, up to about 6 degrees at full slider; lift your thumb and it centres at once and the copilot coordinates the jet again. A slip adds drag, so it steepens an approach. On the ground it adds to the tilt's steering. Your thumb can wander over the buttons while it slides; they ignore it.

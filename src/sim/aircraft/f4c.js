@@ -3,7 +3,8 @@
 // pull request 3), as the F-4C, after the settings of the F-4C built from NASA data, which it borrowed from
 // wherever the two airplanes are the same: the picture, the buttons, the plumes, the limits, the contact points.
 //
-// Since pull request 4 it is the airplane of the app, with tilt steering on the ground (in the shared control run),
+// Since pull request 4 it is the airplane of the app, with its steering on the ground in the shared control run
+// (the tilt's until 0.0.41; the rudder slider's since milestone 4.5, pull request 8),
 // the pitch stick sent straight and the roll stick through the softer middle (feel round 1). Since version 0.0.28 it
 // is the F-4C, the one airplane in the picker (the owner, 28 November 2026: "This is our F-4C"), and what it borrowed
 // is written here: the NASA F-4C is set aside, whole, in archive/f4c-nasa/, where its settings say where each of
@@ -53,8 +54,9 @@ export const F4C = {
    *
    * And an eighth, the pilot's rudder (milestone 4.5, docs/milestones/4.5.md, pull request 6; issue #42): -1 to 1,
    * right positive. It drives a command of its own, which the shared control run declares and adds to the
-   * copilot's in the air and to the tilt's steering on the ground. An airplane has the control only if its
-   * settings name it here. Nothing on the screen sends it yet (pull request 7 is the slider).
+   * copilot's in the air; on the ground it alone is the pedals, rudder and nosewheel (pull request 8: the tilt
+   * steers nothing). An airplane has the control only if its settings name it here. The slider on the screen
+   * sends it (src/ui/rudder.js, pull request 7).
    */
   controls: {
     pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 },   // JSBSim: positive is nose down
@@ -71,7 +73,7 @@ export const F4C = {
    * owner, 28 November 2026): the speed curve in the control run is what makes it gentle when fast. Roll through
    * the softer middle (half tilt sends a quarter, full tilt sends all): the owner's choice after flying 0.0.24, where
    * roll was straight too and a small tilt rolled it seven times as fast as the NASA F-4C (feel round 1,
-   * docs/milestones/3-feel-round-1.md). On the ground the tilt is the pedals, so the steering has the softer middle too.
+   * docs/milestones/3-feel-round-1.md). The rudder slider has the softer middle of its own (src/ui/rudder.js), so the steering has it too.
    */
   stick: { pitch: 'straight', roll: 'gentle' },
   /**
@@ -103,14 +105,14 @@ export const F4C = {
    *          airplane's own systems (aircraft/f4c/f4c.xml, "Afterburner trim"; tests/f4c-trim.test.js).
    *   feet   Wings' feet (src/sim/assists.js, wingsFeet): the rudder against sideslip, and the nose's swing
    *          damped. JSBSim's rudder command is positive nose left. They count only in the air: on the ground
-   *          the control run leaves the copilot's rudder out, and the pedals are the pilot's tilt alone.
+   *          the control run leaves the copilot's rudder out, and the pedals are the pilot's rudder alone.
    *          `slip`: they hold the slip the pilot's rudder asks for, in place of none (the owner, 7 December
    *          2026: the Airbus A350's way). All of the rudder asks for the slip full rudder holds by itself,
    *          the airplane's own numbers: its rudder's power over its fin's stiffness, read from its file
    *          at the start (6.0 degrees). Rudder centred, coordinated, as always.
-   * No `steer`: nothing in the game steers a simple airplane. On the ground the tilt steers, rudder and
-   * nosewheel, in the shared control run (aircraft/simple/controls.xml; pull request 4). So the copilot's only
-   * moving command is the rudder.
+   * No `steer`: nothing in the game steers a simple airplane. On the ground the pilot's rudder steers, rudder
+   * and nosewheel, in the shared control run (aircraft/simple/controls.xml; the tilt did from pull request 4 to
+   * 0.0.41). So the copilot's only moving command is the rudder.
    */
   assists: {
     trim: { knots: 350, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
@@ -157,7 +159,7 @@ export const F4C = {
    *               and the other 30 up at full travel, so the difference runs to 60 degrees each way; the model's
    *               one motion shows it as the real jet's aileron down on one wing and spoiler up on the other
    *   rudder      30 degrees each way; JSBSim counts its trailing edge left as positive. On the ground it is the
-   *               pilot's tilt, and the ailerons stay neutral
+   *               pilot's rudder slider; the ailerons follow the tilt there as in the air
    *   flaps       the flaps, up 0, 1/2 at 0.5 and full at 1: the model's flaps at half their travel at 1/2
    *   gear, speedbrake   their positions, 0 up or in, 1 down or out
    */

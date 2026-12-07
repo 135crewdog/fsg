@@ -25,8 +25,8 @@
             settings give the pilot no rudder never does). In the air the two are added: the pilot asks for a
             slip and the copilot holds it (the owner, 7 December 2026: the Airbus A350's way, "the rudder pedal
             input is converted into a sideslip angle target", Airbus Safety First, April 2025), so the
-            copilot's feet take back nothing of what the pilot puts in. On the ground the pilot's rudder adds
-            to the tilt's steering (below).
+            copilot's feet take back nothing of what the pilot puts in. On the ground the pedals are the
+            pilot's rudder alone (below).
     Trim    The stick's neutral follows the flaps (feel round 1; the owner, 28 November 2026: "Full: 150. 1/2: about
             200"): each flap setting has a trim speed, the airplane's own, and with the stick at neutral the
             stabilator holds the nose at the angle of attack that holds it (aero.xml works out the angle). It is
@@ -55,27 +55,32 @@
   fcs/elevator-pos-rad, fcs/left-aileron-pos-rad, fcs/right-aileron-pos-rad, fcs/rudder-pos-rad (and each
   in degrees). The ailerons are written as an ordinary pair, one down and the other up by the same angle.
 
-  On the ground, tilt steers (pull request 4). The owner's rule (28 November 2026): "On the ground, tilt
-  steers: rudder and nosewheel, blended by speed. It does not move the ailerons."
-    With any wheel on the ground the tilt is the pedals: the rudder, all of its travel at full tilt, and
-    the nosewheel, less and less of its travel the faster the airplane rolls. The ailerons are neutral. The
-    pedals there are the pilot's alone: the rudder the copilot asks for counts only in the air. The pilot's
-    own rudder, where an airplane gives him one, is added to the tilt there, and the two together stop at
-    the pedals' stops: full rudder alone turns the nosewheel and the rudder as far as full tilt alone does.
-    (Until the slider steers alone: docs/milestones/4.5.md, pull request 8.)
-    In the air the tilt is the ailerons, the rudder is the copilot's and the pilot's, and the nosewheel is straight.
-    The two swap over a third of a second as the wheels leave or touch, so nothing jumps: one number,
-    simple/on-the-ground, 1 on the wheels and 0 flying, moved from one to the other at a steady rate by
-    JSBSim's own <kinematic> (the part that times the landing gear's travel) on JSBSim's own gear/wow.
-  How others steer with no pedals: MSFS and X-Plane 11 tie the rudder and the nosewheel to the roll stick,
-  and the ailerons still move; Wings steers the nosewheel with the tilt, fading with speed. Leaving the
-  ailerons out on the ground is the owner's choice, for what milestone 3 measured: one tilt doing three
-  jobs, so that steering at 60 knots also rolled the airplane (docs/milestones/3-replan.md, section 1).
+  On the ground, the pilot's rudder steers, and the tilt is the ailerons, always (milestone 4.5,
+  docs/milestones/4.5.md, pull request 8; the owner's decision of 7 December 2026, issue #42: "the slider
+  steers, nosewheel and rudder mixed by speed; the tilt is the ailerons, always; the copilot does nothing").
+    With any wheel on the ground the pilot's rudder is the pedals: the rudder, all of its travel at full
+    slider, and the nosewheel, less and less of its travel the faster the airplane rolls. They are the
+    pilot's alone: the rudder the copilot asks for counts only in the air, and the tilt moves neither.
+    The ailerons follow the tilt on the ground exactly as they do in the air, so the pilot holds the wings
+    level on the roll with the tilt, as with a real stick.
+    In the air the rudder is the copilot's and the pilot's, added, and the nosewheel is straight.
+    The copilot's share comes in and goes out over a third of a second as the wheels leave or touch, so
+    nothing jumps: one number, simple/on-the-ground, 1 on the wheels and 0 flying, moved from one to the
+    other at a steady rate by JSBSim's own <kinematic> (the part that times the landing gear's travel) on
+    JSBSim's own gear/wow. The pilot's share is the same on both sides of it.
+    An airplane on this control run is steered on the ground by its pilot's rudder and by nothing else: one
+    whose settings give the pilot no rudder has no steering.
+  What it replaces: from milestone 3 (docs/milestones/3-replan.md, pull request 4; the owner, 28 November
+  2026) to version 0.0.41 the tilt was the pedals on the ground and the ailerons were neutral there, because
+  one tilt did three jobs and steering at 60 knots also rolled the airplane. With a rudder slider the two
+  jobs have a control each, which is what a real airplane has. Flown (tests/f4c-ground.test.js): a quarter
+  of tilt held from 60 knots to liftoff leaves the F-4C's heading within half a degree and banks it 0.6
+  degrees on the wheels; full tilt held through the roll banks it 8 degrees and it lifts off at 182 knots.
   The nosewheel's fade is the curve FSG already had (src/sim/assists.js, wheelShare, with the numbers of
   the NASA F-4C's copilot and JSBSim's C172's, src/sim/aircraft/c172p.js: a half at 28 knots, power 3;
   after the flight manual's "use nose gear steering until the rudder becomes effective at approximately
   70 knots"). It is written once more here because
-  the swap is here: tests/f4c-ground.test.js holds the two curves together.
+  the steering is here: tests/f4c-ground.test.js holds the two curves together.
   The nosewheel itself is JSBSim's own: it turns as fcs/steer-cmd-norm asks, to the limit the airplane's
   file gives it (max_steer), and the game reads its angle as fcs/steer-pos-deg.
 -->
@@ -221,7 +226,7 @@
  </function>
 
  <!--
-  The nosewheel's share of the tilt at this ground speed: 1 standing still, a half at 28 knots, falling on
+  The nosewheel's share of the pedals at this ground speed: 1 standing still, a half at 28 knots, falling on
   a smooth curve (FSG's wheelShare: 1 over 1 plus the speed over 28 knots, cubed).
  -->
  <function name="simple/wheel-share">
@@ -322,10 +327,10 @@
     <max> 1 </max>
    </clipto>
   </summer>
-  <!-- The left aileron, degrees, trailing edge down for a roll to the right; the right one the other way. In the air only: on the ground the ailerons are neutral. -->
+  <!-- The left aileron, degrees, trailing edge down for a roll to the right; the right one the other way. On the ground as in the air. -->
   <fcs_function name="simple/left-aileron-deg">
    <function>
-    <product> <property> simple/roll-asked </property> <property> simple/aileron-deg </property> <property> simple/roll-gearing </property> <property> simple/in-the-air </property> </product>
+    <product> <property> simple/roll-asked </property> <property> simple/aileron-deg </property> <property> simple/roll-gearing </property> </product>
    </function>
    <output> fcs/left-aileron-pos-deg </output>
   </fcs_function>
@@ -338,12 +343,11 @@
 
  <channel name="Yaw">
   <!--
-   The pedals on the ground, -1 to 1, positive nose right: the tilt, and the pilot's rudder added to it, to the
-   pedals' stops. With no rudder from the pilot it is the tilt, to the last digit.
+   The pedals on the ground, -1 to 1, positive nose right: the pilot's rudder, and nothing else.
   -->
   <fcs_function name="simple/ground-pedals">
    <function>
-    <difference> <property> simple/roll-asked </property> <property> fcs/pilot-rudder-cmd-norm </property> </difference>
+    <product> <value> -1 </value> <property> fcs/pilot-rudder-cmd-norm </property> </product>
    </function>
    <clipto>
     <min> -1 </min>
