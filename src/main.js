@@ -77,8 +77,8 @@ const tilt = createTilt({
 });
 const throttle = createThrottle($('throttle'), (value) => { pilot.throttle = value; send(); }, { mil: AIRCRAFT.mil ?? null });
 // A button shows only if the airplane has the thing: the Cessna has flaps and brakes. An airplane with more
-// than one flap setting has the flap lever in the Flaps button's place: Up, Dn, and between them what the
-// setting is (milestone 3, PR F; a rocker since 0.0.41). Each button says only its name; its colour says
+// than one flap setting has the flap lever in the Flaps button's place: up and down, and between them what the
+// setting is (milestone 3, PR F; a rocker with chevrons since 0.0.41). Each button says only its name; its colour says
 // whether it is down, out or on (aria-pressed; the owner, 7 December 2026).
 const flapStops = flapSettings(AIRCRAFT);
 const buttons = buttonsFor(AIRCRAFT).filter(([control]) => !(flapStops && control === 'flaps'));
@@ -90,7 +90,7 @@ const showButtons = () => {
     // The indicator reads the setting chosen: while the flaps travel, the one they are going to.
     const lever = flapLever(flapStops, pilot.flaps);
     $('flaps-reads').textContent = lever.reads;
-    $('flaps-reads').parentElement.toggleAttribute('data-up', lever.up === null);   // its band shaded as Up is: dim when the flaps are up (#69)
+    $('flaps-reads').toggleAttribute('data-up', lever.up === null);   // shaded as the up half is: dim when the flaps are up (#69)
     $('flaps-up').disabled = lever.up === null;
     $('flaps-down').disabled = lever.down === null;
   }

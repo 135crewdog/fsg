@@ -45,11 +45,11 @@
       <button id="gear"></button>
       <button id="flaps"></button>
       <!-- the flap lever, in the Flaps button's place on an airplane with more than one flap setting: a rocker,
-           Up over Dn, and between its halves an indicator that reads the setting -->
+           one capsule with a chevron up at its top and down at its foot, and across its middle the setting -->
       <div id="flap-lever" class="lever" hidden>
-        <button id="flaps-up" class="up">Up</button>
-        <div class="seam"><div id="flaps-reads" class="pill"></div></div>
-        <button id="flaps-down" class="down">Dn</button>
+        <button id="flaps-up" class="up" aria-label="Flaps up"><svg viewBox="0 0 16 10" aria-hidden="true"><path d="M2 8.5 8 2.5l6 6"/></svg></button>
+        <button id="flaps-down" class="down" aria-label="Flaps down"><svg viewBox="0 0 16 10" aria-hidden="true"><path d="M2 1.5 8 7.5l6-6"/></svg></button>
+        <div id="flaps-reads" class="pill"></div>
       </div>
       <button id="speedbrake"></button>
       <button id="brake"></button>

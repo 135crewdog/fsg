@@ -123,9 +123,9 @@ test('an airplane with no lever sends its flaps down or up, as it always has; a 
   assert.deepEqual([command({ flaps: true }), command({ flaps: false }), command({ flaps: 2 / 3 })], [1, 0, 2 / 3]);
 });
 
-test('the page: the lever is in the buttons\' column after the Flaps button, a rocker: Up, the indicator in its band, then Dn (the owner, 7 December 2026)', () => {
+test('the page: the lever is in the buttons\' column after the Flaps button, a rocker: a chevron up, a chevron down and the indicator over their joint (the owner, 7 December 2026)', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.match(page, /<button id="flaps"><\/button>\s*(<!--[\s\S]*?-->\s*)?<div id="flap-lever" class="lever" hidden>\s*<button id="flaps-up" class="up">Up<\/button>\s*<div class="seam"><div id="flaps-reads" class="pill"><\/div><\/div>\s*<button id="flaps-down" class="down">Dn<\/button>\s*<\/div>/);
+  assert.match(page, /<button id="flaps"><\/button>\s*(<!--[\s\S]*?-->\s*)?<div id="flap-lever" class="lever" hidden>\s*<button id="flaps-up" class="up" aria-label="Flaps up"><svg [^>]*><path d="M2 8\.5 8 2\.5l6 6"\/><\/svg><\/button>\s*<button id="flaps-down" class="down" aria-label="Flaps down"><svg [^>]*><path d="M2 1\.5 8 7\.5l6-6"\/><\/svg><\/button>\s*<div id="flaps-reads" class="pill"><\/div>\s*<\/div>/);
 });
 
 // ---- on JSBSim's c172p, in both builds ----

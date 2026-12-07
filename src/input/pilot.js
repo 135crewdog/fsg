@@ -28,9 +28,9 @@ export const buttonsFor = (aircraft) => BUTTONS.filter(([control]) => aircraft.c
 
 /**
  * The flap lever (milestone 3, PR F; the owner's design, 26 November 2026). An airplane with more than one
- * flap setting has, in place of the Flaps button, two buttons, Up and Dn, and between them an indicator that
- * reads the setting. (A rocker, Up over the reading over Dn, since 0.0.41: the owner, 7 December 2026. "Dn", as
- * flap levers are placarded: the owner, 29 November 2026, #70.) It is the cockpit's way: a lever with a stop for each setting, and a
+ * flap setting has, in place of the Flaps button, two buttons, up and down, and between them an indicator that
+ * reads the setting. (Since 0.0.41 a rocker, as an iOS stepper stood on end: a chevron up, the setting, a
+ * chevron down, in one capsule the height of two buttons; the owner, 7 December 2026.) It is the cockpit's way: a lever with a stop for each setting, and a
  * separate indicator (docs/milestones/3.md, PR F, "How others solved this").
  *
  * The phone sims do the same two things, a control that moves the flaps a stage at a time and a number that
