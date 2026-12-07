@@ -852,7 +852,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       const moving = await now();
       await shot('f4c-airborne.png');
       const up = await until(() => window.fsg.picture.model.gear < 1e-5 && window.fsg.picture.surfaces.gear === 0, null, 6000);
-      gear = { moving, up, seconds: (Date.now() - clicked) / 1000, says: await says('#gear') };
+      gear = { moving, up, seconds: (Date.now() - clicked) / 1000, says: await says('#gear'), white: await pressed('#gear') };
     }
     return { rolling, lit, inBurner, from, off, liftoff, gear };
   };
@@ -864,8 +864,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       'in the air in full afterburner both plumes show, at full length', air.plumes.map((p) => (p.lit ? `lit, ${p.lengthM} m` : 'out')).join(' and '));
   }
   const b = first.inBurner;
-  check((await says('#brake')) === 'Brakes Off' && b.pilot.throttle === 1 && Math.abs(b.knob - b.top) <= 1 && b.burner && b.colour === ORANGE && first.lit && first.rolling,
-    'Brakes off and the throttle slid to the top: the knob covers the groove\'s top and is orange above MIL, the HUD reads AB, and it rolls',
+  check(!(await pressed('#brake')) && b.pilot.throttle === 1 && Math.abs(b.knob - b.top) <= 1 && b.burner && b.colour === ORANGE && first.lit && first.rolling,
+    'Brakes off (see-through) and the throttle slid to the top: the knob covers the groove\'s top and is orange above MIL, the HUD reads AB, and it rolls',
     `throttle ${b.pilot.throttle}; the knob's middle ${Math.abs(b.knob - b.top).toFixed(1)} px from the groove's top, ${b.colour}; the HUD writes "${b.hudSays.find((w) => w.startsWith('AB')) ?? b.hudSays.filter((w) => /IDLE|MIL|%/.test(w)).join(', ')}"; afterburners ${b.engines.afterburner.join(', ')}; ${b.groundKt.toFixed(0)} kt over the ground`);
   // Retired in version 0.0.28: "flaps at 1/2, full afterburner, tipped back 20 degrees from 100 knots: it lifts off between 150
   // and 190 knots", the NASA F-4C's takeoff. The F-4C's own line, full back tilt eased after liftoff, off between 150 and 190
@@ -874,8 +874,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(first.off, 'the takeoff: every wheel off the runway');
   console.log(`     reported: tipped full back at ${first.from.knots.toFixed(1)} kt (stick ${first.from.stick.pitch.toFixed(2)} back as held); every wheel off at ${liftoffKt.toFixed(1)} kt, ${(first.liftoff.aboveGroundFt - F4C_STANDING_FT).toFixed(1)} ft up, nose ${first.liftoff.reading.pitch.toFixed(1)} degrees up, flaps ${first.liftoff.surfaces.flaps}`);
   const g = first.gear;
-  check(g.up && g.says === 'Gear Up' && g.moving.model.gear > 0 && g.moving.model.gear < 1 && follows(g.moving, 'gear'),
-    'Gear Up: the gear on the model travels as JSBSim\'s does, and is up within 6 s', `a second after the tap the model's gear is at ${g.moving.model.gear.toFixed(3)}, JSBSim's at ${g.moving.surfaces.gear.toFixed(3)}; up ${g.seconds.toFixed(1)} s after the tap`);
+  check(g.up && g.says === 'Gear' && !g.white && g.moving.model.gear > 0 && g.moving.model.gear < 1 && follows(g.moving, 'gear'),
+    'Gear (see-through: up): the gear on the model travels as JSBSim\'s does, and is up within 6 s', `a second after the tap the model's gear is at ${g.moving.model.gear.toFixed(3)}, JSBSim's at ${g.moving.surfaces.gear.toFixed(3)}; up ${g.seconds.toFixed(1)} s after the tap`);
   // Stick back shows the stabilator's trailing edge up; the HUD's flight path is above the horizon in the climb.
   await until(() => window.fsg.picture.aboveGroundFt > 300, null, 60000);
   const climbing = await now();
