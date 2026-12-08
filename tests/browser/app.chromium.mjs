@@ -2159,7 +2159,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     return { rows, bottom: card.bottom, airplane: document.getElementById('aircraft').closest('.row').checkVisibility(), saved: localStorage.getItem('fsg.randomRunway') };
   });
   // Since 0.0.44 (milestone 4.5, pull request 12) Copilot's Trim is the fifth switch, above Debug overlay.
-  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Copilot’s Trim, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
+  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Copilot’s trim, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
     'Settings: the Random runway switch, off, between HUD and Crash override; the Airplane row is not shown', `${menu.rows.join(', ')}; the switch ${await switchIs()}, saved ${menu.saved}`);
   check(menu.bottom <= 12 + 348, 'the menu fits 348 points', `it ends ${Math.round(menu.bottom)} px down`);
   await r.click('#random-switch');

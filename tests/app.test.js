@@ -302,9 +302,9 @@ const written = ['src/main.js', 'src/flight.js', 'src/fdm.js'].map((f) => code(r
 // The pause screen's settings in the owner's order (6 December 2026, milestone 4, pull requests 7 and 8): until
 // pull request 8, Airplane, HUD, Crash override, Debug overlay; it set Random runway between HUD and Crash override.
 // Milestone 4.5, pull request 12: Copilot's Trim, the fifth switch, above Debug overlay, which stays last.
-test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random runway, Crash override, Copilot\'s Trim, Debug overlay', () => {
+test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random runway, Crash override, Copilot\'s trim, Debug overlay', () => {
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Random runway', 'Crash override', 'Copilot’s Trim', 'Debug overlay']);
+  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Random runway', 'Crash override', 'Copilot’s trim', 'Debug overlay']);
 });
 
 // Milestone 4, pull request 8 (docs/milestones/4.md): the random runway switch, as Wings has it, and the Airplane row

@@ -175,7 +175,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 ## Screen and looks
 
 **The screen and the world** follow Wings, copied in on purpose as milestones need them:
-- start screen and pause screen with its switches (crash override, HUD, debug overlay, random runway, and Copilot's Trim: those last two off by default, kept between visits) and the islands map; Restart and Recenter side by side on one row of the menu (since 0.0.44, the owner, 8 December 2026)
+- start screen and pause screen with its switches (crash override, HUD, debug overlay, random runway, and Copilot's Trim, which reads "Copilot’s trim": every label in sentence case, the owner, 8 December 2026; those last two off by default, kept between visits) and the islands map; Restart and Recenter side by side on one row of the menu (since 0.0.44, the owner, 8 December 2026)
 - chase camera with drag-to-look
 - Rage's green HUD and the debug overlay
 - afterburner plumes, with Rage's water and sky
