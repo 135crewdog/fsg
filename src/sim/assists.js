@@ -120,7 +120,7 @@ export const TRIM = {
 /**
  * The names of the shared control run's numbers the copilot's trim reads at the start (aircraft/simple/): the
  * ones that make the rigging's measure, a share of the back stick, of a speed and a flap setting. `gearing` is
- * read once more at each press of the Trim button that finds the stabilator nose up.
+ * read once more at each press of the Trim button that finds the stabilator nose up, and at each step it is held so.
  */
 const RIGGING = {
   stallKt: 'simple/stall-clean-kt', stallLandingKt: 'simple/stall-landing-kt', liftSlope: 'simple/lift-slope', fullBackOverStall: 'simple/full-back-over-stall',
@@ -129,20 +129,21 @@ const RIGGING = {
 };
 
 /** The least and the most of the last `n` values given: a sliding window, kept in order as it goes (two queues of where the candidates are). */
-class Lately {
+export class Lately {
   #n; #count = 0; #sum = 0; #values; #low; #high; #lowFrom = 0; #lows = 0; #highFrom = 0; #highs = 0;
   constructor(n) { this.#n = n; this.#values = new Float64Array(n); this.#low = new Float64Array(n); this.#high = new Float64Array(n); }
   clear() { this.#count = this.#lows = this.#highs = this.#sum = 0; }
   push(x) {
     const n = this.#n, v = this.#values, i = this.#count++, low = this.#low, high = this.#high;
+    // What leaves the window leaves the queues first: its place in `v` is the one about to be written over.
+    if (this.#lows && low[this.#lowFrom] <= i - n) { this.#lowFrom = (this.#lowFrom + 1) % n; this.#lows--; }
+    if (this.#highs && high[this.#highFrom] <= i - n) { this.#highFrom = (this.#highFrom + 1) % n; this.#highs--; }
     this.#sum += i < n ? x : x - v[i % n];
     v[i % n] = x;
     while (this.#lows && v[low[(this.#lowFrom + this.#lows - 1) % n] % n] >= x) this.#lows--;
     low[(this.#lowFrom + this.#lows++) % n] = i;
-    if (low[this.#lowFrom] <= i - n) { this.#lowFrom = (this.#lowFrom + 1) % n; this.#lows--; }
     while (this.#highs && v[high[(this.#highFrom + this.#highs - 1) % n] % n] <= x) this.#highs--;
     high[(this.#highFrom + this.#highs++) % n] = i;
-    if (high[this.#highFrom] <= i - n) { this.#highFrom = (this.#highFrom + 1) % n; this.#highs--; }
   }
   /** The most less the least; nothing with nothing given. */
   get range() { return this.#count ? this.#values[this.#high[this.#highFrom] % this.#n] - this.#values[this.#low[this.#lowFrom] % this.#n] : 0; }
@@ -174,7 +175,8 @@ class Lately {
  *   The button     Pressed while he could trim but for the wait (in the air, the bank and the g as above, and not
  *                  nose-up past the slowest), he takes the stabilator: his trim becomes where the stabilator is,
  *                  and the pitch stick is held at neutral for as long as the button is held, so nothing moves
- *                  whatever the hands do. Let go, the trim stays there. Pressed otherwise it does nothing.
+ *                  whatever the hands do or the speed does. Let go, the trim stays there. Pressed otherwise it
+ *                  does nothing.
  *
  * Like the feet's memory, his moves on in `advance`, once for every physics step, and `apply` only reads it.
  */
@@ -191,6 +193,8 @@ class CopilotTrim {
   #steady = 0; #side = 0; #wait; #pitch; #throttle; #stick;
   /** The stick and his trim as the last step had them, and whether the button was down then. */
   #lastStick = 0; #lastTrim = 0; #pressed = false;
+  /** The stabilator's angle where he took it with the button, degrees (JSBSim's sense: nose up negative). */
+  #heldDeg = 0;
 
   constructor(settings, stateAt, numberOf, dt) {
     this.#dt = dt;
@@ -272,7 +276,11 @@ class CopilotTrim {
     if (!pressed) this.has = false;
     else if (rise && could) {
       const deg = state[s.stabilator] * DEG, there = clamp(this.#there(state, deg < 0 ? this.#read(RIGGING.gearing) : 1), this.#least(), 1);
-      if (!(there > was && (slow || there > slowestTrim))) { this.trim = there; this.has = true; }
+      if (!(there > was && (slow || there > slowestTrim))) { this.trim = there; this.has = true; this.#heldDeg = deg; }
+    } else if (this.has && this.#heldDeg < 0) {
+      // He holds the stabilator's angle. Nose up, above corner speed, the share of the back stick that is that
+      // angle changes with the speed (the speed curve), so his trim follows it for as long as the button is held.
+      this.trim = clamp(-this.#heldDeg / (this.#n.upDeg * this.#read(RIGGING.gearing)), this.#least(), 1);
     }
 
     this.#pitch.push(state[s.pitch]); this.#throttle.push(controls.throttle); this.#stick.push(stick);

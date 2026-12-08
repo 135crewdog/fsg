@@ -89,6 +89,7 @@ import { C172P } from '../src/sim/aircraft/c172p.js';
 import { C172X } from '../src/sim/aircraft/c172x.js';
 import { F16 } from '../src/sim/aircraft/f16.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { Lately } from '../src/sim/assists.js';
 import { buildPack } from '../src/sim/files.js';
 import { flightRun } from '../src/sim/flight-run.js';
 import { DT, Flight, PARKED, parkedFor } from '../src/sim/game.js';
@@ -104,7 +105,7 @@ import { nosePilot, pathOf, throughTheTilt, tiltForPitchStick, wantedFor } from 
 import { madeUpTimer } from './made-up-timer.js';
 
 const A = F4C, DEG = 180 / Math.PI, MIL = A.mil;
-const f0 = (x) => x.toFixed(0), f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2), f3 = (x) => x.toFixed(3);
+const f0 = (x) => x.toFixed(0), f1 = (x) => x.toFixed(1), f2 = (x) => x.toFixed(2), f3 = (x) => x.toFixed(3), f4 = (x) => x.toFixed(4);
 const file = bytesOf(A, A.files[0]).toString();
 const declared = (name) => Number(file.match(new RegExp(`<property value="([^"]+)"> ${name} </property>`))[1]);
 /** The copilot's trim and its switch, as JSBSim has them (aircraft/simple/controls.xml). */
@@ -572,6 +573,52 @@ test('f4c copilot\'s trim: "Where the button does nothing: on the runway, in a l
   slow.dispose();
   check(`${back(tiltForPitchStick(held))} tilt held at ${f0(behind.from.kt)} kt clean`, behind);
   assert.ok(more.every((r) => r.trim === 0), 'nor does he trim it off by himself: the airplane is slower than his slowest trim speed');
+});
+
+// ---- found in review (Codex, on pull request 106) ----
+
+test('f4c copilot\'s trim: the window he judges "still" by keeps the least and the most of the last values, whatever their order (found in review)', () => {
+  // As it was first written a value that kept rising or falling for longer than the window lost its extremes:
+  // 1, 2, 3, 4 through a window of three read a range of nothing.
+  const three = new Lately(3);
+  for (const x of [1, 2, 3, 4]) three.push(x);
+  assert.equal(three.range, 2, '1, 2, 3, 4 through a window of three: 2 to 4');
+  assert.equal(three.mean, 3);
+  // Against the plain way: ramps up and down, steps, repeats and noise, through windows of several sizes, cleared part way.
+  let seed = 12345;
+  const noise = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (const n of [1, 2, 7, 361]) {
+    const window = new Lately(n);
+    let kept = [], checked = 0;
+    for (let k = 0; k < 4000; k++) {
+      if (k === 2500) { window.clear(); kept = []; }
+      const part = Math.floor(k / 500) % 4, x = part === 0 ? k * 0.01 : part === 1 ? -k * 0.01 : part === 2 ? Math.round(noise() * 3) : noise() + Math.sin(k / 40);
+      window.push(x);
+      kept.push(x);
+      if (kept.length > n) kept.shift();
+      assert.equal(window.range, Math.max(...kept) - Math.min(...kept), `a window of ${n}, value ${k}: the range`);
+      assert.ok(Math.abs(window.mean - kept.reduce((sum, y) => sum + y, 0) / kept.length) < 1e-9, `a window of ${n}, value ${k}: the mean`);
+      checked++;
+    }
+    assert.equal(checked, 4000);
+  }
+});
+
+test('f4c copilot\'s trim: the button holds the stabilator\'s angle as the speed changes, nose up above corner speed too (found in review)', async () => {
+  // Above corner speed a share of the back stick is fewer degrees the faster the airplane goes (the speed curve),
+  // so a nose-up angle taken with the button is held as an angle, not as a share. Level at 600 knots, the stick
+  // put a little back and the button pressed at the next step, before the g has built; then idle for 4 s.
+  const flight = inTheAir(await module(), 5000, 600), power = flight.trimmed.throttle;
+  fly(flight, 1, (r) => ({ throttle: power, pitch: flight.trimmed.pitch, roll: P.wingsLevel(r) }));
+  fly(flight, DT, () => ({ pitch: 0.06, roll: 0 }));
+  const held = fly(flight, 4, () => ({ throttle: 0, speedbrake: true, trim: true, pitch: 0.06, roll: 0 })), at = held[1].stabilator, rest = held.slice(1);
+  const end = P.seen(flight);
+  flight.dispose();
+  say(`found in review: the button pressed at ${f0(held[0].kt)} kt with the stabilator ${f3(-at)} degrees nose up, then idle and the boards out for 4 s (to ${f0(end.kt)} kt): the stabilator ${span([...rest, end], (r) => r.stabilator, f4)} degrees, his trim ${span(held, (r) => r.trim, f4)} of the back stick`);
+  assert.ok(held.every((r) => r.says.has), 'he has the stabilator');
+  assert.ok(at < -0.2 && held[0].kt > 500 && end.kt > 430 && held[0].kt - end.kt > 20, 'nose up, above corner speed, and the speed changed');
+  assert.ok(most(held, (r) => r.trim) - least(held, (r) => r.trim) > 0.002, 'his trim, a share of the stick, follows the speed');
+  assert.ok([...rest, end].every((r) => Math.abs(r.stabilator - at) < 0.002), 'and the stabilator stays where it was taken');
 });
 
 // ---- the tape ----
