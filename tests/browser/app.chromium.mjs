@@ -255,7 +255,8 @@ const parked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) <
   f.surfaces.gear === 1 && f.surfaces.flaps === 0.5 && f.surfaces.speedbrake === 0 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.5) < 1e-5 &&
   f.engines?.thrust.every((lb) => lb > 100 && lb < 1000) && f.engines.afterburner.every((x) => x === 0) && f.reading?.power === 0 && f.ended === null;
 const where = (f) => `${fromStartFt(f).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, gear ${f.surfaces.gear}, flaps ${f.surfaces.flaps}, boards ${f.surfaces.speedbrake}, engines ${f.engines?.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb at power ${f.reading?.power}`;
-const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+\n(browser tab|home-screen app)\noffline ready: [a-z ]+ {3}Hawaii: all \\d+ MB, 8R \\d+\\.\\d ft\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what}\n\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d.]+ s waited for ground {3}[\\d,]+ states, \\d+ missing\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\) {3}\\d+ tiles waiting\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up, heading \\d{3}, \\d+ kt, [\\d,]+ lb\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
+// The overlay's twelve lines (since 0.0.44 packed shorter, to fit beside the Trim button: milestone 4.5, pull request 12).
+const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+ {3}(browser tab|home-screen app)\noffline ready: [a-z ]+ {3}Hawaii: all \\d+ MB, 8R \\d+\\.\\d ft\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what} {3}\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d.]+ s waited for ground\n[\\d,]+ states, \\d+ missing {3}\\d+ tiles waiting\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\)\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up\nheading \\d{3}, \\d+ kt, [\\d,]+ lb( {3}level holds (\\d+ kt|-))?\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
 
 check(await app.ready(), 'Fly is ready: the model has loaded and JSBSim has started');
 let js = await app.jsbsim();
@@ -1428,13 +1429,18 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await t.waitForTimeout(300);
   check((await t.locator('#screen-pause').isVisible()) && (await t.locator('#resume').textContent()) === 'Resume' && (await t.locator('#restart').isVisible()), 'back in landscape it is on the pause screen, with Resume');
   // The pause menu, with an update offered, is inside an iPhone's landscape safe area: 348 points under the top margin.
+  // Since 0.0.44 (milestone 4.5, pull request 12) the menu has five switches, and the update offer is on the map's
+  // top-left, the size of the menu's buttons (the owner, 8 December 2026), clear of its zoom button.
   const menu = await t.evaluate(() => {
     for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = false;
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { card: box('#screen-pause .card').bottom, update: box('#screen-pause .update').bottom, credits: box('.credits'), height: innerHeight };
+    return { card: box('#screen-pause .card').bottom, update: box('#screen-pause .update'), resume: box('#resume'), map: box('#screen-pause .map'), zoom: box('#zoom'), credits: box('.credits'), height: innerHeight };
   });
-  check(menu.card <= 12 + 348 && menu.update < menu.card && menu.credits.bottom <= menu.height && menu.credits.top >= menu.card - 1,
-    'the pause menu with an update offered fits an iPhone\'s landscape safe area, and the credits are on screen under it', `the menu ends ${Math.round(menu.card)} px down of ${menu.height}; the credits ${Math.round(menu.credits.top)} to ${Math.round(menu.credits.bottom)}`);
+  const onMap = menu.update.left >= menu.map.left && menu.update.top >= menu.map.top && menu.update.right < menu.zoom.left && menu.update.bottom <= menu.map.bottom;
+  const sameSize = Math.abs(menu.update.width - menu.resume.width) < 0.5 && Math.abs(menu.update.height - menu.resume.height) < 0.5;
+  check(menu.card <= 12 + 348 && onMap && sameSize && menu.credits.bottom <= menu.height && menu.credits.top >= menu.card - 1,
+    'the pause menu with its five switches fits an iPhone\'s landscape safe area, the update offer is on the map, the size of Resume and clear of the zoom button, and the credits are on screen under the menu',
+    `the menu ends ${Math.round(menu.card)} px down of ${menu.height}; the offer ${Math.round(menu.update.width)} x ${Math.round(menu.update.height)} at ${Math.round(menu.update.left)}, ${Math.round(menu.update.top)} (Resume ${Math.round(menu.resume.width)} x ${Math.round(menu.resume.height)}), the zoom button from ${Math.round(menu.zoom.left)}; the credits ${Math.round(menu.credits.top)} to ${Math.round(menu.credits.bottom)}`);
   if (shots) await t.screenshot({ path: join(shots, 'pause-menu.png') });
   await t.evaluate(() => { for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = true; });
   await t.click('#resume');
@@ -2193,6 +2199,149 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(errs.length === 0, 'no page errors or console errors with random runway', errs.join(' | '));
   whole = false;
   await ctx.close();
+}
+
+// 18. Copilot's Trim on screen (milestone 4.5, pull request 12; docs/milestones/4.5.md, PR 12). Visits of their own, on
+//     Oahu, with the made-up device held level. The plan's lines, written before it was built:
+//     - at 852 by 393 and at 667 by 375 with an iPhone's safe areas (an iPhone 16's, 59 points each side and 21 at the
+//       foot; the smallest landscape iPhone's, none), Copilot's Trim on: Pause, the button rows, the Trim button and the
+//       slider are all inside the safe area and none overlap; every target is at least 44 points tall (the pause
+//       screen with its fifth switch, 348 points or less, is part 10's line);
+//     - the Trim button held with one thumb while the other moves the rudder slider or the throttle: both work; a drag
+//       that starts on it presses nothing else;
+//     - with the switch off there is no Trim button and the flight does not fly Copilot's Trim; the switch is kept
+//       between visits; changed on the pause screen in flight, it takes hold at the next Restart.
+//     And the owner's place for it (8 December 2026): bottom left, inboard of the throttle, the word "Trim" alone, a
+//     button the size of the others (64 by 44 points). Held on the runway, where the copilot does not trim, it does
+//     not light. The debug overlay covers none of the controls, and says the speed the phone level holds.
+{
+  const errs = [];
+  const visit = async (size, inset, { trim = 'on' } = {}) => {
+    const ctx = await f4cContext({ viewport: size, hasTouch: true, serviceWorkers: 'block', permissions: MOTION });
+    await ctx.addInitScript((t) => { try { if (localStorage.getItem('fsg.copilotTrim') === null) localStorage.setItem('fsg.copilotTrim', t); localStorage.setItem('fsg.dev', 'on'); } catch { /* not yet on the page's origin */ } }, trim);
+    await ctx.route('**/style.css', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace(/env\(safe-area-inset-(\w+), 0px\)/g, (_, side) => `${inset[side]}px`) });
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (error) => errs.push(String(error)));
+    p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await p.goto(base);
+    await on(p).ready();
+    await p.evaluate(madeUpDevice);
+    return { ctx, p };
+  };
+  const copilotOf = (p) => p.evaluate(() => window.fsg.copilotTrim);
+  for (const [size, inset, name] of [[{ width: 852, height: 393 }, { top: 0, right: 59, bottom: 21, left: 59 }, 'an iPhone 16'], [{ width: 667, height: 375 }, { top: 0, right: 0, bottom: 0, left: 0 }, 'the smallest landscape iPhone']]) {
+    const { ctx, p } = await visit(size, inset);
+    const flew = await on(p).fly();
+    const laid = await p.evaluate(() => {
+      const safe = document.getElementById('safe').getBoundingClientRect();
+      const rows = ['pause', 'gear', 'flap-lever', 'speedbrake', 'brake', 'rudder', 'throttle', 'trim'].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return { id, left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height }; });
+      const inside = rows.filter((b) => !(b.width > 0 && b.left >= safe.left && b.right <= safe.right && b.top >= safe.top && b.bottom <= safe.bottom)).map((b) => b.id);
+      const over = [];
+      rows.forEach((a, i) => rows.slice(i + 1).forEach((b) => { if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) over.push(`${a.id} and ${b.id}`); }));
+      const targets = [...document.querySelectorAll('#pause, #toggles button, #rudder, #trim')].filter((e) => e.getClientRects().length > 0).map((e) => ({ id: e.id, tall: e.getBoundingClientRect().height }));
+      const dev = document.getElementById('dev').getBoundingClientRect(), devOver = rows.filter((b) => b.id !== 'pause' && b.left < dev.right && dev.left < b.right && b.top < dev.bottom && dev.top < b.bottom).map((b) => b.id);
+      const trim = rows.find((b) => b.id === 'trim'), throttle = rows.find((b) => b.id === 'throttle'), gear = rows.find((b) => b.id === 'gear');
+      const knob = document.querySelector('#throttle .thumb').getBoundingClientRect();
+      return { inside, over, short: targets.filter((t) => t.tall < 44).map((t) => `${t.id} ${t.tall}`), targets: targets.length, devOver, rows,
+        word: document.getElementById('trim').textContent.trim(), clear: trim.left - throttle.right, sameSize: Math.abs(trim.width - gear.width) < 0.5 && Math.abs(trim.height - gear.height) < 0.5,
+        lined: Math.abs((trim.top + trim.bottom) / 2 - (knob.top + knob.bottom) / 2), lowerHalf: trim.top > (safe.top + safe.bottom) / 2 };
+    });
+    const pt = (b) => `${b.id} ${Math.round(b.left)} to ${Math.round(b.right)} across, ${Math.round(b.top)} to ${Math.round(b.bottom)} down`;
+    const c = await copilotOf(p);
+    check(flew && c.on && c.flying && (await p.locator('#trim').isVisible()), `Copilot's Trim on ${name}: the flight flies it, and the Trim button shows`, JSON.stringify(c));
+    check(laid.inside.length === 0 && laid.over.length === 0, `on ${name}, Pause, the button rows, the Trim button, the slider and the throttle are all inside the safe area, and none is over another`, `${laid.inside.length ? `OUTSIDE: ${laid.inside.join(', ')}; ` : ''}${laid.over.length ? `OVERLAPPING: ${laid.over.join('; ')}; ` : ''}${laid.rows.map(pt).join('; ')}`);
+    check(laid.short.length === 0 && laid.targets === 8, `on ${name}, every target is at least 44 points tall`, laid.short.join(', ') || `${laid.targets} targets`);
+    check(laid.word === 'Trim' && laid.sameSize && laid.clear >= 20 && laid.lowerHalf && laid.lined < 0.5,
+      `on ${name}, the owner's place: bottom left, 20 points clear inboard of the throttle, on the line of its knob at idle; the word "Trim" alone, the size of Gear`, `"${laid.word}", ${laid.clear.toFixed(0)} points clear, ${laid.lined.toFixed(1)} off the knob's line`);
+    check(laid.devOver.length === 0, `on ${name}, the debug overlay covers none of the controls`, laid.devOver.join(', '));
+    if (size.width === 852) {
+      const box = await p.locator('#dev').textContent();
+      check(/\nheading \d{3}, \d+ kt, [\d,]+ lb {3}level holds \d+ kt\n/.test(box), 'the overlay says the speed the phone level holds', box.split('\n').find((l) => l.startsWith('heading')));
+      check(box.split('\n').length === 12, 'and it is still twelve lines', `${box.split('\n').length}`);
+      if (shots) await p.screenshot({ path: join(shots, 'copilot-trim.png') });
+
+      // Held with one thumb while the other works the rudder, then the throttle: touches, two at once.
+      const cdp = await ctx.newCDPSession(p);
+      const middle = async (q) => { const b = await p.locator(q).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+      const touch = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((t, k) => ({ x: t.x, y: t.y, id: t.id ?? k })) });
+      const held = () => p.evaluate(() => ({ ...window.fsg.pilot, surface: window.fsg.picture.surfaces.rudder, lit: document.getElementById('trim').getAttribute('aria-pressed'), said: window.fsg.copilotTrim.said }));
+      const before = await held();
+      const t0 = { ...(await middle('#trim')), id: 1 }, r0 = { ...(await middle('#rudder')), id: 2 };
+      await touch('touchStart', [t0]);
+      const pressed = await held();
+      await touch('touchStart', [t0, r0]);
+      for (const dx of [10, 20, 30, 40, 50]) await touch('touchMove', [t0, { ...r0, x: r0.x + dx }]);
+      await p.waitForTimeout(300);
+      const both = await held();
+      await touch('touchEnd', [t0]);   // the rudder thumb lifts
+      const k0 = { ...(await middle('#throttle .thumb')), id: 3 }, rail = await p.locator('#throttle .rail').boundingBox();
+      await touch('touchStart', [t0, k0]);
+      for (const f of [0.2, 0.35, 0.5]) await touch('touchMove', [t0, { ...k0, y: rail.y + rail.height * (1 - f) }]);
+      const throttled = await held();
+      await touch('touchEnd', []);
+      await p.waitForTimeout(200);
+      const lifted = await held();
+      check(pressed.trim && both.trim && both.rudder === 1 && Math.abs(both.surface - before.surface) > 0.4 && throttled.trim && throttled.throttle > 0.4 && !lifted.trim,
+        'the Trim button held with one thumb while the other slides the rudder full right, then the throttle up: both work, and JSBSim\'s rudder moves',
+        `pressed ${pressed.trim}; with the rudder: trim ${both.trim}, rudder ${both.rudder}, JSBSim's ${before.surface.toFixed(3)} to ${both.surface.toFixed(3)}; with the throttle: trim ${throttled.trim}, throttle ${throttled.throttle.toFixed(2)}; lifted: trim ${lifted.trim}`);
+      check(both.lit === 'false' && both.said && both.said.has === false, 'held on the runway, where the copilot does not trim, it does not light', JSON.stringify(both.said));
+      // A drag that starts on it, over the throttle and across to the buttons, lifted over Gear: it presses nothing else.
+      const was = await held();
+      await p.mouse.move(t0.x, t0.y);
+      await p.mouse.down();
+      const path = [await middle('#throttle'), await middle('#rudder'), await middle('#brake'), await middle('#speedbrake'), await middle('#gear')];
+      for (const at of path) await p.mouse.move(at.x, at.y, { steps: 4 });
+      const dragging = await held();
+      await p.mouse.up();
+      await p.waitForTimeout(200);
+      const after = await held();
+      check(dragging.trim && !after.trim && ['throttle', 'gear', 'flaps', 'speedbrake', 'brake', 'rudder'].every((k) => after[k] === was[k]) && (await on(p).mode()) === 'flying',
+        'a drag that starts on the Trim button and wanders over the throttle, the slider and the buttons presses nothing else; lifted, it is let go',
+        `throttle ${after.throttle}, gear ${after.gear}, flaps ${after.flaps}, boards ${after.speedbrake}, brakes ${after.brake}, rudder ${after.rudder}, trim ${after.trim}`);
+
+      // The switch, changed on the pause screen in flight: it takes hold at the next Restart, and is kept across a reload.
+      await p.click('#pause');
+      await p.click('#copilot-trim');
+      await p.click('#resume');
+      await p.waitForTimeout(300);
+      const resumed = await copilotOf(p);
+      check(!resumed.on && resumed.flying && (await p.locator('#trim').isVisible()), 'switched off on the pause screen in flight: the flight under way keeps Copilot\'s Trim', JSON.stringify(resumed));
+      await p.click('#pause');
+      await p.click('#restart');
+      await p.waitForFunction(() => window.fsg.mode === 'flying' && !window.fsg.copilotTrim.flying, null, { timeout: 15000 }).catch(() => {});
+      const restarted = await copilotOf(p);
+      check(!restarted.flying && restarted.said === null && !(await p.locator('#trim').isVisible()) && (await p.evaluate(() => window.fsg.pilot.trim)) === false,
+        'at the next Restart it takes hold: no Trim button, and the flight does not fly Copilot\'s Trim (it is 0.0.43\'s)', JSON.stringify(restarted));
+      const off = await p.locator('#dev').textContent();
+      check(!off.includes('level holds'), 'and the overlay says no level speed', off.split('\n').find((l) => l.startsWith('heading')));
+      await p.reload();
+      await on(p).ready();
+      check((await p.evaluate(() => localStorage.getItem('fsg.copilotTrim'))) === 'off' && (await p.locator('#copilot-trim').getAttribute('aria-checked')) === 'false', 'the switch is kept across a reload (fsg.copilotTrim): still off');
+      await p.click('#settings');
+      await p.click('#copilot-trim');
+      await on(p).fly('#resume');
+      const flownOn = await copilotOf(p);
+      check(flownOn.on && flownOn.flying && (await p.locator('#trim').isVisible()), 'turned on in Settings before Fly: the first flight flies Copilot\'s Trim', JSON.stringify(flownOn));
+    }
+    await ctx.close();
+  }
+  // A visit with the switch as it comes: off.
+  {
+    const ctx = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
+    const p = await ctx.newPage();
+    p.on('pageerror', (error) => errs.push(String(error)));
+    await p.goto(base);
+    await on(p).ready();
+    check((await p.locator('#copilot-trim').getAttribute('aria-checked')) === 'false', 'on a first visit Copilot\'s Trim is off');
+    await on(p).fly();
+    const c = await copilotOf(p);
+    check(!c.on && !c.flying && c.said === null && !(await p.locator('#trim').isVisible()), 'and there is no Trim button, and the flight does not fly it', JSON.stringify(c));
+    await ctx.close();
+  }
+  check(errs.length === 0, 'no page errors or console errors with Copilot\'s Trim', errs.join(' | '));
 }
 
 {

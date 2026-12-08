@@ -301,9 +301,10 @@ const written = ['src/main.js', 'src/flight.js', 'src/fdm.js'].map((f) => code(r
 
 // The pause screen's settings in the owner's order (6 December 2026, milestone 4, pull requests 7 and 8): until
 // pull request 8, Airplane, HUD, Crash override, Debug overlay; it set Random runway between HUD and Crash override.
-test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random runway, Crash override, Debug overlay', () => {
+// Milestone 4.5, pull request 12: Copilot's Trim, the fifth switch, above Debug overlay, which stays last.
+test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random runway, Crash override, Copilot\'s Trim, Debug overlay', () => {
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Random runway', 'Crash override', 'Debug overlay']);
+  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Random runway', 'Crash override', 'Copilot’s Trim', 'Debug overlay']);
 });
 
 // Milestone 4, pull request 8 (docs/milestones/4.md): the random runway switch, as Wings has it, and the Airplane row
@@ -316,9 +317,22 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and 
   assert.match(m, /startedFrom = randomOn \? randomEnd\(ends, startedFrom\) : homeFrom;/, 'a random end, never the one the flight before started from; off, 8R');
   assert.match(m, /homeFrom = startedFrom = ends\.find\(/, 'the first flight starts from 8R, so the first random end is never 8R');
   assert.equal(m.match(/newFlight\(nextStart\(\)\)/g)?.length, 2, 'Fly (with the switch on) and Restart');
-  assert.match(m, /if \(randomOn\) \{\s*await newFlight\(nextStart\(\)\);/, 'Fly moves the airplane only with the switch on: off, it is already parked on 8R');
+  // Since pull request 12 of milestone 4.5 also when the Copilot's Trim switch was changed since the parked flight was made (on 8R, with random runway off).
+  assert.match(m, /if \(randomOn \|\| copilot\.asked !== copilot\.on\) \{\s*await newFlight\(nextStart\(\)\);/, 'Fly moves the airplane only with the switch on: off, it is already parked on 8R');
   assert.match(m, /picker\.closest\('\.row'\)\.hidden = LIST\.length < 2;/);
   assert.equal(LIST.length, 1, 'the F-4C alone: the row is hidden');
+});
+
+test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim, read when a flight starts; the Trim button only on a flight that flies it', () => {
+  const m = code(main);
+  assert.match(html, /<button id="copilot-trim" class="switch" role="switch" aria-checked="false" aria-labelledby="copilot-trim-label"><\/button>/, 'off in the page as it opens');
+  assert.match(m, /const COPILOT_TRIM_KEY = 'fsg\.copilotTrim';/);
+  assert.match(m, /setCopilotTrim\(savedCopilotTrim === 'on'\);/, 'off unless the pilot turned it on');
+  assert.match(m, /first: \{ copilotTrim: copilot\.on \}/, 'the first flight, parked as the app opens, is started with it');
+  assert.match(m, /game\.fly\(\{ held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start \}\)/, 'and every new flight: Fly, when it makes one, and Restart');
+  assert.doesNotMatch(m.slice(m.indexOf('const setCopilotTrim')), /^\s*copilotTrim:/m, 'the switch itself sends nothing to a flight under way');
+  assert.match(html, /<button id="trim" aria-pressed="false" hidden>Trim<svg/, 'the button says "Trim", and is hidden until a flight flies Copilot\'s Trim');
+  assert.match(m, /\$\('trim'\)\.hidden = !copilot\.flying;/);
 });
 
 test('the debug overlay: its switch says so, and nothing a player reads says "Developer"', () => {

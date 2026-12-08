@@ -80,6 +80,9 @@ export function smooth(previous, value, dtSeconds, tau = MAPPING.filterTau) {
  * whether access was given. recenter() makes the phone's attitude at the next
  * reading the neutral, then calls onNeutral. `raw` is the last reading as the
  * sensor gave it and as tilt, for the debug overlay. FSG: onStick(stick) is called with every new stick position.
+ * FSG (milestone 4.5, pull request 12): levelPitch() makes the phone's angle in pitch at the last reading the
+ * neutral's pitch, the roll's left as it was, and the stick's pitch neutral at once, without calling onStick: the
+ * caller sends it, with the Trim button let go, in one message (src/ui/trim.js).
  */
 export function createTilt({ onNeutral = () => {}, onStick = () => {} } = {}) {
   const stick = { pitch: 0, roll: 0 };
@@ -112,5 +115,11 @@ export function createTilt({ onNeutral = () => {}, onStick = () => {} } = {}) {
       return asked.then((state) => state === 'granted', () => false);
     },
     recenter() { neutral = null; wanted = true; stick.pitch = stick.roll = 0; onStick(stick); },
+    levelPitch() {   // FSG
+      if (!neutral) return;
+      neutral = { pitch: raw.pitch, roll: neutral.roll };
+      raw.neutral = neutral;
+      stick.pitch = 0;
+    },
   };
 }

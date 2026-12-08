@@ -78,7 +78,9 @@ export function flapLever(settings, flaps) {
  * gentler (`gentle`), and the
  * throttle and the four buttons from `pilot`. And an eighth for an airplane whose settings give the pilot a rudder
  * (`controls.rudder`): the rudder slider's place (`pilot.rudder`, -1 to 1, right positive; src/ui/rudder.js), its
- * middle made gentler as the roll's is, so half the slider sends a quarter (milestone 4.5, pull request 7). Whatever comes in, what goes out is a number from -1 to 1 for
+ * middle made gentler as the roll's is, so half the slider sends a quarter (milestone 4.5, pull request 7). And a ninth
+ * for an airplane whose settings give it the Trim button (`controls.trim`): held or not (`pilot.trim`; pull request 12,
+ * src/ui/trim.js). Whatever comes in, what goes out is a number from -1 to 1 for
  * the stick, 0 to 1 for the throttle, and true or false for each button: a control that is not a number
  * ends a JSBSim flight. For an `aircraft` with a flap lever the flaps are not true or false but one of its
  * settings, a number from 0 to 1.
@@ -98,5 +100,6 @@ export function controlsFrom(pilot, stick, aircraft = null) {
     gear: Boolean(pilot.gear), flaps: settings ? flapLever(settings, pilot.flaps).at : Boolean(pilot.flaps), speedbrake: Boolean(pilot.speedbrake), brake: Boolean(pilot.brake),
   };
   if (aircraft?.controls?.rudder) controls.rudder = gentle(clamp(pilot.rudder, -1, 1));
+  if (aircraft?.controls?.trim) controls.trim = Boolean(pilot.trim);
   return controls;
 }

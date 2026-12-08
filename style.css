@@ -125,11 +125,31 @@ button:active { opacity: 0.6; }
   background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
+/* the Trim button, on a flight that flies Copilot's Trim (milestone 4.5, pull request 12): bottom left, inboard of
+   the throttle (the owner, 8 December 2026), 20 points clear of it, as Brakes is of the rudder slider and the
+   throttle of Pause. Its middle is on the line of the throttle's knob at idle and the rudder's at rest. A button like
+   the others: 64 points wide, 44 tall, its one word "Trim" (the owner). White while the copilot has the stabilator
+   (aria-pressed), see-through otherwise; a held press he did not take does not light, so it is not dimmed as other
+   buttons are while pressed. A chevron beside the word, up or down, only while he trims by himself. */
+#trim {
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 74px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  width: 64px; height: 44px; padding: 0; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.85); pointer-events: auto; touch-action: none;
+}
+#trim:active { opacity: 1; }
+#trim[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
+#trim .arrow { display: none; width: 10px; height: 7px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#trim[data-trimming] .arrow { display: block; }
+#trim[data-trimming="down"] .arrow { transform: rotate(180deg); }
+
 /* the debug overlay (after Rage's ?debug=1): small, bottom left, in one place on every screen (the owner's
    advice, milestone 3): clear of the throttle on the left edge and of the screens' cards. In 10 px type since
-   0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. */
+   0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. Since 0.0.44
+   it starts inboard of the Trim button, 10 points clear of it, and its lines are packed shorter to fit there
+   (src/main.js, showDev); until then it started 64 points in, 10 clear of the throttle. */
 #dev {
-  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 64px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 148px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
   margin: 0; padding: 6px 8px; font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff;
   background: rgba(0, 0, 0, 0.45); border-radius: 6px; pointer-events: none; white-space: pre;
 }
@@ -160,9 +180,9 @@ button:active { opacity: 0.6; }
 .card .sub, .card .about { font-size: 13px; color: #aeaeb2; }
 .btn { width: 100%; padding: 11px 16px; border-radius: 12px; font-size: 17px; font-weight: 600; background: rgba(255, 255, 255, 0.16); }
 .btn.primary, .btn.update { background: #007aff; }
-/* the pause screen (Wings'): the map on the left, the menu on the right. The menu is as compact as Wings': four
-   buttons (with an update offered), three switches and the airplane picker fit an iPhone's landscape safe area,
-   348 points tall */
+/* the pause screen (Wings'): the map on the left, the menu on the right. The menu is as compact as Wings': three
+   buttons and five switches fit an iPhone's landscape safe area, 348 points tall (the update offer is on the map
+   since 0.0.44; the airplane picker, shown once there is a second airplane, will need room of its own) */
 #screen-pause { gap: 12px; }
 #screen-pause .card { width: 280px; flex: none; margin: 0 0 auto; padding: 10px 16px; gap: 5px; }
 #screen-pause .btn { padding: 9px 8px; white-space: nowrap; }
@@ -174,6 +194,10 @@ button:active { opacity: 0.6; }
 #zoom { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; padding: 0; border-radius: 18px; background: rgba(0, 0, 0, 0.3); display: grid; place-items: center; }
 #zoom svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
 #zoom[aria-label="Zoom out"] .plus { display: none; }
+/* the update offer, when there is one: on the map's top-left, the size of the menu's buttons (280 less the card's
+   16 each side). Until 0.0.44 at the menu's foot; with the fifth switch, Copilot's Trim, the menu had no room for it
+   (the owner, 8 December 2026: on the map, a uniform size with the other buttons). */
+.map .update { position: absolute; left: 10px; top: 8px; width: 248px; }
 /* the photographs' credit, in small print along the map's foot, as a map's attribution */
 .map .about { position: absolute; left: 10px; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 2px #000; pointer-events: none; }
 /* JSBSim's credit: small print at the pause screen's foot, on the right, under the menu (the photographs' is along the map's foot) */
