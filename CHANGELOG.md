@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.43
+
+- Simple Trim: any afterburner is the whole afterburner trim. Ease the throttle just past MIL and the phone held level holds 450 knots, as it does at full throttle; before, a little afterburner moved the trim only a little. The nose nudges down the same as the afterburner lights, however far the throttle goes, and up the same when it is cancelled.
+- A fast run in part afterburner takes less forward tilt: level at 650 knots, about 6.6 degrees in place of 8.6.
+
 ## 0.0.42
 
 - On the runway the rudder slider steers, and nothing else does: the rudder and the nosewheel, the nosewheel less the faster you roll. Slide it a little: at 100 knots the rudder alone is doing the work.

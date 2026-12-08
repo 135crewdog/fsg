@@ -451,13 +451,15 @@
   <property value="0.8"> fcs/mil-throttle-norm </property>
 
   <!--
-   Phone level in full afterburner, clean: 450 knots (the owner, 7 December 2026, issue #75, knowing the flown
-   figures of docs/milestones/4.5.md, section 1). FSG's own: no real F-4 moves its trim with the afterburner.
-   It is there so that a fast run in afterburner takes less forward tilt. The trim speed moves from the clean
-   350 to here with the afterburner the engines give, as it lights and goes out (about 0.6 s), with no easing
-   of its own ("Afterburner trim", below). Only the clean speed moves: the flaps' two are theirs whatever the
-   afterburner. The number is this airplane's own system's, so it is here and not among "the numbers" above:
-   the shared files do not read it.
+   Phone level with any afterburner lit, clean: 450 knots (the owner, 7 December 2026, issue #75, knowing the
+   flown figures of docs/milestones/4.5.md, section 1; and 8 December 2026, issue #103: "That's any AB, not a
+   proportional %AB = %Trim", knowing section 6's). This is Simple Trim's afterburner trim speed. FSG's own: no
+   real F-4 moves its trim with the afterburner. It is there so that a fast run in afterburner takes less
+   forward tilt. The trim speed moves from the clean 350 all of the way to here once the afterburner is lit,
+   however little of it is asked, and back when it is cancelled, over the afterburner's own time (about 0.6 s)
+   with no easing of its own ("Afterburner trim", below). Only the clean speed moves: the flaps' two are theirs
+   whatever the afterburner. The number is this airplane's own system's, so it is here and not among "the
+   numbers" above: the shared files do not read it.
   -->
   <property value="450"> fcs/afterburner-trim-speed-kt </property>
 
@@ -666,17 +668,60 @@
   </channel>
 
   <!--
-   The afterburner trim (milestone 4.5, issue #75): the knots the clean trim speed rises, from nothing at MIL to
-   all of the way to the afterburner trim speed with both afterburners fully in: their mean, as they give it
-   this step. The shared files do the rest (aircraft/simple/controls.xml, "Trim").
+   The afterburner trim (milestone 4.5, issues #75 and #103): the knots the clean trim speed rises, from nothing
+   with no afterburner to all of the way to the afterburner trim speed with any afterburner lit. "Lit" is the
+   throttle beyond MIL with the engine at speed (fcs/afterburner-lit-norm above nothing, either engine's). It
+   goes there and back as the afterburner itself comes in and goes out: the same share of what is left each
+   step (fcs/afterburner-share, about 0.6 s), and a snap onto the end. The snap is at a thousandth of the way
+   (a tenth of a knot of trim speed, 4.1 s on) where the afterburner's own is at a ten-thousandth (5.5 s): the
+   line it is built to reads 450 knots once the afterburner has been lit 5 s (docs/milestones/4.5.md, pull
+   request 10; without it, 449.98). Before pull request 10 it was the afterburner the engines gave, so part
+   afterburner was part of the trim; the owner chose all of it (8 December 2026). The shared files do the rest
+   (aircraft/simple/controls.xml, "Trim").
   -->
   <channel name="Afterburner trim">
+   <switch name="fcs/afterburner-trim-target-norm">
+    <default value="0"/>
+    <test logic="OR" value="1">
+     fcs/afterburner-lit-norm gt 0
+     fcs/afterburner-lit-norm[1] gt 0
+    </test>
+   </switch>
+   <fcs_function name="fcs/afterburner-trim-next-norm">
+    <function>
+     <sum>
+      <property> fcs/afterburner-trim-state-norm </property>
+      <product>
+       <difference>
+        <property> fcs/afterburner-trim-target-norm </property>
+        <property> fcs/afterburner-trim-state-norm </property>
+       </difference>
+       <property> fcs/afterburner-share </property>
+      </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-trim-miss-norm">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-trim-next-norm </property>
+       <property> fcs/afterburner-trim-target-norm </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-trim-state-norm">
+    <default value="fcs/afterburner-trim-next-norm"/>
+    <test value="fcs/afterburner-trim-target-norm">
+     fcs/afterburner-trim-miss-norm lt 0.001
+    </test>
+   </switch>
    <fcs_function name="fcs/afterburner-trim-rise-kt">
     <function>
      <product>
       <difference> <property> fcs/afterburner-trim-speed-kt </property> <property> simple/trim-speed-kt </property> </difference>
-      <value> 0.5 </value>
-      <sum> <property> fcs/afterburner-norm </property> <property> fcs/afterburner-norm[1] </property> </sum>
+      <property> fcs/afterburner-trim-state-norm </property>
      </product>
     </function>
     <output> fcs/trim-speed-rise-kt </output>
