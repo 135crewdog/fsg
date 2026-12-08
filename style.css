@@ -125,11 +125,31 @@ button:active { opacity: 0.6; }
   background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
+/* the Trim button, on a flight that flies Copilot's Trim (milestone 4.5, pull request 12): bottom left, inboard of
+   the throttle (the owner, 8 December 2026), 20 points clear of it, as Brakes is of the rudder slider and the
+   throttle of Pause. Its middle is on the line of the throttle's knob at idle and the rudder's at rest. A button like
+   the others: 64 points wide, 44 tall, its one word "Trim" (the owner). White while the copilot has the stabilator
+   (aria-pressed), see-through otherwise; a held press he did not take does not light, so it is not dimmed as other
+   buttons are while pressed. A chevron beside the word, up or down, only while he trims by himself. */
+#trim {
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 74px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  width: 64px; height: 44px; padding: 0; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
+  display: flex; align-items: center; justify-content: center; gap: 4px;
+  background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.85); pointer-events: auto; touch-action: none;
+}
+#trim:active { opacity: 1; }
+#trim[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
+#trim .arrow { display: none; width: 10px; height: 7px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#trim[data-trimming] .arrow { display: block; }
+#trim[data-trimming="down"] .arrow { transform: rotate(180deg); }
+
 /* the debug overlay (after Rage's ?debug=1): small, bottom left, in one place on every screen (the owner's
    advice, milestone 3): clear of the throttle on the left edge and of the screens' cards. In 10 px type since
-   0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. */
+   0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. Since 0.0.44
+   it starts inboard of the Trim button, 10 points clear of it, and its lines are packed shorter to fit there
+   (src/main.js, showDev); until then it started 64 points in, 10 clear of the throttle. */
 #dev {
-  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 64px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  position: absolute; left: calc(env(safe-area-inset-left, 0px) + 148px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
   margin: 0; padding: 6px 8px; font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff;
   background: rgba(0, 0, 0, 0.45); border-radius: 6px; pointer-events: none; white-space: pre;
 }
@@ -161,12 +181,17 @@ button:active { opacity: 0.6; }
 .btn { width: 100%; padding: 11px 16px; border-radius: 12px; font-size: 17px; font-weight: 600; background: rgba(255, 255, 255, 0.16); }
 .btn.primary, .btn.update { background: #007aff; }
 /* the pause screen (Wings'): the map on the left, the menu on the right. The menu is as compact as Wings': four
-   buttons (with an update offered), three switches and the airplane picker fit an iPhone's landscape safe area,
-   348 points tall */
+   buttons (with an update offered; Restart and Recenter on one row since 0.0.44) and five switches fit an iPhone's
+   landscape safe area, 348 points tall (the airplane picker, shown once there is a second airplane, will need room
+   of its own) */
 #screen-pause { gap: 12px; }
 #screen-pause .card { width: 280px; flex: none; margin: 0 0 auto; padding: 10px 16px; gap: 5px; }
 #screen-pause .btn { padding: 9px 8px; white-space: nowrap; }
 #screen-pause .row { padding: 0 4px 0 16px; }
+/* Restart and Recenter side by side, each half the menu's width (the owner, 8 December 2026): with the fifth switch,
+   Copilot's Trim, the menu with an update offered ran 34 points past 348 with them one above the other */
+#screen-pause .pair { display: flex; gap: 6px; }
+#screen-pause .pair .btn { flex: 1; min-width: 0; padding-left: 2px; padding-right: 2px; }   /* the words are centred: room for "Recentered ✓" */
 .map { flex: 1; min-width: 0; position: relative; border-radius: 14px; overflow: hidden; background: #18466f; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the zoom button (Wings' Ideas doc, picked 25 Nov 2026): the map's top-right corner, in the flight buttons' see-through

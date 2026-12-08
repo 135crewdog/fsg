@@ -2,6 +2,13 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.44
+
+- Copilot's trim, a new switch on the pause screen, off until you turn it on. On, the copilot trims for you: set the pitch and the power, hold them steady for 3 seconds, and he starts taking off the tilt you are holding, a little at a time, while you ease the phone back toward level. He doesn't trim in a turn steeper than 35 degrees, under g, or nose-up slower than the approach speed for the flaps. Off, the trim is Simple Trim, as before. The switch takes hold at Fly or the next Restart.
+- With Copilot's trim on, a Trim button at the bottom left, inboard of the throttle. Hold it, bring the phone to where you want level to be, and let go: the copilot trims to where the nose was, and the phone's new angle is level. It turns white while he has the stabilator, and shows a small arrow, up or down, while he trims by himself.
+- On the pause screen Restart and Recenter sit side by side, to make room for the new switch.
+- The debug overlay starts a little further in, beside the Trim button, and its lines are packed shorter to fit; with Copilot's trim on it also shows the speed the phone level would hold.
+
 ## 0.0.43
 
 - Simple Trim: any afterburner is the whole afterburner trim. Ease the throttle just past MIL and the phone held level holds 450 knots, as it does at full throttle; before, a little afterburner moved the trim only a little. The nose nudges down the same as the afterburner lights, however far the throttle goes, and up the same when it is cancelled.

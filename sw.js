@@ -7,7 +7,7 @@
 // skips waiting on its own; the app offers the update and posts
 // "skip-waiting" when the pilot accepts.
 
-const VERSION = '0.0.43';   // the same value as APP_VERSION in src/version.js
+const VERSION = '0.0.44';   // the same value as APP_VERSION in src/version.js
 const CACHE = `fsg-${VERSION}`;
 // Hawaii's tiles (173 MB) live in a store of their own that no update touches:
 // src/hawaii.js fills it once, and replaces only the sheets that change. Its
@@ -62,6 +62,7 @@ const FILES = [
   './src/sim/worker.js',
   './src/ui/rudder.js',
   './src/ui/throttle.js',
+  './src/ui/trim.js',
   // Three.js, and the loader for the airplane's model with the two files it imports.
   './vendor/three/build/three.module.js',
   './vendor/three/build/three.core.js',

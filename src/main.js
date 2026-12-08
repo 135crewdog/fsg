@@ -13,6 +13,7 @@ import { buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot
 import { createTilt } from './input/tilt.js';
 import { createRudder } from './ui/rudder.js';
 import { createThrottle } from './ui/throttle.js';
+import { createTrimButton } from './ui/trim.js';
 import { parkedFor } from './sim/game.js';
 import { FT, homeEnd, randomEnd, runwayEnds, runwayStart } from './sim/world.js';
 import { readouts } from './readouts.js';
@@ -62,8 +63,14 @@ let game = null, jsbsim = null, home = null;
 // reading and each touch arrives, not once a frame, so a slow screen adds no delay to the hands.
 // `flaps` is down or up (true or false), or for an airplane with a flap lever the setting chosen, 0 to 1.
 const PARKED = parkedFor(AIRCRAFT);
-const pilot = { throttle: PARKED.throttle, gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake, rudder: 0 };
-const send = () => { if (mode === 'flying' && game) game.controls(controlsFrom(pilot, tilt.stick, AIRCRAFT)).catch(() => {}); };
+const pilot = { throttle: PARKED.throttle, gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake, rudder: 0, trim: false };
+// Returns the request, which settles once the flight has the controls (the Trim button waits on it), or nothing.
+const send = () => {
+  if (mode !== 'flying' || !game) return undefined;
+  const sent = game.controls(controlsFrom(pilot, tilt.stick, AIRCRAFT));
+  sent.catch(() => {});
+  return sent;
+};
 const recenterButton = $('recenter');
 let recenterTimer = null;
 const tilt = createTilt({
@@ -111,11 +118,31 @@ for (const way of flapStops ? ['up', 'down'] : []) {
 const rudder = AIRCRAFT.controls.rudder ? createRudder($('rudder'), (value) => { pilot.rudder = value; send(); }) : null;
 $('rudder').hidden = !rudder;
 $('controls').classList.toggle('has-rudder', Boolean(rudder));
+// Copilot's Trim (milestone 4.5, pull request 12; docs/milestones/4.5.md, section 6). `on` is the pause screen's switch;
+// `asked` is what the flight now parked or flying was started with, and `flying` whether it flies Copilot's Trim (the
+// Worker's reply: an airplane whose copilot cannot trim flies as it always did). `said` is what that flight last said
+// of the copilot's trim beside its state ({ has, trimming, knots }), and `id` its number, so a state of an earlier
+// flight is not taken for it.
+const copilot = { on: false, asked: false, flying: false, said: null, id: null };
+// The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Copilot's Trim:
+// held, it sends `trim`; let go after the copilot took the stabilator, the phone's angle in pitch is the new level
+// (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
+const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
+/** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Copilot's Trim. */
+const began = (reply) => {
+  flight.began(reply);
+  touchdown = null;
+  Object.assign(copilot, { flying: Boolean(reply.copilotTrim && trimButton), said: reply.trim ?? null, id: reply.flight });
+  trimButton?.letGo();
+  trimButton?.show(copilot.said);
+  $('trim').hidden = !copilot.flying;
+};
 // As every flight starts: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap lever), speedbrakes in, brakes on.
 const parkControls = () => {
   Object.assign(pilot, { gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake });
   throttle.set(PARKED.throttle);
   rudder?.centre();
+  trimButton?.letGo();
   showButtons();
 };
 parkControls();
@@ -161,9 +188,12 @@ const openGame = (start) => {
   stopped = null;
   pickerLive();
   showDev();
+  copilot.asked = copilot.on;
   return startGame(AIRCRAFT, start, {
+    first: { copilotTrim: copilot.on },
     onState(message) {
       flight.state(message);
+      if (copilot.flying && message.flight === copilot.id) { copilot.said = message.trim ?? null; trimButton.show(copilot.said); }
       for (const event of message.events ?? []) if (event.type === 'touchdown') touchdown = event;
       if (message.ended && mode === 'flying') crashed(message.ended);
     },
@@ -173,8 +203,7 @@ const openGame = (start) => {
     game = opened;
     jsbsim = { build: opened.build, why: opened.why, version: opened.version, says: opened.says };
     pickerLive();
-    flight.began(opened.first);
-    touchdown = null;
+    began(opened.first);
     if (!overrideOn) game.override(false).catch(() => {});   // a new Worker starts with the override on
     showDev();
     // The device's proof of the reader (pull request 5): the height of 8R's threshold, the start, as the Worker reads it from the store.
@@ -211,9 +240,10 @@ const hawaiiSays = () => {
 };
 function showDev() {
   if (!devOn) return;
+  // Twelve lines, none longer than about 59 characters, so the box fits between the Trim button and the rudder slider
+  // on an iPhone, the smallest landscape one too (since 0.0.44: the same readings as before, packed shorter).
   const lines = [
-    `FSG ${APP_VERSION}`,
-    installed() ? 'home-screen app' : 'browser tab',
+    `FSG ${APP_VERSION}   ${installed() ? 'home-screen app' : 'browser tab'}`,
     // What is on the device: the app, and Hawaii with 8R's height as the Worker reads it (one line, so the box still
     // fits below the HUD's airspeed and altitude).
     `offline ready: ${offline}   ${hawaiiSays()}`,
@@ -223,18 +253,21 @@ function showDev() {
   const s = flight.status();
   if (s.time !== undefined) {
     lines.push(
-      `${AIRCRAFT.model}   ${mode === 'start' ? 'parked' : mode}`,
-      `${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
+      `${AIRCRAFT.model}   ${mode === 'start' ? 'parked' : mode}   ${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
       // Seconds the flight has stood still for ground that had not loaded (pull request 6): 0 on a phone that keeps up.
-      `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${s.waitedSeconds.toFixed(1)} s waited for ground   ${whole(s.states)} states, ${s.missing} missing`,
+      `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${s.waitedSeconds.toFixed(1)} s waited for ground`,
       // And the tiles of Hawaii still to go into the picture.
-      `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})   ${s.tilesWaiting} tiles waiting`,
-      `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - AIRCRAFT.standingFt)} ft up, heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
+      `${whole(s.states)} states, ${s.missing} missing   ${s.tilesWaiting} tiles waiting`,
+      `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})`,
+      `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - AIRCRAFT.standingFt)} ft up`,
+      `heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
         (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
-        (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`),   // a jet: both engines' thrust
+        (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`) +   // a jet: both engines' thrust
+        // On a flight that flies Copilot's Trim (pull request 12): the speed the phone level would hold.
+        (copilot.flying ? `   level holds ${Number.isFinite(copilot.said?.knots) ? `${copilot.said.knots.toFixed(0)} kt` : '-'}` : ''),
       `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
       // The stick and the rudder as held; what is sent has its middle made gentler, or not, as the airplane's settings say (controlsFrom).
-      `stick ${fixed(tilt.stick.pitch, 2)} back, ${fixed(tilt.stick.roll, 2)} right   ${rudder ? `rudder ${fixed(pilot.rudder, 2)} right   ` : ''}throttle ${fixed(pilot.throttle, 2)}`,
+      `stick ${fixed(tilt.stick.pitch, 2)} back ${fixed(tilt.stick.roll, 2)} right   ${rudder ? `rudder ${fixed(pilot.rudder, 2)}   ` : ''}throttle ${fixed(pilot.throttle, 2)}`,
       touchdown ? `last touchdown: ${whole(touchdown.sinkFpm)} ft/min, ${whole(touchdown.knots)} kt, ${fixed(touchdown.g)} g` : 'last touchdown: none yet',
     );
   }
@@ -306,6 +339,23 @@ let savedRandom = null;
 try { savedRandom = localStorage.getItem(RANDOM_KEY); } catch { /* storage may be blocked */ }
 setRandom(savedRandom === 'on');
 randomSwitch.addEventListener('click', () => setRandom(randomSwitch.getAttribute('aria-checked') !== 'true'));
+// Copilot's Trim (milestone 4.5, pull request 12): off, the flight flies Simple Trim, the configuration's trim speeds;
+// on, the copilot trims off the tilt the pilot holds steady, and the Trim button shows. Off until the pilot turns it
+// on, kept between visits. It is read when a flight starts, at Fly and at every Restart: a flight under way keeps the
+// trim it started with, since a trim swapped under the pilot's hands would move the nose by itself (section 6).
+const COPILOT_TRIM_KEY = 'fsg.copilotTrim';
+const copilotSwitch = $('copilot-trim');
+const setCopilotTrim = (on) => {
+  copilot.on = on;
+  copilotSwitch.setAttribute('aria-checked', String(on));
+  try { localStorage.setItem(COPILOT_TRIM_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked; the choice still holds for this visit */ }
+};
+let savedCopilotTrim = null;
+try { savedCopilotTrim = localStorage.getItem(COPILOT_TRIM_KEY); } catch { /* storage may be blocked */ }
+setCopilotTrim(savedCopilotTrim === 'on');
+copilotSwitch.addEventListener('click', () => setCopilotTrim(copilotSwitch.getAttribute('aria-checked') !== 'true'));
+copilotSwitch.closest('.row').hidden = !(AIRCRAFT.assists?.copilotTrim && trimButton);   // only for an airplane whose copilot can trim
+
 /** Where the next flight starts: a runway end picked at random, or 8R. */
 const nextStart = () => {
   startedFrom = randomOn ? randomEnd(ends, startedFrom) : homeFrom;
@@ -367,6 +417,7 @@ window.fsg = Object.freeze({
   get picture() { return flight.status(); },   // what is on screen and how the flight is running
   get stick() { return { ...tilt.stick }; },
   get pilot() { return { ...pilot }; },
+  get copilotTrim() { return { on: copilot.on, flying: copilot.flying, said: copilot.said && { ...copilot.said } }; },   // the switch, and the flight's
   get touchdown() { return touchdown; },
   get hawaii() { return { ...hawaii }; },   // how much of Hawaii is on the device, and 8R's height as the Worker reads it
   aircraft: AIRCRAFT.model,   // the airplane this visit flies: the picker's choice (fsg.aircraft), or the first in its list
@@ -407,6 +458,7 @@ const menu = (beforeFlight) => {
   $('resume').textContent = beforeFlight ? 'Fly' : 'Resume';
   $('restart').hidden = beforeFlight;
   recenterButton.hidden = beforeFlight;
+  $('pair').hidden = beforeFlight;   // their row with them
 };
 const pause = () => {
   if (starting) interrupted = true;
@@ -415,6 +467,7 @@ const pause = () => {
   menu(false);
   letSleep();
   rudder?.centre();   // and sent so as the flight resumes (takeOff): a thumb on the slider when the app was left asks for nothing
+  trimButton?.letGo();   // the same for the Trim button: let go as a lifted thumb lets go
   game?.hold(true).catch(() => {});
   flight.hold();
   show('pause');
@@ -432,6 +485,7 @@ function crashed(ended) {
   mode = 'crashed';
   letSleep();
   rudder?.centre();
+  trimButton?.letGo();
   flight.hold();
   const crash = CRASHES[ended.reason];
   stopped = crash ? null : ended.reason;
@@ -451,7 +505,10 @@ const newFlight = async (start) => {
   for (const button of buttons) button.disabled = true;
   try {
     if (!game || game.failed) await openGame(start);
-    else { flight.began(await game.fly({ held: true, crashOverride: overrideOn, start })); touchdown = null; }
+    else {
+      copilot.asked = copilot.on;
+      began(await game.fly({ held: true, crashOverride: overrideOn, copilotTrim: copilot.on, start }));
+    }
   } finally {
     buttons.forEach((button, k) => { button.disabled = were[k]; });
   }
@@ -483,7 +540,9 @@ const fly = () => {
     if (!yes) { letSleep(); show('denied'); return; }
     motionAllowed = true;
     interrupted = false;
-    if (randomOn) {
+    // A new flight first with random runway on, or if the Copilot's Trim switch was changed (in Settings) since the
+    // parked one was made: the switch is read when a flight starts.
+    if (randomOn || copilot.asked !== copilot.on) {
       await newFlight(nextStart());
       if (!game) return;   // it did not start: the crashed screen says so
       parkControls();

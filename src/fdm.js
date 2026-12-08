@@ -63,9 +63,10 @@ async function fetchBytes(path) {
  * passes until it is let go. The ground round the start is read first, and only then is `starting()` called
  * (the fast build's marker set) and JSBSim started: the marker is held while JSBSim starts, not while tiles are read.
  * `onState(message)` gets every state the Worker posts (src/sim/flight-run.js); `onFailure(error)` is called
- * if the Worker fails after it has started. Rejects if it does not start.
+ * if the Worker fails after it has started. `first` is anything more the first flight is started with
+ * (`copilotTrim`: it flies Copilot's Trim; milestone 4.5, pull request 12). Rejects if it does not start.
  */
-async function open(build, aircraft, why, start, { onState, onFailure }, starting = () => {}) {
+async function open(build, aircraft, why, start, { onState, onFailure, first: firstWith = {} }, starting = () => {}) {
   const worker = new Worker(new URL('./sim/worker.js', import.meta.url), { type: 'module' });
   const client = new WorkerClient((message, transfer) => worker.postMessage(message, transfer ?? []));
   // A state the Worker posts unasked (the game, on the Worker's own clock) is not an answer to a request.
@@ -91,7 +92,7 @@ async function open(build, aircraft, why, start, { onState, onFailure }, startin
     const init = await request({ type: 'init', moduleUrl: new URL(BUILDS[build].module, import.meta.url).href, packs: [['/data', pack]] }, [pack.buffer]);
     const place = ({ north, east, headingDeg }) => ({ north, east, headingDeg });
     const fly = ({ start: at = start, ...options } = {}) => request({ type: 'fly', aircraft: aircraft.model, start: place(at), ...options });
-    const first = await fly({ held: true });
+    const first = await fly({ ...firstWith, held: true });
     started = true;
     return {
       build, why,
@@ -102,10 +103,11 @@ async function open(build, aircraft, why, start, { onState, onFailure }, startin
       first,
       /**
        * A new flight, parked on the numbers: the restart. `held: true` starts it held; `start` is where (the
-       * first flight's start if left out). Resolves with its start, once the ground there has loaded.
+       * first flight's start if left out); `copilotTrim: true`, it flies Copilot's Trim. Resolves with its start,
+       * once the ground there has loaded.
        */
       fly,
-      /** Any of the seven controls; they hold until changed. */
+      /** Any of the controls (src/input/pilot.js, controlsFrom); they hold until changed. */
       controls: (controls) => request({ type: 'controls', controls }),
       /** Held, the flight stands still and the Worker rests; let go, it carries on from now. */
       hold: (on) => request({ type: 'hold', on }),
