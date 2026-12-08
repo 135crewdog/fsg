@@ -57,6 +57,11 @@ export const F4C = {
    * copilot's in the air; on the ground it alone is the pedals, rudder and nosewheel (pull request 8: the tilt
    * steers nothing). An airplane has the control only if its settings name it here. The slider on the screen
    * sends it (src/ui/rudder.js, pull request 7).
+   *
+   * And a ninth, the Trim button (milestone 4.5, docs/milestones/4.5.md, section 6 and pull request 11; issue
+   * #103): held or not. It drives no command of JSBSim's: the copilot reads it (src/sim/assists.js), on a flight
+   * that flies Copilot's Trim, and on any other nothing does. An airplane has the control only if its settings
+   * name it here. The button on the screen is pull request 12.
    */
   controls: {
     pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 },   // JSBSim: positive is nose down
@@ -67,6 +72,7 @@ export const F4C = {
     speedbrake: { to: ['fcs/speedbrake-cmd-norm'] },
     brake: { to: ['fcs/left-brake-cmd-norm', 'fcs/right-brake-cmd-norm'] },
     rudder: { to: ['fcs/pilot-rudder-cmd-norm'], sign: -1 },   // the control run's own, in JSBSim's sense: positive is nose left
+    trim: { to: [] },   // the copilot's to read
   },
   /**
    * How the tilt's stick is sent (src/input/pilot.js, controlsFrom). Pitch as a straight line, as Wings did (the
@@ -112,6 +118,15 @@ export const F4C = {
    *          2026: the Airbus A350's way). All of the rudder asks for the slip full rudder holds by itself,
    *          the airplane's own numbers: its rudder's power over its fin's stiffness, read from its file
    *          at the start (6.0 degrees). Rudder centred, coordinated, as always.
+   *   copilotTrim   Copilot's Trim (milestone 4.5, docs/milestones/4.5.md, section 6; issue #103): only on a flight
+   *          started with it (the pause screen's switch, pull request 12; off unless the owner turns it on). Then
+   *          the configuration sets no trim and the copilot takes off the tilt the pilot holds steady. `on` and
+   *          `to` are the shared control run's two numbers for it (aircraft/simple/controls.xml, "Trim"): that it
+   *          is on, set before the first step, and his trim, written at every step. `stick` is the pitch stick's
+   *          command, which he holds at neutral while the Trim button is held and he has the stabilator.
+   *          `takeoff` and `slowest` name the card's numbers (aircraft/f4c/f4c.xml, "The copilot's trim"): takeoff
+   *          trim, as the speed the phone level holds at a flap setting, and the slowest trim speeds, by the
+   *          flaps' position. On any other flight none of this is read and nothing is written.
    * No `steer`: nothing in the game steers a simple airplane. On the ground the pilot's rudder steers, rudder
    * and nosewheel, in the shared control run (aircraft/simple/controls.xml; the tilt did from pull request 4 to
    * 0.0.41). So the copilot's only moving command is the rudder.
@@ -119,6 +134,11 @@ export const F4C = {
   assists: {
     trim: { knots: 350, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
     feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
+    copilotTrim: {
+      on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
+      takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },
+      slowest: [[0, 'copilot/slowest-trim-kt'], [0.5, 'copilot/slowest-trim-half-flaps-kt'], [1, 'copilot/slowest-trim-landing-kt']],
+    },
   },
   /**
    * The buffet the chase camera shakes with near the stall (src/sim/buffet.js), by the angle of attack, set by the

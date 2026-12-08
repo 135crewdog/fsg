@@ -380,6 +380,27 @@
   -->
   <property value="203.3"> simple/trim-speed-half-flaps-kt </property>
   <property value="153.7"> simple/trim-speed-landing-kt </property>
+  <!--
+   The copilot's trim (Copilot's Trim: milestone 4.5, docs/milestones/4.5.md, section 6 and pull request 11; issue
+   #103). The shared files do not read these four: the copilot does, once, at the start of a flight
+   (src/sim/assists.js), as he reads the slip full rudder holds.
+   Takeoff trim: where the trim is at brake release, and on the wheels below 40 knots. The trim Simple Trim holds
+   on 1/2 flaps, the takeoff setting: phone level holds 200 knots there (the owner, 8 December 2026: "This equates
+   to 'set trim for takeoff' in a pilot's checklist"). The number is the half-flap trim speed above, so the
+   takeoff is the same on either trim (tests/f4c-copilot-trim.test.js holds the two together).
+  -->
+  <property value="203.3"> copilot/takeoff-trim-kt </property>
+  <property value="0.5"> copilot/takeoff-trim-flaps-norm </property>
+  <!--
+   The slowest trim speeds: he never trims nose-up to a trim slower than these, nor while the airplane is slower.
+   The approach speed for the flaps, in whole fives (the owner, 8 December 2026): clean, at 1/2 and at Full, on
+   straight lines between as the flaps travel. Each is 1.2 times the stall there, as flown: 174, 156 and 150 knots
+   (the stall is 145 clean and 125 with full flaps, above). One speed of 150 for all three was flown and set aside:
+   clean, he then trims to 3 degrees short of the stall (docs/milestones/4.5.md, section 6, "The planning flights").
+  -->
+  <property value="175"> copilot/slowest-trim-kt </property>
+  <property value="155"> copilot/slowest-trim-half-flaps-kt </property>
+  <property value="150"> copilot/slowest-trim-landing-kt </property>
   <!-- Full back tilt above corner speed (423 knots: 145 times the square root of 8.5): Wings' card (g_limit); T.O., figure 5-1: 8.5 g. -->
   <property value="8.5"> simple/g-limit </property>
   <!-- Full forward tilt when fast: Wings (card.js, gDown: 0.35 of the g limit). -->

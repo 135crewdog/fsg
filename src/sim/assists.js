@@ -32,8 +32,20 @@
 //                    nose against any swing the tilt did not ask for (the engine's pull), more and more as the
 //                    nosewheel's share falls. After X-Plane 12's automatic rudder for pilots with no pedals,
 //                    which holds the track on the ground (developer.x-plane.com, "Rudder auto-coordination").
+//   The copilot's trim (Copilot's Trim: milestone 4.5, docs/milestones/4.5.md, section 6, "Copilot's Trim: the
+//                    rule", and pull request 11; issue #103; an aircraft's `copilotTrim` gives it, and a flight
+//                    started with Copilot's Trim flies it). The owner flies a real airplane by setting pitch and
+//                    power and then trimming off the control pressure; on the phone the tilt held is the pressure.
+//                    So with Copilot's Trim on the copilot takes off the tilt the pilot holds steady: an
+//                    autopilot's elevator offload, with a fly-by-wire trim's limits (the plan's table has each
+//                    source: the S-TEC 55X's 3 s wait, Boeing's and Airbus's stops on nose-up trim, Garmin's
+//                    and the helicopters' button). He writes one number, his trim, which the shared control run
+//                    takes as the stick's neutral in place of the rigging's (aircraft/simple/controls.xml,
+//                    "Trim"); and while the Trim button is held and he has the stabilator, the pitch stick's own
+//                    command, held at neutral. `TRIM` and `CopilotTrim` below have the rule.
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const KT = 1.6878;   // ft/s in a knot
+const DEG = 180 / Math.PI;
 const G = 32.174;    // ft/s2
 
 /** Wings' feet, in Wings' numbers. */
@@ -78,14 +90,215 @@ export function askedTurn(hold, share, stick, wheelRad, groundFps) {
 }
 
 /** Every JSBSim command an aircraft's assists write, by name. */
-export function assistWrites(settings) {
+export function assistWrites(settings, { copilotTrim = false } = {}) {
   const names = [];
   if (settings.trim) for (const [name] of settings.trim.sets) names.push(name);
+  if (copilotTrim && settings.copilotTrim) names.push(settings.copilotTrim.to);
   if (settings.feet) names.push(settings.feet.to);
   if (settings.steer?.rudder) names.push(settings.steer.rudder.to);
   if (settings.steer?.wheel) names.push(settings.steer.wheel.to);
   if (settings.steer?.brakes) names.push(settings.steer.brakes.left, settings.steer.brakes.right);
   return [...new Set(names)];
+}
+
+/**
+ * The copilot's trim, in the rule's own numbers (docs/milestones/4.5.md, section 6, "Copilot's Trim: the rule";
+ * the owner's answers of 8 December 2026). They are the same for every airplane; an airplane's own are on its
+ * card (its takeoff trim and its slowest trim speeds: aircraft/f4c/f4c.xml).
+ */
+export const TRIM = {
+  waitSeconds: 3,                    // he starts when all of it has been true this long (the S-TEC 55X's wait)
+  mostBankRad: 35 / DEG,             // the bank within this ("I don't fly perfect turns": the owner)
+  leastG: 0.85, mostG: 1.25,         // the g between these (Airbus: nose-up trim limited above 1.25 g)
+  noseStillRad: 2 / DEG,             // the nose still: its pitch within this over the wait
+  throttleStill: 0.02,               // the throttle still: within this over the wait
+  shareASecond: 0.25,                // then a quarter of the tilt that is left each second,
+  leastASecond: 0.01,                // and never slower than this much of the stick a second
+  takeoffBelowKt: 40,                // on the wheels slower than this he sets takeoff trim again
+};
+
+/**
+ * The names of the shared control run's numbers the copilot's trim reads at the start (aircraft/simple/): the
+ * ones that make the rigging's measure, a share of the back stick, of a speed and a flap setting. `gearing` is
+ * read once more at each press of the Trim button that finds the stabilator nose up.
+ */
+const RIGGING = {
+  stallKt: 'simple/stall-clean-kt', stallLandingKt: 'simple/stall-landing-kt', liftSlope: 'simple/lift-slope', fullBackOverStall: 'simple/full-back-over-stall',
+  trimKt: 'simple/trim-speed-kt', upDeg: 'simple/elevator-up-deg', downDeg: 'simple/elevator-down-deg', qPerKt2: 'simple/q-per-kt2', wingSqFt: 'metrics/Sw-sqft',
+  gearing: 'simple/pitch-gearing',
+};
+
+/** The least and the most of the last `n` values given: a sliding window, kept in order as it goes (two queues of where the candidates are). */
+class Lately {
+  #n; #count = 0; #sum = 0; #values; #low; #high; #lowFrom = 0; #lows = 0; #highFrom = 0; #highs = 0;
+  constructor(n) { this.#n = n; this.#values = new Float64Array(n); this.#low = new Float64Array(n); this.#high = new Float64Array(n); }
+  clear() { this.#count = this.#lows = this.#highs = this.#sum = 0; }
+  push(x) {
+    const n = this.#n, v = this.#values, i = this.#count++, low = this.#low, high = this.#high;
+    this.#sum += i < n ? x : x - v[i % n];
+    v[i % n] = x;
+    while (this.#lows && v[low[(this.#lowFrom + this.#lows - 1) % n] % n] >= x) this.#lows--;
+    low[(this.#lowFrom + this.#lows++) % n] = i;
+    if (low[this.#lowFrom] <= i - n) { this.#lowFrom = (this.#lowFrom + 1) % n; this.#lows--; }
+    while (this.#highs && v[high[(this.#highFrom + this.#highs - 1) % n] % n] <= x) this.#highs--;
+    high[(this.#highFrom + this.#highs++) % n] = i;
+    if (high[this.#highFrom] <= i - n) { this.#highFrom = (this.#highFrom + 1) % n; this.#highs--; }
+  }
+  /** The most less the least; nothing with nothing given. */
+  get range() { return this.#count ? this.#values[this.#high[this.#highFrom] % this.#n] - this.#values[this.#low[this.#lowFrom] % this.#n] : 0; }
+  /** The mean of what the window holds (a running sum: what leaves the window is taken off as it goes). */
+  get mean() { return this.#count ? this.#sum / Math.min(this.#count, this.#n) : 0; }
+}
+
+/**
+ * The copilot's trim, for one flight (the rule in plain words: docs/milestones/4.5.md, section 6).
+ *
+ * His trim is one number in the rigging's own measure (aircraft/simple/controls.xml, simple/rigging-trim): a
+ * share of the back stick, nose up positive, nothing at the clean setting, where the phone level holds the
+ * airplane's clean trim speed. The control run makes the stick's neutral of it. He keeps it in `trim`; it is
+ * written to JSBSim through the flight's inputs, at every step, by the assists' `apply`.
+ *
+ *   Takeoff trim   On the wheels below 40 knots: the trim the card gives (the speed the phone level holds at the
+ *                  takeoff flap setting). On the ground he does not trim; a touch-and-go keeps what it landed with.
+ *   By himself     In the air, the bank within 35 degrees, the g between 0.85 and 1.25, the nose still (within 2
+ *                  degrees) and the throttle still (within 2%), with the tilt held the same side of level outside
+ *                  its dead zone: when all of it has been true for 3 s he takes the tilt off as a creep, a quarter
+ *                  of what is left each second and never slower than 1% of the stick a second. He goes by the
+ *                  tilt held on average over the wait and never takes more than is held now. The moment any of
+ *                  it stops being true, or the phone is inside the dead zone, he stops, and the wait starts again.
+ *                  What a share of the stick is worth in trim he reads off the stabilator: where it is now, as a
+ *                  trim, less his trim is what the stick holds (below, `#there`).
+ *   Slowest        He never trims nose-up to a trim slower than the card's slowest trim speed for the flaps, and
+ *                  never nose-up while the airplane is slower than that: by the angle of attack (more than level
+ *                  flight at that speed has), so g does not fool him. Nose-down he may always trim.
+ *   The button     Pressed while he could trim but for the wait (in the air, the bank and the g as above, and not
+ *                  nose-up past the slowest), he takes the stabilator: his trim becomes where the stabilator is,
+ *                  and the pitch stick is held at neutral for as long as the button is held, so nothing moves
+ *                  whatever the hands do. Let go, the trim stays there. Pressed otherwise it does nothing.
+ *
+ * Like the feet's memory, his moves on in `advance`, once for every physics step, and `apply` only reads it.
+ */
+class CopilotTrim {
+  /** His trim; whether he has the stabilator (the Trim button, held, and taken); and which way he trimmed at the last step by himself (1 nose up, -1 nose down, 0 not). */
+  trim = 0;
+  has = false;
+  trimming = 0;
+  #s; #n; #read; #dt;
+  /** The numbers that need the weight: worked out at the first step, from the state (the weight never changes: fuel freeze). */
+  #r = null;
+  #takeoff; #slowest;
+  /** Steps in a row that he could trim and the tilt was held the same side; the side; the pitch, the throttle and the stick over the wait. */
+  #steady = 0; #side = 0; #wait; #pitch; #throttle; #stick;
+  /** The stick and his trim as the last step had them, and whether the button was down then. */
+  #lastStick = 0; #lastTrim = 0; #pressed = false;
+
+  constructor(settings, stateAt, numberOf, dt) {
+    this.#dt = dt;
+    this.#read = numberOf;
+    this.#s = { weight: stateAt('inertia/weight-lbs'), flaps: stateAt('fcs/flap-pos-norm'), stabilator: stateAt('fcs/elevator-pos-rad'), alpha: stateAt('aero/alpha-rad'),
+      bank: stateAt('attitude/phi-rad'), pitch: stateAt('attitude/theta-rad'), g: stateAt('accelerations/Nz'), vg: stateAt('velocities/vg-fps') };
+    const n = this.#n = {};
+    for (const [key, name] of Object.entries(RIGGING)) if (key !== 'gearing') n[key] = numberOf(name);
+    this.#takeoff = { knots: numberOf(settings.takeoff.knots), flaps: numberOf(settings.takeoff.flaps) };
+    this.#slowest = settings.slowest.map(([flaps, name]) => [flaps, numberOf(name)]);
+    for (const [key, value] of [...Object.entries(n), ['takeoff trim', this.#takeoff.knots], ...this.#slowest.map(([flaps, knots]) => [`slowest trim speed at flaps ${flaps}`, knots])]) {
+      if (!(value > 0)) throw new Error(`the copilot's trim: ${key} reads ${value}`);
+    }
+    this.#wait = Math.round(TRIM.waitSeconds / dt);
+    this.#pitch = new Lately(this.#wait + 1);
+    this.#throttle = new Lately(this.#wait + 1);
+    this.#stick = new Lately(this.#wait + 1);
+  }
+
+  /** The rigging's measure, with the weight in it: the lift level flight takes at a knot, the flaps' lift, the sines the measure runs between. */
+  #rigging(state) {
+    if (this.#r) return this.#r;
+    const n = this.#n, liftAtAKnot = state[this.#s.weight] / (n.qPerKt2 * n.wingSqFt), liftMax = liftAtAKnot / n.stallKt ** 2;
+    const sinTrim = Math.sin(liftAtAKnot / n.trimKt ** 2 / n.liftSlope), sinFullBack = Math.sin(n.fullBackOverStall * liftMax / n.liftSlope);
+    return (this.#r = { liftAtAKnot, flapsLift: liftAtAKnot / n.stallLandingKt ** 2 - liftMax, sinTrim, span: Math.max(0.01, sinFullBack - sinTrim) });
+  }
+  /** The angle of attack of level flight at a speed with the flaps at `flaps`, rad (aero.xml, simple/trim-angle-now-rad). */
+  #angleAt(r, knots, flaps) { return (r.liftAtAKnot / knots ** 2 - r.flapsLift * flaps) / this.#n.liftSlope; }
+  /** The trim that holds a speed with the flaps at `flaps` (controls.xml, simple/rigging-trim). */
+  #trimFor(r, knots, flaps) { return (Math.sin(this.#angleAt(r, knots, flaps)) - r.sinTrim) / r.span; }
+  /** The slowest trim speed with the flaps at `flaps`, knots: the card's, on straight lines between as they travel. */
+  #slowestAt(flaps) {
+    const list = this.#slowest;
+    for (let i = 1; i < list.length; i++) {
+      if (flaps <= list[i][0]) return list[i - 1][1] + (list[i][1] - list[i - 1][1]) * clamp((flaps - list[i - 1][0]) / (list[i][0] - list[i - 1][0]), 0, 1);
+    }
+    return list.at(-1)[1];
+  }
+  /**
+   * Where the stabilator is, as a trim: the trim whose neutral is the stabilator's angle now. Nose down of the
+   * clean setting that is its angle over the travel up, at any speed (controls.xml, simple/stick-neutral: a
+   * forward trim is a fixed stabilator angle). Nose up it is the share of the back stick, which above corner
+   * speed is more than the angle's share, by the speed curve (`gearing`: read from JSBSim for the button, which
+   * must be exact; taken as 1 for the creep, which below corner speed it is).
+   */
+  #there(state, gearing = 1) {
+    const deg = state[this.#s.stabilator] * DEG, up = this.#n.upDeg;
+    return deg >= 0 ? -deg / up : -deg / (up * gearing);
+  }
+  #least() { return -this.#n.downDeg / this.#n.upDeg; }
+
+  /** The speed the phone level would hold, knots: the level-flight speed of his trim with the flaps where they are. Null where no speed is (a trim further forward than any speed holds). */
+  levelKt(state) {
+    const r = this.#rigging(state), lift = this.#n.liftSlope * Math.asin(clamp(r.sinTrim + this.trim * r.span, -1, 1)) + r.flapsLift * state[this.#s.flaps];
+    return lift > 0 ? Math.sqrt(r.liftAtAKnot / lift) : null;
+  }
+
+  /** Moves his memory on by one physics step: the state after the last one, the controls for the next, and whether a wheel is on the ground. */
+  advance(state, controls, onGround) {
+    const s = this.#s, r = this.#rigging(state), stick = controls.pitch, pressed = Boolean(controls.trim), was = this.trim;
+    const rise = pressed && !this.#pressed, lastStick = this.#lastStick, lastTrim = this.#lastTrim;
+    this.#pressed = pressed;
+    this.trimming = 0;
+    if (onGround) {
+      // On the ground he does not trim, and the button does nothing. Slower than 40 knots, takeoff trim.
+      if (state[s.vg] / KT < TRIM.takeoffBelowKt) this.trim = this.#trimFor(r, this.#takeoff.knots, this.#takeoff.flaps);
+      this.has = false;
+      this.#stop();
+      this.#pitch.clear(); this.#throttle.clear(); this.#stick.clear();
+      this.#lastStick = stick; this.#lastTrim = this.trim;
+      return;
+    }
+    const flaps = state[s.flaps], g = state[s.g], slowestKt = this.#slowestAt(flaps);
+    const could = Math.abs(state[s.bank]) <= TRIM.mostBankRad && g >= TRIM.leastG && g <= TRIM.mostG;
+    // The slowest trim speed: the trim that holds it, and whether the airplane is slower (the wing at more angle than level flight there has).
+    const slowestTrim = this.#trimFor(r, slowestKt, flaps), slow = state[s.alpha] > this.#angleAt(r, slowestKt, flaps);
+
+    // The Trim button. At the press, if he could trim but for the wait, he takes the stabilator where it is.
+    if (!pressed) this.has = false;
+    else if (rise && could) {
+      const deg = state[s.stabilator] * DEG, there = clamp(this.#there(state, deg < 0 ? this.#read(RIGGING.gearing) : 1), this.#least(), 1);
+      if (!(there > was && (slow || there > slowestTrim))) { this.trim = there; this.has = true; }
+    }
+
+    this.#pitch.push(state[s.pitch]); this.#throttle.push(controls.throttle); this.#stick.push(stick);
+    const side = Math.sign(stick);
+    if (!this.has && could && side !== 0 && (this.#steady === 0 || side === this.#side)) this.#steady++;
+    else this.#stop();
+    this.#side = side;
+    if (this.#steady > this.#wait) {
+      if (this.#pitch.range > TRIM.noseStillRad || this.#throttle.range > TRIM.throttleStill) this.#stop();
+      else {
+        // Of the stick: a quarter a second of what is left, which is the tilt held on average over the wait (the
+        // last 3 s, as they go by) and never more than is held now; and never slower than 1% a second.
+        const held = Math.abs(stick), left = Math.min(Math.abs(this.#stick.mean), held);
+        const take = Math.min(Math.max(TRIM.shareASecond * left, TRIM.leastASecond) * this.#dt, held);
+        // What the stick is worth in trim now: where the stabilator was put by the last step's stick, less his trim then.
+        const worth = lastStick === 0 ? 0 : clamp((this.#there(state) - lastTrim) / lastStick, 0, 1);
+        let move = side * take * worth;
+        if (move > 0) move = slow ? 0 : Math.max(0, Math.min(move, slowestTrim - was));   // never nose-up past the slowest
+        if (move === 0 && side > 0) this.#stop();
+        else { this.trim = clamp(was + move, this.#least(), 1); this.trimming = Math.sign(this.trim - was); }
+      }
+    }
+    this.#lastStick = this.has ? 0 : stick; this.#lastTrim = this.trim;
+  }
+  /** He stops, or has not started: the wait starts again. */
+  #stop() { this.#steady = 0; }
 }
 
 /**
@@ -111,14 +324,20 @@ export class Assists {
    * not saved up to be paid back when the speed comes. (Both found by Codex's review of pull request 40.)
    */
   #drift = 0;
+  /** The copilot's trim (`CopilotTrim`), on a flight that flies Copilot's Trim; null on any other. */
+  #trim = null;
 
   /**
-   * `numberOf` gives one of the airplane's own numbers by JSBSim's name, as it is before the first step: needed
-   * only for an aircraft whose feet hold a slip the pilot asks for (`feet.slip`: the names of its rudder's power
-   * and of its fin's stiffness, whose ratio is the slip full rudder holds).
+   * `numberOf` gives one of the airplane's own numbers by JSBSim's name: needed for an aircraft whose feet hold
+   * a slip the pilot asks for (`feet.slip`: the names of its rudder's power and of its fin's stiffness, whose
+   * ratio is the slip full rudder holds, as they are before the first step), and for the copilot's trim.
+   *
+   * `copilotTrim`: the flight flies Copilot's Trim (for an aircraft whose settings have `copilotTrim`; on any
+   * other it changes nothing). Off, the copilot does no trimming and writes nothing for it, as always.
    */
-  constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120, numberOf = null) {
+  constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120, numberOf = null, { copilotTrim = false } = {}) {
     this.#dt = dt;
+    if (copilotTrim && settings.copilotTrim) this.#trim = new CopilotTrim(settings.copilotTrim, stateAt, numberOf, dt);
     if (settings.feet?.slip) {
       this.#fullSlip = numberOf(settings.feet.slip.power) / numberOf(settings.feet.slip.stiffness);
       if (!(this.#fullSlip > 0 && this.#fullSlip < 1)) throw new Error(`the slip full rudder holds reads ${this.#fullSlip} rad`);
@@ -139,12 +358,24 @@ export class Assists {
       wheel: steer.wheel ? inputAt(steer.wheel.to) : -1,
       left: steer.brakes ? inputAt(steer.brakes.left) : -1,
       right: steer.brakes ? inputAt(steer.brakes.right) : -1,
+      copilotTrim: this.#trim ? inputAt(settings.copilotTrim.to) : -1,
+      pitchStick: this.#trim ? inputAt(settings.copilotTrim.stick) : -1,
     };
   }
 
-  /** The values the assists hold from before JSBSim's first step, as [name, value] pairs: the trim. */
+  /** The values the assists hold from before JSBSim's first step, as [name, value] pairs: the trim, and that Copilot's Trim is on, for a flight that flies it. */
   get startSets() {
-    return (this.#settings.trim?.sets ?? []).map(([name, value]) => [name, value]);
+    return [...(this.#settings.trim?.sets ?? []).map(([name, value]) => [name, value]), ...(this.#trim ? [[this.#settings.copilotTrim.on, 1]] : [])];
+  }
+
+  /**
+   * The copilot's trim as a flight tells it, beside its state: whether he has the stabilator (`has`), which way
+   * he is trimming by himself (`trimming`: 1 nose up, -1 nose down, 0 not) and the speed the phone level would
+   * hold, knots (`knots`; null where no speed is). Null on a flight that does not fly Copilot's Trim.
+   */
+  copilotTrim(state) {
+    const trim = this.#trim;
+    return trim ? { has: trim.has, trimming: trim.trimming, knots: trim.levelKt(state) } : null;
   }
 
   /** The swing nobody asked for, rad/s: the yaw rate, less the turn the tilt is asking for (`askedTurn`). */
@@ -159,9 +390,11 @@ export class Assists {
    */
   advance(state, controls) {
     const { steer = {} } = this.#settings, hold = steer.hold;
-    if (!hold || !this.#feet) return;
+    if (!this.#trim && (!hold || !this.#feet)) return;
     let onGround = false;
     for (const i of this.#wheels) if (state[i] === 1) { onGround = true; break; }
+    this.#trim?.advance(state, controls, onGround);
+    if (!hold || !this.#feet) return;
     if (!onGround) { this.#drift = 0; return; }
     const share = wheelShare(state[this.#s.vg] / KT, steer.wheel), weight = (1 - share) ** 2;
     this.#drift += (weight * this.#swing(state, controls.roll, share) - this.#drift / hold.forgetSeconds) * this.#dt;
@@ -175,6 +408,11 @@ export class Assists {
   apply(state, controls, inputs) {
     const s = this.#s, at = this.#in, { feet, steer = {} } = this.#settings;
     for (const [i, value] of at.trim) inputs[i] = value;
+    // The copilot's trim; and while he has the stabilator (the Trim button, held), the pitch stick is not read.
+    if (this.#trim) {
+      inputs[at.copilotTrim] = this.#trim.trim;
+      if (this.#trim.has) inputs[at.pitchStick] = 0;
+    }
 
     let onGround = false;
     for (const i of this.#wheels) if (state[i] === 1) { onGround = true; break; }

@@ -83,7 +83,7 @@ const module = (variant = 'weh', aircraft = A) => (loaded[`${variant} ${aircraft
 
 test('f4c rudder: an eighth control, the pilot\'s rudder, on an airplane whose settings give it, and on no other', async () => {
   assert.deepEqual(A.controls.rudder, { to: ['fcs/pilot-rudder-cmd-norm'], sign: -1 }, 'the F-4C has it: the control run\'s own command, in JSBSim\'s sense');
-  assert.deepEqual(parkedFor(A), { ...PARKED, flaps: 0.5, rudder: 0 }, 'and is parked with it centred');
+  assert.deepEqual(parkedFor(A), { ...PARKED, flaps: 0.5, rudder: 0, trim: false }, 'and is parked with it centred (and, since pull request 11, the Trim button let go)');
   assert.ok(!('rudder' in PARKED), 'the parked controls every airplane shares have no rudder');
   for (const aircraft of [C172X, C172P, F16]) {
     assert.ok(!('rudder' in aircraft.controls), `${aircraft.model} has no such control`);

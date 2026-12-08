@@ -3,15 +3,21 @@
 // the state out. New in FSG, milestone 1 (pull request 11); it replaces the clock measurement of pull request 3.
 //
 // After "init" (FDM's, which loads JSBSim and the aircraft's files):
-//   request   { type: "fly", aircraft, start?, crashOverride?, held? }   a new flight, parked; a flight already
-//                                                            going is ended first, so this is also the restart.
+//   request   { type: "fly", aircraft, start?, crashOverride?, copilotTrim?, held? }   a new flight, parked; a
+//                                                            flight already going is ended first, so this is
+//                                                            also the restart.
 //                                                            held: it starts held, and runs no step until let go.
+//                                                            copilotTrim: it flies Copilot's Trim, from its start
+//                                                            to its end (milestone 4.5, pull request 11; off
+//                                                            unless told; an aircraft whose copilot cannot trim
+//                                                            flies as it always did)
 //                                                            start: { north, east, headingDeg }, a place in Hawaii
 //                                                            (src/sim/world.js, runwayStart); with none it is
 //                                                            parked on the flat test field's runway
-//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, start }
+//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, copilotTrim, trim, start }
 //             start: { north, east, headingDeg, groundFt }: where the flight was parked, and the height of the
 //             ground there, feet above sea level (the runway's height), as the terrain has it
+//             copilotTrim: whether the flight flies Copilot's Trim; trim: as beside every state, below
 //
 // A flight with a start waits for its ground (milestone 4, pull request 4; docs/milestones/4.md): the tiles
 // round the start are read first and the flight is made only then, as FlightGear holds its flight model
@@ -20,9 +26,10 @@
 // it; a second "fly" takes its place, and both are answered with the flight that is made; "end" gives it
 // up, and its "fly" is refused.
 //   request   { type: "controls", controls }                 any of the seven controls, and `rudder` (the pilot's,
-//                                                            -1 to 1, right positive) for an airplane whose
-//                                                            settings give it (milestone 4.5, pull request 6);
-//                                                            they hold until changed
+//                                                            -1 to 1, right positive) and `trim` (the Trim
+//                                                            button, held or not) for an airplane whose
+//                                                            settings give them (milestone 4.5, pull requests 6
+//                                                            and 11); they hold until changed
 //   request   { type: "hold", on }                           on: the flight stands still (the pause screen), and
 //                                                            the Worker rests: its timer is stopped, so a paused
 //                                                            game costs the battery nothing;
@@ -36,7 +43,7 @@
 //   reply     { groundFt }                                   feet above sea level
 //   request   { type: "game-bench", aircraft, steps?, batches? }   times whole batches of game steps of a parked airplane
 //   reply     { usPerStep, steps }
-//   unasked   { type: "state", flight, n, steps, totalSteps, seconds, state, propellerRpm, engines, events, waiting, waitedSeconds, groundError, ended, droppedSeconds }
+//   unasked   { type: "state", flight, n, steps, totalSteps, seconds, state, propellerRpm, engines, trim, events, waiting, waitedSeconds, groundError, ended, droppedSeconds }
 //             after every firing of the clock that ran a step: n counts these messages from 1, `seconds` is
 //             the Worker's clock since its first firing, `state` is the flight's state (game.js, STATE),
 //             `events` what the rules reported in those steps, `ended` why the flight is over, or null.
@@ -45,7 +52,11 @@
 //             picture, or null for an aircraft without one: it goes beside the state, not in it, because the
 //             state's list is the same for every aircraft (milestone 2). `engines` goes beside it the same way
 //             (milestone 3, pull request 8): { thrust, afterburner }, one number for each engine, for an
-//             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null.
+//             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null. `trim` goes the same way
+//             (milestone 4.5, pull request 11), for a flight that flies Copilot's Trim: { has, trimming, knots }:
+//             whether the copilot has the stabilator (the Trim button, held, where he could take it), which way
+//             he is trimming by himself (1 nose up, -1 nose down, 0 not) and the speed the phone level would
+//             hold, knots (null where no speed is). Null for any other flight.
 //             `waiting` is true while the flight stands still for ground that has not loaded; `waitedSeconds`
 //             is how long it has done so in all, in steps it was due and did not run (0 on a phone that
 //             keeps up); `groundError` is null, or why the ground could not be read.
@@ -126,7 +137,7 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
 
   /** Makes the flight asked for, its ground being there, and starts its clock unless it is held. Returns the reply to "fly". */
   const make = (ask, held, terrain) => {
-    const now = flight = Flight.start(held.module(), ask.aircraft, { crashOverride: ask.crashOverride, ...(terrain ? { at: ask.at, terrain } : null) });
+    const now = flight = Flight.start(held.module(), ask.aircraft, { crashOverride: ask.crashOverride, copilotTrim: ask.copilotTrim, ...(terrain ? { at: ask.at, terrain } : null) });
     if (!now) throw new Error("the ground at the start did not load");
     if (ask.controls) now.fly(ask.controls);
     // The loop drives the flight as it would drive JSBSim itself. A flight that has ended, or that waits
@@ -154,7 +165,7 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
           if (asked === 0) return;
           // A copy: the view points into WebAssembly memory, which never leaves the Worker.
           const state = Float64Array.from(now.state);
-          held.post({ type: "state", flight: id, n: ++states, steps: now.stepsRun, totalSteps: steps, seconds: t - first, state, propellerRpm: readRpm(), engines: readEngines(), events: now.rules.takeEvents(),
+          held.post({ type: "state", flight: id, n: ++states, steps: now.stepsRun, totalSteps: steps, seconds: t - first, state, propellerRpm: readRpm(), engines: readEngines(), trim: now.trim, events: now.rules.takeEvents(),
             waiting: now.waiting, waitedSeconds: waited * DT, groundError: now.groundError, ended: now.ended, droppedSeconds: loop.droppedSeconds }, [state.buffer]);
           if (now.ended) rest();   // the flight is over: nothing more to run until the next "fly"
         },
@@ -163,14 +174,14 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
     if (ask.held) loop.pause();
     else start();
     const at = ask.at ? { north: ask.at.north, east: ask.at.east, headingDeg: ask.at.headingDeg } : FIELD.start;
-    return { aircraft: ask.name, flight: id, dt: DT, stateNames: now.stateNames, inputNames: now.inputNames, state: Float64Array.from(now.state), propellerRpm: readRpm(), engines: readEngines(),
+    return { aircraft: ask.name, flight: id, dt: DT, stateNames: now.stateNames, inputNames: now.inputNames, state: Float64Array.from(now.state), propellerRpm: readRpm(), engines: readEngines(), copilotTrim: now.copilotTrim, trim: now.trim,
       start: { ...at, groundFt: heightAt(now.terrain, at.north, at.east) } };
   };
 
   return (req, held) => {
     switch (req.type) {
       case "fly": {
-        const ask = { name: req.aircraft, aircraft: named(req.aircraft), at: req.start ?? null, crashOverride: req.crashOverride ?? true, held: Boolean(req.held), controls: null, periodMs: req.periodMs };
+        const ask = { name: req.aircraft, aircraft: named(req.aircraft), at: req.start ?? null, crashOverride: req.crashOverride ?? true, copilotTrim: Boolean(req.copilotTrim), held: Boolean(req.held), controls: null, periodMs: req.periodMs };
         if (ask.at && !env.terrain) throw new Error("this Worker has no ground but the test field: fly with no start");
         // A "fly" that is waiting for its ground already: this one takes its place, and both get the flight that is made.
         if (ask.at && wanted) { wanted.ask = ask; wanted.changed?.(); return wanted.made; }
