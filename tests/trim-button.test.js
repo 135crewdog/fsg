@@ -47,7 +47,7 @@ function button() {
  * of 15 and turned `clockwise`, and sends twenty readings. Every message to the game is kept in `sent`; `flight` is what
  * the flight last said beside its state.
  */
-function app(run) {
+function app(run, { answered = true } = {}) {
   const had = { window: globalThis.window, screen: globalThis.screen };
   globalThis.window = new EventTarget();
   globalThis.screen = { orientation: { angle: 90 } };
@@ -68,9 +68,16 @@ function app(run) {
       }
     };
     const b = button();
-    const trim = createTrimButton(b.root, { tilt, said: () => flight.said, onChange(held) { pilot.trim = held; send(); } });
+    // As src/fdm.js's controls request: a promise that settles once the flight has the message. With `answered` false
+    // the test settles it (`arrive()`); otherwise nothing is returned, as when no flight is waited on.
+    const waiting = [];
+    const arrive = () => { for (const settle of waiting.splice(0)) settle(); return Promise.resolve(); };
+    const trim = createTrimButton(b.root, {
+      tilt, said: () => flight.said,
+      onChange(held) { pilot.trim = held; send(); return answered ? undefined : new Promise((settle) => waiting.push(settle)); },
+    });
     phone(0, 0);   // the neutral, taken at the first reading as at Fly
-    return run({ sent, pilot, flight, tilt, phone, b, trim });
+    return run({ sent, pilot, flight, tilt, phone, b, trim, arrive });
   } finally {
     globalThis.window = had.window;
     globalThis.screen = had.screen;
@@ -146,6 +153,53 @@ test('a release the flight did not take changes nothing', () => {
     b.fire('pointerup', 2);
     assert.deepEqual({ ...tilt.raw.neutral }, neutral, 'the same with a flight that says nothing');
   });
+});
+
+test('a quick tap, let go before the flight has answered it: the release waits for the answer, and then sets the new level in the same message as letting go (Codex, pull request 12)', async () => {
+  await app(async ({ sent, pilot, flight, tilt, phone, b, trim, arrive }) => {
+    phone(-9, 12);
+    flight.said = { has: false, trimming: 0, knots: 600 };
+    b.fire('pointerdown', 1);
+    phone(-2, 12);
+    const pitchHeld = tilt.raw.pitch, count = sent.length;
+    b.fire('pointerup', 1);
+    assert.equal(sent.length, count, 'nothing is sent yet');
+    assert.equal(pilot.trim, true, 'the button is still held, as far as the flight knows');
+    assert.equal(trim.held, false, 'though the finger is off it');
+    trim.show(flight.said);   // a state already on its way when the press got there: it does not answer it
+    assert.equal(sent.length, count, 'a state from before the flight had the press does not decide it');
+    await arrive();
+    flight.said = { has: true, trimming: 0, knots: 600 };   // the next state: he took it
+    trim.show(flight.said);
+    assert.equal(sent.length, count + 1, 'the answer lets it go: one message');
+    assert.equal(sent.at(-1).trim, false);
+    assert.equal(sent.at(-1).pitch, 0, 'with the stick neutral in pitch, not added to his new trim');
+    assert.equal(tilt.raw.neutral.pitch, pitchHeld, 'and the phone\'s pitch angle then is the new level');
+  }, { answered: false });
+});
+
+test('a quick tap the flight did not take, and one cut short by a pause, change nothing', async () => {
+  await app(async ({ sent, flight, tilt, phone, b, trim, arrive }) => {
+    phone(-9, 12);
+    const neutral = { ...tilt.raw.neutral };
+    b.fire('pointerdown', 1);
+    b.fire('pointerup', 1);
+    await arrive();
+    flight.said = { has: false, trimming: 0, knots: 600 };
+    trim.show(flight.said);
+    assert.equal(sent.at(-1).trim, false, 'let go once the answer came');
+    assert.deepEqual({ ...tilt.raw.neutral }, neutral, 'he did not take it: the neutral is as it was');
+    const count = sent.length;
+    b.fire('pointerdown', 2);
+    b.fire('pointerup', 2);
+    trim.letGo();   // the app pauses before the answer comes
+    assert.equal(sent.length, count + 2, 'the pause lets it go at once');
+    assert.equal(sent.at(-1).trim, false);
+    assert.deepEqual({ ...tilt.raw.neutral }, neutral, 'decided from what the flight last said: he did not have it');
+    await arrive();
+    trim.show({ has: true, trimming: 0, knots: 600 });
+    assert.equal(sent.length, count + 2, 'and nothing more is sent when the late answer comes');
+  }, { answered: false });
 });
 
 test('the button shows what the flight says: white while the copilot has the stabilator, a chevron up or down while he trims by himself', () => {

@@ -64,7 +64,13 @@ let game = null, jsbsim = null, home = null;
 // `flaps` is down or up (true or false), or for an airplane with a flap lever the setting chosen, 0 to 1.
 const PARKED = parkedFor(AIRCRAFT);
 const pilot = { throttle: PARKED.throttle, gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake, rudder: 0, trim: false };
-const send = () => { if (mode === 'flying' && game) game.controls(controlsFrom(pilot, tilt.stick, AIRCRAFT)).catch(() => {}); };
+// Returns the request, which settles once the flight has the controls (the Trim button waits on it), or nothing.
+const send = () => {
+  if (mode !== 'flying' || !game) return undefined;
+  const sent = game.controls(controlsFrom(pilot, tilt.stick, AIRCRAFT));
+  sent.catch(() => {});
+  return sent;
+};
 const recenterButton = $('recenter');
 let recenterTimer = null;
 const tilt = createTilt({
@@ -121,7 +127,7 @@ const copilot = { on: false, asked: false, flying: false, said: null, id: null }
 // The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Copilot's Trim:
 // held, it sends `trim`; let go after the copilot took the stabilator, the phone's angle in pitch is the new level
 // (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
-const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; send(); } }) : null;
+const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
 /** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Copilot's Trim. */
 const began = (reply) => {
   flight.began(reply);

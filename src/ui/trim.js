@@ -20,25 +20,44 @@
  * Makes the button work. `root` is the button, holding the chevron (`.arrow`). `tilt` is src/input/tilt.js's;
  * `said()` is what the flight last said of the copilot's trim, beside its state ({ has, trimming, knots }, or null);
  * `onChange(held)` is called when the button is pressed and when it is let go, and sends the controls: when it is let
- * go after a press the flight took, the tilt's new neutral is already set. Returns { letGo(), show(trim), held }:
- * letGo() lets go of the finger as a lift does (the app calls it on pausing, on a crash and at a new flight; a finger
- * still down then is ignored until it lifts); show(trim) draws what the flight says.
+ * go after a press the flight took, the tilt's new neutral is already set. For a press, it returns what sending it
+ * returns: a promise that settles once the flight has the message (src/fdm.js, controls), or nothing if nothing was
+ * sent. Returns { letGo(), show(trim), held }: letGo() lets go of the finger as a lift does (the app calls it on
+ * pausing, on a crash and at a new flight; a finger still down then is ignored until it lifts); show(trim) is called
+ * with what the flight says beside every state, and draws it.
+ *
+ * Whether the copilot has the stabilator is decided by the flight at the step it takes the press, and holds until the
+ * button is let go (src/sim/assists.js). A state that answers a press is the first one to come after the flight has
+ * the press; one already on its way does not. So a thumb lifted before that answer has come (a quick tap) waits for
+ * it, a state or so, about 10 ms, before the button is let go (Codex, on pull request 12): decided from the state
+ * before, a tap the copilot took would set no new level, and the stick held would be added to his new trim.
  */
 export function createTrimButton(root, { tilt, said, onChange }) {
-  let finger = null, held = false;
-  const release = () => {
-    if (!held) return;
-    held = false;
+  let finger = null, held = false, press = 0, taken = false, answered = false, waiting = false;
+  const decide = () => {
+    waiting = false;
     if (said()?.has) tilt.levelPitch();
     onChange(false);
+  };
+  const release = (now = false) => {
+    if (!held) return;
+    held = false;
+    if (answered || now) decide();
+    else waiting = true;   // decided when the flight's answer to this press comes (show)
   };
   root.addEventListener('pointerdown', (event) => {
     if (finger !== null) return;
     finger = event.pointerId;
     root.setPointerCapture?.(event.pointerId);   // every move of this finger comes here, wherever it goes
     event.preventDefault();
+    if (waiting) decide();   // the last press's answer never came: let it go first
     held = true;
-    onChange(true);
+    taken = answered = false;
+    const mine = ++press, sent = onChange(true);
+    const had = () => { if (mine === press) taken = true; };
+    const lost = () => { if (mine !== press) return; taken = answered = true; if (waiting) decide(); };   // never got there
+    if (sent && typeof sent.then === 'function') sent.then(had, lost);
+    else taken = answered = true;   // nothing went to a flight (none is running): nothing to wait for
   });
   const lift = (event) => {
     if (event.pointerId !== finger) return;
@@ -50,8 +69,14 @@ export function createTrimButton(root, { tilt, said, onChange }) {
   root.addEventListener('lostpointercapture', lift);
   let shown = '';
   return {
-    letGo() { finger = null; release(); },
+    letGo() {
+      finger = null;
+      if (held) release(true);
+      else if (waiting) decide();
+    },
     show(trim) {
+      if (taken) answered = true;   // this state came after the flight had the press: it says whether he took it
+      if (waiting && answered) decide();
       const has = Boolean(trim?.has), way = trim?.trimming > 0 ? 'up' : trim?.trimming < 0 ? 'down' : '';
       const now = `${has} ${way}`;
       if (now === shown) return;   // a state comes every 10 ms; the page is touched only when it changes
