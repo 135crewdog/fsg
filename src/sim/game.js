@@ -1,6 +1,6 @@
 // One flight: a fresh JSBSim, one aircraft, standing where the game put it. New in FSG, milestone 1.
-// It starts a flight parked on the runway, takes the controls in (seven, and the pilot's rudder for an airplane
-// that gives him one: milestone 4.5, pull request 6), flies them with the game's assists,
+// It starts a flight parked on the runway, takes the controls in (seven, and for an airplane that gives them the
+// pilot's rudder and the Trim button: milestone 4.5, pull requests 6 and 11), flies them with the game's assists,
 // gives the state out, keeps a patch of ground under the airplane and judges what happens by the game's
 // rules. Each step: controls, then assists, then JSBSim, then rules.
 //
@@ -33,11 +33,15 @@ export const PARKED = { pitch: 0, roll: 0, throttle: 0, gear: true, flaps: true,
  * An airplane whose settings give the pilot a rudder (`controls.rudder`: the eighth control, -1 to 1, right
  * positive; milestone 4.5, docs/milestones/4.5.md, pull request 6) starts with it centred. An airplane without
  * has no such control at all, and is parked as it always was.
+ *
+ * The same for the Trim button (`controls.trim`: the ninth control, held or not; pull request 11): an airplane
+ * whose settings give it starts with it let go.
  */
 export function parkedFor(aircraft) {
   const flaps = aircraft.flaps ? { flaps: aircraft.flaps.settings[aircraft.flaps.takeoff].at } : null;
   const rudder = aircraft.controls?.rudder ? { rudder: 0 } : null;
-  return flaps || rudder ? { ...PARKED, ...flaps, ...rudder } : PARKED;
+  const trim = aircraft.controls?.trim ? { trim: false } : null;
+  return flaps || rudder || trim ? { ...PARKED, ...flaps, ...rudder, ...trim } : PARKED;
 }
 
 /**
@@ -115,8 +119,10 @@ export class Flight {
   /** The names of the numbers in the state, and the state after the last step (a view: it changes with every step). */
   stateNames;
   state;
-  /** The controls as last given to fly(): the seven, and `rudder` on an airplane that has it. */
+  /** The controls as last given to fly(): the seven, and `rudder` and `trim` (the Trim button, held or not) on an airplane that has them. */
   controls;
+  /** True for a flight that flies Copilot's Trim: started with `copilotTrim`, on an aircraft whose copilot can. It keeps it to its end. */
+  copilotTrim = false;
   /**
    * Set by an airborne start: the throttle and stick that hold the trimmed flight (the checkride starts from
    * these), and what JSBSim's own trim found: its pitch trim, and the roll stick with no roll trim at all.
@@ -172,6 +178,13 @@ export class Flight {
    * flight. For tests, `controls` changes the controls it starts with and `sets` adds values set before
    * JSBSim's first step (an arrival just above the ground, say); they are part of the start, so of the tape.
    *
+   * `copilotTrim` is the pause screen's other switch (milestone 4.5, docs/milestones/4.5.md, section 6), off
+   * unless told otherwise: with it on, on an aircraft whose copilot can trim (`assists.copilotTrim`), the flight
+   * flies Copilot's Trim from its start to its end: the configuration sets no trim, and the copilot takes off the
+   * tilt the pilot holds steady (src/sim/assists.js). Off, or on any other aircraft, the flight is as it always
+   * was, to the last digit: nothing more is set or written. A flight started in the air with it on starts at the
+   * clean setting (the phone level holds the clean trim speed), whatever its flaps.
+   *
    * An aircraft's settings may name JSBSim's stepping rules (`stepping`: see src/sim/aircraft/f4c.js); with
    * none JSBSim keeps its defaults. They are part of the tape, so native JSBSim steps a replay the same way.
    *
@@ -180,7 +193,7 @@ export class Flight {
    * trim is not something the tape holds.
    */
   static start(module, aircraft, { at = FIELD.start, terrain = flatSource(FIELD.heightFt), patchPosts = PATCH_POSTS, patchMargin = PATCH_MARGIN,
-    settleSeconds = SETTLE_SECONDS, airborne = null, assists = aircraft.assists, crashOverride = true, controls = null, sets = [],
+    settleSeconds = SETTLE_SECONDS, airborne = null, assists = aircraft.assists, crashOverride = true, copilotTrim = false, controls = null, sets = [],
     record = false, nudge = 0, onEvent } = {}) {
     if (record && airborne) throw new Error('an airborne start cannot be recorded: its trim is not part of the tape');
     const patch = cutPatch(terrain, at.north, at.east, patchPosts);
@@ -188,6 +201,7 @@ export class Flight {
     const ground = patch.grid;
     const flight = new Flight();
     flight.aircraft = aircraft;
+    const trims = { copilotTrim: flight.copilotTrim = Boolean(copilotTrim && assists?.copilotTrim) };
     Object.assign(flight, { terrain, patch, patchPosts, patchMargin, ground });
     const fdm = flight.fdm = Fdm.create(module, { dt: DT, ground, onEvent, integrators: aircraft.stepping });
     try {
@@ -196,7 +210,7 @@ export class Flight {
       flight.controls = { ...parkedFor(aircraft), ...(airborne ? { gear: false, flaps: false, brake: false } : null), ...controls };
       const commands = commandsFor(aircraft, flight.controls);
       // The inputs: the commands the controls drive, then any the assists alone write.
-      flight.inputNames = [...new Set([...commands.map(([name]) => name), ...(assists ? assistWrites(assists) : [])])];
+      flight.inputNames = [...new Set([...commands.map(([name]) => name), ...(assists ? assistWrites(assists, trims) : [])])];
       const inputAt = (name) => flight.inputNames.indexOf(name);
       for (const [control, { to, sign = 1 }] of Object.entries(aircraft.controls)) for (const name of to) flight.#drives.push([inputAt(name), control, sign]);
       flight.stateNames = STATE.map(([name]) => name);
@@ -212,7 +226,7 @@ export class Flight {
       flight.#lon = flight.#at.get('position/long-gc-rad');
       // The copilot may read the airplane's own numbers (the slip full rudder holds), here, before the first step.
       const numberOf = (name) => fdm.getByName(name);
-      if (assists) flight.assists = new Assists(assists, (name) => flight.#at.get(name), inputAt, wheels, DT, numberOf);
+      if (assists) flight.assists = new Assists(assists, (name) => flight.#at.get(name), inputAt, wheels, DT, numberOf, trims);
       flight.rules = new Rules(aircraft, (name) => flight.#at.get(name), flight.stateNames, DT);
       flight.rules.crashOverride = crashOverride;
       flight.startSets = [
@@ -249,7 +263,8 @@ export class Flight {
         // is different: its trim and its stick do not add. There the aircraft file's own switch holds the
         // feel system still while JSBSim trims (JSBSim settles its filters for only a few steps), and
         // afterwards the trim JSBSim found is the one the copilot holds, with no force on the stick.
-        const held = new Map(flight.assists ? flight.assists.startSets : []);
+        // (That Copilot's Trim is on is among what the assists hold from the start; it is no trim of JSBSim's.)
+        const held = new Map((flight.assists ? flight.assists.startSets : []).filter(([name]) => name !== assists.copilotTrim?.on));
         const [pitchTo, rollTo] = [aircraft.controls.pitch, aircraft.controls.roll];
         const [pitchTrimName, rollTrimName] = ['fcs/pitch-trim-cmd-norm', 'fcs/roll-trim-cmd-norm'];
         for (const name of held.keys()) if (name !== pitchTrimName && name !== rollTrimName) throw new Error(`an airborne start does not know the trim ${name}`);
@@ -268,7 +283,7 @@ export class Flight {
         };
         if (keeps && flight.assists) {
           const settings = { ...assists, trim: { ...assists.trim, sets: assists.trim.sets.map(([name, value]) => [name, name === pitchTrimName ? pitchTrim : value]) } };
-          flight.assists = new Assists(settings, (name) => flight.#at.get(name), inputAt, wheels, DT, numberOf);
+          flight.assists = new Assists(settings, (name) => flight.#at.get(name), inputAt, wheels, DT, numberOf, trims);
         }
         Object.assign(flight.controls, { throttle: flight.trimmed.throttle, pitch: flight.trimmed.pitch, roll: flight.trimmed.roll });
         // The state was read at the start, before the trim changed it: read it again, without a step.
@@ -290,12 +305,15 @@ export class Flight {
 
   /**
    * Gives the controls: they hold until the next call. Any left out stay as they were. A control the airplane's
-   * settings do not give it (the pilot's rudder, on any airplane but one that has it) is not taken at all.
+   * settings do not give it (the pilot's rudder or the Trim button, on any airplane but one that has it) is not
+   * taken at all.
    */
   fly(controls) {
-    if (controls && 'rudder' in controls && !this.aircraft.controls.rudder) {
-      controls = { ...controls };
-      delete controls.rudder;
+    for (const own of ['rudder', 'trim']) {
+      if (controls && own in controls && !this.aircraft.controls[own]) {
+        controls = { ...controls };
+        delete controls[own];
+      }
     }
     Object.assign(this.controls, controls);
     this.#write();
@@ -311,6 +329,15 @@ export class Flight {
     if (this.assists) this.assists.apply(this.state, controls, inputs);
   }
   #drives = [];   // [where in the inputs, which control, sign] for every command a control drives
+
+  /**
+   * The copilot's trim, as the flight tells it beside its state: { has, trimming, knots }: whether the copilot has
+   * the stabilator (the Trim button, held), which way he is trimming by himself (1 nose up, -1 nose down, 0 not),
+   * and the speed the phone level would hold, knots. Null for a flight that does not fly Copilot's Trim.
+   */
+  get trim() {
+    return this.copilotTrim ? this.assists.copilotTrim(this.state) : null;
+  }
 
   /** One number of the state by JSBSim's name, as of the last step. */
   value(name) {

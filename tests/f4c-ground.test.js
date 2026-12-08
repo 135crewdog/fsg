@@ -469,7 +469,7 @@ test('f4c ground: "the copilot\'s only moving command is the rudder; the pitch t
   const { runway } = FIELD, firstThird = { from: -runway.startBackFt, to: -runway.startBackFt + runway.lengthFt / 3 };
   const how = CIRCUIT.get(A), flown = {};
   assert.ok(how.patternFt === 1500 && how.downwindKt === 250 && how.finalKt === 150 && how.takeoffFlaps === 0.5 && how.fullBackFromKt === 80, 'the plan\'s pattern, and the owner\'s takeoff');
-  assert.deepEqual(Object.keys(A.assists).sort(), ['feet', 'trim'], 'the copilot: a held trim and the feet');
+  assert.deepEqual(Object.keys(A.assists).sort(), ['copilotTrim', 'feet', 'trim'], 'the copilot: a held trim and the feet; and, since milestone 4.5, pull request 11, the settings of Copilot\'s Trim, which a flight flies only when it is started with it (tests/f4c-copilot-trim.test.js): this circuit is not');
   assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm']);
   assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
   for (const variant of VARIANTS) {

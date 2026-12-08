@@ -36,8 +36,10 @@ test('f4c beside the NASA F-4C: the settings the F-4C borrowed are still the NAS
   for (const key of ['stepping', 'flaps', 'mil', 'glb', 'crash', 'limits', 'engines', 'plumes', 'contacts']) assert.deepEqual(A[key], NASA[key], key);
   // But for the pilot's rudder, the F-4C's own since milestone 4.5, pull request 6 (docs/milestones/4.5.md; issue #42): an
   // eighth control, and the copilot's feet holding the slip it asks for. The NASA F-4C, set aside, has neither.
-  const { rudder, ...seven } = A.controls, { slip, ...feet } = A.assists.feet;
+  // And for the Trim button and Copilot's Trim, the F-4C's own since pull request 11 (issue #103).
+  const { rudder, trim, ...seven } = A.controls, { slip, ...feet } = A.assists.feet;
   assert.ok(rudder && slip && !('rudder' in NASA.controls) && !('slip' in NASA.assists.feet), 'the pilot\'s rudder is the F-4C\'s alone');
+  assert.ok(trim && A.assists.copilotTrim && !('trim' in NASA.controls) && !('copilotTrim' in NASA.assists), 'and so are the Trim button and Copilot\'s Trim');
   assert.deepEqual(seven, NASA.controls, 'the seven controls');
   assert.deepEqual(feet, NASA.assists.feet, 'the copilot\'s feet');
   const { aileron, ...rest } = A.surfaces, { aileron: theirs, ...others } = NASA.surfaces;

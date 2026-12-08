@@ -23,6 +23,12 @@
 // steepens or shallows the path he wants by 2 degrees for each 100 ft off the line, 2 degrees at most), less a
 // tenth of a degree for each degree a second the nose is moving, on top of the tilt he is holding, which he
 // corrects slowly. The same hand: the lag and the wander above.
+//
+// Hands through the tilt (milestone 4.5, docs/milestones/4.5.md, section 6, "How the lines are flown"; pull request
+// 11): the checkride's steady pilots, with their stick sent as a thumb sends it. The stick he wants becomes a lean
+// of the phone (25 degrees is all of it), and the tilt's 2 degree dead zone is taken out before it is sent
+// (`throughTheTilt`). A pilot model that sends the stick straight cannot see the copilot stop at the dead zone.
+// `nosePilot` is the checkride's pilot who holds a pitch angle (the loops of simple-pilot.js, slowDown and onFinal).
 import { DT } from '../../src/sim/game.js';
 import { MAPPING, shape } from '../../src/input/tilt.js';
 import { clamp, fly, inTheAir, levelPilot, seen, wingsLevel } from './simple-pilot.js';
@@ -219,4 +225,24 @@ export function flyFinal(module, aircraft, { knots = 150, slopeDeg = -3, handRms
   });
   const mean = (key) => hands.reduce((sum, h) => sum + h[key], 0) / hands.length;
   return { hands, heldTiltDeg: mean('heldTiltDeg'), pathRms: mean('pathRms'), highRms: mean('highRms'), slowest: mean('slowest'), fastest: mean('fastest'), alphaLow: mean('alphaLow'), alphaHigh: mean('alphaHigh') };
+}
+
+// ---- hands through the tilt ----
+
+/** The lean of the phone for the stick a model pilot wants, degrees, back positive: 25 degrees is all of the stick. */
+export const leanFor = (stick) => clamp(stick, -1, 1) * MAPPING.pitchFull;
+/** The pitch stick that lean sends: the phone's own mapping, its dead zone taken out. */
+export const throughTheTilt = (stick) => pitchStickHeld(leanFor(stick));
+/** The stick a model pilot must want for the tilt to send `stick`: the lean that holds it, over 25 degrees. */
+export const wantedFor = (stick) => tiltForPitchStick(stick) / MAPPING.pitchFull;
+
+/** The checkride's pilot who holds a pitch angle (degrees): returns pilot(r) giving the stick he wants, from the stick he starts with. */
+export function nosePilot(deg, stick = 0) {
+  let trim = stick;
+  const pilot = (r, to = deg) => {
+    const off = to - r.pitch;
+    trim = clamp(trim + 0.03 * DT * off, -1, 1);
+    return clamp(trim + 0.06 * off - 0.025 * r.pitchRate, -1, 1);
+  };
+  return pilot;
 }

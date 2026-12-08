@@ -44,6 +44,16 @@
             through the forward curve, and the neutral is set so that the stabilator's angle there is the same
             at any speed, as a real trim's is: phone level then holds the faster trim speed however fast the
             airplane is going when the trim comes in.
+            Copilot's Trim (milestone 4.5, docs/milestones/4.5.md, section 6 and pull request 11; issue #103; the
+            owner, 8 December 2026: "the configuration's trim does not work" there). Two numbers the game may
+            write, both declared below as nothing: whether Copilot's Trim is on (fcs/copilot-trim-on), and the
+            copilot's trim (fcs/copilot-trim-norm), in the rigging's own measure, a share of the back stabilator,
+            nose up positive. On, the stick's neutral is the copilot's trim alone, and the configuration's part
+            (the flaps, the afterburner's rise) counts for nothing: the flaps still lift, and the trim stays
+            where the copilot left it (src/sim/assists.js, "The copilot's trim"). Off, or on an airplane or a
+            flight that never writes them, the neutral is the rigging's trim, to the last digit, as it always was.
+            Either way it goes to the stabilator the same way, below: a trim moves the stick's middle and never
+            its ends.
   JSBSim's own trim and the stick are summed before the curve. So they add one for one, which is what the tests'
   airborne start assumes when it turns JSBSim's own trim into a stick position (src/sim/game.js,
   Flight.start); and the flaps' trim, like the stick, moves the stabilator less the faster the airplane goes.
@@ -188,7 +198,25 @@
   </quotient>
  </function>
  <!--
-  The stick's neutral, -1 full back to 1 full forward (JSBSim's sense): the rigging's trim. A back trim is that
+  Copilot's Trim: whether it is on (1, or nothing), and the copilot's trim, in the rigging's measure above: a
+  share of the back stick, nose up positive; forward of the clean setting, negative. Both nothing, unless the
+  game writes them: the first before the first step of a flight started with Copilot's Trim, the second at every
+  step of it (src/sim/assists.js). Declared here so that an airplane or a flight without them needs nothing.
+ -->
+ <property value="0"> fcs/copilot-trim-on </property>
+ <property value="0"> fcs/copilot-trim-norm </property>
+ <!--
+  The trim that counts: the rigging's, or with Copilot's Trim on the copilot's alone, in the same measure.
+ -->
+ <function name="simple/trim">
+  <ifthen>
+   <gt> <property> fcs/copilot-trim-on </property> <value> 0.5 </value> </gt>
+   <property> fcs/copilot-trim-norm </property>
+   <property> simple/rigging-trim </property>
+  </ifthen>
+ </function>
+ <!--
+  The stick's neutral, -1 full back to 1 full forward (JSBSim's sense): the trim that counts. A back trim is that
   share of the back stick. A forward trim is the same push from the tail through the forward stick: more of it,
   by the travel up over the travel down, because the forward stick's full travel is the smaller; and more again
   when fast, by the forward curve's share, so that the stabilator's angle is the same at any speed. Never past
@@ -196,12 +224,12 @@
  -->
  <function name="simple/stick-neutral">
   <ifthen>
-   <ge> <property> simple/rigging-trim </property> <value> 0 </value> </ge>
-   <product> <value> -1 </value> <property> simple/rigging-trim </property> </product>
+   <ge> <property> simple/trim </property> <value> 0 </value> </ge>
+   <product> <value> -1 </value> <property> simple/trim </property> </product>
    <min>
     <value> 1 </value>
     <quotient>
-     <product> <value> -1 </value> <property> simple/rigging-trim </property> <property> simple/elevator-up-deg </property> </product>
+     <product> <value> -1 </value> <property> simple/trim </property> <property> simple/elevator-up-deg </property> </product>
      <product> <property> simple/elevator-down-deg </property> <property> simple/push-gearing </property> </product>
     </quotient>
    </min>
@@ -280,7 +308,7 @@
    <input> fcs/pitch-trim-cmd-norm </input>
   </summer>
   <!--
-   What the stabilator is asked: the stick, from the neutral the rigging's trim gives it. With the neutral at or
+   What the stabilator is asked: the stick, from the neutral the trim gives it (the rigging's, or the copilot's). With the neutral at or
    back of the middle (the flaps' trim, or none) the two are added plainly and stopped at the stops, as they
    always were. With it forward of the middle (a faster trim speed) each half of the stick is stretched from the
    neutral to its own stop: all of the trim with the stick at neutral, less of it the further the stick is held
