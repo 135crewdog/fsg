@@ -234,8 +234,8 @@ const hawaiiSays = () => {
 };
 function showDev() {
   if (!devOn) return;
-  // Twelve lines, none longer than about 64 characters, so the box fits between the Trim button and the rudder slider
-  // on an iPhone (since 0.0.44: the same readings as before, packed shorter).
+  // Twelve lines, none longer than about 59 characters, so the box fits between the Trim button and the rudder slider
+  // on an iPhone, the smallest landscape one too (since 0.0.44: the same readings as before, packed shorter).
   const lines = [
     `FSG ${APP_VERSION}   ${installed() ? 'home-screen app' : 'browser tab'}`,
     // What is on the device: the app, and Hawaii with 8R's height as the Worker reads it (one line, so the box still
@@ -261,7 +261,7 @@ function showDev() {
         (copilot.flying ? `   level holds ${Number.isFinite(copilot.said?.knots) ? `${copilot.said.knots.toFixed(0)} kt` : '-'}` : ''),
       `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
       // The stick and the rudder as held; what is sent has its middle made gentler, or not, as the airplane's settings say (controlsFrom).
-      `stick ${fixed(tilt.stick.pitch, 2)} back, ${fixed(tilt.stick.roll, 2)} right   ${rudder ? `rudder ${fixed(pilot.rudder, 2)} right   ` : ''}throttle ${fixed(pilot.throttle, 2)}`,
+      `stick ${fixed(tilt.stick.pitch, 2)} back ${fixed(tilt.stick.roll, 2)} right   ${rudder ? `rudder ${fixed(pilot.rudder, 2)}   ` : ''}throttle ${fixed(pilot.throttle, 2)}`,
       touchdown ? `last touchdown: ${whole(touchdown.sinkFpm)} ft/min, ${whole(touchdown.knots)} kt, ${fixed(touchdown.g)} g` : 'last touchdown: none yet',
     );
   }
@@ -452,6 +452,7 @@ const menu = (beforeFlight) => {
   $('resume').textContent = beforeFlight ? 'Fly' : 'Resume';
   $('restart').hidden = beforeFlight;
   recenterButton.hidden = beforeFlight;
+  $('pair').hidden = beforeFlight;   // their row with them
 };
 const pause = () => {
   if (starting) interrupted = true;

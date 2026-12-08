@@ -175,7 +175,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 ## Screen and looks
 
 **The screen and the world** follow Wings, copied in on purpose as milestones need them:
-- start screen and pause screen with its switches (crash override, HUD, debug overlay, random runway, and Copilot's Trim: those last two off by default, kept between visits) and the islands map; the update offer on the map's top-left, the size of the menu's buttons (since 0.0.44, the owner, 8 December 2026)
+- start screen and pause screen with its switches (crash override, HUD, debug overlay, random runway, and Copilot's Trim: those last two off by default, kept between visits) and the islands map; Restart and Recenter side by side on one row of the menu (since 0.0.44, the owner, 8 December 2026)
 - chase camera with drag-to-look
 - Rage's green HUD and the debug overlay
 - afterburner plumes, with Rage's water and sky
@@ -227,7 +227,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - JSBSim's `c172p` at full power and low speed rolls left by itself (its engine's torque, 427 lb-ft: the right main wheel goes light at 53 to 55 knots), climbs about 1,400 ft/min and pulls 4.1 g at 100 knots. Its full-aileron roll, 67°/s at 100 knots, matches UIUC's Cessna 172 figures.
 - Headless Chromium has `DeviceOrientationEvent.requestPermission` and answers "prompt" until the permission is granted to the page.
 - The stick's middle is made gentler before it is sent (`src/input/pilot.js`): half stick sends a quarter, full stick sends all of it. The softer middle on both axes is JSBSim's `c172p`'s, and was the NASA F-4C's: the owner's choice in milestone 2. The fleet's airplanes take the tilt straight in pitch, as Wings did, and through the softer middle in roll (the owner, 28 November 2026, after flying 0.0.24 with both straight: `docs/milestones/3-feel-round-1.md`). An airplane's settings say which (`stick`).
-- A pause menu taller than 348 points runs off an iPhone's landscape screen. With five switches and the update offer it was 382 (Supported, the Chromium run, 0.0.44), so the offer went onto the map.
+- A pause menu taller than 348 points runs off an iPhone's landscape screen. With five switches and the update offer it was 382 (Supported, the Chromium run, 0.0.44), so Restart and Recenter share a row: 335.
 - JSBSim v1.3.3's turbine gives full afterburner thrust the instant it is asked, has no "afterburner on" number to read, and its trim neither spools the engine nor moves the throttle beyond 0 to 1.
 - JSBSim's default stepping of rotations (rectangular Euler) takes damping off a quick swing at 120 steps a second: the F-4C's high, fast wobbles with its dampers off died away 25% to 45% slower than NASA's. The F-4C's settings ask for JSBSim's second-order rule (`stepping`), which matches NASA within 9%; the tape carries it to native JSBSim.
 - JSBSim loads an airplane's aerodynamics from a shared file in another folder (`<aerodynamics file="../simple/aero.xml"/>`) and reads numbers the airplane's own file declares.
@@ -251,7 +251,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - JSBSim's ground over Hawaii is the tiles' within 0.016 ft at 600 knots across Oahu. A change of height patch costs 0.2 ms in the middle, 1.0 at most. With every tile handed over 8 s late (6 s at Mach 2) the flight still never waits for ground (Supported, `docs/milestones/4.md`).
 - A Worker's `location` is its own file's, so the key a tile sheet has in the store is built from the app's folder, in one place (`sheetKey`).
 - Headless Chromium draws Hawaii's clipmap in software at 2 to 7 frames a second. Browser lines that time a tilt, a moving part or a roll against a drawn frame fail there on unchanged code. The phone, at 60, is their test (`docs/milestones/4.md`, PRs 6 to 8).
-- The debug overlay has room for twelve lines. A thirteenth puts its top above the HUD's airspeed and altitude, so new readings share an existing line. Since 0.0.44 it starts inboard of the Trim button, and between there and the rudder slider an iPhone 16 has room for lines of about 64 characters.
+- The debug overlay has room for twelve lines. A thirteenth puts its top above the HUD's airspeed and altitude, so new readings share an existing line. Since 0.0.44 it starts inboard of the Trim button, and between there and the rudder slider the smallest landscape iPhone has room for lines of about 59 characters.
 - Bradshaw's runway 9 has ground rising 70 ft within 100 yards of its far end, as the real field does. The checkride's takeoff, eased to 10° nose up, hits it 4 s after liftoff; 15° or full flaps clears it. It is left honest.
 - On the owner's iPhone over Hawaii, 0.0.38, 552 knots at 10,000 ft over Kauai: 60 frames a second (least 58), 120.0 steps a second, 0.0 s waited for ground, the picture 17 ms behind (Verified: his debug overlay, 7 December 2026).
 - Before a flight's first step JSBSim's `inertia/weight-lbs` reads the empty weight (30,000 lb on the F-4C; 38,924 once it runs), so every number an aircraft file works out from the weight (the most lift, the stall angle, the rigging's trim) reads wrong there. Code that needs one at the start reads the declared numbers and takes the weight from the state (the copilot's trim, `src/sim/assists.js`).

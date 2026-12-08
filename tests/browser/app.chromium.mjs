@@ -1117,7 +1117,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(third.off && down && sinking < -1575 && survived.mode === 'flying' && !(await shown('#screen-crashed')) && (await c.getAttribute('#override', 'aria-checked')) === 'true',
     'crash override on: the same dive into the ground, and the flight carries on', `arriving at ${Math.round(-sinking).toLocaleString('en-US')} ft/min; at the ground (under 10 ft): ${down}; off at ${third.liftoff.knots.toFixed(1)} kt: ${third.off}; mode ${survived.mode} two seconds later, ${Math.round(survived.aboveGroundFt)} ft up`);
   const box10 = await c.locator('#dev').textContent();
-  check(/\nsensor β .+ screen \d+ +tilt .+\nstick -?[\d.]+ back, -?[\d.]+ right +rudder -?[\d.]+ right +throttle [\d.]+\nlast touchdown: /.test(box10), 'the overlay shows the tilt, the stick, the rudder and the last touchdown', box10.split('\n').slice(-3).join(' | '));
+  check(/\nsensor β .+ screen \d+ +tilt .+\nstick -?[\d.]+ back -?[\d.]+ right +rudder -?[\d.]+ +throttle [\d.]+\nlast touchdown: /.test(box10), 'the overlay shows the tilt, the stick, the rudder and the last touchdown', box10.split('\n').slice(-3).join(' | '));
   console.log(`     reported: the three takeoffs lifted off at ${[first, second, third].map((t) => t.liftoff.knots.toFixed(1)).join(', ')} kt`);
   check(errs.length === 0, 'no page errors or console errors in the flight', errs.join(' | '));
   await flown.close();
@@ -1429,18 +1429,21 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await t.waitForTimeout(300);
   check((await t.locator('#screen-pause').isVisible()) && (await t.locator('#resume').textContent()) === 'Resume' && (await t.locator('#restart').isVisible()), 'back in landscape it is on the pause screen, with Resume');
   // The pause menu, with an update offered, is inside an iPhone's landscape safe area: 348 points under the top margin.
-  // Since 0.0.44 (milestone 4.5, pull request 12) the menu has five switches, and the update offer is on the map's
-  // top-left, the size of the menu's buttons (the owner, 8 December 2026), clear of its zoom button.
+  // Since 0.0.44 (milestone 4.5, pull request 12) the menu has five switches, and Restart and Recenter share a row, half
+  // its width each (the owner, 8 December 2026), as tall as Resume; "Recentered ✓", the longest either says, fits.
   const menu = await t.evaluate(() => {
     for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = false;
     const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { card: box('#screen-pause .card').bottom, update: box('#screen-pause .update'), resume: box('#resume'), map: box('#screen-pause .map'), zoom: box('#zoom'), credits: box('.credits'), height: innerHeight };
+    const recenter = document.getElementById('recenter'), was = recenter.textContent;
+    recenter.textContent = 'Recentered ✓';
+    const fits = recenter.scrollWidth <= recenter.clientWidth;
+    recenter.textContent = was;
+    return { card: box('#screen-pause .card').bottom, update: box('#screen-pause .update').bottom, restart: box('#restart'), recenter: box('#recenter'), resume: box('#resume'), fits, credits: box('.credits'), height: innerHeight };
   });
-  const onMap = menu.update.left >= menu.map.left && menu.update.top >= menu.map.top && menu.update.right < menu.zoom.left && menu.update.bottom <= menu.map.bottom;
-  const sameSize = Math.abs(menu.update.width - menu.resume.width) < 0.5 && Math.abs(menu.update.height - menu.resume.height) < 0.5;
-  check(menu.card <= 12 + 348 && onMap && sameSize && menu.credits.bottom <= menu.height && menu.credits.top >= menu.card - 1,
-    'the pause menu with its five switches fits an iPhone\'s landscape safe area, the update offer is on the map, the size of Resume and clear of the zoom button, and the credits are on screen under the menu',
-    `the menu ends ${Math.round(menu.card)} px down of ${menu.height}; the offer ${Math.round(menu.update.width)} x ${Math.round(menu.update.height)} at ${Math.round(menu.update.left)}, ${Math.round(menu.update.top)} (Resume ${Math.round(menu.resume.width)} x ${Math.round(menu.resume.height)}), the zoom button from ${Math.round(menu.zoom.left)}; the credits ${Math.round(menu.credits.top)} to ${Math.round(menu.credits.bottom)}`);
+  const paired = Math.abs(menu.restart.top - menu.recenter.top) < 0.5 && menu.restart.right < menu.recenter.left && Math.abs(menu.restart.width - menu.recenter.width) < 0.5 && Math.abs(menu.restart.height - menu.resume.height) < 0.5;
+  check(menu.card <= 12 + 348 && menu.update < menu.card && paired && menu.fits && menu.credits.bottom <= menu.height && menu.credits.top >= menu.card - 1,
+    'the pause menu with its five switches and an update offered fits an iPhone\'s landscape safe area, Restart and Recenter side by side, and the credits are on screen under it',
+    `the menu ends ${Math.round(menu.card)} px down of ${menu.height}; Restart ${Math.round(menu.restart.width)} and Recenter ${Math.round(menu.recenter.width)} wide at ${Math.round(menu.restart.top)} and ${Math.round(menu.recenter.top)} down; "Recentered ✓" ${menu.fits ? 'fits' : 'DOES NOT FIT'}; the credits ${Math.round(menu.credits.top)} to ${Math.round(menu.credits.bottom)}`);
   if (shots) await t.screenshot({ path: join(shots, 'pause-menu.png') });
   await t.evaluate(() => { for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = true; });
   await t.click('#resume');
@@ -2155,7 +2158,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     const card = document.querySelector('#screen-pause .card').getBoundingClientRect();
     return { rows, bottom: card.bottom, airplane: document.getElementById('aircraft').closest('.row').checkVisibility(), saved: localStorage.getItem('fsg.randomRunway') };
   });
-  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
+  // Since 0.0.44 (milestone 4.5, pull request 12) Copilot's Trim is the fifth switch, above Debug overlay.
+  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Copilot’s Trim, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
     'Settings: the Random runway switch, off, between HUD and Crash override; the Airplane row is not shown', `${menu.rows.join(', ')}; the switch ${await switchIs()}, saved ${menu.saved}`);
   check(menu.bottom <= 12 + 348, 'the menu fits 348 points', `it ends ${Math.round(menu.bottom)} px down`);
   await r.click('#random-switch');
