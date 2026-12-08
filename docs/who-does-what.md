@@ -41,7 +41,11 @@ As it flies today. The fleet's template: a new airplane copies this table and ch
 | Gear, boards | Buttons | Nothing | Gear 4 s, boards 1.5 s (f4c.xml) | Drag; the boards pitch the nose down a little (f4c.xml) | No limit speeds enforced |
 | The day and the ground | The crash override switch | Nothing | — | — | Standard day, no wind; only a hard impact ends a flight; any water does |
 
-**Decided, not yet built:** nothing. Milestone 4.5's lines (`docs/milestones/4.5.md`) are all in the cells above; "nothing spins" stays, with #92.
+**Decided, not yet built** (the owner, 8 December 2026; `docs/milestones/4.5.md`, section 6; #103):
+- **Simple Trim:** the Trim speed row's 450 knots with any afterburner, not only full (pull request 10).
+- **Copilot's Trim,** behind a switch on the pause screen: the flaps and the afterburner set no trim; the copilot takes off the tilt the pilot holds steady, never nose-up slower than 175 knots clean, 155 at 1/2 flaps or 150 at Full; a Trim button, held, sets a new level for the phone (pull requests 11 and 12). The cells that change are listed in the plan.
+
+Milestone 4.5's other lines are all in the cells above; "nothing spins" stays, with #92.
 
 ## Test airplanes
 
