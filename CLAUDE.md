@@ -268,7 +268,7 @@ Three words, used the same way everywhere (the owner's, 26 November 2026):
 - Hold a screen wake lock only in flight.
 - Draw only while something is moving.
 - Full screen: `display: standalone`, `viewport-fit=cover`. Controls and text stay inside the safe area.
-- No scrolling, zooming or selecting.
+- No scrolling, zooming or selecting. A button meant to be held also cancels its own `touchstart`: page-wide `user-select: none` did not stop iOS's magnifying loupe over the held Trim button (the owner's phone, 0.0.44).
 - Pause automatically when the app is hidden or loses focus; resume only from the pause screen.
 - iOS tells a home-screen web app nothing when Control Center or its screen-recording menu covers it: no blur, no visibility change (tested on the owner's phone in Wings, 22 November 2026). There the pilot pauses by hand: Pause, then Control Center. For a recording: start it, close Control Center, tap Resume.
 - The origin `135crewdog.github.io` is shared with the owner's other apps:

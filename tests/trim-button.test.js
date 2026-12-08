@@ -30,15 +30,15 @@ function sensor([x, y, z]) {
 
 /** A stand-in for the button's element: it keeps its listeners, and a finger is driven through them. */
 function button() {
-  const listeners = {}, attributes = {}, captured = [];
+  const listeners = {}, options = {}, attributes = {}, captured = [];
   const root = {
     dataset: {},
-    addEventListener: (type, listener) => { (listeners[type] ??= []).push(listener); },
+    addEventListener: (type, listener, how) => { (listeners[type] ??= []).push(listener); (options[type] ??= []).push(how); },
     setAttribute: (name, value) => { attributes[name] = value; },
     setPointerCapture: (id) => captured.push(id),
   };
   const fire = (type, pointerId) => { for (const listener of listeners[type] ?? []) listener({ pointerId, preventDefault() {} }); };
-  return { root, attributes, captured, fire };
+  return { root, listeners, options, attributes, captured, fire };
 }
 
 /**
@@ -200,6 +200,18 @@ test('a quick tap the flight did not take, and one cut short by a pause, change 
     trim.show({ has: true, trimming: 0, knots: 600 });
     assert.equal(sent.length, count + 2, 'and nothing more is sent when the late answer comes');
   }, { answered: false });
+});
+
+test('held, it brings up no iPhone magnifier: the touch\'s own action is cancelled on the button, and that alone (the owner\'s phone, 0.0.44)', () => {
+  app(({ sent, b }) => {
+    assert.equal(b.listeners.touchstart?.length, 1, 'one touchstart listener');
+    assert.equal(b.options.touchstart[0]?.passive, false, 'not passive, or iOS ignores its cancel');
+    let cancelled = false;
+    const count = sent.length;
+    b.listeners.touchstart[0]({ preventDefault() { cancelled = true; } });
+    assert.ok(cancelled, 'it cancels the touch');
+    assert.equal(sent.length, count, 'and sends nothing: the pointer events work the button');
+  });
 });
 
 test('the button shows what the flight says: white while the copilot has the stabilator, a chevron up or down while he trims by himself', () => {
