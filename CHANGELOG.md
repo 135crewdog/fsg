@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.45
+
+- Holding the Trim button no longer brings up iPhone's magnifying bubble over it.
+
 ## 0.0.44
 
 - Copilot's trim, a new switch on the pause screen, off until you turn it on. On, the copilot trims for you: set the pitch and the power, hold them steady for 3 seconds, and he starts taking off the tilt you are holding, a little at a time, while you ease the phone back toward level. He doesn't trim in a turn steeper than 35 degrees, under g, or nose-up slower than the approach speed for the flaps. Off, the trim is Simple Trim, as before. The switch takes hold at Fly or the next Restart.

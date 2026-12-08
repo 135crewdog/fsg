@@ -64,6 +64,12 @@ export function createTrimButton(root, { tilt, said, onChange }) {
     finger = null;
     release();
   };
+  // iOS's magnifying loupe: a thumb held on a word, or a quick tap and then held, brings up a magnified bubble over
+  // the button (the owner's phone, 0.0.44), although the page lets nothing be selected. CSS alone does not stop the
+  // tap-then-hold one; cancelling the touch's own action on this button does (WebKit bugs 231161 and 251572, and the
+  // three.js forum's "iPhone - how to remove text selection magnifier"). It cancels no pointer event, and the button
+  // listens for nothing else.
+  root.addEventListener('touchstart', (event) => event.preventDefault(), { passive: false });
   root.addEventListener('pointerup', lift);
   root.addEventListener('pointercancel', lift);   // iOS took the touch (a system gesture): the same as lifting
   root.addEventListener('lostpointercapture', lift);

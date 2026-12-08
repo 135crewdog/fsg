@@ -136,6 +136,7 @@ button:active { opacity: 0.6; }
   width: 64px; height: 44px; padding: 0; border-radius: 10px; font-size: 14px; font-weight: 600; white-space: nowrap;
   display: flex; align-items: center; justify-content: center; gap: 4px;
   background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.85); pointer-events: auto; touch-action: none;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;   /* held, it is never text (and src/ui/trim.js) */
 }
 #trim:active { opacity: 1; }
 #trim[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
