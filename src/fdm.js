@@ -64,7 +64,7 @@ async function fetchBytes(path) {
  * (the fast build's marker set) and JSBSim started: the marker is held while JSBSim starts, not while tiles are read.
  * `onState(message)` gets every state the Worker posts (src/sim/flight-run.js); `onFailure(error)` is called
  * if the Worker fails after it has started. `first` is anything more the first flight is started with
- * (`copilotTrim`: it flies Copilot's Trim; milestone 4.5, pull request 12). Rejects if it does not start.
+ * (`copilotTrim`: it flies Advanced Trim; milestone 4.5, pull request 12). Rejects if it does not start.
  */
 async function open(build, aircraft, why, start, { onState, onFailure, first: firstWith = {} }, starting = () => {}) {
   const worker = new Worker(new URL('./sim/worker.js', import.meta.url), { type: 'module' });
@@ -103,7 +103,7 @@ async function open(build, aircraft, why, start, { onState, onFailure, first: fi
       first,
       /**
        * A new flight, parked on the numbers: the restart. `held: true` starts it held; `start` is where (the
-       * first flight's start if left out); `copilotTrim: true`, it flies Copilot's Trim. Resolves with its start,
+       * first flight's start if left out); `copilotTrim: true`, it flies Advanced Trim. Resolves with its start,
        * once the ground there has loaded.
        */
       fly,

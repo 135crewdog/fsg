@@ -32,11 +32,11 @@
 //                    nose against any swing the tilt did not ask for (the engine's pull), more and more as the
 //                    nosewheel's share falls. After X-Plane 12's automatic rudder for pilots with no pedals,
 //                    which holds the track on the ground (developer.x-plane.com, "Rudder auto-coordination").
-//   The copilot's trim (Copilot's Trim: milestone 4.5, docs/milestones/4.5.md, section 6, "Copilot's Trim: the
+//   The copilot's trim (Advanced Trim: milestone 4.5, docs/milestones/4.5.md, section 6, "Copilot's Trim: the
 //                    rule", and pull request 11; issue #103; an aircraft's `copilotTrim` gives it, and a flight
-//                    started with Copilot's Trim flies it). The owner flies a real airplane by setting pitch and
+//                    started with Advanced Trim flies it). The owner flies a real airplane by setting pitch and
 //                    power and then trimming off the control pressure; on the phone the tilt held is the pressure.
-//                    So with Copilot's Trim on the copilot takes off the tilt the pilot holds steady: an
+//                    So with Advanced Trim on the copilot takes off the tilt the pilot holds steady: an
 //                    autopilot's elevator offload, with a fly-by-wire trim's limits (the plan's table has each
 //                    source: the S-TEC 55X's 3 s wait, Boeing's and Airbus's stops on nose-up trim, Garmin's
 //                    and the helicopters' button). He writes one number, his trim, which the shared control run
@@ -370,7 +370,7 @@ export class Assists {
    * not saved up to be paid back when the speed comes. (Both found by Codex's review of pull request 40.)
    */
   #drift = 0;
-  /** The copilot's trim (`CopilotTrim`), on a flight that flies Copilot's Trim; null on any other. */
+  /** The copilot's trim (`CopilotTrim`), on a flight that flies Advanced Trim; null on any other. */
   #trim = null;
 
   /**
@@ -378,7 +378,7 @@ export class Assists {
    * a slip the pilot asks for (`feet.slip`: the names of its rudder's power and of its fin's stiffness, whose
    * ratio is the slip full rudder holds, as they are before the first step), and for the copilot's trim.
    *
-   * `copilotTrim`: the flight flies Copilot's Trim (for an aircraft whose settings have `copilotTrim`; on any
+   * `copilotTrim`: the flight flies Advanced Trim (for an aircraft whose settings have `copilotTrim`; on any
    * other it changes nothing). Off, the copilot does no trimming and writes nothing for it, as always.
    */
   constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120, numberOf = null, { copilotTrim = false } = {}) {
@@ -409,7 +409,7 @@ export class Assists {
     };
   }
 
-  /** The values the assists hold from before JSBSim's first step, as [name, value] pairs: the trim, and that Copilot's Trim is on, for a flight that flies it. */
+  /** The values the assists hold from before JSBSim's first step, as [name, value] pairs: the trim, and that Advanced Trim is on, for a flight that flies it. */
   get startSets() {
     return [...(this.#settings.trim?.sets ?? []).map(([name, value]) => [name, value]), ...(this.#trim ? [[this.#settings.copilotTrim.on, 1]] : [])];
   }
@@ -417,7 +417,7 @@ export class Assists {
   /**
    * The copilot's trim as a flight tells it, beside its state: whether he has the stabilator (`has`), which way
    * he is trimming by himself (`trimming`: 1 nose up, -1 nose down, 0 not), the speed the phone level would
-   * hold, knots (`knots`; null where no speed is) and whether the Trim button would work now (`can`: in the air). Null on a flight that does not fly Copilot's Trim.
+   * hold, knots (`knots`; null where no speed is) and whether the Trim button would work now (`can`: in the air). Null on a flight that does not fly Advanced Trim.
    */
   copilotTrim(state) {
     const trim = this.#trim;

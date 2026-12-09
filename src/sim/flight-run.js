@@ -7,7 +7,7 @@
 //                                                            flight already going is ended first, so this is
 //                                                            also the restart.
 //                                                            held: it starts held, and runs no step until let go.
-//                                                            copilotTrim: it flies Copilot's Trim, from its start
+//                                                            copilotTrim: it flies Advanced Trim, from its start
 //                                                            to its end (milestone 4.5, pull request 11; off
 //                                                            unless told; an aircraft whose copilot cannot trim
 //                                                            flies as it always did)
@@ -17,7 +17,7 @@
 //   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, copilotTrim, trim, start }
 //             start: { north, east, headingDeg, groundFt }: where the flight was parked, and the height of the
 //             ground there, feet above sea level (the runway's height), as the terrain has it
-//             copilotTrim: whether the flight flies Copilot's Trim; trim: as beside every state, below
+//             copilotTrim: whether the flight flies Advanced Trim; trim: as beside every state, below
 //
 // A flight with a start waits for its ground (milestone 4, pull request 4; docs/milestones/4.md): the tiles
 // round the start are read first and the flight is made only then, as FlightGear holds its flight model
@@ -53,7 +53,7 @@
 //             state's list is the same for every aircraft (milestone 2). `engines` goes beside it the same way
 //             (milestone 3, pull request 8): { thrust, afterburner }, one number for each engine, for an
 //             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null. `trim` goes the same way
-//             (milestone 4.5, pull request 11), for a flight that flies Copilot's Trim: { has, trimming, knots }:
+//             (milestone 4.5, pull request 11), for a flight that flies Advanced Trim: { has, trimming, knots }:
 //             whether the copilot has the stabilator (the Trim button, held, where he could take it), which way
 //             he is trimming by himself (1 nose up, -1 nose down, 0 not) and the speed the phone level would
 //             hold, knots (null where no speed is). Null for any other flight.

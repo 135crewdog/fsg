@@ -60,7 +60,7 @@ export const F4C = {
    *
    * And a ninth, the Trim button (milestone 4.5, docs/milestones/4.5.md, section 6 and pull request 11; issue
    * #103): held or not. It drives no command of JSBSim's: the copilot reads it (src/sim/assists.js), on a flight
-   * that flies Copilot's Trim, and on any other nothing does. An airplane has the control only if its settings
+   * that flies Advanced Trim, and on any other nothing does. An airplane has the control only if its settings
    * name it here. The button on the screen is pull request 12.
    */
   controls: {
@@ -118,7 +118,7 @@ export const F4C = {
    *          2026: the Airbus A350's way). All of the rudder asks for the slip full rudder holds by itself,
    *          the airplane's own numbers: its rudder's power over its fin's stiffness, read from its file
    *          at the start (6.0 degrees). Rudder centred, coordinated, as always.
-   *   copilotTrim   Copilot's Trim (milestone 4.5, docs/milestones/4.5.md, section 6; issue #103): only on a flight
+   *   copilotTrim   Advanced Trim (milestone 4.5, docs/milestones/4.5.md, section 6; issue #103): only on a flight
    *          started with it (the pause screen's switch, pull request 12; off unless the owner turns it on). Then
    *          the configuration sets no trim and the copilot takes off the tilt the pilot holds steady. `on` and
    *          `to` are the shared control run's two numbers for it (aircraft/simple/controls.xml, "Trim"): that it

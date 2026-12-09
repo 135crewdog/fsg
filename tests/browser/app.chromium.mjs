@@ -2158,8 +2158,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     const card = document.querySelector('#screen-pause .card').getBoundingClientRect();
     return { rows, bottom: card.bottom, airplane: document.getElementById('aircraft').closest('.row').checkVisibility(), saved: localStorage.getItem('fsg.randomRunway') };
   });
-  // Since 0.0.44 (milestone 4.5, pull request 12) Copilot's Trim is the fifth switch, above Debug overlay.
-  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Copilot’s trim, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
+  // Since 0.0.44 (milestone 4.5, pull request 12) Advanced Trim is the fifth switch, above Debug overlay.
+  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Advanced trim, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
     'Settings: the Random runway switch, off, between HUD and Crash override; the Airplane row is not shown', `${menu.rows.join(', ')}; the switch ${await switchIs()}, saved ${menu.saved}`);
   check(menu.bottom <= 12 + 348, 'the menu fits 348 points', `it ends ${Math.round(menu.bottom)} px down`);
   await r.click('#random-switch');
@@ -2205,15 +2205,15 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await ctx.close();
 }
 
-// 18. Copilot's Trim on screen (milestone 4.5, pull request 12; docs/milestones/4.5.md, PR 12). Visits of their own, on
+// 18. Advanced Trim on screen (milestone 4.5, pull request 12; docs/milestones/4.5.md, PR 12). Visits of their own, on
 //     Oahu, with the made-up device held level. The plan's lines, written before it was built:
 //     - at 852 by 393 and at 667 by 375 with an iPhone's safe areas (an iPhone 16's, 59 points each side and 21 at the
-//       foot; the smallest landscape iPhone's, none), Copilot's Trim on: Pause, the button rows, the Trim button and the
+//       foot; the smallest landscape iPhone's, none), Advanced Trim on: Pause, the button rows, the Trim button and the
 //       slider are all inside the safe area and none overlap; every target is at least 44 points tall (the pause
 //       screen with its fifth switch, 348 points or less, is part 10's line);
 //     - the Trim button held with one thumb while the other moves the rudder slider or the throttle: both work; a drag
 //       that starts on it presses nothing else;
-//     - with the switch off there is no Trim button and the flight does not fly Copilot's Trim; the switch is kept
+//     - with the switch off there is no Trim button and the flight does not fly Advanced Trim; the switch is kept
 //       between visits; changed on the pause screen in flight, it takes hold at the next Restart.
 //     And the owner's place for it (8 December 2026): bottom left, inboard of the throttle, the word "Trim" alone, a
 //     button the size of the others (64 by 44 points). Held on the runway, where the copilot does not trim, it does
@@ -2255,7 +2255,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     });
     const pt = (b) => `${b.id} ${Math.round(b.left)} to ${Math.round(b.right)} across, ${Math.round(b.top)} to ${Math.round(b.bottom)} down`;
     const c = await copilotOf(p);
-    check(flew && c.on && c.flying && (await p.locator('#trim').isVisible()), `Copilot's Trim on ${name}: the flight flies it, and the Trim button shows`, JSON.stringify(c));
+    check(flew && c.on && c.flying && (await p.locator('#trim').isVisible()), `Advanced Trim on ${name}: the flight flies it, and the Trim button shows`, JSON.stringify(c));
     check(laid.inside.length === 0 && laid.over.length === 0, `on ${name}, Pause, the button rows, the Trim button, the slider and the throttle are all inside the safe area, and none is over another`, `${laid.inside.length ? `OUTSIDE: ${laid.inside.join(', ')}; ` : ''}${laid.over.length ? `OVERLAPPING: ${laid.over.join('; ')}; ` : ''}${laid.rows.map(pt).join('; ')}`);
     check(laid.short.length === 0 && laid.targets === 8, `on ${name}, every target is at least 44 points tall`, laid.short.join(', ') || `${laid.targets} targets`);
     check(laid.word === 'Trim' && laid.sameSize && laid.clear >= 20 && laid.lowerHalf && laid.lined < 0.5,

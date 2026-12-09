@@ -1,4 +1,4 @@
-// Copilot's Trim, headless: milestone 4.5, pull request 11 (docs/milestones/4.5.md, section 6, "Copilot's Trim:
+// Advanced Trim, headless: milestone 4.5, pull request 11 (docs/milestones/4.5.md, section 6, "Copilot's Trim:
 // the rule"; issue #103). The owner's rule (8 December 2026): the copilot takes off the tilt the pilot holds
 // steady. He waits 1.5 s of steady flight (3 s to 0.0.46: feel round 2) with the tilt held outside its dead zone, then creeps his trim until the
 // phone is inside the dead zone; he never trims nose-up to slower than the airplane's slowest trim speeds, nor
@@ -8,7 +8,7 @@
 // yet: pull request 12 puts the switch and the button on the screen.
 //
 // This file holds the pull request's "done" lines. Each was written in the plan before anything was built and is
-// not changed after a result; each test is named for its line, in the line's words. Copilot's Trim is on unless a
+// not changed after a result; each test is named for its line, in the line's words. Advanced Trim is on unless a
 // line says otherwise.
 //
 // How the lines are flown (section 6, "How the lines are flown"): the model pilot's hands go through the tilt
@@ -26,7 +26,7 @@
 //                     game's own side was a throwaway comparison, as pull request 6's was: the circuit's tape and a
 //                     minute's takeoff of each airplane, the archived NASA F-4C among them, hashed on main before
 //                     the first change and again at the end, on both builds: the same; and the same again with
-//                     Copilot's Trim asked for and the Trim button held, on every airplane but the F-4C.
+//                     Advanced Trim asked for and the Trim button held, on every airplane but the F-4C.
 //   "the archived NASA F-4C"   that throwaway comparison only: nothing in the regular tests reads the archive.
 //   "on the numbers with 1/2 flaps"   parked, a second after the start, beside a flight on Simple Trim.
 //   "nosewheel off and liftoff"   full back tilt from 80 knots (Wings' test pilot), in full afterburner: the
@@ -48,7 +48,7 @@
 //                     no later than 20 s; "then holds": at 20 s.
 //   "a final flown at 140 knots"   the same flight carried on: the same final, the speed now 140, for 40 s; the
 //                     back tilt left is the last 10 s. (See the result kept on record, below.)
-//   "the slowest trim speed"   watched at every step of every flight this file flies with Copilot's Trim on: at a
+//   "the slowest trim speed"   watched at every step of every flight this file flies with Advanced Trim on: at a
 //                     step where his trim moves nose-up in the air, the speed the phone level would hold is not
 //                     below the slowest trim speed for the flaps (where the flaps did not move in that step), and
 //                     the wing is asked for no more lift than level flight at that speed takes ("judged by angle of
@@ -155,7 +155,7 @@ const say = (line) => report.line(`  ${line}`);
 const loaded = {};
 const module = (variant = 'weh', aircraft = A) => (loaded[`${variant} ${aircraft.model}`] ??= moduleWith(aircraft, variant));
 
-/** "The slowest trim speed": what the watch saw, over every flight of this file that flies Copilot's Trim. */
+/** "The slowest trim speed": what the watch saw, over every flight of this file that flies Advanced Trim. */
 const WATCH = { steps: 0, noseUp: 0, noseDown: 0, margin: Infinity, slowestHeld: { 0: Infinity, 0.5: Infinity, 1: Infinity } };
 const trimOf = (flight) => flight.inputs[flight.inputNames.indexOf(TRIM)];
 
@@ -163,7 +163,7 @@ const trimOf = (flight) => flight.inputs[flight.inputNames.indexOf(TRIM)];
  * Flies like the checkride's `fly` (simple-pilot.js): before every step `pilot(r, t)` sees the flight and gives
  * controls, or nothing, or false to stop. Each row is what the pilot saw, and after the step: the stick sent, the
  * tilt that holds it (degrees, back positive), the copilot's trim, what the flight says of it, and the throttle.
- * On a flight that flies Copilot's Trim every step is watched for the slowest trim speed (the header).
+ * On a flight that flies Advanced Trim every step is watched for the slowest trim speed (the header).
  */
 function fly(flight, seconds, pilot = () => null) {
   const rows = [], watched = flight.copilotTrim;
@@ -199,7 +199,7 @@ const span = (rows, f, show = f2) => `${show(least(rows, f))} to ${show(most(row
 const back = (deg) => `${f2(Math.abs(deg))} degrees ${deg < 0 ? 'forward' : 'back'}`;
 /** How many times his trim changed over the rows. */
 const moved = (rows) => rows.filter((r, i) => i > 0 && r.trim !== rows[i - 1].trim).length;
-/** In the air at a height and speed, level and steady by JSBSim's own trim, on Copilot's Trim (or, told so, on Simple Trim). */
+/** In the air at a height and speed, level and steady by JSBSim's own trim, on Advanced Trim (or, told so, on Simple Trim). */
 const inTheAir = (m, heightFt, knots, copilotTrim = true) => P.inTheAir(m, A, heightFt, knots, { copilotTrim });
 /** The level pilot's hands through the tilt, from the stick the flight was trimmed with. */
 const levelHands = (flight, heightFt) => { const level = P.levelPilot(heightFt, wantedFor(flight.trimmed.pitch)); return (r) => throughTheTilt(level(r)); };
@@ -264,7 +264,7 @@ test('f4c copilot\'s trim: a ninth control, the Trim button, and a start option,
   assert.ok(on.copilotTrim === true && on.inputNames.includes(TRIM) && on.get(ON) === 1, 'on: his trim is an input, and the switch reads 1');
   assert.deepEqual(Object.keys(on.trim), ['has', 'trimming', 'knots', 'can'], 'and the flight says whether he has the stabilator, which way he trims and the speed the phone level would hold');
   off.dispose(); on.dispose();
-  say(`the F-4C's ninth control: trim, held or not, read by the copilot alone; Copilot's Trim is a start option, off unless told; the card: takeoff trim ${declared('copilot/takeoff-trim-kt')} kt at flaps ${declared('copilot/takeoff-trim-flaps-norm')}, slowest trim speeds ${SLOWEST.map(([flaps, knots]) => `${knots} kt at flaps ${flaps}`).join(', ')}`);
+  say(`the F-4C's ninth control: trim, held or not, read by the copilot alone; Advanced Trim is a start option, off unless told; the card: takeoff trim ${declared('copilot/takeoff-trim-kt')} kt at flaps ${declared('copilot/takeoff-trim-flaps-norm')}, slowest trim speeds ${SLOWEST.map(([flaps, knots]) => `${knots} kt at flaps ${flaps}`).join(', ')}`);
 });
 
 test('f4c copilot\'s trim: "Off is Simple Trim, untouched. With Copilot\'s Trim off, the F-4C\'s checkride tape is the same to the last digit as before this pull request, and the copilot\'s trim reads nothing at every step."', async () => {
@@ -278,13 +278,13 @@ test('f4c copilot\'s trim: "Off is Simple Trim, untouched. With Copilot\'s Trim 
   scratch.writeFile(`/data/${path}`, without);
   const before = flyCircuit(scratch, A, { record: true });
   sameTape(before.tape, now.tape, 'the circuit on the control run without Copilot\'s Trim');
-  // The Trim button, held all the way, on a flight that does not fly Copilot's Trim: the control is taken and moves nothing.
+  // The Trim button, held all the way, on a flight that does not fly Advanced Trim: the control is taken and moves nothing.
   for (const variant of VARIANTS) {
     const m = await module(variant), plain = crudeTakeoff(m, A, 150), held = crudeTakeoff(m, A, 150, { trim: true });
     assert.ok(plain.agl > 100 && held.controls.trim === true && held.copilotTrim === false && held.says === null);
     sameTape(plain.tape, held.tape, `${variant}: the Trim button held on Simple Trim`);
   }
-  say(`Copilot's Trim off: the circuit's ${now.tape.steps}-step tape is the same, bit for bit, on a scratch copy of the control run without this pull request's lines; ${ON} and ${TRIM} read 0 at every step; a takeoff with the Trim button held all the way is the same tape as without`);
+  say(`Advanced Trim off: the circuit's ${now.tape.steps}-step tape is the same, bit for bit, on a scratch copy of the control run without this pull request's lines; ${ON} and ${TRIM} read 0 at every step; a takeoff with the Trim button held all the way is the same tape as without`);
 });
 
 test('f4c copilot\'s trim: "An airplane without the setting or the control flies and tapes the same to the last digit (the Cessnas, the F-16, the archived NASA F-4C)."', async () => {
@@ -296,7 +296,7 @@ test('f4c copilot\'s trim: "An airplane without the setting or the control flies
       assert.ok(!('trim' in asked.controls), 'a Trim button it is sent is not taken');
       assert.ok(!plain.tape.ins.includes(TRIM));
       sameTape(plain.tape, asked.tape, `${variant}, ${aircraft.model}`);
-      say(`${variant}, ${aircraft.model}: a ${plain.tape.steps}-step takeoff started with Copilot's Trim asked for and the Trim button held at every step is the same tape, bit for bit, as without`);
+      say(`${variant}, ${aircraft.model}: a ${plain.tape.steps}-step takeoff started with Advanced Trim asked for and the Trim button held at every step is the same tape, bit for bit, as without`);
     }
   }
   say('the archived NASA F-4C: compared by throwaway flights, as nothing here reads the archive (the header)');
@@ -327,7 +327,7 @@ function burnerTakeoff(m, { copilotTrim = true, seconds = 45 } = {}) {
 
 test('f4c copilot\'s trim: "Takeoff trim. On the numbers with 1/2 flaps the trim is where Simple Trim has it there: the phone level would hold 200 knots within 5. Nosewheel off and liftoff within 0.5 knot of 148.4 and 177.9."', async () => {
   const m = await module(), his = burnerTakeoff(m, { seconds: 2 }), simple = burnerTakeoff(m, { copilotTrim: false, seconds: 2 });
-  say(`parked on the numbers, 1/2 flaps: the stabilator ${f3(his.parked.stabilator)} degrees on Copilot's Trim and ${f3(simple.parked.stabilator)} on Simple Trim; the phone level would hold ${f1(his.parked.says.knots)} kt (the line: 200 within 5); the nosewheel off at ${f2(his.nose.kt)} kt, airborne at ${f2(his.off.kt)} kt (the line: within 0.5 of 148.4 and 177.9; on Simple Trim ${f2(simple.nose.kt)} and ${f2(simple.off.kt)})`);
+  say(`parked on the numbers, 1/2 flaps: the stabilator ${f3(his.parked.stabilator)} degrees on Advanced Trim and ${f3(simple.parked.stabilator)} on Simple Trim; the phone level would hold ${f1(his.parked.says.knots)} kt (the line: 200 within 5); the nosewheel off at ${f2(his.nose.kt)} kt, airborne at ${f2(his.off.kt)} kt (the line: within 0.5 of 148.4 and 177.9; on Simple Trim ${f2(simple.nose.kt)} and ${f2(simple.off.kt)})`);
   assert.ok(Math.abs(his.parked.stabilator - simple.parked.stabilator) < 1e-9, 'the stabilator is where Simple Trim has it');
   assert.ok(Math.abs(his.parked.says.knots - 200) <= 5, `the phone level would hold ${his.parked.says.knots} kt`);
   assert.ok(his.parked.says.has === false && his.parked.says.trimming === 0, 'on the ground he does not trim, and does not have the stabilator');
@@ -908,7 +908,7 @@ for (const variant of VARIANTS) {
       const send = async (controls, ms) => { await client.request({ type: 'controls', controls }); timer.fire(); timer.run(ms); return states.at(-1); };
       return { started, send, end: () => client.request({ type: 'end' }) };
     };
-    // The F-4C asked for Copilot's Trim: parked on takeoff trim; the button on the runway does nothing.
+    // The F-4C asked for Advanced Trim: parked on takeoff trim; the button on the runway does nothing.
     const on = await workerWith(A, undefined, { copilotTrim: true });
     assert.ok(on.started.copilotTrim === true && on.started.inputNames.includes(TRIM), 'the reply says the flight flies Copilot\'s Trim');
     assert.equal(on.started.stateNames.length, 34 + A.contacts.length, 'the state is milestone 1\'s 34 numbers and the contact points: nothing added to it');
@@ -932,7 +932,7 @@ for (const variant of VARIANTS) {
       await cessna.end();
     }
     assert.ok(states[0].length > 34 && states[0].every((x, i) => Object.is(x, states[1][i])), 'the Cessna, asked for Copilot\'s Trim and sent the button: the same state, to the last digit');
-    console.log(`  ${variant}: through the Worker, the F-4C parked on Copilot's Trim: the phone level would hold ${f1(parked.trim.knots)} kt; off, nothing is said; the Cessna, asked, is unmoved`);
+    console.log(`  ${variant}: through the Worker, the F-4C parked on Advanced Trim: the phone level would hold ${f1(parked.trim.knots)} kt; off, nothing is said; the Cessna, asked, is unmoved`);
   });
 }
 
@@ -983,7 +983,7 @@ test('f4c copilot\'s trim, reported (no pass or fail; docs/milestones/4.5.md, pu
 // Reworded by feel round 1 (the owner, 8 December 2026): "unless the pilot's own flaps put it there" became "unless
 // the pilot's own flaps or his Trim button put it there", and "he never" became "by himself he never".
 test('f4c copilot\'s trim: "The slowest trim speed. At no step of any flight in the test file would the phone level hold less than 175 knots clean, 155 at 1/2 or 150 at Full (on straight lines between as the flaps travel), unless the pilot\'s own flaps or his Trim button put it there: by himself he never trims nose-up to slower, and never nose-up while the airplane is slower."', () => {
-  say(`over ${WATCH.steps} steps flown on Copilot's Trim, his trim moved nose-up in the air at ${WATCH.noseUp} and nose-down at ${WATCH.noseDown}; at every nose-up step the wing was asked for no more lift than level flight at the slowest trim speed takes, and the speed the phone level would hold was never below it: the slowest he trimmed to, clean ${f1(WATCH.slowestHeld[0])} kt (175), at Full ${f1(WATCH.slowestHeld[1])} kt (150); the least margin ${f2(WATCH.margin)} kt`);
+  say(`over ${WATCH.steps} steps flown on Advanced Trim, his trim moved nose-up in the air at ${WATCH.noseUp} and nose-down at ${WATCH.noseDown}; at every nose-up step the wing was asked for no more lift than level flight at the slowest trim speed takes, and the speed the phone level would hold was never below it: the slowest he trimmed to, clean ${f1(WATCH.slowestHeld[0])} kt (175), at Full ${f1(WATCH.slowestHeld[1])} kt (150); the least margin ${f2(WATCH.margin)} kt`);
   assert.ok(WATCH.noseUp > 1000 && WATCH.noseDown > 1000, 'he trimmed both ways, and every step was watched (the assertions are in `fly`)');
   assert.ok(WATCH.margin >= -1e-6);
 });

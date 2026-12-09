@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.49
+
+- Copilot's trim is now called Advanced trim. The switch in Settings reads "Advanced trim", still off by default; your setting is kept. Off, the airplane flies Simple Trim, as before.
+
 ## 0.0.48
 
 - Copilot's trim: he now trims in level flight with a hand that is not perfectly still. He judges the last 1.5 seconds as a whole, where one small wobble used to make him start his wait again, and he takes off only the tilt that is holding the airplane, so he trims to the speed you are flying and not past it.

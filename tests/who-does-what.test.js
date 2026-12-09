@@ -51,7 +51,7 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
   has(`${declared('simple/trim-speed-kt')} knots clean`, 'simple/trim-speed-kt');
   has(`${Number(xml.match(/<property value="([^"]+)"> fcs\/afterburner-trim-speed-kt <\/property>/)[1])} with any afterburner`, 'fcs/afterburner-trim-speed-kt');
   has(`${Math.round(declared('simple/trim-speed-half-flaps-kt'))} knots at 1/2 and ${Math.round(declared('simple/trim-speed-landing-kt'))} at Full`, 'the flap trim speeds');
-  // Copilot's Trim's slowest trim speeds (milestone 4.5, pull request 12).
+  // Advanced Trim's slowest trim speeds (milestone 4.5, pull request 12).
   has(`${declared('copilot/slowest-trim-kt')} knots clean, ${declared('copilot/slowest-trim-half-flaps-kt')} at 1/2 flaps or ${declared('copilot/slowest-trim-landing-kt')} at Full`, 'the copilot\'s slowest trim speeds');
   // The g limit, and the stabilator's travel either way.
   has(`holds ${declared('simple/g-limit')} g`, 'simple/g-limit');

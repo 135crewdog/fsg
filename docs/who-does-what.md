@@ -12,7 +12,7 @@ FSG is JSBSim for a phone, not an F-4C sim: the F-4C was the first airplane of t
 - **FCS:** a fly-by-wire airplane's flight control system. Every one works the same way: tilt asks for g and for a roll rate, and the phone level holds 1 g.
 - **Simplified:** what the game leaves out, or rules, for every airplane.
 - **The airplane's own file:** its numbers, from which it flies as it does.
-- **Simple Trim and Advanced Trim** are the two trims, both the copilot's. Advanced Trim is the copilot's own trimming plus the Trim button, where the pilot and the copilot meet. Its switch is off by default. (Until the milestone 4.5 closeout renames it, the app calls Advanced Trim "Copilot's trim".)
+- **Simple Trim and Advanced Trim** are the two trims, both the copilot's. Advanced Trim is the copilot's own trimming plus the Trim button, where the pilot and the copilot meet. Its switch is off by default. The switch reads "Advanced trim" (0.0.49; to 0.0.48 "Copilot's trim").
 
 Each cell that states a number names the file it was read from:
 
@@ -52,7 +52,6 @@ Each cell that states a number names the file it was read from:
 Where the app today differs from the guide (Reasoned until built and tested):
 - **Flaps that pitch.** The shared physics makes every airplane's flaps lift without pitching (`aircraft/simple/aero.xml`, Wings' rule). Under the guide any pitch change is the airplane's own number. To be planned with the P-51D (milestone 5).
 - **Brakes that cannot skid, ground loop or nose over.** Not tested on the F-4C; built and tested with the P-51D.
-- **The name Advanced Trim** on the switch and in `CLAUDE.md`: at the milestone 4.5 closeout.
 - **Fly-by-wire:** no fly-by-wire airplane is in the fleet yet. Its column is the design the F-35A is built to.
 
 ## Test airplanes

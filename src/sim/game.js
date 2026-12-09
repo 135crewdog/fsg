@@ -121,7 +121,7 @@ export class Flight {
   state;
   /** The controls as last given to fly(): the seven, and `rudder` and `trim` (the Trim button, held or not) on an airplane that has them. */
   controls;
-  /** True for a flight that flies Copilot's Trim: started with `copilotTrim`, on an aircraft whose copilot can. It keeps it to its end. */
+  /** True for a flight that flies Advanced Trim: started with `copilotTrim`, on an aircraft whose copilot can. It keeps it to its end. */
   copilotTrim = false;
   /**
    * Set by an airborne start: the throttle and stick that hold the trimmed flight (the checkride starts from
@@ -180,7 +180,7 @@ export class Flight {
    *
    * `copilotTrim` is the pause screen's other switch (milestone 4.5, docs/milestones/4.5.md, section 6), off
    * unless told otherwise: with it on, on an aircraft whose copilot can trim (`assists.copilotTrim`), the flight
-   * flies Copilot's Trim from its start to its end: the configuration sets no trim, and the copilot takes off the
+   * flies Advanced Trim from its start to its end: the configuration sets no trim, and the copilot takes off the
    * tilt the pilot holds steady (src/sim/assists.js). Off, or on any other aircraft, the flight is as it always
    * was, to the last digit: nothing more is set or written. A flight started in the air with it on starts at the
    * clean setting (the phone level holds the clean trim speed), whatever its flaps.
@@ -263,7 +263,7 @@ export class Flight {
         // is different: its trim and its stick do not add. There the aircraft file's own switch holds the
         // feel system still while JSBSim trims (JSBSim settles its filters for only a few steps), and
         // afterwards the trim JSBSim found is the one the copilot holds, with no force on the stick.
-        // (That Copilot's Trim is on is among what the assists hold from the start; it is no trim of JSBSim's.)
+        // (That Advanced Trim is on is among what the assists hold from the start; it is no trim of JSBSim's.)
         const held = new Map((flight.assists ? flight.assists.startSets : []).filter(([name]) => name !== assists.copilotTrim?.on));
         const [pitchTo, rollTo] = [aircraft.controls.pitch, aircraft.controls.roll];
         const [pitchTrimName, rollTrimName] = ['fcs/pitch-trim-cmd-norm', 'fcs/roll-trim-cmd-norm'];
@@ -333,7 +333,7 @@ export class Flight {
   /**
    * The copilot's trim, as the flight tells it beside its state: { has, trimming, knots }: whether the copilot has
    * the stabilator (the Trim button, held), which way he is trimming by himself (1 nose up, -1 nose down, 0 not),
-   * and the speed the phone level would hold, knots. Null for a flight that does not fly Copilot's Trim.
+   * and the speed the phone level would hold, knots. Null for a flight that does not fly Advanced Trim.
    */
   get trim() {
     return this.copilotTrim ? this.assists.copilotTrim(this.state) : null;
