@@ -169,14 +169,18 @@ export class Lately {
  *                  it stops being true, or the phone is inside the dead zone, he stops, and the wait starts again.
  *                  What a share of the stick is worth in trim he reads off the stabilator: where it is now, as a
  *                  trim, less his trim is what the stick holds (below, `#there`).
- *   Slowest        He never trims nose-up to a trim slower than the card's slowest trim speed for the flaps, and
- *                  never nose-up while the airplane is slower than that: by the angle of attack (more than level
- *                  flight at that speed has), so g does not fool him. Nose-down he may always trim.
- *   The button     Pressed while he could trim but for the wait (in the air, the bank and the g as above, and not
- *                  nose-up past the slowest), he takes the stabilator: his trim becomes where the stabilator is,
- *                  and the pitch stick is held at neutral for as long as the button is held, so nothing moves
- *                  whatever the hands do or the speed does. Let go, the trim stays there. Pressed otherwise it
- *                  does nothing.
+ *   Slowest        By himself he never trims nose-up to a trim slower than the card's slowest trim speed for the
+ *                  flaps, and never nose-up while the airplane is slower than that: by the angle of attack (more
+ *                  than level flight at that speed has), so g does not fool him. Nose-down he may always trim.
+ *   The button     Pressed in the air he takes the stabilator, whatever the airplane is doing: his trim becomes
+ *                  where the stabilator is, and the pitch stick is held at neutral for as long as the button is
+ *                  held, so nothing moves whatever the hands do or the speed does. Let go, the trim stays there.
+ *                  None of the creep's limits are the button's (the owner, 8 December 2026, after flying 0.0.45:
+ *                  "trim whatever I'm doing", and nose-up below the approach speed "always", down to the stall):
+ *                  with them a press was refused in any turn, pull or push, and one time in six in level flight.
+ *                  On the ground it does nothing, and a press begun there does nothing after liftoff either: he
+ *                  takes the stabilator only at the step the thumb lands, so a thumb left on the button through
+ *                  the rotation does not freeze the stabilator where the rotation had it.
  *
  * Like the feet's memory, his moves on in `advance`, once for every physics step, and `apply` only reads it.
  */
@@ -272,11 +276,14 @@ class CopilotTrim {
     // The slowest trim speed: the trim that holds it, and whether the airplane is slower (the wing at more angle than level flight there has).
     const slowestTrim = this.#trimFor(r, slowestKt, flaps), slow = state[s.alpha] > this.#angleAt(r, slowestKt, flaps);
 
-    // The Trim button. At the press, if he could trim but for the wait, he takes the stabilator where it is.
+    // The Trim button. At the press, in the air, he takes the stabilator where it is: at any bank and g, and
+    // nose-up slower than the slowest trim speed too (the owner, 8 December 2026, after flying 0.0.45). The
+    // limits are the creep's alone.
     if (!pressed) this.has = false;
-    else if (rise && could) {
-      const deg = state[s.stabilator] * DEG, there = clamp(this.#there(state, deg < 0 ? this.#read(RIGGING.gearing) : 1), this.#least(), 1);
-      if (!(there > was && (slow || there > slowestTrim))) { this.trim = there; this.has = true; this.#heldDeg = deg; }
+    else if (rise) {
+      const deg = state[s.stabilator] * DEG;
+      this.trim = clamp(this.#there(state, deg < 0 ? this.#read(RIGGING.gearing) : 1), this.#least(), 1);
+      this.has = true; this.#heldDeg = deg;
     } else if (this.has && this.#heldDeg < 0) {
       // He holds the stabilator's angle. Nose up, above corner speed, the share of the back stick that is that
       // angle changes with the speed (the speed curve), so his trim follows it for as long as the button is held.

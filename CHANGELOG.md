@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.46
+
+- With Copilot's trim on, the Trim button now works whatever you are doing: in a turn, a pull or a push, and slower than the approach speed, down to the stall. Before, the copilot refused it outside gentle level flight, and about one press in six there too, and the button stayed see-through. By himself the copilot trims only where he did before. On the ground the button still does nothing; press it again once you are flying.
+
 ## 0.0.45
 
 - Holding the Trim button no longer brings up iPhone's magnifying bubble over it.
