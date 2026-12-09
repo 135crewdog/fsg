@@ -6,7 +6,7 @@
 // press the FTR, manipulate the controls to their desired position, and then release the FTR" (US Army, the AH-64's
 // note; the FAA's Helicopter Flying Handbook, ch. 4). Garmin's autopilots trim nothing while the pilot holds the
 // control-wheel-steering button. So here:
-//   - held, it sends `trim`; the flight's copilot then holds the stabilator where it is, if he could trim then, and
+//   - held, it sends `trim`; the flight's copilot then holds the stabilator where it is (in the air, always: the owner, 8 December 2026), and
 //     the pilot moves the phone to where he wants level to be;
 //   - let go, if the flight said the copilot had the stabilator, the phone's angle in pitch at that moment becomes the
 //     tilt's neutral, in the same message that lets the button go, so the stick sent with it is neutral and nothing
