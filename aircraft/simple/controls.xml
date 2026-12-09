@@ -32,7 +32,8 @@
             stabilator holds the nose at the angle of attack that holds it (aero.xml works out the angle). It is
             the airplane's rigging, as a real flap lever that re-trims the tail is: the copilot does no trimming
             and writes nothing for it. It is added to the stick before the curve and before the stops, so full
-            back stick is the same stabilator whatever the flaps, and forward stick takes it out again.
+            back stick is the same stabilator whatever the flaps. Forward stick takes it out again, and the forward
+            half is stretched so that full forward stick is still the forward stop (feel round 3, below).
             An airplane's own systems may raise the clean trim speed (milestone 4.5, docs/milestones/4.5.md, pull
             request 5; the owner, 7 December 2026: the F-4C holds 450 knots in full afterburner, issue #75): they
             write the knots to add as fcs/trim-speed-rise-kt, declared below as nothing, so an airplane that
@@ -54,6 +55,15 @@
             flight that never writes them, the neutral is the rigging's trim, to the last digit, as it always was.
             Either way it goes to the stabilator the same way, below: a trim moves the stick's middle and never
             its ends.
+            Full forward stick with a nose-up trim (milestone 4.5, docs/milestones/4.5.md, feel round 3; the owner,
+            9 December 2026: "Full deflection of any tilt should give the whole response"). To 0.0.47 a nose-up
+            trim was added plainly, so full forward stick stopped short of the forward stop by as much as the trim
+            held of the back stick: with gear and full flaps the F-4C had 63% of its push, and trimmed at the
+            stall by the Trim button none. Now the forward half is stretched to its stop, as pull request 5
+            stretched both halves for a forward trim. It is eased in by the square of the stick, so the first
+            of the forward tilt moves the stabilator as it always did and only the last of it is keener: a
+            straight stretch made forward tilt 37% keener than back tilt on final with full flaps. The back
+            half is not touched: a nose-up trim never took anything from full back stick.
   JSBSim's own trim and the stick are summed before the curve. So they add one for one, which is what the tests'
   airborne start assumes when it turns JSBSim's own trim into a stick position (src/sim/game.js,
   Flight.start); and the flaps' trim, like the stick, moves the stabilator less the faster the airplane goes.
@@ -308,11 +318,15 @@
    <input> fcs/pitch-trim-cmd-norm </input>
   </summer>
   <!--
-   What the stabilator is asked: the stick, from the neutral the trim gives it (the rigging's, or the copilot's). With the neutral at or
-   back of the middle (the flaps' trim, or none) the two are added plainly and stopped at the stops, as they
-   always were. With it forward of the middle (a faster trim speed) each half of the stick is stretched from the
+   What the stabilator is asked: the stick, from the neutral the trim gives it (the rigging's, or the copilot's).
+   With the neutral forward of the middle (a faster trim speed) each half of the stick is stretched from the
    neutral to its own stop: all of the trim with the stick at neutral, less of it the further the stick is held
    either way, none at either stop. So full back is still full back, to the last digit, and full forward full forward.
+   With the neutral at or back of the middle (the flaps' trim, a nose-up trim of the copilot's, or none) back
+   stick and the neutral are added plainly and stopped at the back stop, as they always were. Forward stick is
+   stretched to the forward stop (feel round 3): all of the trim with the stick at neutral, less of it by the
+   square of the stick, none at full forward. The square keeps the first of the forward stick as it was: a tenth
+   of it gives up a hundredth of the trim.
   -->
   <fcs_function name="simple/pitch-asked">
    <function>
@@ -323,7 +337,11 @@
       <ifthen>
        <gt> <property> simple/stick-neutral </property> <value> 0 </value> </gt>
        <difference> <value> 1 </value> <min> <value> 1 </value> <abs> <property> simple/stick-asked </property> </abs> </min> </difference>
-       <value> 1 </value>
+       <ifthen>
+        <gt> <property> simple/stick-asked </property> <value> 0 </value> </gt>
+        <difference> <value> 1 </value> <pow> <min> <value> 1 </value> <property> simple/stick-asked </property> </min> <value> 2 </value> </pow> </difference>
+        <value> 1 </value>
+       </ifthen>
       </ifthen>
      </product>
     </sum>

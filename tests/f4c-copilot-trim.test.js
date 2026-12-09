@@ -72,6 +72,20 @@
 //                     stick let go half way through it.
 //   "the stick still flies the airplane"   on the runway: the stick is moved a tenth further back while the button
 //                     is held, and the stabilator follows it.
+//   "the wandering hand" (feel round 3)   the level pilot's hands through the tilt, as "level" is everywhere here,
+//                     with the model pilot's hand wander added to the lean before the dead zone is taken out
+//                     (tilt-pilot.js, wander: 1 degree, changing over 0.4 s; its three hands). "The tilt the pilot
+//                     means" is the lean before the wander. "The speed flown" is the airspeed at that step; "past
+//                     the one flown": further from the clean setting's 350 knots than the speed flown is.
+//   "a gentle pull" (feel round 3)   level at 5,000 ft by JSBSim's own trim, then that much tilt held, the wings
+//                     held level and the throttle left alone, for 8 s; the g is read from 1 s on.
+//   "trimmed by the button at 160 knots clean and at the stall" (feel round 3)   as feel round 1's lines fly them:
+//                     level at 160 knots, the button held half a second with the stick where it was, let go at
+//                     neutral; and idle from 300 knots to the stall, full back tilt 3 s, the button 1 s. Then one
+//                     step each of full forward tilt, full back, level and a tenth of the forward stick, and what
+//                     the control run asks of the stabilator read back after it (simple/pitch-asked).
+//   "on 0.0.47's control run" (feel round 3)   a scratch copy of the control run with feel round 3's stretch of
+//                     the forward half taken out, as "before this pull request" is flown above.
 //   "the same controls sent twice"   every step's controls given to the flight twice: the same flight.
 //   "a tape of a flight with his trim moving and the button held"   a burner takeoff, levelled at MIL, his trim
 //                     moving all the way, then the button held as the phone is brought level: both builds, and
@@ -83,6 +97,18 @@
 // not trim nose-up at all: that is his rule, not a fault. Read as the same flight carried on (the 150 knot final,
 // then flown at 140), the trim the 150 final left him holds 153.7 knots and 4.6 degrees of back tilt are left, the
 // planning flights' own figure to the tenth; so that is how they were flown, and how the line is read here.
+//
+// Feel round 3 (docs/milestones/4.5.md; the owner, 9 December 2026): the copilot judges the g and the tilt's side
+// over the wait as a whole, and takes off only the tilt that is holding the airplane; full forward tilt gives the
+// whole push whatever the trim. Its lines are at the foot, flown by a hand that wanders.
+//
+// A second result is kept on record, and its line REPLACED in feel round 3. Pull request 11's "A burner takeoff
+// ... He first trims between 3 and 8 s after liftoff" was met to 0.0.47 (4.9 s with the 3 s wait, 3.4 s with
+// 1.5 s). On feel round 3's rule it is NOT MET: he first trims 2.66 s after liftoff. The 3 was pull request 11's 3
+// s wait; with feel round 2's 1.5 s wait the line stood only because the g of the rotation, judged at each step,
+// kept starting the wait again, and the owner's rule now judges the g over the wait as a whole. The line was wrong
+// for that rule, and the plan says so. Its replacement, written before this file was run: "He first trims no
+// sooner than 1.5 s after liftoff and within 8 s." The takeoff's other lines stand as they were written.
 //
 // Every measured number is printed and kept in jsbsim/build/results/checkride-f4c-copilot-trim.txt.
 import { test } from 'node:test';
@@ -106,7 +132,7 @@ import { flyCircuit } from './checkride/circuit.js';
 import { bytesOf, moduleWith, mount } from './checkride/files.js';
 import * as P from './checkride/simple-pilot.js';
 import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
-import { nosePilot, pathOf, throughTheTilt, tiltForPitchStick, wantedFor } from './checkride/tilt-pilot.js';
+import { PILOT, leanFor, nosePilot, pathOf, pitchStickHeld, throughTheTilt, tiltForPitchStick, wander, wantedFor } from './checkride/tilt-pilot.js';
 import { madeUpTimer } from './made-up-timer.js';
 
 const A = F4C, DEG = 180 / Math.PI, MIL = A.mil;
@@ -309,14 +335,14 @@ test('f4c copilot\'s trim: "Takeoff trim. On the numbers with 1/2 flaps the trim
   assert.ok(Math.abs(his.off.kt - 177.9) <= 0.5, `airborne at ${his.off.kt} kt`);
 });
 
-test('f4c copilot\'s trim: "A burner takeoff, the nose held 10° up for 45 s, gear up at 3 s, flaps up from 220 knots. He first trims between 3 and 8 s after liftoff. After liftoff the back tilt is never more than 4° and the forward tilt never more than 9°; from 35 to 45 s it is under 4.5°."', async () => {
+test('f4c copilot\'s trim: "A burner takeoff, the nose held 10° up for 45 s, gear up at 3 s, flaps up from 220 knots. He first trims no sooner than 1.5 s after liftoff and within 8 s (feel round 3; it replaces \'between 3 and 8 s\', not met on its rule: the header). After liftoff the back tilt is never more than 4° and the forward tilt never more than 9°; from 35 to 45 s it is under 4.5°."', async () => {
   const m = await module();
   for (const copilotTrim of [true, false]) {
     const t = burnerTakeoff(m, { copilotTrim }), air = t.air, late = air.filter((r) => t.since(r) >= 35), end = air.at(-1);
     const first = copilotTrim ? air.find((r, i) => i > 0 && r.trim !== air[i - 1].trim) : null;
-    say(`${copilotTrim ? 'Copilot\'s Trim' : 'Simple Trim, the same pilot'}: airborne at ${f1(t.off.kt)} kt; ${copilotTrim ? `he first trims ${f2(t.since(first))} s after liftoff (the line: 3 to 8; flown 4.9); ` : ''}after liftoff the most back tilt ${f2(Math.max(0, most(air, (r) => r.tilt)))} degrees and the most forward ${f2(Math.max(0, -least(air, (r) => r.tilt)))} (the lines: 4 and 9; flown 1.5 and 7.0); from 35 to 45 s ${span(late, (r) => Math.abs(r.tilt))} degrees (the line: under 4.5; flown 1.8 to 3.2), ${f0(end.kt)} kt at ${f0(end.ft)} ft at the end, the nose ${span(late, (r) => r.pitch, f1)} degrees up`);
+    say(`${copilotTrim ? 'Copilot\'s Trim' : 'Simple Trim, the same pilot'}: airborne at ${f1(t.off.kt)} kt; ${copilotTrim ? `he first trims ${f2(t.since(first))} s after liftoff (the line: 1.5 to 8; flown 2.66. Pull request 11's line, 3 to 8, is ${t.since(first) >= 3 ? 'met' : 'NOT MET'}: replaced in feel round 3, the header); ` : ''}after liftoff the most back tilt ${f2(Math.max(0, most(air, (r) => r.tilt)))} degrees and the most forward ${f2(Math.max(0, -least(air, (r) => r.tilt)))} (the lines: 4 and 9; flown 1.5 and 7.0); from 35 to 45 s ${span(late, (r) => Math.abs(r.tilt))} degrees (the line: under 4.5; flown 1.8 to 3.2), ${f0(end.kt)} kt at ${f0(end.ft)} ft at the end, the nose ${span(late, (r) => r.pitch, f1)} degrees up`);
     if (!copilotTrim) continue;
-    assert.ok(first && t.since(first) >= 3 && t.since(first) <= 8, `he first trims ${first && t.since(first)} s after liftoff`);
+    assert.ok(first && t.since(first) >= RULE.waitSeconds && t.since(first) <= 8, `he first trims ${first && t.since(first)} s after liftoff`);
     assert.ok(most(air, (r) => r.tilt) <= 4, `back tilt ${most(air, (r) => r.tilt)} degrees`);
     assert.ok(-least(air, (r) => r.tilt) <= 9, `forward tilt ${-least(air, (r) => r.tilt)} degrees`);
     assert.ok(most(late, (r) => Math.abs(r.tilt)) < 4.5, `from 35 to 45 s: ${most(late, (r) => Math.abs(r.tilt))} degrees`);
@@ -611,7 +637,7 @@ test('f4c copilot\'s trim, feel round 1: "The button, at the stall. Clean, idle,
   flight.dispose();
   say(`full back tilt held at the stall, ${f0(from.kt)} kt, the wing at ${f1(from.alpha)} degrees (it stalls at ${f1(angle)}): the button held 1 s, the stabilator within ${f4(stays('the stall', held, after))} degrees, his trim ${f3(held.at(-1).trim)}`);
   say(`reported: the phone level for 10 s, trimmed there: it stays stalled, the wing at ${span(after, (r) => r.alpha, f1)} degrees, ${span(after, (r) => r.kt, f0)} kt, ${f0(after[0].ft - after.at(-1).ft)} ft lost (the planning flight: 26.5 to 27.5 degrees, 130 to 147 kt, 960 ft)`);
-  say(`then full forward tilt: below the stall angle in ${f2(flying)} s (the line: within 2; the planning flight 0.60), the stabilator to ${f2(most(push, (r) => r.stabilator))} degrees at the most: with a nose-up trim, full forward tilt has that much less of the forward stick`);
+  say(`then full forward tilt: below the stall angle in ${f2(flying)} s (the line: within 2; the planning flight 0.60), the stabilator to ${f2(most(push, (r) => r.stabilator))} degrees at the most (its forward stop is 9: to 0.0.47 a nose-up trim took that much of the forward stick, and here it only centred; feel round 3)`);
   assert.equal(held.at(-1).trim, 1, 'his trim is all of the back stick');
   assert.ok(flying >= 0 && flying <= 2, `below the stall angle in ${flying} s`);
 });
@@ -644,6 +670,121 @@ test('f4c copilot\'s trim, feel round 1: "On the ground the button does nothing.
   assert.ok(again.every((r) => r.says.has), 'pressed again in the air, he has the stabilator');
 });
 
+// ---- feel round 3 ----
+
+/** Level at a speed and 3,000 ft from the clean setting, the level pilot's hands through the tilt with one of the model pilot's hands wandering; each row also has the tilt he means, degrees, back positive. */
+function wanderingLevel(m, knots, seed, seconds = 40) {
+  const flight = inTheAir(m, 3000, knots), power = flight.trimmed.throttle, level = P.levelPilot(3000, wantedFor(flight.trimmed.pitch)), hand = wander(PILOT.handRmsDeg, PILOT.handSlowSeconds, seed), meant = [];
+  const rows = fly(flight, seconds, (r) => { meant.push(leanFor(level(r))); return { throttle: power, pitch: pitchStickHeld(meant.at(-1) + hand()), roll: P.wingsLevel(r) }; });
+  flight.dispose();
+  return rows.map((r, i) => ({ ...r, meant: meant[i] }));
+}
+const mean = (rows, f) => rows.reduce((sum, r) => sum + f(r), 0) / rows.length;
+
+test('f4c copilot\'s trim, feel round 3: "The wandering hand, level. Level at 250, at 450 and at 600 knots at 3,000 ft from the clean setting, 40 s, by each of the model pilot\'s three hands wandering 1°. At every step from 25 s on his trim holds a speed within 5% of the speed flown. At no step does it hold a speed past the one flown by more than 2%. The tilt the pilot means, averaged over the last 10 s, is inside 2°. The height stays within 100 ft."', async () => {
+  const m = await module(), at = (seconds) => Math.round(seconds / DT);
+  for (const knots of [250, 450, 600]) for (const seed of PILOT.hands) {
+    const rows = wanderingLevel(m, knots, seed), way = Math.sign(rows[0].meant), off = (r) => (r.says.knots - r.kt) / r.kt;
+    const toStay = (rows.findLastIndex((r) => Math.abs(off(r)) > 0.05) + 1) * DT, past = most(rows, (r) => -way * off(r)), left = mean(rows.slice(at(30)), (r) => r.meant);
+    const trimming = (list) => 100 * list.filter((r) => r.says.trimming !== 0).length / list.length;
+    say(`feel round 3, level at ${knots} kt by the hand ${seed}, wandering ${PILOT.handRmsDeg} degree: the tilt meant ${back(rows[0].meant)} at first; his trim holds within 5% of the speed flown, to stay, from ${f1(toStay)} s (the line: from 25; flown 12.0 to 20.9), ${f1(rows.at(-1).says.knots)} kt at the end with ${f1(rows.at(-1).kt)} flown; past the speed flown by ${f2(100 * past)}% at the most (the line: 2; flown 0.8 at the most; less than nothing is never); the tilt meant over the last 10 s ${back(left)} on average (the line: inside 2; flown 1.3 at the most; on 0.0.47, 7.9 forward at 600 kt), ${f2(Math.max(0, most(rows.slice(at(20)), (r) => -way * r.meant)))} degrees the far side at the most from 20 s; the height ${span(rows, (r) => r.ft, f1)} ft (the line: within 100 of 3,000), ${span(rows, (r) => r.g)} g; reported: he trims ${f1(trimming(rows))}% of the time, ${f1(trimming(rows.slice(0, at(15))))}% of the first 15 s (on 0.0.47: 6% to 18%)`);
+    assert.ok(Math.abs(rows[0].meant) > 5, `there is tilt to take off: ${rows[0].meant} degrees`);
+    assert.ok(rows.every((r) => r.says.knots > 0 && r.says.has === false), 'the phone level would hold a speed at every step, and the button is not held');
+    assert.ok(rows.slice(at(25)).every((r) => Math.abs(off(r)) <= 0.05), `${knots} kt, hand ${seed}: from 25 s on his trim holds within 5% of the speed flown (to stay from ${toStay} s)`);
+    assert.ok(past <= 0.02, `${knots} kt, hand ${seed}: his trim holds a speed past the one flown by ${100 * past}%`);
+    assert.ok(Math.abs(left) < 2, `${knots} kt, hand ${seed}: the tilt meant over the last 10 s is ${left} degrees`);
+    assert.ok(rows.every((r) => Math.abs(r.ft - 3000) <= 100), `${knots} kt, hand ${seed}: the height ${span(rows, (r) => r.ft, f1)} ft`);
+  }
+});
+
+test('f4c copilot\'s trim, feel round 3: "A gentle pull is not trimmed past. Level at 350 knots from the clean setting, 3° of back tilt held 8 s (about 1.2 g): at no step does his trim hold a speed more than 2% slower than the speed flown. 3° of forward tilt (about 0.9 g): never more than 2% faster. 4° of back tilt (1.3 to 1.4 g): his trim does not move."', async () => {
+  const m = await module();
+  for (const tilt of [3, -3, 4]) {
+    const flight = inTheAir(m, 5000, 350), power = flight.trimmed.throttle;
+    const rows = fly(flight, 8, (r) => ({ throttle: power, pitch: pitchStickHeld(tilt), roll: P.wingsLevel(r) })), held = rows.slice(Math.round(1 / DT)), end = rows.at(-1);
+    flight.dispose();
+    const off = (r) => (r.says.knots - r.kt) / r.kt;
+    say(`feel round 3, level at 350 kt, ${back(tilt)} held 8 s: ${span(held, (r) => r.g)} g from 1 s on, to ${f1(end.kt)} kt; his trim moved at ${moved(rows)} steps, to ${f2(100 * end.trim)}% of the stick, and holds ${f1(end.says.knots)} kt; against the speed flown ${span(rows, (r) => 100 * off(r))}% (the lines: no more than 2% slower in the pull, nor faster in the push; flown 341.0 at 341.4 kt and 352.8 at 353.4; and at 4 degrees his trim does not move)`);
+    if (tilt === 3) assert.ok(held.every((r) => r.g > 1.1 && r.g <= 1.25) && rows.every((r) => off(r) >= -0.02), `a pull inside his g band: ${span(held, (r) => r.g)} g, his trim against the speed flown ${span(rows, (r) => 100 * off(r))}%`);
+    if (tilt === -3) assert.ok(held.every((r) => r.g >= 0.85 && r.g < 0.97) && rows.every((r) => off(r) <= 0.02), `a push inside his g band: ${span(held, (r) => r.g)} g, his trim against the speed flown ${span(rows, (r) => 100 * off(r))}%`);
+    if (tilt === 4) assert.ok(held.every((r) => r.g > 1.25) && moved(rows) === 0 && rows.every((r) => r.says.trimming === 0), `a pull outside his g band: ${span(held, (r) => r.g)} g, his trim moved at ${moved(rows)} steps`);
+  }
+});
+
+/** The control run as it was to 0.0.47: feel round 3's stretch of the forward half, for a nose-up trim, taken out (a nose-up trim added plainly). */
+function controlRunBeforeTheStretch() {
+  const path = A.files.find((name) => name.endsWith('simple/controls.xml')), now = bytesOf(A, path).toString();
+  const stretch = /<ifthen>\s*<gt> <property> simple\/stick-asked <\/property> <value> 0 <\/value> <\/gt>[\s\S]*?<\/ifthen>/;
+  assert.equal(now.match(new RegExp(stretch, 'g'))?.length, 1, 'the control run stretches the forward half in one place');
+  const without = now.replace(stretch, '<value> 1 </value>');
+  assert.ok(!without.includes('<pow> <min> <value> 1 </value> <property> simple/stick-asked </property>'), 'the scratch copy has no stretch');
+  return { path, without };
+}
+
+test('f4c copilot\'s trim, feel round 3: "Full forward tilt gives the whole push. On Simple Trim with gear and full flaps at 150 knots and with 1/2 flaps at 200 knots, and on Copilot\'s Trim trimmed by the button at 160 knots clean and at the stall: full forward tilt asks all of the forward stick (simple/pitch-asked reads 1 within 0.0001) and the stabilator is at its forward stop, 9° within 0.01°." and "And nothing else moves. In each of those four: full back tilt asks all of the back stick (-1 within 0.0001); with the tilt level the stabilator is asked what the trim alone asks (the stick\'s neutral, within 0.0001); a tenth of the forward stick is asked within 0.011 of what 0.0.47 asked, the stick and the neutral added. And with a trim at or forward of the clean setting nothing changes at all: clean on Simple Trim from 350 knots, full forward and full back tilt with the afterburner in and out, is the same flight to the last digit as on 0.0.47\'s control run."', async () => {
+  const m = await module(), { path, without } = controlRunBeforeTheStretch(), before = mount(await loadVariant('weh'), A);
+  before.writeFile(`/data/${path}`, without);
+  const STOP = declared('simple/elevator-down-deg');
+  assert.equal(STOP, 9, 'the F-4C\'s forward stop');
+  /** Each trim of the line, on a control run: the flight, and the throttle it is left with. */
+  const trims = {
+    'Simple Trim, gear and full flaps at 150 kt': (module) => { const flight = P.inTheAir(module, A, 5000, 150, { controls: { gear: true, flaps: 1 } }); return { flight, power: flight.trimmed.throttle }; },
+    'Simple Trim, 1/2 flaps at 200 kt': (module) => { const flight = P.inTheAir(module, A, 5000, 200, { controls: { flaps: 0.5 } }); return { flight, power: flight.trimmed.throttle }; },
+    'Copilot\'s Trim, trimmed by the button at 160 kt clean': (module) => {
+      const flight = inTheAir(module, 5000, 160), power = flight.trimmed.throttle, held = flight.trimmed.pitch;
+      fly(flight, 0.5, (r) => ({ throttle: power, trim: true, pitch: held, roll: P.wingsLevel(r) }));
+      fly(flight, 1, (r) => ({ throttle: power, trim: false, pitch: 0, roll: P.wingsLevel(r) }));
+      return { flight, power };
+    },
+    'Copilot\'s Trim, trimmed by the button at the stall': (module) => {
+      const flight = inTheAir(module, 10000, 300), level = levelHands(flight, 10000), angle = P.stallAngle(flight);
+      fly(flight, 200, (r) => (r.alpha > angle ? false : { throttle: 0, pitch: level(r), roll: P.wingsLevel(r) }));
+      fly(flight, 3, (r) => ({ throttle: 0, pitch: 1, roll: P.wingsLevel(r) }));
+      fly(flight, 1, (r) => ({ throttle: 0, trim: true, pitch: 1, roll: P.wingsLevel(r) }));
+      fly(flight, DT, () => ({ throttle: 0, trim: false, pitch: 0, roll: 0 }));
+      return { flight, power: 0 };
+    },
+  };
+  for (const [name, start] of Object.entries(trims)) {
+    const { flight, power } = start(m), read = {};
+    // One step of each tilt, and what the control run asks of the stabilator after it.
+    for (const [what, pitch] of [['level', 0], ['a tenth forward', -0.1], ['full back', 1], ['full forward', -1]]) {
+      fly(flight, DT, () => ({ throttle: power, pitch, roll: 0 }));
+      read[what] = { stick: flight.get('simple/stick-asked'), neutral: flight.get('simple/stick-neutral'), asked: flight.get('simple/pitch-asked'), deg: flight.get('fcs/elevator-pos-deg') };
+    }
+    // Reported: full forward tilt held 2 s, here and on 0.0.47's control run.
+    const pushed = [flight, start(before).flight].map((f) => { const from = P.seen(f), rows = fly(f, 2, (r) => ({ throttle: power, pitch: -1, roll: P.wingsLevel(r) })); f.dispose(); return { from, rows }; });
+    const neutral = read.level.neutral, tenth = read['a tenth forward'], plain = tenth.stick + tenth.neutral;
+    say(`feel round 3, ${name}: the stick's neutral ${f4(neutral)} (a nose-up trim: back of the middle); full forward tilt asks ${f4(read['full forward'].asked)} and the stabilator goes to ${f3(read['full forward'].deg)} degrees (the line: 1 and 9; on 0.0.47 it asked ${f4(Math.min(1, 1 + neutral))}); full back asks ${f4(read['full back'].asked)}; level asks ${f4(read.level.asked)}; a tenth of the forward stick asks ${f4(tenth.asked)}, ${f4(tenth.asked - plain)} from 0.0.47's ${f4(plain)} (the line: within 0.011)`);
+    say(`  reported: full forward tilt held 2 s: ${f2(least(pushed[0].rows, (r) => r.g))} g at the least and the nose from ${f1(pushed[0].from.pitch)} to ${f1(pushed[0].rows.at(-1).pitch)} degrees; on 0.0.47's control run ${f2(least(pushed[1].rows, (r) => r.g))} g and to ${f1(pushed[1].rows.at(-1).pitch)} degrees, the stabilator ${f2(most(pushed[1].rows, (r) => r.stabilator))} degrees at the most`);
+    assert.ok(neutral < -0.1, `${name}: a nose-up trim (the stick's neutral reads ${neutral})`);
+    assert.ok(Math.abs(read['full forward'].stick - 1) < 1e-9 && Math.abs(read['full back'].stick + 1) < 1e-9 && Math.abs(read.level.stick) < 1e-9 && Math.abs(tenth.stick - 0.1) < 1e-9, `${name}: the sticks were sent`);
+    assert.ok(Math.abs(read['full forward'].asked - 1) <= 1e-4, `${name}: full forward tilt asks ${read['full forward'].asked} of the forward stick`);
+    assert.ok(Math.abs(read['full forward'].deg - STOP) <= 0.01, `${name}: the stabilator at ${read['full forward'].deg} degrees`);
+    assert.ok(Math.abs(read['full back'].asked + 1) <= 1e-4, `${name}: full back tilt asks ${read['full back'].asked}`);
+    assert.ok(Math.abs(read.level.asked - neutral) <= 1e-4, `${name}: level asks ${read.level.asked}, the neutral is ${neutral}`);
+    assert.ok(Math.abs(tenth.asked - plain) <= 0.011, `${name}: a tenth of the forward stick asks ${tenth.asked}; 0.0.47 asked ${plain}`);
+    assert.ok(most(pushed[1].rows, (r) => r.stabilator) < STOP - 0.5, `${name}: on 0.0.47's control run full forward tilt stopped short (${most(pushed[1].rows, (r) => r.stabilator)} degrees)`);
+  }
+  // A trim at or forward of the clean setting: nothing changes at all.
+  const clean = (module) => {
+    const flight = P.inTheAir(module, A, 8000, 350), power = flight.trimmed.throttle, held = flight.trimmed.pitch, numbers = [], seen = { lit: false, forward: false, stops: new Set() };
+    for (const [seconds, pitch, throttle] of [[2, held, power], [1.5, -1, power], [2, held, power], [1.5, 1, power], [3, held, 1], [1, -1, 1], [1, -0.3, 1], [3, held, 1], [1, 0.5, power], [3, held, power]]) {
+      for (const r of fly(flight, seconds, (now) => ({ throttle, pitch, roll: P.wingsLevel(now) }))) numbers.push(r.stabilator, r.alpha, r.pitch, r.bank, r.kt, r.ft, r.g);
+      numbers.push(flight.get('simple/pitch-asked'), flight.get('simple/stick-neutral'));
+      seen.lit ||= flight.get('fcs/trim-speed-rise-kt') > 50;
+      seen.forward ||= flight.get('simple/stick-neutral') > 0.05;
+      seen.stops.add(Math.round(flight.get('simple/pitch-asked') * 1000) / 1000);
+    }
+    flight.dispose();
+    return { numbers, seen };
+  };
+  const now = clean(m), was = clean(before);
+  say(`feel round 3, clean on Simple Trim from 350 kt, full forward and full back tilt, the afterburner in and out: ${now.numbers.length} numbers over ${Math.floor(now.numbers.length / 7)} steps, the same to the last digit on 0.0.47's control run: ${now.numbers.every((x, i) => Object.is(x, was.numbers[i]))}`);
+  assert.ok(now.seen.lit && now.seen.forward && now.seen.stops.has(1) && now.seen.stops.has(-1), 'the afterburner lit, the trim went forward, and both stops were asked');
+  assert.ok(now.numbers.length === was.numbers.length && now.numbers.every((x, i) => Object.is(x, was.numbers[i])), 'the same flight to the last digit');
+});
+
 // ---- found in review (Codex, on pull request 106) ----
 
 test('f4c copilot\'s trim: the window he judges "still" by keeps the least and the most of the last values, whatever their order (found in review)', () => {
@@ -666,6 +807,7 @@ test('f4c copilot\'s trim: the window he judges "still" by keeps the least and t
       kept.push(x);
       if (kept.length > n) kept.shift();
       assert.equal(window.range, Math.max(...kept) - Math.min(...kept), `a window of ${n}, value ${k}: the range`);
+      assert.ok(window.least === Math.min(...kept) && window.most === Math.max(...kept), `a window of ${n}, value ${k}: the least and the most`);
       assert.ok(Math.abs(window.mean - kept.reduce((sum, y) => sum + y, 0) / kept.length) < 1e-9, `a window of ${n}, value ${k}: the mean`);
       checked++;
     }

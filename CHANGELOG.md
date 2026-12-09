@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.48
+
+- Copilot's trim: he now trims in level flight with a hand that is not perfectly still. He judges the last 1.5 seconds as a whole, where one small wobble used to make him start his wait again, and he takes off only the tilt that is holding the airplane, so he trims to the speed you are flying and not past it.
+- Full forward tilt gives the whole push whatever the trim, on either trim: with the flaps down, or trimmed slow with the Trim button, it used to give less. Small forward tilts feel as they did.
+
 ## 0.0.47
 
 - Copilot's trim: the copilot starts trimming after 1.5 seconds of steady pitch and power, not 3, so he helps more between manoeuvres.
