@@ -6,7 +6,7 @@
       <aerodynamics file="../simple/aero.xml"/>
   and declares the numbers below. Nothing here belongs to one airplane.
 
-  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-seven
+  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-eight
   numbers of the kind a spec sheet has (stall speeds, trim speed, g limit, roll rate) and a few set by
   feel. It stalls, it bleeds speed in a hard turn, and it comes back to its trim speed. Nothing is scripted.
 
@@ -40,12 +40,21 @@
                "Stick neutral, the airplane balances at the lift it needs at the neutral speed"), with
                Wings' two kinds of damping. The tail's push is in proportion to the stabilator's angle.
                How stiff the nose is follows from the tail: full back stick, when slow, holds a little past
-               the stall angle (Wings: 1.2 times). Flaps lift without pitching (Wings). Not Wings', since
+               the stall angle (Wings: 1.2 times). Not Wings', since
                feel round 1 (the owner, 28 November 2026, docs/milestones/3-feel-round-1.md): each flap
                setting has its own trim speed. The air's part is as it was; the control run moves the
                stabilator with the flaps (aircraft/simple/controls.xml), and this file works out the angle
                of attack that holds the flaps' trim speed, for it. An airplane's own systems may raise the
-               clean trim speed the same way (the F-4C's afterburner, milestone 4.5). Simpler than Wings:
+               clean trim speed the same way (the F-4C's afterburner, milestone 4.5).
+               How the flaps pitch the nose is the airplane's own number (milestone 5, docs/milestones/5.md,
+               pull request 2; the owner, 9 December 2026: its flap pitch is an airplane's own number, in
+               its file, as its lift and drag are): one number times the flaps' position, as the
+               speedbrakes' is, and as JSBSim's own P-51D has it ("make it nose heavy when gear and/or flaps
+               are extended": -0.025 times the flap position; jsbsim/jsbsim-data/aircraft/p51d/p51d.xml).
+               With nothing for the number the flaps lift without pitching, Wings' rule, which every
+               airplane flew to 0.0.49 and the F-4C still does. On Simple Trim the control run's rigging
+               takes the pitch out again as the flaps travel, so the flaps' trim speeds hold; on Advanced
+               Trim the pilot feels it, and trims it off. Simpler than Wings:
                no extra bite on the runway (card.js, rotateBite): one tail power lifts the nosewheel and
                stops the pull in the air, and the nose is about twice as stiff as Wings' for it.
     Roll, yaw  Wings' plain numbers for the wing's and the fin's effects (card.js: CYb, Clb, Cnb, Cnr), the
@@ -71,6 +80,7 @@
       simple/drag-in-a-slip        what a sideslip adds, for each radian of it
       simple/boards-pitch          how the open speedbrakes pitch the nose (negative: down)
     Pitch
+      simple/flaps-pitch           how full flaps pitch the nose (negative: down; nothing: they lift without pitching), less by their position
       simple/trim-speed-kt         the speed it holds with the stick at neutral, clean, knots
       simple/trim-speed-half-flaps-kt   the same with the flaps half down, knots, gliding at idle (with power on, a few knots less)
       simple/trim-speed-landing-kt      the same with the flaps fully down: the trim follows the flaps as they travel
@@ -338,6 +348,7 @@
    <product> <property> simple/pitch-damping-alpha </property> <property> aero/alphadot-rad_sec </property> <property> simple/c2v </property> </product>
    <property> simple/tail </property>
    <product> <property> simple/boards-pitch </property> <property> fcs/speedbrake-pos-norm </property> </product>
+   <product> <property> simple/flaps-pitch </property> <property> fcs/flap-pos-norm </property> </product>
   </sum>
  </function>
 

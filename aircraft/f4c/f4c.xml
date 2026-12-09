@@ -366,6 +366,12 @@
   <property value="-0.0047"> simple/boards-pitch </property>
 
   <!-- == Pitch == -->
+  <!--
+   Its flaps lift without pitching the nose: nothing (the owner's answer of 9 December 2026,
+   docs/milestones/5.md: the F-4C stays as it is; Wings' rule, which it has flown since milestone 3). Every
+   airplane declares the number (milestone 5, pull request 2); negative is nose down.
+  -->
+  <property value="0"> simple/flaps-pitch </property>
   <!-- Phone level holds 350 knots, clean: Wings' card (neutral_speed_kt), the owner's figure. -->
   <property value="350"> simple/trim-speed-kt </property>
   <!--
