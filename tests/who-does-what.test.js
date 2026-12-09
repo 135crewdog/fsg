@@ -1,5 +1,6 @@
-// The table of who does what (docs/who-does-what.md): one table for each airplane in the app, and the F-4C's
-// numbers held to its files. New in FSG, milestone 4.5, pull request 2 (docs/milestones/4.5.md; issue #79).
+// The table of who does what (docs/who-does-what.md): the fleet's guide, one table with a column for each
+// airplane in the app, and the F-4C's numbers held to its files. New in FSG, milestone 4.5, pull request 2
+// (docs/milestones/4.5.md; issue #79); one table since the owner's guide of 9 December 2026.
 // The page is read as text: a number in it that no longer matches the file it names fails here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,20 +14,27 @@ import { MAPPING } from '../src/input/tilt.js';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
 const page = read('docs/who-does-what.md');
-const HEADER = '| Job | Pilot | Copilot | FCS | Aerodynamic design | Simplified |';
+const GUIDE = ['Job', 'Pilot', 'Copilot (analog airplanes only)', 'FCS (fly-by-wire airplanes only)', 'Simplified', 'The airplane\'s own file'];
 
-/** The page's sections, by their "## " heading. */
-const sections = page.split(/^## /m).slice(1).map((s) => ({ title: s.slice(0, s.indexOf('\n')).trim(), body: s }));
-/** The section for an airplane the app's list names: its heading starts with that name. */
-const sectionFor = (name) => sections.find(({ title }) => title === name || title.startsWith(`${name} `));
+/** The table: the first header row that starts with the guide's columns, and its rows, as lists of cells. */
+const cells = (line) => line.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+const lines = page.split('\n');
+const at = lines.findIndex((l) => l.startsWith('| Job |'));
+const header = cells(lines[at]);
+const rows = [];
+for (let i = at + 2; i < lines.length && lines[i].startsWith('|'); i++) rows.push(cells(lines[i]));
+/** An airplane's column, as one text: its heading starts with the name the app's list gives it. */
+const columnFor = (name) => {
+  const c = header.findIndex((h, i) => i >= GUIDE.length && (h === name || h.startsWith(`${name} `)));
+  return c < 0 ? null : rows.map((r) => r[c]).join('\n');
+};
 
-test('every airplane in the app\'s list has a table of who does what', () => {
+test('the table has the guide\'s columns, and every airplane in the app\'s list has a column', () => {
+  assert.ok(at >= 0, 'docs/who-does-what.md has the table');
+  assert.deepEqual(header.slice(0, GUIDE.length), GUIDE);
+  for (const r of rows) assert.equal(r.length, header.length, `row "${r[0]}" has a cell for every column`);
   assert.ok(LIST.length > 0);
-  for (const { name } of LIST) {
-    const section = sectionFor(name);
-    assert.ok(section, `docs/who-does-what.md has no "## ${name}" section`);
-    assert.ok(section.body.includes(HEADER), `${name}'s section has the table, with its six columns`);
-  }
+  for (const { name } of LIST) assert.ok(columnFor(name), `the table has a column for ${name}`);
 });
 
 test('the F-4C\'s numbers in the table are its files\'', () => {
@@ -36,14 +44,14 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
     assert.ok(m, `f4c.xml declares ${name}`);
     return Number(m[1]);
   };
-  const f4c = sectionFor(LIST.find(({ aircraft }) => aircraft === F4C).name).body;
-  const has = (phrase, why) => assert.ok(f4c.includes(phrase), `the F-4C's table says "${phrase}" (${why})`);
+  const f4c = columnFor(LIST.find(({ aircraft }) => aircraft === F4C).name);
+  const has = (phrase, why) => assert.ok(f4c.includes(phrase), `the F-4C's column says "${phrase}" (${why})`);
 
   // Trim speeds, clean and with the flaps (the table rounds 203.3 and 153.7 to the knot).
   has(`${declared('simple/trim-speed-kt')} knots clean`, 'simple/trim-speed-kt');
   has(`${Number(xml.match(/<property value="([^"]+)"> fcs\/afterburner-trim-speed-kt <\/property>/)[1])} with any afterburner`, 'fcs/afterburner-trim-speed-kt');
   has(`${Math.round(declared('simple/trim-speed-half-flaps-kt'))} knots at 1/2 and ${Math.round(declared('simple/trim-speed-landing-kt'))} at Full`, 'the flap trim speeds');
-  // Copilot's Trim's slowest trim speeds (milestone 4.5, pull request 12).
+  // Advanced Trim's slowest trim speeds (milestone 4.5, pull request 12).
   has(`${declared('copilot/slowest-trim-kt')} knots clean, ${declared('copilot/slowest-trim-half-flaps-kt')} at 1/2 flaps or ${declared('copilot/slowest-trim-landing-kt')} at Full`, 'the copilot\'s slowest trim speeds');
   // The g limit, and the stabilator's travel either way.
   has(`holds ${declared('simple/g-limit')} g`, 'simple/g-limit');

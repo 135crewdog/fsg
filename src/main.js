@@ -118,17 +118,17 @@ for (const way of flapStops ? ['up', 'down'] : []) {
 const rudder = AIRCRAFT.controls.rudder ? createRudder($('rudder'), (value) => { pilot.rudder = value; send(); }) : null;
 $('rudder').hidden = !rudder;
 $('controls').classList.toggle('has-rudder', Boolean(rudder));
-// Copilot's Trim (milestone 4.5, pull request 12; docs/milestones/4.5.md, section 6). `on` is the pause screen's switch;
-// `asked` is what the flight now parked or flying was started with, and `flying` whether it flies Copilot's Trim (the
+// Advanced Trim (milestone 4.5, pull request 12; docs/milestones/4.5.md, section 6). `on` is the pause screen's switch;
+// `asked` is what the flight now parked or flying was started with, and `flying` whether it flies Advanced Trim (the
 // Worker's reply: an airplane whose copilot cannot trim flies as it always did). `said` is what that flight last said
 // of the copilot's trim beside its state ({ has, trimming, knots }), and `id` its number, so a state of an earlier
 // flight is not taken for it.
 const copilot = { on: false, asked: false, flying: false, said: null, id: null };
-// The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Copilot's Trim:
+// The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Advanced Trim:
 // held, it sends `trim`; let go after the copilot took the stabilator, the phone's angle in pitch is the new level
 // (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
 const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
-/** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Copilot's Trim. */
+/** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Advanced Trim. */
 const began = (reply) => {
   flight.began(reply);
   touchdown = null;
@@ -263,7 +263,7 @@ function showDev() {
       `heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
         (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
         (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`) +   // a jet: both engines' thrust
-        // On a flight that flies Copilot's Trim (pull request 12): the speed the phone level would hold.
+        // On a flight that flies Advanced Trim (pull request 12): the speed the phone level would hold.
         (copilot.flying ? `   level holds ${Number.isFinite(copilot.said?.knots) ? `${copilot.said.knots.toFixed(0)} kt` : '-'}` : ''),
       `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
       // The stick and the rudder as held; what is sent has its middle made gentler, or not, as the airplane's settings say (controlsFrom).
@@ -339,7 +339,7 @@ let savedRandom = null;
 try { savedRandom = localStorage.getItem(RANDOM_KEY); } catch { /* storage may be blocked */ }
 setRandom(savedRandom === 'on');
 randomSwitch.addEventListener('click', () => setRandom(randomSwitch.getAttribute('aria-checked') !== 'true'));
-// Copilot's Trim (milestone 4.5, pull request 12): off, the flight flies Simple Trim, the configuration's trim speeds;
+// Advanced Trim (milestone 4.5, pull request 12): off, the flight flies Simple Trim, the configuration's trim speeds;
 // on, the copilot trims off the tilt the pilot holds steady, and the Trim button shows. Off until the pilot turns it
 // on, kept between visits. It is read when a flight starts, at Fly and at every Restart: a flight under way keeps the
 // trim it started with, since a trim swapped under the pilot's hands would move the nose by itself (section 6).
@@ -540,7 +540,7 @@ const fly = () => {
     if (!yes) { letSleep(); show('denied'); return; }
     motionAllowed = true;
     interrupted = false;
-    // A new flight first with random runway on, or if the Copilot's Trim switch was changed (in Settings) since the
+    // A new flight first with random runway on, or if the Advanced Trim switch was changed (in Settings) since the
     // parked one was made: the switch is read when a flight starts.
     if (randomOn || copilot.asked !== copilot.on) {
       await newFlight(nextStart());

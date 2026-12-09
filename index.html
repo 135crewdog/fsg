@@ -14,7 +14,7 @@
      owner's design of 7 December 2026 (milestone 4.5, pull request 7): the
      rudder slider in the bottom-right corner under the buttons, the pause
      button in the top-left corner, one-word buttons and the flap rocker. The owner's of 8 December 2026 (pull
-     request 12): the Trim button at the bottom left, inboard of the throttle, and the Copilot's Trim switch. -->
+     request 12): the Trim button at the bottom left, inboard of the throttle, and the Advanced Trim switch. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -60,7 +60,7 @@
     <div id="rudder" role="slider" aria-label="Rudder" aria-orientation="horizontal" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" hidden>
       <div class="track"></div><div class="thumb"></div>
     </div>
-    <!-- the Trim button, on a flight that flies Copilot's Trim: bottom left, inboard of the throttle (src/ui/trim.js). Held,
+    <!-- the Trim button, on a flight that flies Advanced Trim: bottom left, inboard of the throttle (src/ui/trim.js). Held,
          the copilot holds the stabilator; white while he has it; faded on the ground, where it does nothing; a chevron while he trims by himself, up for a
          faster trim speed (nose down), down for a slower one -->
     <button id="trim" aria-pressed="false" hidden>Trim<svg class="arrow" viewBox="0 0 10 7" aria-hidden="true"><path d="M1.5 5.5 5 2l3.5 3.5"/></svg></button>
@@ -112,7 +112,7 @@
         <button id="override" class="switch" role="switch" aria-checked="true" aria-labelledby="override-label"></button>
       </div>
       <div class="row">
-        <span id="copilot-trim-label">Copilot’s trim</span>
+        <span id="copilot-trim-label">Advanced trim</span>
         <button id="copilot-trim" class="switch" role="switch" aria-checked="false" aria-labelledby="copilot-trim-label"></button>
       </div>
       <div class="row">

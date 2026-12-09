@@ -125,7 +125,7 @@ button:active { opacity: 0.6; }
   background: rgba(255, 255, 255, 0.9); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
 
-/* the Trim button, on a flight that flies Copilot's Trim (milestone 4.5, pull request 12): bottom left, inboard of
+/* the Trim button, on a flight that flies Advanced Trim (milestone 4.5, pull request 12): bottom left, inboard of
    the throttle (the owner, 8 December 2026), 20 points clear of it, as Brakes is of the rudder slider and the
    throttle of Pause. Its middle is on the line of the throttle's knob at idle and the rudder's at rest. A button like
    the others: 64 points wide, 44 tall, its one word "Trim" (the owner). White while the copilot has the stabilator
@@ -191,7 +191,7 @@ button:active { opacity: 0.6; }
 #screen-pause .btn { padding: 9px 8px; white-space: nowrap; }
 #screen-pause .row { padding: 0 4px 0 16px; }
 /* Restart and Recenter side by side, each half the menu's width (the owner, 8 December 2026): with the fifth switch,
-   Copilot's Trim, the menu with an update offered ran 34 points past 348 with them one above the other */
+   Advanced Trim, the menu with an update offered ran 34 points past 348 with them one above the other */
 #screen-pause .pair { display: flex; gap: 6px; }
 #screen-pause .pair .btn { flex: 1; min-width: 0; padding-left: 2px; padding-right: 2px; }   /* the words are centred: room for "Recentered ✓" */
 .map { flex: 1; min-width: 0; position: relative; border-radius: 14px; overflow: hidden; background: #18466f; }
