@@ -107,7 +107,9 @@ export function assistWrites(settings, { copilotTrim = false } = {}) {
  * card (its takeoff trim and its slowest trim speeds: aircraft/f4c/f4c.xml).
  */
 export const TRIM = {
-  waitSeconds: 3,                    // he starts when all of it has been true this long (the S-TEC 55X's wait)
+  waitSeconds: 1.5,                  // he starts when all of it has been true this long. The S-TEC 55X waits 3 s, and so did he
+                                     // to 0.0.46; the owner, 9 December 2026: "3 seconds ... might be too long. In a game, there is
+                                     // a lot of maneuvering": 1 or 2. Flown at 3, 2, 1.5 and 1 (docs/milestones/4.5.md, feel round 2)
   mostBankRad: 35 / DEG,             // the bank within this ("I don't fly perfect turns": the owner)
   leastG: 0.85, mostG: 1.25,         // the g between these (Airbus: nose-up trim limited above 1.25 g)
   noseStillRad: 2 / DEG,             // the nose still: its pitch within this over the wait
@@ -163,7 +165,7 @@ export class Lately {
  *                  takeoff flap setting). On the ground he does not trim; a touch-and-go keeps what it landed with.
  *   By himself     In the air, the bank within 35 degrees, the g between 0.85 and 1.25, the nose still (within 2
  *                  degrees) and the throttle still (within 2%), with the tilt held the same side of level outside
- *                  its dead zone: when all of it has been true for 3 s he takes the tilt off as a creep, a quarter
+ *                  its dead zone: when all of it has been true for 1.5 s he takes the tilt off as a creep, a quarter
  *                  of what is left each second and never slower than 1% of the stick a second. He goes by the
  *                  tilt held on average over the wait and never takes more than is held now. The moment any of
  *                  it stops being true, or the phone is inside the dead zone, he stops, and the wait starts again.
@@ -185,9 +187,10 @@ export class Lately {
  * Like the feet's memory, his moves on in `advance`, once for every physics step, and `apply` only reads it.
  */
 class CopilotTrim {
-  /** His trim; whether he has the stabilator (the Trim button, held, and taken); and which way he trimmed at the last step by himself (1 nose up, -1 nose down, 0 not). */
+  /** His trim; whether he has the stabilator (the Trim button, held, and taken); which way he trimmed at the last step by himself (1 nose up, -1 nose down, 0 not); and whether the Trim button would work (in the air). */
   trim = 0;
   has = false;
+  can = false;
   trimming = 0;
   #s; #n; #read; #dt;
   /** The numbers that need the weight: worked out at the first step, from the state (the weight never changes: fuel freeze). */
@@ -262,6 +265,7 @@ class CopilotTrim {
     const rise = pressed && !this.#pressed, lastStick = this.#lastStick, lastTrim = this.#lastTrim;
     this.#pressed = pressed;
     this.trimming = 0;
+    this.can = !onGround;
     if (onGround) {
       // On the ground he does not trim, and the button does nothing. Slower than 40 knots, takeoff trim.
       if (state[s.vg] / KT < TRIM.takeoffBelowKt) this.trim = this.#trimFor(r, this.#takeoff.knots, this.#takeoff.flaps);
@@ -299,7 +303,7 @@ class CopilotTrim {
       if (this.#pitch.range > TRIM.noseStillRad || this.#throttle.range > TRIM.throttleStill) this.#stop();
       else {
         // Of the stick: a quarter a second of what is left, which is the tilt held on average over the wait (the
-        // last 3 s, as they go by) and never more than is held now; and never slower than 1% a second.
+        // wait itself, as it goes by) and never more than is held now; and never slower than 1% a second.
         const held = Math.abs(stick), left = Math.min(Math.abs(this.#stick.mean), held);
         const take = Math.min(Math.max(TRIM.shareASecond * left, TRIM.leastASecond) * this.#dt, held);
         // What the stick is worth in trim now: where the stabilator was put by the last step's stick, less his trim then.
@@ -385,12 +389,12 @@ export class Assists {
 
   /**
    * The copilot's trim as a flight tells it, beside its state: whether he has the stabilator (`has`), which way
-   * he is trimming by himself (`trimming`: 1 nose up, -1 nose down, 0 not) and the speed the phone level would
-   * hold, knots (`knots`; null where no speed is). Null on a flight that does not fly Copilot's Trim.
+   * he is trimming by himself (`trimming`: 1 nose up, -1 nose down, 0 not), the speed the phone level would
+   * hold, knots (`knots`; null where no speed is) and whether the Trim button would work now (`can`: in the air). Null on a flight that does not fly Copilot's Trim.
    */
   copilotTrim(state) {
     const trim = this.#trim;
-    return trim ? { has: trim.has, trimming: trim.trimming, knots: trim.levelKt(state) } : null;
+    return trim ? { has: trim.has, trimming: trim.trimming, knots: trim.levelKt(state), can: trim.can } : null;
   }
 
   /** The swing nobody asked for, rad/s: the yaw rate, less the turn the tilt is asking for (`askedTurn`). */

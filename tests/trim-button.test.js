@@ -223,11 +223,16 @@ test('the button shows what the flight says: white while the copilot has the sta
     assert.equal(b.attributes['aria-pressed'], 'true', 'white');
     trim.show({ has: false, trimming: 1, knots: 300 });
     assert.equal(b.attributes['aria-pressed'], 'false');
-    assert.equal(b.root.dataset.trimming, 'up', 'nose up');
+    assert.equal(b.root.dataset.trimming, 'down', 'nose up is a slower trim speed: the chevron down (the owner, 9 December 2026)');
     trim.show({ has: false, trimming: -1, knots: 400 });
-    assert.equal(b.root.dataset.trimming, 'down', 'nose down');
+    assert.equal(b.root.dataset.trimming, 'up', 'nose down is a faster trim speed: the chevron up');
     trim.show({ has: false, trimming: 0, knots: 400 });
     assert.equal(b.root.dataset.trimming, undefined, 'and nothing while he does not');
+    // Faded where it does nothing (on the ground), and not in the air (the owner, 9 December 2026).
+    trim.show({ has: false, trimming: 0, knots: 200, can: false });
+    assert.equal(b.attributes['aria-disabled'], 'true', 'on the ground: faded');
+    trim.show({ has: false, trimming: 0, knots: 200, can: true });
+    assert.equal(b.attributes['aria-disabled'], 'false', 'in the air: not');
   });
 });
 

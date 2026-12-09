@@ -2,6 +2,12 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.47
+
+- Copilot's trim: the copilot starts trimming after 1.5 seconds of steady pitch and power, not 3, so he helps more between manoeuvres.
+- The Trim button's arrow now reads like a trim wheel: up while he trims to a faster speed (nose down), down while he trims to a slower one (nose up). It was the other way round.
+- The Trim button is faded on the ground, where it does nothing.
+
 ## 0.0.46
 
 - With Copilot's trim on, the Trim button now works whatever you are doing: in a turn, a pull or a push, and slower than the approach speed, down to the stall. Before, the copilot refused it outside gentle level flight, and about one press in six there too, and the button stayed see-through. By himself the copilot trims only where he did before. On the ground the button still does nothing; press it again once you are flying.

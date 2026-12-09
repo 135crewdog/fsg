@@ -12,13 +12,16 @@
 //     tilt's neutral, in the same message that lets the button go, so the stick sent with it is neutral and nothing
 //     jumps. The roll's neutral is not touched. If the flight said he did not have it, only the button is let go;
 //   - it stays held until that finger lifts, wherever it wanders: a drag that starts on it presses nothing else;
-//   - it is white while the copilot has the stabilator, and see-through otherwise; a chevron up or down beside the
-//     word shows while the copilot trims by himself (MSFS's auto-trim, which players call "totally opaque", is what
+//   - it is white while the copilot has the stabilator, and see-through otherwise; faded, as the flap rocker's
+//     chevron is at its last setting, where it does nothing: on the ground (the owner, 9 December 2026). A chevron
+//     beside the word shows while the copilot trims by himself: up for a faster trim speed, nose down, and down for
+//     a slower one, nose up, as a trim wheel is seen to turn in a cockpit (the owner, 9 December 2026; to 0.0.46
+//     it pointed the way the nose went) (MSFS's auto-trim, which players call "totally opaque", is what
 //     to avoid). The word is only "Trim" (the owner).
 
 /**
  * Makes the button work. `root` is the button, holding the chevron (`.arrow`). `tilt` is src/input/tilt.js's;
- * `said()` is what the flight last said of the copilot's trim, beside its state ({ has, trimming, knots }, or null);
+ * `said()` is what the flight last said of the copilot's trim, beside its state ({ has, trimming, knots, can }, or null);
  * `onChange(held)` is called when the button is pressed and when it is let go, and sends the controls: when it is let
  * go after a press the flight took, the tilt's new neutral is already set. For a press, it returns what sending it
  * returns: a promise that settles once the flight has the message (src/fdm.js, controls), or nothing if nothing was
@@ -83,11 +86,13 @@ export function createTrimButton(root, { tilt, said, onChange }) {
     show(trim) {
       if (taken) answered = true;   // this state came after the flight had the press: it says whether he took it
       if (waiting && answered) decide();
-      const has = Boolean(trim?.has), way = trim?.trimming > 0 ? 'up' : trim?.trimming < 0 ? 'down' : '';
-      const now = `${has} ${way}`;
+      const has = Boolean(trim?.has), way = trim?.trimming > 0 ? 'down' : trim?.trimming < 0 ? 'up' : '';   // nose up is a slower trim speed: the chevron down
+      const off = Boolean(trim) && trim.can === false;   // where the button does nothing (on the ground)
+      const now = `${has} ${way} ${off}`;
       if (now === shown) return;   // a state comes every 10 ms; the page is touched only when it changes
       shown = now;
       root.setAttribute('aria-pressed', String(has));
+      root.setAttribute('aria-disabled', String(off));
       if (way) root.dataset.trimming = way; else delete root.dataset.trimming;
     },
     get held() { return held; },
