@@ -1,6 +1,6 @@
 // Copilot's Trim, headless: milestone 4.5, pull request 11 (docs/milestones/4.5.md, section 6, "Copilot's Trim:
 // the rule"; issue #103). The owner's rule (8 December 2026): the copilot takes off the tilt the pilot holds
-// steady. He waits 3 s of steady flight with the tilt held outside its dead zone, then creeps his trim until the
+// steady. He waits 1.5 s of steady flight (3 s to 0.0.46: feel round 2) with the tilt held outside its dead zone, then creeps his trim until the
 // phone is inside the dead zone; he never trims nose-up to slower than the airplane's slowest trim speeds, nor
 // while it is slower; held, the Trim button gives him the stabilator where it is, and on letting go that is the
 // trim (in the air always, whatever the airplane is doing: the owner, 8 December 2026, after flying 0.0.45). The rule is in src/sim/assists.js ("The copilot's trim"), the two numbers the game writes in
@@ -94,7 +94,7 @@ import { C172P } from '../src/sim/aircraft/c172p.js';
 import { C172X } from '../src/sim/aircraft/c172x.js';
 import { F16 } from '../src/sim/aircraft/f16.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
-import { Lately } from '../src/sim/assists.js';
+import { Lately, TRIM as RULE } from '../src/sim/assists.js';
 import { buildPack } from '../src/sim/files.js';
 import { flightRun } from '../src/sim/flight-run.js';
 import { DT, Flight, PARKED, parkedFor } from '../src/sim/game.js';
@@ -236,7 +236,7 @@ test('f4c copilot\'s trim: a ninth control, the Trim button, and a start option,
   assert.ok(off.copilotTrim === false && off.trim === null && !off.inputNames.includes(TRIM), 'off unless told: no trim of the copilot\'s among the inputs, and nothing said of it');
   assert.ok(off.get(ON) === 0 && off.get(TRIM) === 0, 'and both numbers read nothing');
   assert.ok(on.copilotTrim === true && on.inputNames.includes(TRIM) && on.get(ON) === 1, 'on: his trim is an input, and the switch reads 1');
-  assert.deepEqual(Object.keys(on.trim), ['has', 'trimming', 'knots'], 'and the flight says whether he has the stabilator, which way he trims and the speed the phone level would hold');
+  assert.deepEqual(Object.keys(on.trim), ['has', 'trimming', 'knots', 'can'], 'and the flight says whether he has the stabilator, which way he trims and the speed the phone level would hold');
   off.dispose(); on.dispose();
   say(`the F-4C's ninth control: trim, held or not, read by the copilot alone; Copilot's Trim is a start option, off unless told; the card: takeoff trim ${declared('copilot/takeoff-trim-kt')} kt at flaps ${declared('copilot/takeoff-trim-flaps-norm')}, slowest trim speeds ${SLOWEST.map(([flaps, knots]) => `${knots} kt at flaps ${flaps}`).join(', ')}`);
 });
@@ -344,16 +344,16 @@ test('f4c copilot\'s trim: "The configuration sets nothing. In the air with the 
   assert.ok(rows.every((r) => Math.abs(r.stabilator - from.stabilator) <= 0.01), `the stabilator stays within 0.01 degrees (${span(rows, (r) => r.stabilator - from.stabilator, f3)})`);
 });
 
-test('f4c copilot\'s trim: "Steady at 600 knots and 500 ft, 9° of forward tilt held, from the clean setting. He first trims no sooner than 3.0 s. The tilt held is under 4° within 20 s and inside 2.5° to stay by 25 s. On the way the height stays within 150 ft and the g between 0.75 and 1.25. Then the phone left level for 30 s: within 15 knots of 600 and within 300 ft."', async () => {
+test('f4c copilot\'s trim: "Steady at 600 knots and 500 ft, 9° of forward tilt held, from the clean setting. He first trims no sooner than 1.5 s. The tilt held is under 4° within 20 s and inside 2.5° to stay by 25 s. On the way the height stays within 150 ft and the g between 0.75 and 1.25. Then the phone left level for 30 s: within 15 knots of 600 and within 300 ft."', async () => {
   const flight = inTheAir(await module(), 500, 600), power = flight.trimmed.throttle, held = tiltForPitchStick(flight.trimmed.pitch), hands = levelHands(flight, 500);
   const rows = fly(flight, 25, (r) => ({ throttle: power, pitch: hands(r), roll: P.wingsLevel(r) }));
   const first = rows.findIndex((r) => r.trim !== 0) * DT, under4 = rows.findIndex((r) => Math.abs(r.tilt) < 4) * DT, inside = (rows.findLastIndex((r) => Math.abs(r.tilt) >= 2.5) + 1) * DT, end = rows.at(-1);
   const level = fly(flight, 30, (r) => ({ throttle: power, pitch: 0, roll: P.wingsLevel(r) }));
   flight.dispose();
-  say(`level at 600 kt and 500 ft from the clean setting, ${back(held)} held: he first trims at ${f2(first)} s (the line: no sooner than 3.0); the tilt is under 4 degrees at ${f2(under4)} s (the line: within 20; flown 15.1) and inside 2.5 to stay from ${f2(inside)} s (the line: by 25; flown 16.8); the height ${span(rows, (r) => r.ft, f1)} ft (the line: within 150 of 500), ${span(rows, (r) => r.g)} g (the line: 0.75 to 1.25); his trim ${f3(end.trim)}, the phone level would hold ${f1(end.says.knots)} kt`);
+  say(`level at 600 kt and 500 ft from the clean setting, ${back(held)} held: he first trims at ${f2(first)} s (the line: no sooner than 1.5; with the 3 s wait of 0.0.44 to 0.0.46, flown 3.00); the tilt is under 4 degrees at ${f2(under4)} s (the line: within 20; flown 15.1) and inside 2.5 to stay from ${f2(inside)} s (the line: by 25; flown 16.8); the height ${span(rows, (r) => r.ft, f1)} ft (the line: within 150 of 500), ${span(rows, (r) => r.g)} g (the line: 0.75 to 1.25); his trim ${f3(end.trim)}, the phone level would hold ${f1(end.says.knots)} kt`);
   say(`then the phone level for 30 s: ${span(level, (r) => r.kt, f1)} kt, ${span(level, (r) => r.ft, f1)} ft (the lines: within 15 of 600, within 300 ft; flown 598 to 599 kt, 141 ft up)`);
   assert.ok(held < -8 && held > -10, `the tilt that holds 600 knots at the clean setting: ${held} degrees`);
-  assert.ok(first >= 3 - 1e-9, `he first trims at ${first} s`);
+  assert.ok(first >= RULE.waitSeconds - 1e-9 && RULE.waitSeconds === 1.5, `he first trims at ${first} s`);
   assert.ok(rows.every((r, i) => i === 0 || r.trim <= rows[i - 1].trim), 'and only nose-down');
   assert.ok(under4 >= 0 && under4 <= 20, `under 4 degrees at ${under4} s`);
   assert.ok(inside <= 25, `inside 2.5 degrees to stay from ${inside} s`);
@@ -771,7 +771,7 @@ for (const variant of VARIANTS) {
     assert.ok(on.started.copilotTrim === true && on.started.inputNames.includes(TRIM), 'the reply says the flight flies Copilot\'s Trim');
     assert.equal(on.started.stateNames.length, 34 + A.contacts.length, 'the state is milestone 1\'s 34 numbers and the contact points: nothing added to it');
     const parked = await on.send({ trim: true }, 500);
-    assert.deepEqual(Object.keys(parked.trim), ['has', 'trimming', 'knots']);
+    assert.deepEqual(Object.keys(parked.trim), ['has', 'trimming', 'knots', 'can']);
     assert.ok(parked.trim.has === false && parked.trim.trimming === 0 && Math.abs(parked.trim.knots - 200) <= 5, `parked: ${JSON.stringify(parked.trim)}`);
     await on.end();
     // Not asked: Simple Trim, and nothing said of the copilot's.

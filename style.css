@@ -141,6 +141,7 @@ button:active { opacity: 0.6; }
 #trim:active { opacity: 1; }
 #trim[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
 #trim .arrow { display: none; width: 10px; height: 7px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#trim[aria-disabled="true"], #trim[aria-disabled="true"]:active { opacity: 0.4; }   /* where it does nothing: faded, as the flap rocker's chevron at its last setting */
 #trim[data-trimming] .arrow { display: block; }
 #trim[data-trimming="down"] .arrow { transform: rotate(180deg); }
 
