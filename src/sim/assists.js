@@ -134,8 +134,15 @@ export const TRIM = {
 const RIGGING = {
   stallKt: 'simple/stall-clean-kt', stallLandingKt: 'simple/stall-landing-kt', liftSlope: 'simple/lift-slope', fullBackOverStall: 'simple/full-back-over-stall',
   trimKt: 'simple/trim-speed-kt', upDeg: 'simple/elevator-up-deg', downDeg: 'simple/elevator-down-deg', qPerKt2: 'simple/q-per-kt2', wingSqFt: 'metrics/Sw-sqft',
+  tailPower: 'simple/tail-power',
   gearing: 'simple/pitch-gearing',
 };
+/**
+ * How full flaps pitch the nose (aircraft/simple/aero.xml; milestone 5, docs/milestones/5.md, pull request 2):
+ * negative nose down, nothing for flaps that only lift. Read at the flight's first step, not with the rest: it
+ * may be nothing, and a test may set it at the start, after the copilot is made.
+ */
+const FLAPS_PITCH = 'simple/flaps-pitch';
 
 /** The least, the most and the mean of the last `n` values given: a sliding window, kept in order as it goes (two queues of where the candidates are). */
 export class Lately {
@@ -171,7 +178,8 @@ export class Lately {
  * written to JSBSim through the flight's inputs, at every step, by the assists' `apply`.
  *
  *   Takeoff trim   On the wheels below 40 knots: the trim the card gives (the speed the phone level holds at the
- *                  takeoff flap setting). On the ground he does not trim; a touch-and-go keeps what it landed with.
+ *                  takeoff flap setting, with the flaps' own pitch there taken out, as Simple Trim's rigging
+ *                  takes it out). On the ground he does not trim; a touch-and-go keeps what it landed with.
  *   By himself     In the air, with the bank within 35 degrees at every step of the last 1.5 s, and over that
  *                  wait as a whole: the g between 0.85 and 1.25 on average, the nose still (within 2 degrees),
  *                  the throttle still (within 2%), and the tilt outside its dead zone one side of level for most
@@ -185,7 +193,9 @@ export class Lately {
  *                  straight path takes). In steady flight the stabilator read as a trim is the wing's angle on
  *                  the rigging's measure, to four digits at any speed, height and flap setting, so with that
  *                  part taken off what is left is the way to the trim that holds the speed flown, and he never
- *                  trims past it. (To 0.0.47 every limit was judged at each step, and one step outside restarted
+ *                  trims past it. (Where the flaps pitch the nose, milestone 5, the stabilator holds that too,
+ *                  the same in a curve as on a straight path: it is in where the stabilator is and in the trim
+ *                  that holds the speed flown alike, so what is left is the same.) (To 0.0.47 every limit was judged at each step, and one step outside restarted
  *                  the wait: under a hand that wanders a degree he trimmed 6% to 18% of the time. Judged as a
  *                  whole and nothing else changed, he trimmed 40% of the time and overshot, 5.7 degrees of back
  *                  tilt becoming 3 forward at 250 knots: the pilot's own corrections to his height, held through
@@ -249,12 +259,15 @@ class CopilotTrim {
     if (this.#r) return this.#r;
     const n = this.#n, liftAtAKnot = state[this.#s.weight] / (n.qPerKt2 * n.wingSqFt), liftMax = liftAtAKnot / n.stallKt ** 2;
     const sinTrim = Math.sin(liftAtAKnot / n.trimKt ** 2 / n.liftSlope), sinFullBack = Math.sin(n.fullBackOverStall * liftMax / n.liftSlope);
-    return (this.#r = { liftAtAKnot, flapsLift: liftAtAKnot / n.stallLandingKt ** 2 - liftMax, sinTrim, span: Math.max(0.01, sinFullBack - sinTrim) });
+    // The flaps' own pitch, in the rigging's measure: the share of the back stick whose push is the same as full flaps' (controls.xml, simple/rigging-trim).
+    const flapsPitch = this.#read(FLAPS_PITCH) / n.tailPower;
+    if (!Number.isFinite(flapsPitch)) throw new Error(`the copilot's trim: ${FLAPS_PITCH} over ${RIGGING.tailPower} reads ${flapsPitch}`);
+    return (this.#r = { liftAtAKnot, flapsLift: liftAtAKnot / n.stallLandingKt ** 2 - liftMax, flapsPitch, sinTrim, span: Math.max(0.01, sinFullBack - sinTrim) });
   }
   /** The angle of attack of level flight at a speed with the flaps at `flaps`, rad (aero.xml, simple/trim-angle-now-rad). */
   #angleAt(r, knots, flaps) { return (r.liftAtAKnot / knots ** 2 - r.flapsLift * flaps) / this.#n.liftSlope; }
-  /** The trim that holds a speed with the flaps at `flaps` (controls.xml, simple/rigging-trim). */
-  #trimFor(r, knots, flaps) { return (Math.sin(this.#angleAt(r, knots, flaps)) - r.sinTrim) / r.span; }
+  /** The trim that holds a speed with the flaps at `flaps`: the wing's angle on the rigging's measure, less the flaps' own pitch (controls.xml, simple/rigging-trim). */
+  #trimFor(r, knots, flaps) { return (Math.sin(this.#angleAt(r, knots, flaps)) - r.sinTrim) / r.span - r.flapsPitch * flaps; }
   /** The slowest trim speed with the flaps at `flaps`, knots: the card's, on straight lines between as they travel. */
   #slowestAt(flaps) {
     const list = this.#slowest;
@@ -278,7 +291,9 @@ class CopilotTrim {
 
   /** The speed the phone level would hold, knots: the level-flight speed of his trim with the flaps where they are. Null where no speed is (a trim further forward than any speed holds). */
   levelKt(state) {
-    const r = this.#rigging(state), lift = this.#n.liftSlope * Math.asin(clamp(r.sinTrim + this.trim * r.span, -1, 1)) + r.flapsLift * state[this.#s.flaps];
+    const r = this.#rigging(state), flaps = state[this.#s.flaps];
+    // His trim, with the flaps' own pitch put back, is the wing's angle on the rigging's measure (`#trimFor`, the other way round).
+    const lift = this.#n.liftSlope * Math.asin(clamp(r.sinTrim + (this.trim + r.flapsPitch * flaps) * r.span, -1, 1)) + r.flapsLift * flaps;
     return lift > 0 ? Math.sqrt(r.liftAtAKnot / lift) : null;
   }
 

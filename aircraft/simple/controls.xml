@@ -34,6 +34,13 @@
             and writes nothing for it. It is added to the stick before the curve and before the stops, so full
             back stick is the same stabilator whatever the flaps. Forward stick takes it out again, and the forward
             half is stretched so that full forward stick is still the forward stop (feel round 3, below).
+            The rigging also takes out the flaps' own pitch (milestone 5, docs/milestones/5.md, pull request 2):
+            an airplane whose flaps pitch the nose (aero.xml, simple/flaps-pitch) has that much more or less of
+            the stabilator as they travel, the tail's push that cancels theirs, so the phone level still holds
+            the flap setting's trim speed. An airplane whose number is nothing has nothing added, to the last
+            digit. It is a share of the stick like the rest of the rigging's trim, so above corner speed, where
+            the stick moves the stabilator less, it cancels less than all of the flaps' pitch, as the flaps'
+            trim there holds less than their trim speed's angle.
             An airplane's own systems may raise the clean trim speed (milestone 4.5, docs/milestones/4.5.md, pull
             request 5; the owner, 7 December 2026: the F-4C holds 450 knots in full afterburner, issue #75): they
             write the knots to add as fcs/trim-speed-rise-kt, declared below as nothing, so an airplane that
@@ -200,12 +207,22 @@
   stiffness). Nothing with the flaps up and no rise; back stick (positive) with the flaps down; forward stick
   (negative) for a trim speed faster than the clean one. (Never less than a hundredth below the line: before the
   physics has run once, both ways read nothing.)
+  Less the flaps' own pitch (milestone 5): what the flaps pitch the nose (aero.xml: simple/flaps-pitch times their
+  position), over the tail's power, is the share of the back stick whose push is the same and the other way. The
+  nose balances where the nose's stiffness, the tail and the flaps' pitch cancel; with this taken out it is the
+  same angle of attack as if the flaps did not pitch. Nose-down flaps (a negative number) add back stick.
  -->
  <function name="simple/rigging-trim">
-  <quotient>
-   <difference> <sin> <property> simple/trim-angle-now-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference>
-   <max> <value> 0.01 </value> <difference> <sin> <property> simple/full-back-angle-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference> </max>
-  </quotient>
+  <difference>
+   <quotient>
+    <difference> <sin> <property> simple/trim-angle-now-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference>
+    <max> <value> 0.01 </value> <difference> <sin> <property> simple/full-back-angle-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference> </max>
+   </quotient>
+   <quotient>
+    <product> <property> simple/flaps-pitch </property> <property> fcs/flap-pos-norm </property> </product>
+    <property> simple/tail-power </property>
+   </quotient>
+  </difference>
  </function>
  <!--
   Copilot's Trim: whether it is on (1, or nothing), and the copilot's trim, in the rigging's measure above: a
