@@ -1,0 +1,556 @@
+<?xml version="1.0"?>
+<!--
+  The P-51D Mustang, for JSBSim v1.3.3: the fleet's second airplane, its first propeller airplane and its first
+  taildragger. FSG's own aircraft file: new in FSG, milestone 5 (docs/milestones/5.md, section 3 and pull request 3).
+
+  What it is. A file of numbers on the shared simple physics (aircraft/simple/aero.xml, which says what each number
+  means and where each rule came from) and the shared control run (aircraft/simple/controls.xml), as the F-4C is
+  (aircraft/f4c/f4c.xml). The owner (9 December 2026): a game airplane, not a time machine: headline numbers, set
+  so that it feels like a Mustang on a tilting phone and right beside the F-4C. Here are its size, its mass, its
+  wheels, its engine and its own systems (flaps, gear, the propeller's shown speed); the block "The numbers" is
+  everything about how it flies.
+
+  Where each number comes from. Every number below names one of these. The book's were read on 10 December
+  2026 from copies that opened; tests/checkride/p51d-book.js has each figure with where it was read.
+    Handbook  T.O. 1F-51D-1, "Flight Handbook, USAF Series F-51D" (20 January 1954), and its wartime editions,
+              AN 01-60JE-1 (5 April 1944; November 1945): scans at archive.org, item 01-60-jf-1-foi-p-51-h.
+    Wikipedia "North American P-51 Mustang", the section "Specifications (P-51D Mustang)".
+    Loftin    L. K. Loftin, "Quest for Performance: The Evolution of Modern Aircraft", NASA SP-468 (1985),
+              chapter 5 and appendix A, table III (NASA's report server, 19850023776).
+    NACA      Report 868, "Summary of Lateral-Control Research" (1947), figure 47: the roll.
+              RM L6J25, flight measurements of a P-51D (1946): its rudder, propeller and reduction gear.
+              WR L-566, the flying qualities of the Allison XP-51 (1943): its measured control travels.
+    JSBSim    JSBSim's own P-51D, jsbsim/jsbsim-data/aircraft/p51d/p51d.xml (Aeromatic, Jon Berndt, Hal V.
+              Engel): its inertias, wheels and contact points are borrowed until FlightGear's model is
+              measured (docs/milestones/5.md, pull request 6). Nothing else of it is used: it flies on JSBSim's
+              piston engine and propeller, with their torque and slipstream.
+    Wings     135crewdog/wings, src/sim/card.js and src/sim/aero.js, commit 6d689b7: the rules its card.js works
+              an airplane's numbers out by, which the F-4C's file used first.
+    The owner his answers of 9 December 2026 (docs/milestones/5.md).
+    set so that ...  a number chosen so that a line of the plan is met; the test named flies it
+              (tests/p51d.test.js). These are Claude Code's engineering choices.
+
+  Axes. JSBSim's structural frame, in inches: x aft, y to the right, z up. Its origin is the centre of gravity as
+  loaded, as the F-4C's is, so that a model's origin can be put there (docs/models.md). JSBSim's own P-51D has its
+  centre of gravity at (96.5, 0, -9) in of its own frame: every place borrowed from it is that much moved.
+-->
+<fdm_config name="P-51D Mustang" version="2.0" release="ALPHA"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+
+ <fileheader>
+  <author> FSG (135crewdog/fsg), written by Claude Code </author>
+  <filecreationdate> 2026-12-10 </filecreationdate>
+  <version> milestone 5, pull request 3 </version>
+  <description> North American P-51D Mustang on FSG's simple physics: a file of numbers. </description>
+ </fileheader>
+
+ <!--
+  The wing: 235 sq ft and 37.0 ft across (Wikipedia: "Wingspan: 37 ft 0 in", "Wing area: 235 sq ft"; the
+  Handbook: "Wing span ... 37 feet"; Loftin has 233 sq ft and NACA RM L6J25 240), a mean chord of 6.6 ft
+  (JSBSim; the XP-51's same wing measured 79.6 in, NACA WR L-566). The air's forces act at the centre of
+  gravity: the simple physics gives its turning moments directly, so nothing here has a lever arm.
+ -->
+ <metrics>
+  <wingarea unit="FT2"> 235 </wingarea>
+  <wingspan unit="FT"> 37.0 </wingspan>
+  <chord unit="FT"> 6.6 </chord>
+  <location name="AERORP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+  <location name="VRP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </metrics>
+
+ <!--
+  9,200 lb (Wikipedia: "Gross weight: 9,200 lb"; the Handbook: "The normal gross weight of the airplane with
+  no external load is approximately 9000 pounds"), and JSBSim's inertias. 7,800 lb here and 1,400 lb of fuel in
+  the one tank, which the game freezes.
+ -->
+ <mass_balance>
+  <ixx unit="SLUG*FT2"> 8031 </ixx>
+  <iyy unit="SLUG*FT2"> 9274 </iyy>
+  <izz unit="SLUG*FT2"> 14547 </izz>
+  <emptywt unit="LBS"> 7800 </emptywt>
+  <location name="CG" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </mass_balance>
+
+ <!--
+  The wheels: JSBSim's, where JSBSim has them, until the model's are measured (pull request 6). The tailwheel is
+  first because it is the steered wheel: the game reads the steering angle as fcs/steer-pos-deg, which is the
+  first wheel's (aircraft/simple/controls.xml). From the centre of gravity: the main wheels 1.54 ft ahead and
+  5.92 ft out, their tyres 6.71 ft below with the legs at full length; the tailwheel 15.46 ft behind and 3.17 ft
+  below. So it stands about 12 degrees nose up with a sixth of its weight on the tailwheel, and its centre of
+  gravity is behind its main wheels, as a taildragger's is.
+
+  Springs and damping: JSBSim's (the main legs rebound slower than they compress). Tyres on a paved runway: the
+  F-4C's friction (JSBSim's own P-51D has 0.05 of rolling friction, a grass field's).
+
+  The tailwheel steers 30 degrees either way with the pedals (max_steer is negative: a tailwheel turns the other
+  way from a nosewheel for the same turn; JSBSim's own taildraggers, p51d, J3Cub and Camel, write it so). The
+  real one: "steering through connecting cables is possible up to 6 degrees right or left by use of the rudder
+  pedals. The steering mechanism is released when the stick is pushed forward of the neutral position"
+  (Handbook, section I), and its pilot turns tighter with one brake. The game has one Brakes button for both
+  wheels, so the tailwheel has the whole turn. How far it steers and when it fades are pull request 4's to fly
+  (the copilot's feet on the ground): they change nothing in the air.
+ -->
+ <ground_reactions>
+  <contact type="BOGEY" name="TAIL_WHEEL">
+   <location unit="IN">
+    <x> 185.5 </x>
+    <y> 0 </y>
+    <z> -38.0 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 4100 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4280 </damping_coeff>
+   <max_steer unit="DEG"> -30 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="LEFT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> -18.5 </x>
+    <y> -71.0 </y>
+    <z> -80.5 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 9500 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 2500 </damping_coeff>
+   <damping_coeff_rebound unit="LBS/FT/SEC"> 6200 </damping_coeff_rebound>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> LEFT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="RIGHT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> -18.5 </x>
+    <y> 71.0 </y>
+    <z> -80.5 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 9500 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 2500 </damping_coeff>
+   <damping_coeff_rebound unit="LBS/FT/SEC"> 6200 </damping_coeff_rebound>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> RIGHT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+
+  <!--
+   The airframe: the points that reach the ground first, so that a scrape, a nose-over or a crash registers.
+   JSBSim's, in feet from the centre of gravity, forward, right and down:
+     the propeller        7.21 ahead, 4.88 below: the foot of its disc (JSBSim's PROP_BOTTOM; the real
+                          propeller is 11 ft 2 in across, Handbook, section I).
+                          With the tail up and level it clears the runway by about a foot and a half
+     the nose             5.96 ahead, 1.75 below (NOSE_BOTTOM)
+     the belly            0.96 ahead, 1.50 below (BELLY)
+     the radiator scoop   7.38 behind, 3.00 below: the lowest of the airframe with the gear up (DOG_HOUSE)
+     the wingtips         0.29 behind, 18.5 out, 0.17 above (LEFT_ and RIGHT_WING_TIP)
+     the tail underside   16.96 behind, 1.33 below (TAIL_BOTTOM)
+     the top of the fin   16.96 behind, 4.92 above (TAIL_TOP)
+     the canopy           1.13 behind, 3.25 above (CANOPY)
+   Reasoned, as the F-4C's are: how stiff the airframe is and how it slides. The F-4C's, by the two airplanes'
+   weights: 15,000 lb/ft under the body and 5,000 at the tips, damping about half of critical, friction 0.4,
+   metal on a paved runway.
+  -->
+  <contact type="STRUCTURE" name="PROPELLER">
+   <location unit="IN">
+    <x> -86.5 </x>
+    <y> 0 </y>
+    <z> -58.5 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="NOSE">
+   <location unit="IN">
+    <x> -71.5 </x>
+    <y> 0 </y>
+    <z> -21.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="BELLY">
+   <location unit="IN">
+    <x> -11.5 </x>
+    <y> 0 </y>
+    <z> -18.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RADIATOR_SCOOP">
+   <location unit="IN">
+    <x> 88.5 </x>
+    <y> 0 </y>
+    <z> -36.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_WINGTIP">
+   <location unit="IN">
+    <x> 3.5 </x>
+    <y> -222.0 </y>
+    <z> 2.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 5000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 550 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_WINGTIP">
+   <location unit="IN">
+    <x> 3.5 </x>
+    <y> 222.0 </y>
+    <z> 2.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 5000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 550 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="TAIL_UNDERSIDE">
+   <location unit="IN">
+    <x> 203.5 </x>
+    <y> 0 </y>
+    <z> -16.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="FIN_TOP">
+   <location unit="IN">
+    <x> 203.5 </x>
+    <y> 0 </y>
+    <z> 59.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 5000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 550 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="CANOPY">
+   <location unit="IN">
+    <x> 13.5 </x>
+    <y> 0 </y>
+    <z> 39.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 5000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 550 </damping_coeff>
+  </contact>
+ </ground_reactions>
+
+ <!--
+  One Merlin and its propeller (Engines/Merlin.xml). Fore and aft its thrust acts at the propeller's disc. In
+  height and direction it is the fleet's rule, Wings' (src/sim/sim.js: "thrust along the nose through the CG"):
+  along the body's axis, at the centre of gravity's height, so power does not pitch the nose; and no torque,
+  P-factor or slipstream (docs/milestones/5.md, "Not in this milestone"). The real thrust line is 9 in above
+  the centre of gravity as JSBSim has it.
+  One tank at the centre of gravity holds the fuel that makes up the weight; the game freezes it.
+ -->
+ <propulsion>
+  <engine file="Merlin">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> -86.5 </x>
+     <y> 0 </y>
+     <z> 0 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 0 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <tank type="FUEL">
+   <location unit="IN">
+    <x> 0 </x>
+    <y> 0 </y>
+    <z> 0 </z>
+   </location>
+   <capacity unit="LBS"> 1600 </capacity>
+   <contents unit="LBS"> 1400 </contents>
+  </tank>
+ </propulsion>
+
+ <!--
+  THE NUMBERS: how it flies. aircraft/simple/aero.xml says what each one does.
+ -->
+ <system name="numbers">
+  <!-- == Lift == -->
+  <!--
+   Stall speed clean, knots: the plan's 88. The flight handbook's 101 mph (87.8 knots) at 9,000 lb, gear and
+   flaps up, power off (Handbook, figure 6-1, "Stall Speeds"); Wikipedia and Loftin have 100 mph.
+  -->
+  <property value="88"> simple/stall-clean-kt </property>
+  <!-- Stall speed with gear and full flaps, knots: the plan's 82. The handbook's 94 mph (81.7 knots) at 9,000 lb, gear down and flaps 45 degrees (the same figure). -->
+  <property value="82"> simple/stall-landing-kt </property>
+  <!--
+   Lift for each radian of angle of attack: Wings' rule (aero.js, liftSlope) for a straight wing of aspect ratio
+   5.83 (37 ft squared over 235 sq ft) at low speed. With the stall speed it puts the stall at 19.1 degrees of
+   angle of attack.
+  -->
+  <property value="4.486"> simple/lift-slope </property>
+  <!--
+   The lift falls away over 10 degrees past the stall angle: the mildest of Wings' card (it runs 10 to 2; the
+   F-4C has 6). The handbook: "The airplane has a comparatively mild stall. The airplane doesn't whip at the
+   stall, but rolls rather slowly and has very little tendency to drop into a spin" (section VI). Set so that
+   a hard turn held at full back tilt below corner speed still turns (tests/p51d.test.js, the energy line):
+   with 4 degrees, flown first, the same turn from 250 knots lost half its lift at once, never got round
+   180 degrees, and came to a mush at 110 knots.
+  -->
+  <property value="10"> simple/stall-width-deg </property>
+  <!-- Fully stalled it still makes a flat plate's lift: Wings (card.js, plateLift). -->
+  <property value="0.85"> simple/mush-lift </property>
+
+  <!-- == Drag == -->
+  <!-- Its own drag: Loftin's zero-lift drag coefficient for the P-51D, 0.0163 (table III: "the lowest of any of the aircraft analyzed herein"). -->
+  <property value="0.0163"> simple/drag-clean </property>
+  <!-- Its own drag above the drag rise, which it meets only in a dive (Mach 0.85 and beyond): four times as much, as the F-4C's is of its own. Reasoned. -->
+  <property value="0.065"> simple/drag-supersonic </property>
+  <!--
+   The drag that comes with lift: Wings' rule (card.js, K: one over pi times the aspect ratio times a span
+   efficiency of 0.75). With the clean drag it makes the best glide 14.5 to 1; Loftin has 14.6 (table III),
+   and the handbook about 15 ("approximately 14.5 statute miles for each 5000 feet", figure 3-2). The energy
+   lines fly it (tests/p51d.test.js: the hard turn and the loops). Above the drag rise, three times as much,
+   as the F-4C's is of its own.
+  -->
+  <property value="0.0728"> simple/drag-in-a-pull </property>
+  <property value="0.223"> simple/drag-in-a-pull-supersonic </property>
+  <!-- The gear and full flaps: JSBSim's own P-51D's two numbers (CDgear 0.02; CDflap 0.03 at full flaps). No speedbrakes. -->
+  <property value="0.02"> simple/drag-gear </property>
+  <property value="0.03"> simple/drag-flaps </property>
+  <property value="0"> simple/drag-boards </property>
+  <!-- A sideslip's drag, for each radian of it: the F-4C's (JSBSim's c172p has 0.17, its F4N 0.19). -->
+  <property value="0.19"> simple/drag-in-a-slip </property>
+  <property value="0"> simple/boards-pitch </property>
+
+  <!-- == Pitch == -->
+  <!--
+   Its flaps pitch the nose down a little (the owner, 9 December 2026; the handbook: "Flaps lowered - airplane
+   becomes nose heavy", AN 01-60JE-1 of 1945, section II, paragraph 14). On Simple Trim the trim takes it out;
+   on Advanced Trim the pilot feels it. Set by flying the plan's line (tests/p51d.test.js): level at 140 knots
+   on Advanced Trim, 1/2 to Full with the phone still, the nose is 2.8 degrees lower after 3 s, and holding the
+   height then takes 3.6 degrees of back tilt. Flown from -0.10 to -0.20 (throwaway flights): -0.10 is 1.3
+   degrees and 2.5 of tilt, -0.20 is 3.7 and 4.4. JSBSim's own P-51D has -0.025 on a tail a quarter as strong
+   as this one.
+  -->
+  <property value="-0.16"> simple/flaps-pitch </property>
+  <!-- Phone level holds 220 knots, clean: the owner, 9 December 2026. -->
+  <property value="220"> simple/trim-speed-kt </property>
+  <!--
+   Phone level with the flaps down: 140 knots at 1/2 and 105 with gear and Full (the owner, 9 December 2026).
+   Each is set by flying it to the tenth of a knot, as the F-4C's are, because the engine's thrust, along the
+   nose, carries a little of the weight: with flaps 1/2 level flight at 140 knots takes no tilt, and with
+   gear and full flaps a 3 degree final at 105 knots takes none (each inside a thousandth of the stick:
+   tests/p51d.test.js). Level with gear and full flaps the phone level holds 104.5 knots.
+  -->
+  <property value="141.0"> simple/trim-speed-half-flaps-kt </property>
+  <property value="105.9"> simple/trim-speed-landing-kt </property>
+  <!--
+   The copilot's trim on Advanced Trim (src/sim/assists.js reads these, once, at the start of a flight).
+   Takeoff trim: the trim Simple Trim holds on 1/2 flaps, the setting every flight starts with, so the takeoff
+   is the same on either trim.
+  -->
+  <property value="141.0"> copilot/takeoff-trim-kt </property>
+  <property value="0.5"> copilot/takeoff-trim-flaps-norm </property>
+  <!--
+   The slowest trim speeds: by himself he never trims nose-up to slower. The approach speed for the flaps, in
+   whole fives: 1.2 times the stall, the F-4C's rule (the plan, section 3): 105 knots clean, 100 at 1/2 and at
+   Full. The handbook's pattern is close: "over the edge of the field at 120 mph", 104 knots (section II).
+  -->
+  <property value="105"> copilot/slowest-trim-kt </property>
+  <property value="100"> copilot/slowest-trim-half-flaps-kt </property>
+  <property value="100"> copilot/slowest-trim-landing-kt </property>
+  <!--
+   Full back tilt above corner speed (249 knots: 88 times the square root of 8): 8 g. The handbook: "The
+   airplane is limited to a maximum positive load factor of 8 G and a maximum negative load factor of 4 G",
+   at 8,000 lb (section V).
+  -->
+  <property value="8"> simple/g-limit </property>
+  <!-- Full forward tilt when fast: the handbook's 4 g, the same sentence. -->
+  <property value="4"> simple/g-limit-push </property>
+  <!--
+   Full back tilt when slow holds 1.4 times the stall angle (Wings and the F-4C: 1.2). More, because this
+   airplane's flaps pitch the nose down and that push is still there with the elevator on its stop: with 1.2
+   full back tilt with gear and full flaps held 17.5 degrees and never stalled it; with 1.4 it holds 20.3,
+   past the stall (tests/p51d.test.js, the stall line).
+  -->
+  <property value="1.4"> simple/full-back-over-stall </property>
+  <!--
+   The tail's power, elevator at full travel nose up. Set by the takeoff with 1/2 flaps and full throttle
+   (tests/p51d.test.js prints it, a pilot's feet holding the heading; pull request 4 builds the copilot's
+   and holds the lines): with the phone level the tail comes up by itself at 90 knots and it flies off at
+   138; full back tilt held, it leaves three-point at 101 knots with the wing 2 degrees short of the stall.
+   In throwaway flights before that: with 0.4 the tail comes up at 94; with 0.8 full back tilt lifts it off
+   stalled.
+  -->
+  <property value="0.6"> simple/tail-power </property>
+  <!--
+   The elevator's travel as the game has it: 25 degrees up, and 10 down. Forward tilt has the share of the back
+   tilt's power that the travel down is of the travel up (aircraft/simple/controls.xml): 0.4, set so that full
+   forward tilt held through the takeoff roll at full throttle does not put the propeller on the runway (the
+   nose goes 6 degrees down and nothing touches; with a share of two thirds it went 11 down and the
+   propeller struck). The real travels were not found in a source that opened: the Allison XP-51's, measured,
+   were 24.5 degrees up and 25 down (NACA WR L-566).
+  -->
+  <property value="25"> simple/elevator-up-deg </property>
+  <property value="10"> simple/elevator-down-deg </property>
+  <!--
+   Pitch damping: on the pitch rate, and on the angle of attack changing. Set so that full back tilt at 280
+   knots does not go past 8.5 g on the way to 8 (7.8 at the most; with -8 and -12, flown first, 9.1), and a
+   step of the stick settles with 4% of overshoot at 2,000 ft and 11% at 25,000 (tests/p51d.test.js prints
+   them). More than the F-4C's -6 and -16: this tail is four times as strong, so the nose is stiffer.
+  -->
+  <property value="-14"> simple/pitch-damping </property>
+  <property value="-32"> simple/pitch-damping-alpha </property>
+
+  <!-- == Roll == -->
+  <!--
+   Full tilt rolls it 95 degrees a second at 260 knots: NACA Report 868, figure 47, the P-51B's curve (the
+   same wing and sealed ailerons): about 94 degrees a second at its best, from 300 to 330 mph indicated, 261
+   to 287 knots, with 50 lb on the stick at 10,000 ft (read off the chart).
+  -->
+  <property value="95"> simple/roll-rate-dps </property>
+  <property value="260"> simple/roll-rate-at-kt </property>
+  <!-- Each aileron's travel, for the picture: 15 degrees. Reasoned (from memory: the D's ailerons could be rigged to 10, 12 or 15; the XP-51's, measured, went 10: NACA WR L-566). -->
+  <property value="15"> simple/aileron-deg </property>
+  <!-- The wing's roll damping: Wings' rule for a straight wing (card.js: -2 times the lift slope times 0.23 squared). JSBSim's own P-51D has -0.4. -->
+  <property value="-0.475"> simple/roll-damping </property>
+  <!--
+   A stalled wing keeps a quarter of its ailerons' power, as the F-4C's does: full back and full right tilt
+   held 5 s in the stall bank it 49 degrees; let go, it is flying again in 0.3 s, upright (tests/p51d.test.js
+   prints it).
+  -->
+  <property value="0.25"> simple/stalled-aileron </property>
+  <!-- A sideslip rolls it away from the slip: Wings (card.js, Clb). JSBSim's own P-51D has -0.1. -->
+  <property value="-0.08"> simple/dihedral </property>
+
+  <!-- == Yaw == -->
+  <!-- The fin's and body's sideways push, the fin's swing into a sideslip, and its damping: Wings (card.js: CYb, Cnb, Cnr). JSBSim's own P-51D has the same fin (Cnb 0.12). -->
+  <property value="-0.7"> simple/side-force </property>
+  <property value="0.12"> simple/yaw-stiffness </property>
+  <property value="-0.3"> simple/yaw-damping </property>
+  <!--
+   Full rudder holds about 10 degrees of sideslip (9 flown; the F-4C's holds 6): a propeller fighter's big
+   rudder, which its pilot steers with on the takeoff roll once the tail is up. Reasoned; pull request 4 flies
+   it on the ground. The rudder's travel is the real airplane's 30 degrees either way (NACA RM L6J25, a P-51D:
+   "Rudder deflection, from fin, deg ... +-30").
+  -->
+  <property value="0.021"> simple/rudder-power </property>
+  <property value="30"> simple/rudder-deg </property>
+  <!-- Full aileron swings the nose the wrong way a little: Wings (card.js, adverseYaw: 0.07 of the aileron's roll power). -->
+  <property value="0.0023"> simple/adverse-yaw </property>
+
+  <!-- == On the ground == -->
+  <!--
+   The steered wheel, the tailwheel, is down to half of the pedals at 20 knots on the ground (the F-4C's
+   nosewheel: 28). Reasoned: slower than the F-4C because it steers five times as far; a taxi at 8 knots with
+   the slider full over turns in a circle 64 ft across (a throwaway flight). Pull request 4 flies the ground.
+  -->
+  <property value="20"> simple/steer-fade-kt </property>
+ </system>
+
+ <!--
+  The airplane's own systems: the flaps, the gear and the propeller's shown speed. The shared control run
+  (below) reads the flaps' and the gear's positions; these make them.
+ -->
+ <flight_control name="P-51D systems">
+
+  <!--
+   The flaps: Up, 1/2 and Full, the game's three settings (src/sim/aircraft/p51d.js), 0 to 1 over their travel
+   ("The wing flaps have a total downward travel of 47 degrees", Handbook, section I; the real handle has a
+   notch every 10 degrees). They travel the whole way in 8 s, either way, the F-4C's time down: no time was
+   found in a source that opened (JSBSim's own P-51D takes 3 s a notch). The plan's flap line is flown at
+   this rate (tests/p51d.test.js).
+  -->
+  <channel name="Flaps">
+   <actuator name="fcs/flap-actuator">
+    <input> fcs/flap-cmd-norm </input>
+    <rate_limit> 0.125 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/flap-pos-norm </output>
+   </actuator>
+  </channel>
+
+  <!-- The gear: up or down in 8 s, by JSBSim's own <kinematic> (the F-4C's takes 4). Reasoned: no time was found in a source that opened; JSBSim's own P-51D takes 12 s. -->
+  <channel name="Landing gear">
+   <kinematic name="fcs/gear-control">
+    <input> gear/gear-cmd-norm </input>
+    <traverse>
+     <setting>
+      <position> 0 </position>
+      <time> 0 </time>
+     </setting>
+     <setting>
+      <position> 1 </position>
+      <time> 8 </time>
+     </setting>
+    </traverse>
+    <output> gear/gear-pos-norm </output>
+   </kinematic>
+  </channel>
+
+  <!--
+   The propeller's shown speed, rpm, for the picture (src/sim/aircraft/p51d.js, propellerRpm): a propeller on
+   the simple physics has no speed of its own, so it is worked out from the engine's (Engines/Merlin.xml: the
+   turbine's spool, 22% at idle and 100% at full power, stands for the Merlin's 3,000 rpm). The propeller turns
+   at 0.479 of the engine: "Gear ratio ... 2.09:1" (NACA RM L6J25). So 316 rpm at idle and 1,437 at full
+   power. It changes nothing in the flight.
+  -->
+  <channel name="Propeller">
+   <fcs_function name="fcs/propeller-rpm">
+    <function>
+     <product>
+      <property> propulsion/engine[0]/n2 </property>
+      <value> 30 </value>
+      <value> 0.479 </value>
+     </product>
+    </function>
+   </fcs_function>
+  </channel>
+
+ </flight_control>
+
+ <!-- The shared control run: stick to elevator, ailerons and rudder, through one curve against speed; the pilot's rudder; the steering on the ground. -->
+ <system file="../simple/controls"/>
+
+ <!-- The shared simple physics. -->
+ <aerodynamics file="../simple/aero.xml"/>
+
+</fdm_config>

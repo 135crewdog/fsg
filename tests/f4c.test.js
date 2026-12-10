@@ -95,8 +95,12 @@ function run(flight, seconds, each) {
 // ---- 1. It is what its files say ----
 
 test('f4c: the engine\'s three thrust tables are what tools/simple-thrust.mjs writes, character for character; standing still at sea level each engine gives 10,900 lb at MIL and 17,000 lb in full afterburner within 2%, and no afterburner at dry power; the thrust does not pitch the nose', async () => {
-  for (const [path, { rule, says }] of Object.entries(THRUST.ENGINES)) assert.equal(THRUST.inFile(path).tables, THRUST.asXml(THRUST.thrustTables(rule), says), `node tools/simple-thrust.mjs --write would change nothing in ${path}`);
-  assert.deepEqual(Object.keys(THRUST.ENGINES), [A.files[1]]);
+  // The tool writes every simple engine's tables; since milestone 5, pull request 3, the P-51D's Merlin too, by a
+  // propeller's rule and its own Mach numbers (tests/p51d.test.js holds that one). The F-4C's is the first.
+  const [path, { rule, machs, says }] = Object.entries(THRUST.ENGINES)[0];
+  assert.equal(path, A.files[1], 'the F-4C\'s engine is the tool\'s');
+  assert.equal(machs, undefined, 'at the tool\'s own Mach numbers');
+  assert.equal(THRUST.inFile(path).tables, THRUST.asXml(THRUST.thrustTables(rule), says), `node tools/simple-thrust.mjs --write would change nothing in ${path}`);
   // Wings' rule, at three places a pilot can check by hand: standing still at sea level, 1 and 1; Mach 1 at sea level, MIL 1.05 and afterburner 1.35.
   assert.deepEqual([THRUST.wingsJet(0, 0).mil, THRUST.wingsJet(0, 0).afterburner, THRUST.wingsJet(0, 0).idle], [1, 1, 0.05]);
   assert.ok(Math.abs(THRUST.wingsJet(1, 0).mil - 1.05) < 1e-12 && Math.abs(THRUST.wingsJet(1, 0).afterburner - 1.35) < 1e-12);

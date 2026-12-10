@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!--
+  The P-51D's thruster, for JSBSim v1.3.3: none. The engine's thrust is used as the engine gives it, at the
+  place and in the direction the aircraft file says (aircraft/p51d/p51d.xml): no propeller torque, P-factor or
+  slipstream (docs/milestones/5.md). FSG's own file, new in milestone 5; the F-4C's and JSBSim's own
+  engine/direct.xml say the same thing in the same one element.
+-->
+<direct name="Direct">
+</direct>

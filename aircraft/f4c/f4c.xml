@@ -463,6 +463,15 @@
   <property value="30"> simple/rudder-deg </property>
   <!-- Full aileron swings the nose the wrong way a little: Wings (card.js, adverseYaw: 0.07 of the aileron's roll power). -->
   <property value="0.002"> simple/adverse-yaw </property>
+
+  <!-- == On the ground == -->
+  <!--
+   The nosewheel is down to half of the pedals at 28 knots: the curve FSG had (src/sim/assists.js, wheelShare, with
+   the NASA F-4C's copilot's numbers; after T.O., "use nose gear steering until the rudder becomes effective at
+   approximately 70 knots"). The shared control run had the 28 written in it until milestone 5
+   (docs/milestones/5.md, pull request 3); it is the airplane's own number now, and the same number.
+  -->
+  <property value="28"> simple/steer-fade-kt </property>
  </system>
 
  <!--

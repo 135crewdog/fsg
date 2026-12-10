@@ -107,9 +107,12 @@
   the NASA F-4C's copilot and JSBSim's C172's, src/sim/aircraft/c172p.js: a half at 28 knots, power 3;
   after the flight manual's "use nose gear steering until the rudder becomes effective at approximately
   70 knots"). It is written once more here because
-  the steering is here: tests/f4c-ground.test.js holds the two curves together.
-  The nosewheel itself is JSBSim's own: it turns as fcs/steer-cmd-norm asks, to the limit the airplane's
-  file gives it (max_steer), and the game reads its angle as fcs/steer-pos-deg.
+  the steering is here: tests/f4c-ground.test.js holds the two curves together. The speed is the airplane's own
+  number since milestone 5 (simple/steer-fade-kt: the F-4C's is the 28 knots).
+  The steered wheel itself is JSBSim's own: it turns as fcs/steer-cmd-norm asks, to the limit the airplane's
+  file gives it (max_steer; negative for a tailwheel, which turns the other way for the same turn), and the game
+  reads its angle as fcs/steer-pos-deg, which is the first wheel's in the airplane's file: so the steered wheel
+  is written first there.
 -->
 <system name="simple controls">
 
@@ -281,8 +284,10 @@
  </function>
 
  <!--
-  The nosewheel's share of the pedals at this ground speed: 1 standing still, a half at 28 knots, falling on
-  a smooth curve (FSG's wheelShare: 1 over 1 plus the speed over 28 knots, cubed).
+  The steered wheel's share of the pedals at this ground speed: 1 standing still, a half at the airplane's own
+  speed for it (aero.xml: simple/steer-fade-kt; the F-4C's 28 knots), falling on a smooth curve (FSG's
+  wheelShare: 1 over 1 plus the speed over that speed, cubed). Until milestone 5 (docs/milestones/5.md, pull
+  request 3) the 28 knots were written here, for every airplane: a taildragger's tailwheel wants its own.
  -->
  <function name="simple/wheel-share">
   <quotient>
@@ -290,7 +295,7 @@
    <sum>
     <value> 1 </value>
     <pow>
-     <quotient> <property> velocities/vg-fps </property> <product> <value> 28 </value> <value> 1.6878 </value> </product> </quotient>
+     <quotient> <property> velocities/vg-fps </property> <product> <property> simple/steer-fade-kt </property> <value> 1.6878 </value> </product> </quotient>
      <value> 3 </value>
     </pow>
    </sum>
