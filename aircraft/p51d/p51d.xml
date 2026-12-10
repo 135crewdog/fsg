@@ -21,9 +21,12 @@
               RM L6J25, flight measurements of a P-51D (1946): its rudder, propeller and reduction gear.
               WR L-566, the flying qualities of the Allison XP-51 (1943): its measured control travels.
     JSBSim    JSBSim's own P-51D, jsbsim/jsbsim-data/aircraft/p51d/p51d.xml (Aeromatic, Jon Berndt, Hal V.
-              Engel): its inertias, wheels and contact points are borrowed until FlightGear's model is
-              measured (docs/milestones/5.md, pull request 6). Nothing else of it is used: it flies on JSBSim's
-              piston engine and propeller, with their torque and slipstream.
+              Engel): its inertias are borrowed, and its wheels and contact points were to pull request 5.
+              Nothing else of it is used: it flies on JSBSim's piston engine and propeller, with their torque
+              and slipstream.
+    The model models/p51d.glb, FlightGear's P-51D (zaretto/p51d, bf94556; models/CREDITS.md): its wheels
+              and the points of its airframe that reach the ground first, measured from it (models/measure.mjs;
+              docs/milestones/5.md, pull request 6).
     Wings     135crewdog/wings, src/sim/card.js and src/sim/aero.js, commit 6d689b7: the rules its card.js works
               an airplane's numbers out by, which the F-4C's file used first.
     The owner his answers of 9 December 2026 (docs/milestones/5.md).
@@ -31,8 +34,8 @@
               (tests/p51d.test.js). These are Claude Code's engineering choices.
 
   Axes. JSBSim's structural frame, in inches: x aft, y to the right, z up. Its origin is the centre of gravity as
-  loaded, as the F-4C's is, so that a model's origin can be put there (docs/models.md). JSBSim's own P-51D has its
-  centre of gravity at (96.5, 0, -9) in of its own frame: every place borrowed from it is that much moved.
+  loaded, as the F-4C's is, so that a model's origin can be put there (docs/models.md): the model's origin is
+  there, so its places are written as measured.
 -->
 <fdm_config name="P-51D Mustang" version="2.0" release="ALPHA"
  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -85,12 +88,16 @@
  </mass_balance>
 
  <!--
-  The wheels: JSBSim's, where JSBSim has them, until the model's are measured (pull request 6). The tailwheel is
-  first because it is the steered wheel: the game reads the steering angle as fcs/steer-pos-deg, which is the
-  first wheel's (aircraft/simple/controls.xml). From the centre of gravity: the main wheels 1.54 ft ahead and
-  5.92 ft out, their tyres 6.71 ft below with the legs at full length; the tailwheel 15.46 ft behind and 3.17 ft
-  below. So it stands about 12 degrees nose up with a sixth of its weight on the tailwheel, and its centre of
-  gravity is behind its main wheels, as a taildragger's is.
+  The wheels: the model's (pull request 6; to pull request 5, JSBSim's own P-51D's). The tailwheel is first
+  because it is the steered wheel: the game reads the steering angle as fcs/steer-pos-deg, which is the first
+  wheel's (aircraft/simple/controls.xml). From the centre of gravity: the main wheels 1.89 ft ahead and 6.00 ft
+  out, their tyres 6.57 ft below with the legs at full length; the tailwheel 14.41 ft behind and 2.32 ft below.
+  The model draws them with the airplane's weight on them, 6.19 and 1.89 ft below; the legs here are longer by as
+  much as JSBSim presses each in as it stands (4.5 in, 5.1 in at the tail), so the tyres JSBSim stands it on are
+  the ones drawn, within half an inch (tests/model.test.js). So it stands 14.8 degrees nose up, as FlightGear
+  drew it, with a fifth of its weight on the tailwheel, and its centre of gravity is behind its main wheels, as a
+  taildragger's is. No source that opened gives the real airplane's angle: "In lieu of technical specifications,
+  match the model" (the owner, 10 December 2026). On JSBSim's wheels it stood at 11.6.
 
   Springs and damping: JSBSim's (the main legs rebound slower than they compress). Tyres on a paved runway: the
   F-4C's friction (JSBSim's own P-51D has 0.05 of rolling friction, a grass field's).
@@ -106,9 +113,9 @@
  <ground_reactions>
   <contact type="BOGEY" name="TAIL_WHEEL">
    <location unit="IN">
-    <x> 185.5 </x>
-    <y> 0 </y>
-    <z> -38.0 </z>
+    <x> 172.9 </x>
+    <y> 0.0 </y>
+    <z> -27.8 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
@@ -121,9 +128,9 @@
   </contact>
   <contact type="BOGEY" name="LEFT_MAIN_WHEEL">
    <location unit="IN">
-    <x> -18.5 </x>
-    <y> -71.0 </y>
-    <z> -80.5 </z>
+    <x> -22.7 </x>
+    <y> -72.0 </y>
+    <z> -78.8 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
@@ -137,9 +144,9 @@
   </contact>
   <contact type="BOGEY" name="RIGHT_MAIN_WHEEL">
    <location unit="IN">
-    <x> -18.5 </x>
-    <y> 71.0 </y>
-    <z> -80.5 </z>
+    <x> -22.7 </x>
+    <y> 72.0 </y>
+    <z> -78.8 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
@@ -154,26 +161,29 @@
 
   <!--
    The airframe: the points that reach the ground first, so that a scrape, a nose-over or a crash registers.
-   JSBSim's, in feet from the centre of gravity, forward, right and down:
-     the propeller        7.21 ahead, 4.88 below: the foot of its disc (JSBSim's PROP_BOTTOM; the real
-                          propeller is 11 ft 2 in across, Handbook, section I).
-                          With the tail up and level it clears the runway by about a foot and a half
-     the nose             5.96 ahead, 1.75 below (NOSE_BOTTOM)
-     the belly            0.96 ahead, 1.50 below (BELLY)
-     the radiator scoop   7.38 behind, 3.00 below: the lowest of the airframe with the gear up (DOG_HOUSE)
-     the wingtips         0.29 behind, 18.5 out, 0.17 above (LEFT_ and RIGHT_WING_TIP)
-     the tail underside   16.96 behind, 1.33 below (TAIL_BOTTOM)
-     the top of the fin   16.96 behind, 4.92 above (TAIL_TOP)
-     the canopy           1.13 behind, 3.25 above (CANOPY)
+   The model's (pull request 6; to pull request 5, JSBSim's own P-51D's), in feet from the centre of gravity,
+   forward, right and down:
+     the propeller        9.37 ahead, 5.16 below: the foot of its disc (the real propeller is 11 ft 2 in
+                          across, Handbook, section I). With the tail up and level it clears the runway by
+                          11.4 in, so full forward tilt held on the takeoff roll puts it on the runway, as in
+                          a real one (the owner, 10 December 2026: "Yes, as in real life"). JSBSim's own P-51D
+                          had it 26 in further back, where it cleared
+     the nose             6.82 ahead, 1.70 below
+     the belly            1.10 behind, 2.39 below
+     the radiator scoop   3.65 behind, 3.15 below: the lowest of the airframe with the gear up
+     the wingtips         0.07 behind, 18.59 out, 0.08 above
+     the tail underside   20.02 behind, 0.24 above: the tail's end
+     the top of the fin   18.29 behind, 6.15 above
+     the canopy           2.74 behind, 3.67 above
    Reasoned, as the F-4C's are: how stiff the airframe is and how it slides. The F-4C's, by the two airplanes'
    weights: 15,000 lb/ft under the body and 5,000 at the tips, damping about half of critical, friction 0.4,
    metal on a paved runway.
   -->
   <contact type="STRUCTURE" name="PROPELLER">
    <location unit="IN">
-    <x> -86.5 </x>
+    <x> -112.4 </x>
     <y> 0 </y>
-    <z> -58.5 </z>
+    <z> -61.9 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -182,9 +192,9 @@
   </contact>
   <contact type="STRUCTURE" name="NOSE">
    <location unit="IN">
-    <x> -71.5 </x>
+    <x> -81.8 </x>
     <y> 0 </y>
-    <z> -21.0 </z>
+    <z> -20.4 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -193,9 +203,9 @@
   </contact>
   <contact type="STRUCTURE" name="BELLY">
    <location unit="IN">
-    <x> -11.5 </x>
+    <x> 13.2 </x>
     <y> 0 </y>
-    <z> -18.0 </z>
+    <z> -28.7 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -204,9 +214,9 @@
   </contact>
   <contact type="STRUCTURE" name="RADIATOR_SCOOP">
    <location unit="IN">
-    <x> 88.5 </x>
+    <x> 43.8 </x>
     <y> 0 </y>
-    <z> -36.0 </z>
+    <z> -37.8 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -215,9 +225,9 @@
   </contact>
   <contact type="STRUCTURE" name="LEFT_WINGTIP">
    <location unit="IN">
-    <x> 3.5 </x>
-    <y> -222.0 </y>
-    <z> 2.0 </z>
+    <x> 0.8 </x>
+    <y> -223.1 </y>
+    <z> 1.0 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -226,9 +236,9 @@
   </contact>
   <contact type="STRUCTURE" name="RIGHT_WINGTIP">
    <location unit="IN">
-    <x> 3.5 </x>
-    <y> 222.0 </y>
-    <z> 2.0 </z>
+    <x> 0.8 </x>
+    <y> 223.1 </y>
+    <z> 1.0 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -237,9 +247,9 @@
   </contact>
   <contact type="STRUCTURE" name="TAIL_UNDERSIDE">
    <location unit="IN">
-    <x> 203.5 </x>
+    <x> 240.2 </x>
     <y> 0 </y>
-    <z> -16.0 </z>
+    <z> 2.9 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -248,9 +258,9 @@
   </contact>
   <contact type="STRUCTURE" name="FIN_TOP">
    <location unit="IN">
-    <x> 203.5 </x>
+    <x> 219.5 </x>
     <y> 0 </y>
-    <z> 59.0 </z>
+    <z> 73.8 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -259,9 +269,9 @@
   </contact>
   <contact type="STRUCTURE" name="CANOPY">
    <location unit="IN">
-    <x> 13.5 </x>
+    <x> 32.9 </x>
     <y> 0 </y>
-    <z> 39.0 </z>
+    <z> 44.0 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>

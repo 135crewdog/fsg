@@ -22,6 +22,10 @@
 //   "Full forward tilt held all the way"   from the brakes' release for 40 s (it never flies off: by then it is
 //                     faster than 180 knots, on its main wheels). "The propeller never touches": nothing but
 //                     wheels touches. "The nose never below -10°": the pitch angle at every step.
+//                     Pull request 6 replaced "the propeller never touches" (the owner, 10 December 2026: a
+//                     propeller strike "as in real life"): on the model's wheels, with the propeller where it really
+//                     is, it touches with the nose 4.5° down. Now "nothing but wheels and the propeller touches", and
+//                     where the propeller first touches is reported.
 //   "Coasting from 100 knots, tail up, no slider"   full throttle with the phone level until 100 knots, where
 //                     the tail is up; then idle, the pilot holding the tail up with forward tilt (the nose a
 //                     degree above level) for as long as the elevator can. With the phone left level instead
@@ -123,7 +127,7 @@ const tell = (t) => `the tail comes up at ${f1(t.tailUp?.kt)} kt, ${t.off ? `it 
 test('p51d ground: every analog airplane has the copilot\'s feet on the ground, written to one command the shared control run adds to the pilot\'s pedals; the rule\'s numbers', async () => {
   // How hard he steadies the swing while the pilot steers is the airplane's own number: a taildragger's, which
   // swings away with its tail up; a nosewheel airplane runs straight by itself, and the F-4C's is nothing.
-  for (const [aircraft, steadies] of [[A, 0.2], [F4C, 0]]) {
+  for (const [aircraft, steadies] of [[A, 0.35], [F4C, 0]]) {
     assert.deepEqual(aircraft.assists.groundFeet, { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies }, `${aircraft.model}: his pedals, right positive, into JSBSim's sense (positive nose left)`);
     assert.deepEqual(assistWrites(aircraft.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', PEDALS], `${aircraft.model}: the copilot writes the trim he holds, the rudder in the air and the pedals on the ground`);
   }
@@ -167,13 +171,13 @@ test('p51d ground: "Full back tilt held: off three-point between 90 and 105 knot
   assert.deepEqual([...back.touched, ...third.touched], [], 'nothing but wheels touches');
 });
 
-test('p51d ground: "Full forward tilt held all the way: within 1°, the propeller never touches, the nose never below -10°."', async () => {
-  const t = takeoff(await module(), () => -1, { seconds: 40 }), end = t.rows.at(-1);
-  report.line(`p51d ground: full forward tilt held from the brakes' release for ${t.seconds} s: ${tell(t)}; it ends at ${f0(end.kt)} kt on ${end.wheels} wheels (the lines: within 1 degree, the propeller never touches, the nose never below -10)`);
+test('p51d ground: "Full forward tilt held all the way: within 1°, the nose never below -10°; nothing but wheels and the propeller touches (the owner, 10 December 2026: a propeller strike, as in real life)."', async () => {
+  const t = takeoff(await module(), () => -1, { seconds: 40 }), end = t.rows.at(-1), strike = t.rows.find((r) => r.touching.includes('propeller'));
+  report.line(`p51d ground: full forward tilt held from the brakes' release for ${t.seconds} s: ${tell(t)}; it ends at ${f0(end.kt)} kt on ${end.wheels} wheels; the propeller first touches ${strike ? `at ${f0(strike.kt)} kt with the nose ${f1(strike.pitch)} degrees` : 'never'} (the lines: within 1 degree, the nose never below -10, nothing but wheels and the propeller touches)`);
   assert.equal(t.off, null, 'it stays on its wheels all the way');
   assert.ok(end.kt > 150 && t.rows.length === Math.round(t.seconds / DT), 'held all the way');
   assert.ok(t.heading <= 1, `within 1 degree (${t.heading})`);
-  assert.deepEqual(t.touched, [], 'the propeller never touches, nor anything but wheels');
+  assert.deepEqual(t.touched.filter((name) => name !== 'propeller'), [], 'nothing but wheels and the propeller touches');
   assert.ok(least(t.rows, (r) => r.pitch) >= -10, `the nose never below -10 degrees (${least(t.rows, (r) => r.pitch)})`);
 });
 

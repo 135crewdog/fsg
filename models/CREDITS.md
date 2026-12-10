@@ -27,3 +27,21 @@ It is painted as a USAF F-4C in Southeast Asia camouflage, loosely Robin Olds's 
 This file is Wings' `models/f4c.glb` (135crewdog/wings, commit `6d689b7`; it last changed there in `9006d56`), byte for byte: `provenance.json` holds its fingerprint, and `tests/model.test.js` checks it. Nothing was changed for FSG.
 
 It has been the airplane on screen since version 0.0.19 (milestone 3, pull request 8). The F-4C built from NASA data wore it from then, and the F-4C on the simple physics from version 0.0.24; since version 0.0.28 that F-4C is the one airplane in the app, and this is its model. (The NASA F-4C, set aside in `archive/f4c-nasa/`, still has its row in the model's checks there.)
+
+## `p51d.glb`: the stand-in P-51D Mustang (milestone 5)
+
+The exterior of FlightGear's P-51D: https://github.com/zaretto/p51d, commit `bf94556c1be8941e21e6828b980737bb143efd5e`. Its authors, as its own files name them: Hal Van Engel, who built this exterior between 2010 and 2014, after the first model by Jim Wilson (2003); Jon Berndt; onox; and the FlightGear contributors. The files used are `Models/P-51D-25NA.ac`, `Models/P-51D-25-NA.xml`, `Models/prop.ac`, `Models/propDisk.ac`, `Models/Cockpit/canopy.ac`, `Models/Cockpit/enclosure.xml`, the "Delivery Day" livery (`Models/Liveries/DD.xml` and its five pictures) and `p51d-jsbsim.xml` (for its centre of gravity).
+
+**Licence: the GNU General Public License, version 2.** Its text is `models/p51d-COPYING.txt`. The converted model is a changed copy of that work and stays under the same licence. Its source is the files above, and the script that makes this file from them: `models/convert-p51d.py`, which fetches them, checks each against its fingerprint and writes `p51d.glb`. The script thins the model with meshoptimizer (Arseny Kapoulkine, MIT licence), fetched from npm at version 1.3.0 and checked the same way; none of meshoptimizer is in the model. The rest of FSG is not part of that work.
+
+What the script changed (10 December 2026):
+- left out everything but the outside: the cockpit, its panel and the pilot, and everything inside the fuselage, wheel wells and wings (hydraulic lines, retracting struts, baffles);
+- made the canopy solid glass, since there is no cockpit behind it;
+- thinned every part, from 100,291 triangles to 34,473;
+- turned it to FSG's axes and put its origin at the centre of gravity FlightGear's own P-51D flies about;
+- drew the gear at its length with the airplane's weight on it, each leg pushed in along FlightGear's own line for it;
+- shrank the paint to four pictures of 1,024 pixels, folding the right wing's two sheets into one and the propeller disc's picture into the blades' sheet;
+- wrote FlightGear's gear and door movements, from its own tables, and the flaps, elevator, ailerons and rudder about its own hinge lines, to the travel FSG flies them to, as the five one-second motions `docs/models.md` asks for;
+- named the propeller's parts and the three tyres as `docs/models.md` asks.
+
+It wears FlightGear's "Delivery Day - March 1944" livery: bare metal, an olive drab anti-glare panel and the national insignia. Since milestone 5's pull request 6, the P-51D's aircraft file (`aircraft/p51d/p51d.xml`) has its wheels and contact points where this model has them. Nothing in the app shows it yet (pull request 7). It is the Mustang's picture until the owner builds his own.

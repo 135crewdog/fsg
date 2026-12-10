@@ -2,8 +2,8 @@
 // on the shared simple physics and control run (aircraft/simple/). New in FSG, milestone 5 (docs/milestones/5.md,
 // pull request 3), after the F-4C's settings (f4c.js), which say at more length what each setting is.
 //
-// Not yet in the app's list (src/sim/aircraft/list.js): it is flown headless until it has its picture (pull
-// requests 6 and 7). Its copilot's feet on the ground are pull request 4's (tests/p51d-ground.test.js); its
+// Not yet in the app's list (src/sim/aircraft/list.js): it is flown headless until its picture (models/p51d.glb,
+// pull request 6) is in the app (pull request 7). Its copilot's feet on the ground are pull request 4's (tests/p51d-ground.test.js); its
 // brakes, which ease as its tail comes up, pull request 5's (tests/brakes.test.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
@@ -24,10 +24,17 @@ export const P51D = {
     'aircraft/simple/aero.xml',
     'aircraft/simple/controls.xml',
   ],
-  /** Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a parked flight). */
-  standingFt: 5.872,
-  /** How far its nose is up as it stands there, degrees (read back the same way): a taildragger's. */
-  standingPitchDeg: 11.58,
+  /**
+   * Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a
+   * parked flight). Since pull request 6 it stands on the model's wheels (models/p51d.glb), FlightGear's P-51D's.
+   */
+  standingFt: 5.505,
+  /**
+   * How far its nose is up as it stands there, degrees (read back the same way): a taildragger's, the model's. No
+   * source that opened gives the real airplane's; "In lieu of technical specifications, match the model" (the
+   * owner, 10 December 2026). On JSBSim's bundled P-51D's wheels, to pull request 5, it was 11.58.
+   */
+  standingPitchDeg: 14.79,
   /**
    * A taildragger: a flight on the ground starts at its standing angle, not level. Started level at its standing
    * height it would begin with its tailwheel three feet in the air and drop onto it. An airplane whose settings
@@ -67,14 +74,17 @@ export const P51D = {
    * owner, 9 December 2026); Wings' feet in the air, holding the slip the pilot's rudder asks for; his feet on
    * the ground (`groundFeet`: milestone 5, pull request 4), which hold the heading on the wheels with the slider
    * centred and only resist the swing with it moved, what keeps a taildragger from swapping ends (`steadies`,
-   * its own number: 0.2 of the pedals for each degree a second, flown at 0.15, 0.2 and 0.25: the slider full for
-   * 2 s at 100 knots, tail up, brings the nose 8.5, 7.0 and 6.0 degrees round; the F-4C's is nothing); and Advanced
+   * its own number: 0.35 of the pedals for each degree a second; the F-4C's is nothing). Pull request 4 flew 0.15,
+   * 0.2 and 0.25 on JSBSim's bundled P-51D's wheels (the slider full for 2 s at 100 knots, tail up, brought the nose
+   * 8.5, 7.0 and 6.0 degrees round) and took 0.2. On the model's wheels (pull request 6), let go after 2 s at 60
+   * knots three-point, the swing carried the nose 1.18 degrees past the heading he then held, where its line allows
+   * 1; at 0.3, 0.35 and 0.4 it is 0.96, 0.86 and 0.78, and the nose comes 5.8, 5.2 and 4.7 degrees round. And Advanced
    * Trim on a flight started with it. `knots` and `heightFt` say where the clean trim speed is checked.
    */
   assists: {
     trim: { knots: 220, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
     feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
-    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies: 0.2 },
+    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies: 0.35 },
     copilotTrim: {
       on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
       takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },

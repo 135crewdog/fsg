@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { C172P } from '../src/sim/aircraft/c172p.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { P51D } from '../src/sim/aircraft/p51d.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 import { F4C_MODEL, checkModel } from './model-checks.js';
 
@@ -40,6 +41,9 @@ const IN = 0.0254;
 // leading   the parts whose moving edge is the front one (leading-edge flaps). Every other part's is its trailing edge.
 // hinged    the motions whose parts turn about their own leading edge.
 // slides    the parts that also slide back as they lower (Fowler flaps).
+// wheels    its three tyres' names, the steered wheel first, if they are not a nosewheel airplane's (docs/models.md): a
+//           taildragger's (milestone 5, pull request 6).
+// propeller its propeller's size: whose, metres across, and how close the disc must be to it (and the blades, with `blades`).
 // leftOut   what a borrowed model must not have brought with it.
 // script    the script that made a borrowed model, which holds the numbers it was sat to.
 // engines   how many jet engines: the model has that many exits and the aircraft file that many thrust points.
@@ -61,8 +65,28 @@ const MODELS = [
       aileron: { aileron_left: [[1, 20], [-1, 15]], aileron_right: [[-1, 15], [1, 20]] },
       rudder: { rudder: [[-1, 13], [1, 13]] },
     },
-    hinged: ['elevator', 'aileron', 'rudder'], slides: ['flaps'], propeller: true,
+    hinged: ['elevator', 'aileron', 'rudder'], slides: ['flaps'], propeller: { name: 'a 172P\'s, about 75 in', diameterM: 75 * IN, within: 0.1 },
     leftOut: /interior|panel|seat|tie|plug|fairing|hotspot|ski|float/i, script: 'models/convert-c172p.py',
+  },
+  // FlightGear's P-51D, the Mustang's stand-in until the owner builds his own (milestone 5, pull request 6): made by
+  // models/convert-p51d.py, its origin at the centre of gravity as loaded, as the handoff asks, so the aircraft file's
+  // wheels and its settings' standing height and angle are checked against it directly. The plan's lines
+  // (docs/milestones/5.md, pull request 6): span 11.28 m and length 9.83 m within 2%, the propeller 3.40 m within 5%.
+  // The degrees are the aircraft file's travel, on FlightGear's hinge lines; the flaps' 47 is the file's too.
+  {
+    file: 'models/p51d.glb', aircraft: P51D, kind: 'borrowed',
+    real: { name: 'a P-51D\'s', lengthM: 9.83, spanM: 11.28, lengthWithin: 0.02, spanWithin: 0.02 },
+    textures: ['fuselage', 'propeller', 'wing1', 'wing2'], keys: 25, wheels: ['wheel_tail', 'wheel_left', 'wheel_right'],
+    motions: {
+      gear: ['links_left', 'links_right', 'door_inner_left', 'door_inner_right', 'landing_light', 'leg_left', 'leg_right', 'wheel_left', 'wheel_right',
+        'door_outer_left', 'door_outer_right', 'wheel_tail', 'door_tail_left', 'door_tail_right', 'leg_tail'],
+      flaps: { flap_left: [[0, 0], [-1, 47]], flap_right: [[0, 0], [-1, 47]] },
+      elevator: { elevator: [[-1, 10], [1, 25]] },
+      aileron: { aileron_left: [[1, 15], [-1, 15]], aileron_right: [[-1, 15], [1, 15]] },
+      rudder: { rudder: [[-1, 30], [1, 30]] },
+    },
+    hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the P-51D\'s, 11 ft 2 in', diameterM: 3.40, within: 0.05, blades: true },   // its flaps hinge below their leading edge
+    leftOut: /inside|instrument|panel|shroud|seat|cockpit|pilot|baffle|hydraulic|piston|retract|gun|sight/i,
   },
   // The owner's F-4C as the F-4C wears it (since version 0.0.28 its first and only airplane; from milestone 3 re-planned,
   // pull request 3, the simple F-4C wore it as a second row, after the NASA F-4C's): the model's own particulars

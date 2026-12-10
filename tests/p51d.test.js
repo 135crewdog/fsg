@@ -91,7 +91,7 @@ import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
 import { PILOT, leanFor, pitchStickHeld, throughTheTilt, tiltForPitchStick, wander, wantedFor } from './checkride/tilt-pilot.js';
 
 const A = P51D;
-const { WEIGHT, STATIC_THRUST, ENGINE_RPM, IDLE_RPM, REDUCTION_GEAR, JSBSIM_CG, JSBSIM_MAIN_WHEEL, JSBSIM_TAIL_WHEEL, STALL_CLEAN, STALL_LANDING, HANDBOOK_STALL_CLEAN, HANDBOOK_STALL_LANDING,
+const { WEIGHT, STATIC_THRUST, ENGINE_RPM, IDLE_RPM, REDUCTION_GEAR, STALL_CLEAN, STALL_LANDING, HANDBOOK_STALL_CLEAN, HANDBOOK_STALL_LANDING,
   TOP_SPEED_LOW, TOP_SPEED_HIGH, LOFTIN_TOP_SPEED, CLIMB, HANDBOOK_CLIMB, G_LIMIT, G_LIMIT_PUSH, ROLL_RATE, NACA_ROLL_RATE, STALL_WARNING, TRIM_SPEEDS, APPROACH_SPEEDS, STANDING_NOSE_UP, STANDING_TAIL_SHARE, WITHIN } = BOOK;
 const DEG = 180 / Math.PI, MPH = 0.868976;
 const cite = (ref) => `${Array.isArray(ref.value) ? `[${ref.value.join(', ')}]` : ref.value} ${ref.unit} (${ref.source}, ${ref.where})`;
@@ -184,7 +184,7 @@ test('p51d: the settings name its contact points, the tailwheel first and the on
   assert.ok(Math.abs(corner - STALL_CLEAN.value * Math.sqrt(G_LIMIT.value)) < 0.01);
   assert.equal(A.limits.g, G_LIMIT.value);
   assert.ok(Math.abs(A.limits.knots - BOOK.AIRSPEED_LIMIT.value * MPH) < 2, 'the airspeed limit is the handbook\'s 505 mph');
-  // Flown headless until it has its picture (pull requests 6 and 7).
+  // Flown headless until its picture (models/p51d.glb, pull request 6) is in the app (pull request 7).
   assert.ok(!LIST.some(({ aircraft }) => aircraft === A || aircraft.model === A.model), 'not yet in the app\'s list');
   report.line(`p51d: ${contacts.length} contact points, the tailwheel first (it steers ${Math.abs(contacts[0].steer)} degrees either way); the stall angle is ${f2(angle)} degrees, the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${A.buffet.onsetDeg} degrees (${cite(STALL_WARNING)}); ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   flight.dispose();
@@ -214,16 +214,8 @@ test('p51d: every number the shared physics asks for is declared once in the air
   assert.ok(!controls.replace(/<!--[^]*?-->/g, '').includes('<value> 28 </value>'), 'the control run has no 28 knots of its own');
   const f4c = bytesOf(F4C, F4C.files[0]).toString();
   assert.equal(Number(f4c.match(/<property value="([^"]+)"> simple\/steer-fade-kt <\/property>/)[1]), 28, 'the F-4C\'s is the 28 knots it always had');
-  // The wheels are JSBSim's own P-51D's, moved by its centre of gravity (until the model's are measured, pull request 6); and the book has JSBSim's as its file does.
-  const theirs = readFileSync(join(REPO, 'jsbsim/jsbsim-data/aircraft/p51d/p51d.xml'), 'utf8');
-  const placeIn = (text, re) => { const body = text.match(re)[1]; return ['x', 'y', 'z'].map((axis) => Number(body.match(new RegExp(`<${axis}>\\s*(\\S+)\\s*</${axis}>`))[1])); };
-  assert.deepEqual(placeIn(theirs, /<location name="CG" unit="IN">([^]*?)<\/location>/), JSBSIM_CG.value);
-  assert.deepEqual(placeIn(theirs, /<contact type="BOGEY" name="RIGHT_MLG">([^]*?)<\/location>/), JSBSIM_MAIN_WHEEL.value);
-  assert.deepEqual(placeIn(theirs, /<contact type="BOGEY" name="TAIL_LG">([^]*?)<\/location>/), JSBSIM_TAIL_WHEEL.value);
-  const moved = (ref) => ref.value.map((inches, i) => inches - JSBSIM_CG.value[i]);
-  assert.deepEqual(placeIn(file, /<contact type="BOGEY" name="RIGHT_MAIN_WHEEL">([^]*?)<\/location>/), moved(JSBSIM_MAIN_WHEEL));
-  assert.deepEqual(placeIn(file, /<contact type="BOGEY" name="LEFT_MAIN_WHEEL">([^]*?)<\/location>/), moved(JSBSIM_MAIN_WHEEL).map((inches, i) => (i === 1 ? -inches : inches)));
-  assert.deepEqual(placeIn(file, /<contact type="BOGEY" name="TAIL_WHEEL">([^]*?)<\/location>/), moved(JSBSIM_TAIL_WHEEL));
+  // The wheels are the model's (models/p51d.glb, FlightGear's P-51D: pull request 6), not JSBSim's own P-51D's
+  // moved by its centre of gravity as they were to pull request 5: tests/model.test.js holds them to the model.
 });
 
 // ---- 2. It loads, and stands ----
@@ -233,7 +225,7 @@ const SPRINGS = [...file.matchAll(/<contact type="BOGEY"[^]*?<spring_coeff unit=
 const loads = (flight) => SPRINGS.map((spring, k) => spring * flight.get(`gear/unit[${k}]/compression-ft`));
 
 for (const variant of VARIANTS) {
-  test(`${variant}, p51d: it loads from its listed files and not without any one of them; "It stands at the start on three wheels and nothing else, nose 11° to 13° up, the tailwheel carrying 10% to 20% of the weight, and moves under 1 ft in 10 s."`, async () => {
+  test(`${variant}, p51d: it loads from its listed files and not without any one of them; "It stands at the start on three wheels and nothing else, nose 14° to 16° up (the model's; pull request 3's 11° to 13° replaced by the owner on 10 December 2026: "match the model"), the tailwheel carrying 10% to 20% of the weight, and moves under 1 ft in 10 s."`, async () => {
     assert.ok(A.own && A.files.every((path) => path.startsWith('aircraft/p51d/') || path.startsWith('aircraft/simple/')), 'its files are FSG\'s own');
     const m = await moduleWith(A, variant), flight = Flight.start(m, A);
     for (const missing of A.files) {
@@ -670,13 +662,13 @@ test('p51d: a two-minute tape replays in native JSBSim by milestone 1\'s lines, 
 
 test('p51d: every book number names its source and where in it', () => {
   const entries = Object.entries(BOOK);
-  assert.equal(entries.length, 37);
+  assert.equal(entries.length, 34, 'JSBSim\'s P-51D\'s centre of gravity and wheels left the book in pull request 6: the wheels are the model\'s');
   for (const [name, ref] of entries) {
     assert.deepEqual(Object.keys(ref).sort(), ['source', 'unit', 'value', 'where'], `${name} is a value, a unit, a source and where`);
     assert.ok([ref.value].flat().every((x) => typeof x === 'number' && Number.isFinite(x)), `${name}: a number`);
     assert.ok(typeof ref.unit === 'string' && ref.unit.trim().length > 0, `${name}: its unit`);
     for (const key of ['source', 'where']) assert.ok(typeof ref[key] === 'string' && ref[key].trim().length > 5, `${name}: its ${key}`);
-    assert.match(ref.source, /^(T\.O\. 1F-51D-1 \(20 January 1954\)|NASA SP-468 \(Loftin, 1985\)|NACA Report 868 \(1947\)|NACA RM L6J25 \(1946\)|Wikipedia, "North American P-51 Mustang" \(read 10 December 2026\)|docs\/milestones\/5\.md|JSBSim v1\.3\.3, aircraft\/p51d\/p51d\.xml)$/, `${name}: a source we have read`);
+    assert.match(ref.source, /^(T\.O\. 1F-51D-1 \(20 January 1954\)|NASA SP-468 \(Loftin, 1985\)|NACA Report 868 \(1947\)|NACA RM L6J25 \(1946\)|Wikipedia, "North American P-51 Mustang" \(read 10 December 2026\)|docs\/milestones\/5\.md)$/, `${name}: a source we have read`);
   }
   console.log(`  ${entries.length} book numbers, each with its source and where`);
 });
