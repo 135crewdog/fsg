@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.50
+
+- On the runway the copilot's feet now keep the airplane straight. With the rudder slider centred he holds the heading, on the takeoff roll and after landing. Move the slider and you steer, exactly as before. Let go, and he holds the new heading. Below about 20 knots he does nothing: a taxi is all yours.
+
 ## 0.0.49
 
 - Copilot's trim is now called Advanced trim. The switch in Settings reads "Advanced trim", still off by default; your setting is kept. Off, the airplane flies Simple Trim, as before.

@@ -98,7 +98,7 @@ export const F4C = {
   /** A jet: the HUD shows its power as a jet's (src/hud.js). */
   jet: true,
   /**
-   * The copilot (src/sim/assists.js). On a simple airplane it only coordinates the rudder (the owner, 28
+   * The copilot (src/sim/assists.js). On a simple airplane he has the feet and the trim (the owner, 28
    * November 2026: "The copilot helps only with what the pilot has no control for").
    *   trim   Held at zero: the copilot does no trimming. The trim speed is the airplane's rigging, a number in
    *          its file (simple/trim-speed-kt, 350 knots): with the stick at neutral the stabilator is at zero and
@@ -113,7 +113,7 @@ export const F4C = {
    *          set by the configuration, are Simple Trim.
    *   feet   Wings' feet (src/sim/assists.js, wingsFeet): the rudder against sideslip, and the nose's swing
    *          damped. JSBSim's rudder command is positive nose left. They count only in the air: on the ground
-   *          the control run leaves the copilot's rudder out, and the pedals are the pilot's rudder alone.
+   *          the control run leaves this command out, and takes the pedals (`groundFeet`, below).
    *          `slip`: they hold the slip the pilot's rudder asks for, in place of none (the owner, 7 December
    *          2026: the Airbus A350's way). All of the rudder asks for the slip full rudder holds by itself,
    *          the airplane's own numbers: its rudder's power over its fin's stiffness, read from its file
@@ -127,13 +127,24 @@ export const F4C = {
    *          `takeoff` and `slowest` name the card's numbers (aircraft/f4c/f4c.xml, "The copilot's trim"): takeoff
    *          trim, as the speed the phone level holds at a flap setting, and the slowest trim speeds, by the
    *          flaps' position. On any other flight none of this is read and nothing is written.
-   * No `steer`: nothing in the game steers a simple airplane. On the ground the pilot's rudder steers, rudder
-   * and nosewheel, in the shared control run (aircraft/simple/controls.xml; the tilt did from pull request 4 to
-   * 0.0.41). So the copilot's only moving command is the rudder.
+   *   groundFeet   His feet on the ground (milestone 5, docs/milestones/5.md, pull request 4; the owner, 9
+   *          December 2026: the copilot keeps every analog airplane straight on its wheels). `to` is the shared
+   *          control run's command for his pedals there, which it adds to the pilot's: with the slider centred
+   *          he holds the heading (src/sim/assists.js, "The feet on the ground"; tests/f4c-ground.test.js).
+   *          `steadies` is how hard he resists the swing while the pilot steers, pedal for each degree a
+   *          second: the airplane's own number, and the F-4C's is nothing. On its nosewheel it runs straight by
+   *          itself, so with the slider moved he leaves the pedals alone and the slider steers as it did to
+   *          0.0.49 (steadied by the P-51D's 0.2, a small push of the slider at 30 knots turned it a seventh
+   *          as far). To 0.0.49 he did nothing on the ground at all.
+   * No `steer`: the tilt steers nothing on a simple airplane. On the ground the pedals steer, rudder and
+   * nosewheel, in the shared control run (aircraft/simple/controls.xml; the tilt did from pull request 4 to
+   * 0.0.41): the pilot's rudder slider and the copilot's feet. So the copilot's moving commands are two: the
+   * rudder in the air and the pedals on the ground.
    */
   assists: {
     trim: { knots: 350, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
     feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
+    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies: 0 },
     copilotTrim: {
       on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
       takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },

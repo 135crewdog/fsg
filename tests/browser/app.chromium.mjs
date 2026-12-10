@@ -1839,7 +1839,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     within 0.1 ft of JSBSim's; 0 console errors. Screenshots: on the numbers, climbing out over Honolulu, low along the
 //     Koolau. (The pause menu with an update offered is part 10's last line.)
 //     How it is flown (written before the first run): the owner's takeoff as the plan has it, half flaps, full
-//     afterburner and full back tilt from 80 knots, steered down the centreline with the tilt (until 0.0.41; since then nothing steers it and it keeps the centreline), eased once every wheel is
+//     afterburner and full back tilt from 80 knots, steered down the centreline with the tilt (until 0.0.41; since then nothing steers it and it keeps the centreline; since 0.0.50 the copilot's feet hold its heading), eased once every wheel is
 //     off to hold the nose 10 degrees up, wings level. At 1,000 ft above the ground the gear and flaps come up and the
 //     throttle to MIL; a made-up pilot then flies the tilt by the numbers the page shows, as a pilot flies by the HUD:
 //     to 3 km short of the Koolau's south-east end at 3,500 ft (the crest runs 325/145 from about 3.1 km north, 17.6 km

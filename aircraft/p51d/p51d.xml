@@ -100,8 +100,8 @@
   real one: "steering through connecting cables is possible up to 6 degrees right or left by use of the rudder
   pedals. The steering mechanism is released when the stick is pushed forward of the neutral position"
   (Handbook, section I), and its pilot turns tighter with one brake. The game has one Brakes button for both
-  wheels, so the tailwheel has the whole turn. How far it steers and when it fades are pull request 4's to fly
-  (the copilot's feet on the ground): they change nothing in the air.
+  wheels, so the tailwheel has the whole turn. Flown on the ground in pull request 4, with the copilot's feet
+  (tests/p51d-ground.test.js): a taxi at 8 knots with the slider full over turns in a circle 63 ft across.
  -->
  <ground_reactions>
   <contact type="BOGEY" name="TAIL_WHEEL">
@@ -411,8 +411,8 @@
   <property value="1.4"> simple/full-back-over-stall </property>
   <!--
    The tail's power, elevator at full travel nose up. Set by the takeoff with 1/2 flaps and full throttle
-   (tests/p51d.test.js prints it, a pilot's feet holding the heading; pull request 4 builds the copilot's
-   and holds the lines): with the phone level the tail comes up by itself at 90 knots and it flies off at
+   (tests/p51d-ground.test.js holds the lines, the copilot's feet holding the heading: pull request 4): with
+   the phone level the tail comes up by itself at 90 knots and it flies off at
    138; full back tilt held, it leaves three-point at 101 knots with the wing 2 degrees short of the stall.
    In throwaway flights before that: with 0.4 the tail comes up at 94; with 0.8 full back tilt lifts it off
    stalled.
@@ -465,8 +465,9 @@
   <property value="-0.3"> simple/yaw-damping </property>
   <!--
    Full rudder holds about 10 degrees of sideslip (9 flown; the F-4C's holds 6): a propeller fighter's big
-   rudder, which its pilot steers with on the takeoff roll once the tail is up. Reasoned; pull request 4 flies
-   it on the ground. The rudder's travel is the real airplane's 30 degrees either way (NACA RM L6J25, a P-51D:
+   rudder, which its pilot steers with on the takeoff roll once the tail is up. On the ground (pull request 4,
+   tests/p51d-ground.test.js): with the copilot steadying the swing the slider full over for 2 s brings the
+   nose round 7 degrees at 100 knots with the tail up, and at 60 on three wheels. The rudder's travel is the real airplane's 30 degrees either way (NACA RM L6J25, a P-51D:
    "Rudder deflection, from fin, deg ... +-30").
   -->
   <property value="0.021"> simple/rudder-power </property>
@@ -478,7 +479,8 @@
   <!--
    The steered wheel, the tailwheel, is down to half of the pedals at 20 knots on the ground (the F-4C's
    nosewheel: 28). Reasoned: slower than the F-4C because it steers five times as far; a taxi at 8 knots with
-   the slider full over turns in a circle 64 ft across (a throwaway flight). Pull request 4 flies the ground.
+   the slider full over turns in a circle 63 ft across (tests/p51d-ground.test.js: pull request 4, whose line
+   is 100 ft or less).
   -->
   <property value="20"> simple/steer-fade-kt </property>
  </system>
