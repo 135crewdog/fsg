@@ -329,8 +329,9 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and 
   assert.match(m, /startedFrom = randomOn \? randomEnd\(ends, startedFrom\) : homeFrom;/, 'a random end, never the one the flight before started from; off, 8R');
   assert.match(m, /homeFrom = startedFrom = ends\.find\(/, 'the first flight starts from 8R, so the first random end is never 8R');
   assert.equal(m.match(/newFlight\(nextStart\(\)\)/g)?.length, 2, 'Fly (with the switch on) and Restart');
-  // Since pull request 12 of milestone 4.5 also when the Advanced Trim switch was changed since the parked flight was made (on 8R, with random runway off).
-  assert.match(m, /if \(randomOn \|\| copilot\.asked !== copilot\.on\) \{\s*await newFlight\(nextStart\(\)\);/, 'Fly moves the airplane only with the switch on: off, it is already parked on 8R');
+  // (From pull request 12 of milestone 4.5 to 0.0.52 also when the Advanced Trim switch was changed since the parked flight was made.
+  // Since milestone 5's feel round 1 the switch tells the parked flight itself: the test below.)
+  assert.match(m, /if \(randomOn\) \{\s*await newFlight\(nextStart\(\)\);/, 'Fly moves the airplane only with the switch on: off, it is already parked on 8R');
   // Milestone 4, pull request 8: hidden while the list had one airplane ("picker.closest('.row').hidden = LIST.length
   // < 2"). Since 0.0.52 (milestone 5, pull request 7) the list has two, and the row shows in Settings only, before a
   // flight, where Restart and Recenter leave it room (the owner, docs/milestones/4.md: "When the Mustang arrives the
@@ -340,14 +341,18 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and 
   assert.equal(LIST.length, 2, 'the F-4C and the P-51D');
 });
 
-test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim, read when a flight starts; the Trim button only on a flight that flies it', () => {
+test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight starts with it as it is, and a tap tells the flight that is there (milestone 5, feel round 1; to 0.0.52 it was read only when a flight started); the Trim button only on a flight that flies it', () => {
   const m = code(main);
   assert.match(html, /<button id="copilot-trim" class="switch" role="switch" aria-checked="false" aria-labelledby="copilot-trim-label"><\/button>/, 'off in the page as it opens');
   assert.match(m, /const COPILOT_TRIM_KEY = 'fsg\.copilotTrim';/);
   assert.match(m, /setCopilotTrim\(savedCopilotTrim === 'on'\);/, 'off unless the pilot turned it on');
   assert.match(m, /first: \{ copilotTrim: copilot\.on \}/, 'the first flight, parked as the app opens, is started with it');
   assert.match(m, /game\.fly\(\{ held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start \}\)/, 'and every new flight: Fly, when it makes one, and Restart');
-  assert.doesNotMatch(m.slice(m.indexOf('const setCopilotTrim')), /^\s*copilotTrim:/m, 'the switch itself sends nothing to a flight under way');
+  // To 0.0.52: "the switch itself sends nothing to a flight under way". The owner, 10 December 2026: it changes the trim right away.
+  assert.match(m, /copilotSwitch\.addEventListener\('click', \(\) => \{ setCopilotTrim\(copilotSwitch\.getAttribute\('aria-checked'\) !== 'true'\); tellTrim\(\); \}\);/, 'a tap sets the switch and tells the flight that is there');
+  assert.match(m, /game\.copilotTrim\(copilot\.on\)\.then\(\(reply\) => \{ if \('copilotTrim' in reply\) trimIs\(reply\); \}/, 'the flight answers with what it now flies, and the Trim button comes or goes with it');
+  assert.match(code(read('src/fdm.js')), /copilotTrim: \(on\) => request\(\{ type: 'copilot-trim', on \}\)/, 'through the Worker\'s message');
+  assert.doesNotMatch(m, /copilot\.asked/, 'and Fly makes no new flight for it');
   assert.match(html, /<button id="trim" aria-pressed="false" hidden>Trim<svg/, 'the button says "Trim", and is hidden until a flight flies Copilot\'s Trim');
   assert.match(m, /\$\('trim'\)\.hidden = !copilot\.flying;/);
 });

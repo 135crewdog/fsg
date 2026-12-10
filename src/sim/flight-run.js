@@ -7,10 +7,9 @@
 //                                                            flight already going is ended first, so this is
 //                                                            also the restart.
 //                                                            held: it starts held, and runs no step until let go.
-//                                                            copilotTrim: it flies Advanced Trim, from its start
-//                                                            to its end (milestone 4.5, pull request 11; off
-//                                                            unless told; an aircraft whose copilot cannot trim
-//                                                            flies as it always did)
+//                                                            copilotTrim: it starts on Advanced Trim (milestone
+//                                                            4.5, pull request 11; off unless told; an aircraft
+//                                                            whose copilot cannot trim flies as it always did)
 //                                                            start: { north, east, headingDeg }, a place in Hawaii
 //                                                            (src/sim/world.js, runwayStart); with none it is
 //                                                            parked on the flat test field's runway
@@ -18,11 +17,19 @@
 //             start: { north, east, headingDeg, groundFt }: where the flight was parked, and the height of the
 //             ground there, feet above sea level (the runway's height), as the terrain has it
 //             copilotTrim: whether the flight flies Advanced Trim; trim: as beside every state, below
+//   request   { type: "copilot-trim", on }                   the Advanced trim switch, changed in flight (milestone
+//                                                            5, feel round 1: docs/milestones/5.md): it takes
+//                                                            hold at the flight's next step, held or running
+//   reply     { copilotTrim, trim }                          whether the flight now flies Advanced Trim (never, on
+//                                                            an aircraft whose copilot cannot trim), and what the
+//                                                            copilot says of his trim, as beside every state; or
+//                                                            {} while the flight still waits for its ground: its
+//                                                            "fly" is answered with both
 //
 // A flight with a start waits for its ground (milestone 4, pull request 4; docs/milestones/4.md): the tiles
 // round the start are read first and the flight is made only then, as FlightGear holds its flight model
 // until the scenery at the start is there (fdm_shell.cxx). "fly" replies only when the flight is made.
-// What arrives while it waits is kept for that flight: "controls", "hold" and "override" take effect on
+// What arrives while it waits is kept for that flight: "controls", "hold", "override" and "copilot-trim" take effect on
 // it; a second "fly" takes its place, and both are answered with the flight that is made; "end" gives it
 // up, and its "fly" is refused.
 //   request   { type: "controls", controls }                 any of the seven controls, and `rudder` (the pilot's,
@@ -53,10 +60,11 @@
 //             state's list is the same for every aircraft (milestone 2). `engines` goes beside it the same way
 //             (milestone 3, pull request 8): { thrust, afterburner }, one number for each engine, for an
 //             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null. `trim` goes the same way
-//             (milestone 4.5, pull request 11), for a flight that flies Advanced Trim: { has, trimming, knots }:
+//             (milestone 4.5, pull request 11), while the flight flies Advanced Trim: { has, trimming, knots, can }:
 //             whether the copilot has the elevator (the Trim button, held, where he could take it), which way
 //             he is trimming by himself (1 nose up, -1 nose down, 0 not) and the speed the phone level would
-//             hold, knots (null where no speed is). Null for any other flight.
+//             hold, knots (null where no speed is), and whether the Trim button would work now (in the air).
+//             Null while it does not.
 //             `waiting` is true while the flight stands still for ground that has not loaded; `waitedSeconds`
 //             is how long it has done so in all, in steps it was due and did not run (0 on a phone that
 //             keeps up); `groundError` is null, or why the ground could not be read.
@@ -232,6 +240,11 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
         if (wanted) wanted.ask.crashOverride = Boolean(req.on);
         else flying().rules.crashOverride = Boolean(req.on);
         return {};
+      case "copilot-trim": {
+        if (wanted) { wanted.ask.copilotTrim = Boolean(req.on); return {}; }
+        const now = flying();
+        return { copilotTrim: now.switchTrim(Boolean(req.on)), trim: now.trim };
+      }
       case "end":
         return end();
       case "ground": {

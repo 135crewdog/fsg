@@ -548,7 +548,9 @@ test('f4c ground: "the copilot\'s only moving command is the rudder (and, since 
   const how = CIRCUIT.get(A), flown = {};
   assert.ok(how.patternFt === 1500 && how.downwindKt === 250 && how.finalKt === 150 && how.takeoffFlaps === 0.5 && how.fullBackFromKt === 80, 'the plan\'s pattern, and the owner\'s takeoff');
   assert.deepEqual(Object.keys(A.assists).sort(), ['copilotTrim', 'feet', 'groundFeet', 'trim'], 'the copilot: a held trim and the feet, in the air and, since milestone 5, pull request 4, on the ground; and, since milestone 4.5, pull request 11, the settings of Copilot\'s Trim, which a flight flies only when it is started with it (tests/f4c-copilot-trim.test.js): this circuit is not');
-  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', COPILOTS]);
+  // Since milestone 5's feel round 1 the Advanced trim switch and the copilot's trim are his to write too, at every step, so that
+  // the switch can be changed in flight: both nothing on Simple Trim, which this flies (tests/trim-switch.test.js).
+  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', A.assists.copilotTrim.on, A.assists.copilotTrim.to, 'fcs/rudder-cmd-norm', COPILOTS]);
   assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
   for (const variant of VARIANTS) {
     const trim = { most: 0, steps: 0 };
@@ -579,11 +581,13 @@ test('f4c ground: "the copilot\'s only moving command is the rudder (and, since 
 
     // The copilot, all the way round: of the commands it writes, only the rudder and the pedals move; the pitch trim reads zero.
     const driven = new Set(commandsFor(A, flyingControls).map(([name]) => name)), copilots = tape.ins.filter((name) => !driven.has(name));
-    assert.deepEqual(copilots, ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', COPILOTS], 'the copilot\'s commands on the tape');
+    // (Since milestone 5's feel round 1 the Advanced trim switch and his trim are on the tape too, and on Simple Trim do not move: nothing at every step.)
+    assert.deepEqual(copilots, ['fcs/pitch-trim-cmd-norm', A.assists.copilotTrim.on, A.assists.copilotTrim.to, 'fcs/rudder-cmd-norm', COPILOTS], 'the copilot\'s commands on the tape');
     assert.ok(tape.ins.includes(PILOTS), 'and the pilot\'s rudder is on it');
     const column = (name) => { const i = tape.ins.indexOf(name), out = new Float64Array(tape.steps); for (let k = 0; k < tape.steps; k++) out[k] = tape.inputs[k * tape.ins.length + i]; return out; };
     const trimSent = column('fcs/pitch-trim-cmd-norm'), rudderSent = column('fcs/rudder-cmd-norm'), pedalsSent = column(COPILOTS);
     assert.ok(trimSent.every((x) => x === 0), 'the pitch trim the copilot holds is zero at every step');
+    assert.ok(column(A.assists.copilotTrim.on).every((x) => x === 0) && column(A.assists.copilotTrim.to).every((x) => x === 0), 'and so are the Advanced trim switch and his trim there: they do not move');
     assert.ok(trim.steps > 300 / DT && trim.most === 0, `and JSBSim's pitch trim reads zero after every step (${trim.most})`);
     assert.ok(new Set(rudderSent).size > 1000, 'the rudder is the copilot\'s moving command');
     say(`${variant}: the copilot: it writes ${copilots.join(', ')}; the pitch trim read back after each of ${trim.steps} steps: ${trim.most} at most; the rudder command ran from ${f2(Math.min(...rudderSent))} to ${f2(Math.max(...rudderSent))}, the pedals from ${f2(Math.min(...pedalsSent))} to ${f2(Math.max(...pedalsSent))}`);

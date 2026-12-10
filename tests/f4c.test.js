@@ -135,7 +135,9 @@ test('f4c: the settings name its contact points, and the copilot holds the pitch
   // it wrote the nosewheel too: 'fcs/steer-cmd-norm' was the third name here. Since then the steering on the
   // ground is in the shared control run, the tilt's until 0.0.41 and the rudder slider's since: tests/f4c-ground.test.js.
   // Since milestone 5, pull request 4, he writes his pedals on the ground too, which the control run adds to the slider's.)
-  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', 'fcs/copilot-pedals-cmd-norm']);   // the pedals on the ground: since milestone 5, pull request 4 (tests/f4c-ground.test.js)
+  // The pedals on the ground: since milestone 5, pull request 4 (tests/f4c-ground.test.js). The Advanced trim switch and his trim: since
+  // milestone 5's feel round 1, at every step, nothing while the switch is off (tests/trim-switch.test.js).
+  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/copilot-trim-on', 'fcs/copilot-trim-norm', 'fcs/rudder-cmd-norm', 'fcs/copilot-pedals-cmd-norm']);
   assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
   assert.equal(A.airborneTrim, undefined, 'the stick and the trim add: no special airborne trim');
   run(flight, 1);

@@ -268,7 +268,9 @@
   Copilot's Trim: whether it is on (1, or nothing), and the copilot's trim, in the rigging's measure above: a
   share of the back stick, nose up positive; forward of the clean setting, negative. Both nothing, unless the
   game writes them: the first before the first step of a flight started with Copilot's Trim, the second at every
-  step of it (src/sim/assists.js). Declared here so that an airplane or a flight without them needs nothing.
+  step of it (src/sim/assists.js). Since 0.0.53 the game writes both at every step of every flight of an airplane
+  whose copilot can trim, as nothing while the pause screen's switch is off: the switch may be changed in flight
+  (milestone 5, docs/milestones/5.md, feel round 1). Declared here so that an airplane without them needs nothing.
  -->
  <property value="0"> fcs/copilot-trim-on </property>
  <property value="0"> fcs/copilot-trim-norm </property>

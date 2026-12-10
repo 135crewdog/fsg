@@ -2308,7 +2308,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     - the Trim button held with one thumb while the other moves the rudder slider or the throttle: both work; a drag
 //       that starts on it presses nothing else;
 //     - with the switch off there is no Trim button and the flight does not fly Advanced Trim; the switch is kept
-//       between visits; changed on the pause screen in flight, it takes hold at the next Restart.
+//       between visits; changed on the pause screen in flight, it takes hold at the next Restart. (That last was
+//       the line to 0.0.52. Since milestone 5's feel round 1 it takes hold at once, in flight and in Settings before
+//       Fly: docs/milestones/5.md, "Feel round 1", line 12, checked below in its place.)
 //     And the owner's place for it (8 December 2026): bottom left, inboard of the throttle, the word "Trim" alone, a
 //     button the size of the others (64 by 44 points). Held on the runway, where the copilot does not trim, it does
 //     not light. The debug overlay covers none of the controls, and says the speed the phone level holds.
@@ -2400,29 +2402,53 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
         'a drag that starts on the Trim button and wanders over the throttle, the slider and the buttons presses nothing else; lifted, it is let go',
         `throttle ${after.throttle}, gear ${after.gear}, flaps ${after.flaps}, boards ${after.speedbrake}, brakes ${after.brake}, rudder ${after.rudder}, trim ${after.trim}`);
 
-      // The switch, changed on the pause screen in flight: it takes hold at the next Restart, and is kept across a reload.
+      // The switch, changed on the pause screen in flight: it takes hold at once, with no Restart (milestone 5, feel round 1:
+      // docs/milestones/5.md, line 12; the owner, 10 December 2026. To 0.0.52 it took hold at the next Restart), and is kept
+      // across a reload.
+      const flightOf = () => p.evaluate(() => window.fsg.picture.flight);
+      const flightWas = await flightOf();
       await p.click('#pause');
       await p.click('#copilot-trim');
+      await p.waitForFunction(() => !window.fsg.copilotTrim.flying, null, { timeout: 5000 }).catch(() => {});
+      const pausedOff = await copilotOf(p);
       await p.click('#resume');
       await p.waitForTimeout(300);
-      const resumed = await copilotOf(p);
-      check(!resumed.on && resumed.flying && (await p.locator('#trim').isVisible()), 'switched off on the pause screen in flight: the flight under way keeps Copilot\'s Trim', JSON.stringify(resumed));
+      const resumed = await copilotOf(p), offLine = await p.locator('#dev').textContent();
+      check(!pausedOff.flying && !resumed.on && !resumed.flying && resumed.said === null && !(await p.locator('#trim').isVisible()) && (await p.evaluate(() => window.fsg.pilot.trim)) === false
+        && (await on(p).mode()) === 'flying' && (await flightOf()) === flightWas && !offLine.includes('level holds'),
+        'switched off on the pause screen in flight: on Resume there is no Trim button and the flight does not fly Advanced Trim, with no Restart; the overlay says no level speed',
+        `${JSON.stringify(resumed)}; flight ${flightWas} to ${await flightOf()}; ${offLine.split('\n').find((l) => l.startsWith('heading'))}`);
       await p.click('#pause');
+      await p.click('#copilot-trim');
+      await p.waitForFunction(() => window.fsg.copilotTrim.flying, null, { timeout: 5000 }).catch(() => {});
+      await p.click('#resume');
+      await p.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.copilotTrim.said !== null, null, { timeout: 5000 }).catch(() => {});
+      await p.waitForTimeout(300);
+      const backOn = await copilotOf(p), onLine = await p.locator('#dev').textContent();
+      check(backOn.on && backOn.flying && backOn.said && Math.abs(backOn.said.knots - 200) <= 5 && (await p.locator('#trim').isVisible()) && (await flightOf()) === flightWas && onLine.includes('level holds'),
+        'turned on again on the pause screen: on Resume the Trim button is there and the same flight flies Advanced Trim, parked in takeoff trim; the overlay says the level speed',
+        `${JSON.stringify(backOn)}; flight ${await flightOf()}; ${onLine.split('\n').find((l) => l.startsWith('heading'))}`);
+      // Off again, then a Restart: the new flight starts as the switch is.
+      await p.click('#pause');
+      await p.click('#copilot-trim');
       await p.click('#restart');
-      await p.waitForFunction(() => window.fsg.mode === 'flying' && !window.fsg.copilotTrim.flying, null, { timeout: 15000 }).catch(() => {});
+      await p.waitForFunction((was) => window.fsg.mode === 'flying' && window.fsg.picture.flight !== was, flightWas, { timeout: 15000 }).catch(() => {});
       const restarted = await copilotOf(p);
-      check(!restarted.flying && restarted.said === null && !(await p.locator('#trim').isVisible()) && (await p.evaluate(() => window.fsg.pilot.trim)) === false,
-        'at the next Restart it takes hold: no Trim button, and the flight does not fly Copilot\'s Trim (it is 0.0.43\'s)', JSON.stringify(restarted));
-      const off = await p.locator('#dev').textContent();
-      check(!off.includes('level holds'), 'and the overlay says no level speed', off.split('\n').find((l) => l.startsWith('heading')));
+      check(!restarted.on && !restarted.flying && restarted.said === null && !(await p.locator('#trim').isVisible()) && (await flightOf()) !== flightWas,
+        'off, then Restart: the new flight starts on Simple Trim, with no Trim button', `${JSON.stringify(restarted)}; flight ${await flightOf()}`);
       await p.reload();
       await on(p).ready();
       check((await p.evaluate(() => localStorage.getItem('fsg.copilotTrim'))) === 'off' && (await p.locator('#copilot-trim').getAttribute('aria-checked')) === 'false', 'the switch is kept across a reload (fsg.copilotTrim): still off');
+      // In Settings before Fly: the flight already parked is told, and Fly flies it (to 0.0.52 Fly made a new flight for it).
+      const parkedWas = await flightOf();
       await p.click('#settings');
       await p.click('#copilot-trim');
+      await p.waitForFunction(() => window.fsg.copilotTrim.flying, null, { timeout: 5000 }).catch(() => {});
+      const told = await copilotOf(p);
       await on(p).fly('#resume');
       const flownOn = await copilotOf(p);
-      check(flownOn.on && flownOn.flying && (await p.locator('#trim').isVisible()), 'turned on in Settings before Fly: the first flight flies Copilot\'s Trim', JSON.stringify(flownOn));
+      check(told.flying && flownOn.on && flownOn.flying && (await p.locator('#trim').isVisible()) && (await flightOf()) === parkedWas,
+        'turned on in Settings before Fly: the flight already parked is switched, and Fly flies it on Advanced Trim', `${JSON.stringify(flownOn)}; flight ${parkedWas} to ${await flightOf()}`);
     }
     await ctx.close();
   }

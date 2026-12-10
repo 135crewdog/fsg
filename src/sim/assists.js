@@ -49,7 +49,8 @@
 //                    which holds the track on the ground (developer.x-plane.com, "Rudder auto-coordination").
 //   The copilot's trim (Advanced Trim: milestone 4.5, docs/milestones/4.5.md, section 6, "Copilot's Trim: the
 //                    rule", and pull request 11; issue #103; an aircraft's `copilotTrim` gives it, and a flight
-//                    started with Advanced Trim flies it). The owner flies a real airplane by setting pitch and
+//                    flies it while the pause screen's switch is on: from its start, or from the step the switch
+//                    is turned on in flight, since milestone 5's feel round 1: docs/milestones/5.md). The owner flies a real airplane by setting pitch and
 //                    power and then trimming off the control pressure; on the phone the tilt held is the pressure.
 //                    So with Advanced Trim on the copilot takes off the tilt the pilot holds steady: an
 //                    autopilot's elevator offload, with a fly-by-wire trim's limits (the plan's table has each
@@ -111,10 +112,12 @@ export function askedTurn(hold, share, stick, wheelRad, groundFps) {
 }
 
 /** Every JSBSim command an aircraft's assists write, by name. */
-export function assistWrites(settings, { copilotTrim = false } = {}) {
+export function assistWrites(settings) {
   const names = [];
   if (settings.trim) for (const [name] of settings.trim.sets) names.push(name);
-  if (copilotTrim && settings.copilotTrim) names.push(settings.copilotTrim.to);
+  // Advanced Trim's switch and the copilot's trim, at every step of every flight of an airplane whose copilot can
+  // trim: the switch may be changed in flight, so both are on the tape. Off, both are written as nothing.
+  if (settings.copilotTrim) names.push(settings.copilotTrim.on, settings.copilotTrim.to);
   if (settings.feet) names.push(settings.feet.to);
   if (settings.groundFeet) names.push(settings.groundFeet.to);
   if (settings.steer?.rudder) names.push(settings.steer.rudder.to);
@@ -153,6 +156,8 @@ const RIGGING = {
   tailPower: 'simple/tail-power',
   gearing: 'simple/pitch-gearing',
 };
+/** The shared control run's own trim for the configuration (aircraft/simple/controls.xml): what Simple Trim holds, and what he takes when the switch is turned on in flight. */
+const RIGGINGS_TRIM = 'simple/rigging-trim';
 /**
  * How full flaps pitch the nose (aircraft/simple/aero.xml; milestone 5, docs/milestones/5.md, pull request 2):
  * negative nose down, nothing for flaps that only lift. Read at the flight's first step, not with the rest: it
@@ -228,10 +233,23 @@ export class Lately {
  *                  On the ground it does nothing, and a press begun there does nothing after liftoff either: he
  *                  takes the elevator only at the step the thumb lands, so a thumb left on the button through
  *                  the rotation does not freeze the elevator where the rotation had it.
+ *   The switch     Every flight of an airplane whose copilot can trim has him, on or off (`on`), and the pause
+ *                  screen's switch may turn him on and off in flight (milestone 5, feel round 1; the owner, 10
+ *                  December 2026: "the Advanced trim switch should change the trim right away in flight, not wait
+ *                  for the next Restart"). Turned on, he takes the trim from where the configuration has it at
+ *                  that moment (the control run's own trim: the flaps', the afterburner's), so nothing moves as
+ *                  he takes over: a controller switched in without a bump, as his feet are on the ground
+ *                  (`GroundFeet`, "Letting go"). From then on it is his, and his wait starts afresh. Turned
+ *                  off, he lets go of the elevator and does nothing: the control run's trim for the
+ *                  configuration counts again from the next step, at once (one timing rule for every trim: it
+ *                  moves with the thing itself, and a switch moves at once). Off, he keeps nothing and a held
+ *                  Trim button is not a press when he is next turned on.
  *
  * Like the feet's memory, his moves on in `advance`, once for every physics step, and `apply` only reads it.
  */
 class CopilotTrim {
+  /** Whether Advanced Trim is on: the pause screen's switch, as the flight has it (`turn`). Off, he does nothing and nothing of his is read. */
+  on = false;
   /** His trim; whether he has the elevator (the Trim button, held, and taken); which way he is trimming by himself (1 nose up, -1 nose down, 0 not: the rule as a whole, so it does not flicker with the hand); and whether the Trim button would work (in the air). */
   trim = 0;
   has = false;
@@ -252,7 +270,8 @@ class CopilotTrim {
   /** The elevator's angle where he took it with the button, degrees (JSBSim's sense: nose up negative). */
   #heldDeg = 0;
 
-  constructor(settings, stateAt, numberOf, dt) {
+  constructor(settings, stateAt, numberOf, dt, on = false) {
+    this.on = on;
     this.#dt = dt;
     this.#read = numberOf;
     this.#s = { weight: stateAt('inertia/weight-lbs'), flaps: stateAt('fcs/flap-pos-norm'), elevator: stateAt('fcs/elevator-pos-rad'), alpha: stateAt('aero/alpha-rad'),
@@ -313,19 +332,43 @@ class CopilotTrim {
     return lift > 0 ? Math.sqrt(r.liftAtAKnot / lift) : null;
   }
 
+  /** Forgets the wait: what it has been judged by so far. */
+  #forget() {
+    this.#steady = 0;
+    for (const kept of [this.#pitch, this.#throttle, this.#sides, this.#g, this.#there, this.#alpha, this.#up, this.#straight]) kept.clear();
+  }
+
+  /**
+   * The switch, changed in flight ("The switch", above); `onGround`: whether a wheel is on the ground. Told what
+   * he already is, nothing changes. On, his trim is the configuration's as the control run has it now, read from
+   * JSBSim (after a step: before a flight's first, the control run's numbers are not yet worked out).
+   */
+  turn(on, onGround) {
+    if (on === this.on) return;
+    this.on = on;
+    this.has = false;
+    this.trimming = 0;
+    this.can = on && !onGround;
+    this.#forget();
+    if (!on) return;
+    const riggings = this.#read(RIGGINGS_TRIM);
+    if (!Number.isFinite(riggings)) throw new Error(`the copilot's trim: ${RIGGINGS_TRIM} reads ${riggings}`);
+    this.trim = clamp(riggings, this.#least(), 1);
+  }
+
   /** Moves his memory on by one physics step: the state after the last one, the controls for the next, and whether a wheel is on the ground. */
   advance(state, controls, onGround) {
-    const s = this.#s, r = this.#rigging(state), stick = controls.pitch, pressed = Boolean(controls.trim), was = this.trim;
-    const rise = pressed && !this.#pressed;
+    const pressed = Boolean(controls.trim), rise = pressed && !this.#pressed;
     this.#pressed = pressed;
+    if (!this.on) return;   // off: nothing of his is read, and a button held now is no press later
+    const s = this.#s, r = this.#rigging(state), stick = controls.pitch, was = this.trim;
     this.trimming = 0;
     this.can = !onGround;
     if (onGround) {
       // On the ground he does not trim, and the button does nothing. Slower than 40 knots, takeoff trim.
       if (state[s.vg] / KT < TRIM.takeoffBelowKt) this.trim = this.#trimFor(r, this.#takeoff.knots, this.#takeoff.flaps);
       this.has = false;
-      this.#steady = 0;
-      for (const kept of [this.#pitch, this.#throttle, this.#sides, this.#g, this.#there, this.#alpha, this.#up, this.#straight]) kept.clear();
+      this.#forget();
       return;
     }
     const flaps = state[s.flaps], g = state[s.g], slowestKt = this.#slowestAt(flaps);
@@ -484,8 +527,10 @@ export class Assists {
    * not saved up to be paid back when the speed comes. (Both found by Codex's review of pull request 40.)
    */
   #drift = 0;
-  /** The copilot's trim (`CopilotTrim`), on a flight that flies Advanced Trim; null on any other. */
+  /** The copilot's trim (`CopilotTrim`), for an airplane whose settings give it (`copilotTrim`), on or off; null for any other. */
   #trim = null;
+  /** Whether the flight started with Advanced Trim on: then the switch is set from before JSBSim's first step. */
+  #startsOn = false;
   /** The copilot's feet on the ground (`GroundFeet`), for an airplane whose settings give them (`groundFeet`); null for any other. */
   #ground = null;
 
@@ -494,12 +539,13 @@ export class Assists {
    * a slip the pilot asks for (`feet.slip`: the names of its rudder's power and of its fin's stiffness, whose
    * ratio is the slip full rudder holds, as they are before the first step), and for the copilot's trim.
    *
-   * `copilotTrim`: the flight flies Advanced Trim (for an aircraft whose settings have `copilotTrim`; on any
-   * other it changes nothing). Off, the copilot does no trimming and writes nothing for it, as always.
+   * `copilotTrim`: the flight starts with Advanced Trim on (for an aircraft whose settings have `copilotTrim`; on
+   * any other it changes nothing). Off, the copilot does no trimming until the switch is turned on (`switchTrim`),
+   * and writes the switch and his trim as nothing, which is what the control run has them as.
    */
   constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120, numberOf = null, { copilotTrim = false } = {}) {
     this.#dt = dt;
-    if (copilotTrim && settings.copilotTrim) this.#trim = new CopilotTrim(settings.copilotTrim, stateAt, numberOf, dt);
+    if (settings.copilotTrim) this.#trim = new CopilotTrim(settings.copilotTrim, stateAt, numberOf, dt, this.#startsOn = Boolean(copilotTrim));
     if (settings.groundFeet) this.#ground = new GroundFeet(stateAt, dt, settings.groundFeet.steadies);
     if (settings.feet?.slip) {
       this.#fullSlip = numberOf(settings.feet.slip.power) / numberOf(settings.feet.slip.stiffness);
@@ -522,24 +568,40 @@ export class Assists {
       left: steer.brakes ? inputAt(steer.brakes.left) : -1,
       right: steer.brakes ? inputAt(steer.brakes.right) : -1,
       pedals: this.#ground ? inputAt(settings.groundFeet.to) : -1,
+      trimOn: this.#trim ? inputAt(settings.copilotTrim.on) : -1,
       copilotTrim: this.#trim ? inputAt(settings.copilotTrim.to) : -1,
       pitchStick: this.#trim ? inputAt(settings.copilotTrim.stick) : -1,
     };
   }
 
-  /** The values the assists hold from before JSBSim's first step, as [name, value] pairs: the trim, and that Advanced Trim is on, for a flight that flies it. */
+  /** The values the assists hold from before JSBSim's first step, as [name, value] pairs: the trim, and that Advanced Trim is on, for a flight that starts with it. */
   get startSets() {
-    return [...(this.#settings.trim?.sets ?? []).map(([name, value]) => [name, value]), ...(this.#trim ? [[this.#settings.copilotTrim.on, 1]] : [])];
+    return [...(this.#settings.trim?.sets ?? []).map(([name, value]) => [name, value]), ...(this.#startsOn ? [[this.#settings.copilotTrim.on, 1]] : [])];
+  }
+
+  /** Whether the flight flies Advanced Trim now. */
+  get copilotTrimOn() { return Boolean(this.#trim?.on); }
+
+  /**
+   * The pause screen's Advanced trim switch, changed in flight: `state` is the state after the last step. On an
+   * airplane whose copilot cannot trim it changes nothing. Returns whether the flight now flies Advanced Trim.
+   */
+  switchTrim(on, state) {
+    if (!this.#trim) return false;
+    let onGround = false;
+    for (const i of this.#wheels) if (state[i] === 1) { onGround = true; break; }
+    this.#trim.turn(Boolean(on), onGround);
+    return this.#trim.on;
   }
 
   /**
    * The copilot's trim as a flight tells it, beside its state: whether he has the elevator (`has`), which way
    * he is trimming by himself (`trimming`: 1 nose up, -1 nose down, 0 not), the speed the phone level would
-   * hold, knots (`knots`; null where no speed is) and whether the Trim button would work now (`can`: in the air). Null on a flight that does not fly Advanced Trim.
+   * hold, knots (`knots`; null where no speed is) and whether the Trim button would work now (`can`: in the air). Null while the flight does not fly Advanced Trim.
    */
   copilotTrim(state) {
     const trim = this.#trim;
-    return trim ? { has: trim.has, trimming: trim.trimming, knots: trim.levelKt(state), can: trim.can } : null;
+    return trim?.on ? { has: trim.has, trimming: trim.trimming, knots: trim.levelKt(state), can: trim.can } : null;
   }
 
   /** The swing nobody asked for, rad/s: the yaw rate, less the turn the tilt is asking for (`askedTurn`). */
@@ -573,10 +635,13 @@ export class Assists {
   apply(state, controls, inputs) {
     const s = this.#s, at = this.#in, { feet, steer = {} } = this.#settings;
     for (const [i, value] of at.trim) inputs[i] = value;
-    // The copilot's trim; and while he has the elevator (the Trim button, held), the pitch stick is not read.
+    // Advanced Trim's switch and the copilot's trim (off, both nothing); and while he has the elevator (the Trim
+    // button, held), the pitch stick is not read.
     if (this.#trim) {
-      inputs[at.copilotTrim] = this.#trim.trim;
-      if (this.#trim.has) inputs[at.pitchStick] = 0;
+      const { on } = this.#trim;
+      inputs[at.trimOn] = on ? 1 : 0;
+      inputs[at.copilotTrim] = on ? this.#trim.trim : 0;
+      if (on && this.#trim.has) inputs[at.pitchStick] = 0;
     }
 
     // The copilot's pedals on the ground: the control run counts them only there.

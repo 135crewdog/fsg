@@ -7,6 +7,11 @@
 // aircraft/simple/controls.xml ("Trim"), the card's numbers in aircraft/f4c/f4c.xml. Nothing of it is in the app
 // yet: pull request 12 puts the switch and the button on the screen.
 //
+// Since milestone 5's feel round 1 (docs/milestones/5.md; the owner, 10 December 2026) the switch may be changed in
+// flight (tests/trim-switch.test.js). The switch and the copilot's trim are then inputs at every step of every F-4C
+// flight, nothing while it is off, so three readings below that said "not among the inputs" or "not on the tape" are
+// replaced, each marked where it stood; the flights themselves are the same, bit for bit.
+//
 // This file holds the pull request's "done" lines. Each was written in the plan before anything was built and is
 // not changed after a result; each test is named for its line, in the line's words. Advanced Trim is on unless a
 // line says otherwise.
@@ -206,16 +211,19 @@ const levelHands = (flight, heightFt) => { const level = P.levelPilot(heightFt, 
 
 // ---- off, and the airplanes without it ----
 
-/** The control run as it was before this pull request: the two numbers and the function that reads them taken out. */
+/**
+ * The control run as it was before this pull request: the function that reads the two numbers taken out, and the
+ * stick's neutral reading the rigging's trim, as it did. (To 0.0.52 the two numbers' declarations were taken out too.
+ * Since milestone 5's feel round 1 the game writes both at every step of every F-4C flight, nothing while the switch is
+ * off, and JSBSim refuses an input no file declares; so they stay, declared as nothing, with nothing reading them.)
+ */
 function controlRunBefore() {
   const path = A.files.find((name) => name.endsWith('simple/controls.xml')), now = bytesOf(A, path).toString();
   const without = now
-    .replace(/ <property value="0"> fcs\/copilot-trim-on <\/property>\n/, '')
-    .replace(/ <property value="0"> fcs\/copilot-trim-norm <\/property>\n/, '')
     .replace(/ <function name="simple\/trim">[\s\S]*?<\/function>\n/, '')
     .replaceAll('<property> simple/trim </property>', '<property> simple/rigging-trim </property>');
   assert.ok(now.includes('<property value="0"> fcs/copilot-trim-on </property>') && now.includes('<property value="0"> fcs/copilot-trim-norm </property>'), 'the control run declares both numbers as nothing');
-  assert.ok(!/<property[^>]*> fcs\/copilot-trim/.test(without) && !without.includes('simple/trim"') && !without.includes('> simple/trim <'), 'the scratch copy has neither number, nor the function');
+  assert.ok(!/<property> fcs\/copilot-trim/.test(without) && !without.includes('simple/trim"') && !without.includes('> simple/trim <'), 'in the scratch copy nothing reads either number, and the function is gone');
   assert.equal(now.split('<property> simple/trim </property>').length - 1, 3, 'the stick\'s neutral reads the trim in three places');
   return { path, without };
 }
@@ -259,7 +267,9 @@ test('f4c copilot\'s trim: a ninth control, the Trim button, and a start option,
   // Read back in JSBSim: off, both numbers read nothing and are not the game's to write; on, the switch is set from the start.
   const m = await module();
   const off = Flight.start(m, A), on = Flight.start(m, A, { copilotTrim: true });
-  assert.ok(off.copilotTrim === false && off.trim === null && !off.inputNames.includes(TRIM), 'off unless told: no trim of the copilot\'s among the inputs, and nothing said of it');
+  // To 0.0.52 this read "off unless told: no trim of the copilot's among the inputs". Since milestone 5's feel round 1 (docs/milestones/5.md)
+  // the switch may be changed in flight, so the switch and his trim are inputs of every F-4C flight, written as nothing while it is off.
+  assert.ok(off.copilotTrim === false && off.trim === null && off.inputNames.includes(TRIM) && off.inputNames.includes(ON), 'off unless told: nothing said of the copilot\'s trim; it and the switch are among the inputs, as nothing');
   assert.ok(off.get(ON) === 0 && off.get(TRIM) === 0, 'and both numbers read nothing');
   assert.ok(on.copilotTrim === true && on.inputNames.includes(TRIM) && on.get(ON) === 1, 'on: his trim is an input, and the switch reads 1');
   assert.deepEqual(Object.keys(on.trim), ['has', 'trimming', 'knots', 'can'], 'and the flight says whether he has the stabilator, which way he trims and the speed the phone level would hold');
@@ -272,7 +282,12 @@ test('f4c copilot\'s trim: "Off is Simple Trim, untouched. With Copilot\'s Trim 
   const now = flyCircuit(await module(), A, { record: true, watch: (flight) => { read.on.add(flight.get(ON)); read.trim.add(flight.get(TRIM)); read.says.add(flight.trim); } });
   assert.ok(now.marks.stopped && now.ended === null && now.touchdowns.length > 0, 'the circuit was flown to a stop');
   assert.deepEqual([[...read.on], [...read.trim], [...read.says]], [[0], [0], [null]], 'the switch and the copilot\'s trim read nothing at every step, and the flight says nothing of them');
-  assert.ok(!now.tape.ins.includes(TRIM) && !now.tape.sets.some(([name]) => name === ON || name === TRIM), 'neither is on the tape');
+  // To 0.0.52 this read "neither is on the tape". Since milestone 5's feel round 1 both are among the tape's inputs, nothing at every
+  // step, so that a switch changed in flight is on the tape; the start still sets neither. The flight itself is the same, bit for bit:
+  // below, and docs/milestones/5.md, "Feel round 1", line 8, against 0.0.52 itself.
+  const columnOf = (name) => { const c = now.tape.ins.indexOf(name), w = now.tape.ins.length; return Array.from({ length: now.tape.steps }, (_, row) => now.tape.inputs[row * w + c]); };
+  assert.ok(now.tape.ins.includes(ON) && now.tape.ins.includes(TRIM) && columnOf(ON).every((x) => x === 0) && columnOf(TRIM).every((x) => x === 0), 'both are on the tape, as nothing at every step');
+  assert.ok(!now.tape.sets.some(([name]) => name === ON || name === TRIM), 'and the start sets neither');
   // The same circuit on the control run as it was.
   const { path, without } = controlRunBefore(), scratch = mount(await loadVariant('weh'), A);
   scratch.writeFile(`/data/${path}`, without);
@@ -918,7 +933,7 @@ for (const variant of VARIANTS) {
     await on.end();
     // Not asked: Simple Trim, and nothing said of the copilot's.
     const off = await workerWith(A, undefined);
-    assert.ok(off.started.copilotTrim === false && off.started.trim === null && !off.started.inputNames.includes(TRIM), 'off unless told');
+    assert.ok(off.started.copilotTrim === false && off.started.trim === null && off.started.inputNames.includes(TRIM), 'off unless told (his trim is among the inputs all the same, since milestone 5\'s feel round 1: as nothing)');
     assert.equal((await off.send({ trim: true }, 500)).trim, null);
     await off.end();
     // An airplane without it, handed in and asked: it flies as it always did.

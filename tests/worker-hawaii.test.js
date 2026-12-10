@@ -317,6 +317,32 @@ for (const build of Object.keys(BUILDS)) {
     await request({ type: 'end' });
     console.log(`  ${name}: of two "fly"s waiting the second was made, on the sea beside 8R, held up by the override and running; then Hilo 08, held`);
   });
+
+  // Milestone 5, feel round 1 (docs/milestones/5.md, line 11): the Advanced trim switch is one more thing kept for a flight that waits.
+  test(`${name}, "through the Worker": the Advanced trim switch "sent while a flight waits for its ground, the flight is made with it"`, async () => {
+    const { kept, source } = await fromStore(), { timer, states, request } = await workerWith(build, source);
+    const kahului = end('PHOG', '02'), open = kept.hold();
+    const first = request({ type: 'fly', aircraft: 'f4c', start: startOf(kahului) }), one = watch(first);
+    await ticks(100);
+    const told = await request({ type: 'copilot-trim', on: true });
+    assert.ok(!one.settled && !('copilotTrim' in told) && !('trim' in told), 'while it waits the switch is answered with nothing: the flight\'s own start will say');
+    open();
+    const made = await first;
+    assert.ok(made.copilotTrim === true && made.trim && made.trim.has === false && Math.abs(made.trim.knots - 200) <= 5, `the flight is made on Advanced Trim, in takeoff trim: ${JSON.stringify(made.trim)}`);
+    timer.fire();
+    timer.run(500);
+    assert.ok(states.at(-1).trim && states.at(-1).ended === null, 'and its states say what the copilot says');
+    // Asked for it, and switched off while it waits: made without.
+    const shut = kept.hold(), hilo = end('PHTO', '08');
+    const second = request({ type: 'fly', aircraft: 'f4c', start: startOf(hilo), copilotTrim: true });
+    await ticks(100);
+    await request({ type: 'copilot-trim', on: false });
+    shut();
+    const next = await second;
+    assert.ok(next.flight === 2 && next.copilotTrim === false && next.trim === null, 'switched off while it waited: made on Simple Trim');
+    await request({ type: 'end' });
+    console.log(`  ${name}: the Advanced trim switch sent while a "fly" waited for Kahului's ground: the flight was made with it, the phone level holding ${made.trim.knots.toFixed(1)} kt; and switched off while one asked for it waited for Hilo's, made without`);
+  });
 }
 
 test('what the handler refuses, and the flat test field as before', async () => {

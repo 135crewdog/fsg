@@ -122,15 +122,16 @@ export const F4C = {
    *          2026: the Airbus A350's way). All of the rudder asks for the slip full rudder holds by itself,
    *          the airplane's own numbers: its rudder's power over its fin's stiffness, read from its file
    *          at the start (6.0 degrees). Rudder centred, coordinated, as always.
-   *   copilotTrim   Advanced Trim (milestone 4.5, docs/milestones/4.5.md, section 6; issue #103): only on a flight
-   *          started with it (the pause screen's switch, pull request 12; off unless the owner turns it on). Then
+   *   copilotTrim   Advanced Trim (milestone 4.5, docs/milestones/4.5.md, section 6; issue #103): only while the pause
+   *          screen's switch is on (pull request 12; off unless the owner turns it on; since 0.0.53 it may be changed
+   *          in flight: milestone 5, feel round 1). Then
    *          the configuration sets no trim and the copilot takes off the tilt the pilot holds steady. `on` and
    *          `to` are the shared control run's two numbers for it (aircraft/simple/controls.xml, "Trim"): that it
-   *          is on, set before the first step, and his trim, written at every step. `stick` is the pitch stick's
+   *          is on, and his trim, both written at every step (nothing while it is off). `stick` is the pitch stick's
    *          command, which he holds at neutral while the Trim button is held and he has the stabilator.
    *          `takeoff` and `slowest` name the card's numbers (aircraft/f4c/f4c.xml, "The copilot's trim"): takeoff
    *          trim, as the speed the phone level holds at a flap setting, and the slowest trim speeds, by the
-   *          flaps' position. On any other flight none of this is read and nothing is written.
+   *          flaps' position. While it is off he does nothing.
    *   groundFeet   His feet on the ground (milestone 5, docs/milestones/5.md, pull request 4; the owner, 9
    *          December 2026: the copilot keeps every analog airplane straight on its wheels). `to` is the shared
    *          control run's command for his pedals there, which it adds to the pilot's: with the slider centred
