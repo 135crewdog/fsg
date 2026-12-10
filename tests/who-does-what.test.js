@@ -80,6 +80,9 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
   has(`Lift straight to ${stallDeg.toFixed(1)}°`, 'the stall angle');
   // Full rudder's slip: its power over the fin's stiffness.
   has(`full rudder holds ${Math.round((declared('simple/rudder-power') / declared('simple/yaw-stiffness')) * (180 / Math.PI))}° of slip`, 'simple/rudder-power over simple/yaw-stiffness');
+  // The brakes: how much of JSBSim's brake they hold with, and nothing to ease (milestone 5, pull request 5).
+  assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels, and nothing to ease`, 'simple/brakes-hold and the three that ease it');
   // The limits the game reports.
   has(`${F4C.limits.g} g, ${F4C.limits.knots} knots (f4c.js)`, 'F4C.limits');
 });

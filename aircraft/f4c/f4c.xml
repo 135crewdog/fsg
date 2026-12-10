@@ -472,6 +472,17 @@
    (docs/milestones/5.md, pull request 3); it is the airplane's own number now, and the same number.
   -->
   <property value="28"> simple/steer-fade-kt </property>
+  <!--
+   The brakes hold with all of JSBSim's brake, as they did before the shared control run worked them (milestone 5,
+   docs/milestones/5.md, pull request 5), and never ease: on its nosewheel, braking presses the nose down onto a
+   wheel that is there to take it. Flown (tests/brakes.test.js): from 150 knots it stops in 2,015 ft with the nose
+   never more than 1.4 degrees down, whatever the tilt, and from 100 knots in 947 ft. With nothing to ease, the
+   two angles are not read.
+  -->
+  <property value="1"> simple/brakes-hold </property>
+  <property value="0"> simple/brakes-ease-tail-ft </property>
+  <property value="0"> simple/brakes-ease-none-deg </property>
+  <property value="0"> simple/brakes-ease-all-deg </property>
  </system>
 
  <!--

@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.51
+
+- The Brakes button now fades once the wheels leave the runway, and a tap on it does nothing in the air. The brakes stay as you left them, and are that again when you land.
+
 ## 0.0.50
 
 - On the runway the copilot's feet now keep the airplane straight. With the rudder slider centred he holds the heading, on the takeoff roll and after landing. Move the slider and you steer, exactly as before. Let go, and he holds the new heading. Below about 20 knots he does nothing: a taxi is all yours.

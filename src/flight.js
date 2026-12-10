@@ -36,6 +36,8 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  *   fly()             time runs: the picture moves, and every frame is drawn
  *   hold()            time stands still (the pause screen): the picture stays as it is
  *   redraw()          something outside the flight changed what is drawn (the HUD's switch): draw again
+ *   onWheels          true while any wheel is on the ground in the newest state (and before any flight: it stands
+ *                     parked). The Brakes button reads it (src/ui/brakes.js)
  *   status()          what is on screen and how it is running, for the debug overlay and the browser checks
  *   silhouette()      the airplane seen from above, nose up, for the pause screen's map (src/map.js); null until
  *                     the model has loaded (Wings')
@@ -267,6 +269,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
       look.release();
       wake();
     },
+    get onWheels() { return newest === null || at.wheels.some((i) => newest.state[i] === 1); },
     /** For the debug overlay and the browser checks. Angles in degrees, distances in feet. */
     status() {
       // `frames` counts every frame drawn; `withModel`, those drawn since the airplane's model arrived.

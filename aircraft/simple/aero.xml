@@ -7,7 +7,7 @@
   and declares the numbers below. Nothing here belongs to one airplane.
 
   What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-eight
-  numbers (and a thirty-ninth for the control run alone, the steering's) of the kind a spec sheet has (stall speeds, trim speed, g limit, roll rate) and a few set by
+  numbers (and five more for the control run alone, the steering's and the brakes') of the kind a spec sheet has (stall speeds, trim speed, g limit, roll rate) and a few set by
   feel. It stalls, it bleeds speed in a hard turn, and it comes back to its trim speed. Nothing is scripted.
 
   Where the rules came from. Wings (135crewdog/wings, src/sim/aero.js and src/sim/card.js, commit 6d689b7),
@@ -106,8 +106,12 @@
       simple/rudder-power          the swing full rudder gives
       simple/rudder-deg            the rudder's travel each way, degrees
       simple/adverse-yaw           how much full aileron swings the nose the wrong way
-    On the ground (read by the shared control run alone, for the steered wheel's share of the pedals)
+    On the ground (read by the shared control run alone: the steered wheel's share of the pedals, and the brakes)
       simple/steer-fade-kt         the ground speed at which the steered wheel is down to half of the pedals, knots
+      simple/brakes-hold           how hard the brakes hold: the share of JSBSim's full brake the Brakes button gives, 0 to 1
+      simple/brakes-ease-tail-ft   a taildragger's brakes ease as its tail comes up: all of them with the steered wheel's leg pressed in this far, ft (nothing: they never ease)
+      simple/brakes-ease-none-deg  with the tailwheel off the ground: no brakes with the nose this many degrees up or lower ...
+      simple/brakes-ease-all-deg   ... and all of them with it this many degrees up or higher
   The airplane's own file also gives JSBSim its wing area, span and chord (metrics), its weight and
   inertias, its wheels and its engines.
 

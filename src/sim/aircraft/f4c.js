@@ -62,6 +62,10 @@ export const F4C = {
    * #103): held or not. It drives no command of JSBSim's: the copilot reads it (src/sim/assists.js), on a flight
    * that flies Advanced Trim, and on any other nothing does. An airplane has the control only if its settings
    * name it here. The button on the screen is pull request 12.
+   *
+   * The Brakes button drives one command of the shared control run's, which works both of JSBSim's wheel brakes
+   * from it by the airplane's own numbers (milestone 5, docs/milestones/5.md, pull request 5; to 0.0.50 it drove
+   * JSBSim's two itself). The F-4C's numbers: all of JSBSim's brake, and nothing to ease.
    */
   controls: {
     pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 },   // JSBSim: positive is nose down
@@ -70,7 +74,7 @@ export const F4C = {
     gear: { to: ['gear/gear-cmd-norm'] },
     flaps: { to: ['fcs/flap-cmd-norm'] },
     speedbrake: { to: ['fcs/speedbrake-cmd-norm'] },
-    brake: { to: ['fcs/left-brake-cmd-norm', 'fcs/right-brake-cmd-norm'] },
+    brake: { to: ['fcs/brakes-cmd-norm'] },   // the control run's own: it works both of JSBSim's wheel brakes from it
     rudder: { to: ['fcs/pilot-rudder-cmd-norm'], sign: -1 },   // the control run's own, in JSBSim's sense: positive is nose left
     trim: { to: [] },   // the copilot's to read
   },

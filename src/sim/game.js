@@ -21,6 +21,15 @@ const DEG = 180 / Math.PI;
 /** How often a flight tells its terrain where the airplane is, in steps: ten times a second (66 m at Mach 2). */
 export const NEAR_EVERY = 12;
 
+/**
+ * The Brakes button does nothing with no weight on the wheels (the owner, 9 December 2026, issue #111; milestone
+ * 5, docs/milestones/5.md, pull request 5): while no wheel is on the ground the control drives nothing, whatever
+ * it is, and it is still what the pilot left it, so at the touch the brakes are as he left them. One rule for
+ * every airplane; the button on the screen fades there (src/ui/brakes.js). It is judged by the state the step
+ * starts from, so the brakes come on at the step after a wheel touches.
+ */
+export const DEAD_IN_THE_AIR = 'brake';
+
 /** The controls of a parked airplane: every flight starts with these (after Wings' PARKED, src/field.js). */
 export const PARKED = { pitch: 0, roll: 0, throttle: 0, gear: true, flaps: true, speedbrake: false, brake: true };
 
@@ -212,7 +221,8 @@ export class Flight {
       fdm.loadModel(aircraft.model);
       const { lat, lon } = toLatLon(at.north, at.east);
       flight.controls = { ...parkedFor(aircraft), ...(airborne ? { gear: false, flaps: false, brake: false } : null), ...controls };
-      const commands = commandsFor(aircraft, flight.controls);
+      // (A flight started in the air starts with no wheel on the ground: the Brakes button drives nothing there from the start.)
+      const commands = commandsFor(aircraft, airborne ? { ...flight.controls, [DEAD_IN_THE_AIR]: false } : flight.controls);
       // The inputs: the commands the controls drive, then any the assists alone write.
       flight.inputNames = [...new Set([...commands.map(([name]) => name), ...(assists ? assistWrites(assists, trims) : [])])];
       const inputAt = (name) => flight.inputNames.indexOf(name);
@@ -226,6 +236,7 @@ export class Flight {
         flight.stateNames.push(wheel ? `gear/unit[${k}]/WOW` : `contact/unit[${k}]/WOW`);
       }
       flight.stateNames.forEach((name, i) => flight.#at.set(name, i));
+      flight.#wheels = wheels;
       flight.#lat = flight.#at.get('position/lat-geod-rad');
       flight.#lon = flight.#at.get('position/long-gc-rad');
       // The copilot may read the airplane's own numbers (the slip full rudder holds), here, before the first step.
@@ -325,16 +336,26 @@ export class Flight {
     this.#write();
   }
 
-  /** Writes the inputs for the next step: what the controls drive, then what the assists make of the state. */
+  /**
+   * Writes the inputs for the next step: what the controls drive, then what the assists make of the state. With
+   * no wheel on the ground the Brakes button drives nothing (DEAD_IN_THE_AIR).
+   */
   #write() {
-    const { controls, inputs } = this;
+    const { controls, inputs } = this, flying = !this.onWheels;
     for (const [i, control, sign] of this.#drives) {
-      const value = controls[control];
+      const value = flying && control === DEAD_IN_THE_AIR ? 0 : controls[control];
       inputs[i] = typeof value === 'boolean' ? (value ? 1 : 0) : sign * value;
     }
     if (this.assists) this.assists.apply(this.state, controls, inputs);
   }
   #drives = [];   // [where in the inputs, which control, sign] for every command a control drives
+  #wheels = [];   // where each wheel's weight-on-wheels is in the state
+
+  /** True while any wheel is on the ground, as of the last step. */
+  get onWheels() {
+    const { state } = this;
+    return this.#wheels.some((i) => state[i] === 1);
+  }
 
   /**
    * The copilot's trim, as the flight tells it beside its state: { has, trimming, knots }: whether the copilot has

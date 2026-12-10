@@ -825,6 +825,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // 12 flies it: from 100 knots the device tipped full back (27 degrees; 25 is all of the stick) until every wheel is off the
   // runway, then eased to 4.3 degrees back (a tenth of the stick) with the wings held level, and the gear raised.
   // Returns what it found.
+  // The Brakes button as the page shows it: faded where it does nothing (aria-disabled, which style.css fades), white if the brakes are on.
+  const brakes = () => c.evaluate(() => { const b = document.getElementById('brake'); return { dead: b.getAttribute('aria-disabled') === 'true', white: b.getAttribute('aria-pressed') === 'true', opacity: Number(getComputedStyle(b).opacity), on: window.fsg.pilot.brake, wheelsDown: window.fsg.picture.wheelsDown }; });
+  const parkedBrakes = await brakes();
   const takeOff = async ({ gearUp = false, afterburnerShot = false } = {}) => {
     await c.click('#brake');
     const knob = await c.locator('#throttle .thumb').boundingBox();
@@ -862,6 +865,19 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     const air = await now();
     check(air.wheelsDown === 0 && air.engines.afterburner.every((x) => x === 1) && air.plumes.length === 2 && air.plumes.every((p) => p.lit && p.lengthM === 4.5),
       'in the air in full afterburner both plumes show, at full length', air.plumes.map((p) => (p.lit ? `lit, ${p.lengthM} m` : 'out')).join(' and '));
+  }
+  // The Brakes button with no weight on the wheels (milestone 5, pull request 5; issue #111): faded, as the Trim button is on the
+  // ground, and a tap changes nothing. On its wheels, before the takeoff and after Restart (below), it is not faded.
+  {
+    const before = await brakes();
+    await c.click('#brake', { force: true });   // a finger taps it all the same; Playwright by itself waits for a button that says it is disabled
+    await c.waitForTimeout(300);
+    const tapped = await brakes();
+    check(!parkedBrakes.dead && parkedBrakes.opacity === 1 && parkedBrakes.white && parkedBrakes.on === true && parkedBrakes.wheelsDown === 3, 'parked on its wheels the Brakes button is not faded, and white: the brakes are on',
+      JSON.stringify(parkedBrakes));
+    check(before.wheelsDown === 0 && before.dead && Math.abs(before.opacity - 0.4) < 1e-6 && !before.white && before.on === false, 'with no wheel on the ground the Brakes button is faded (0.4), and still see-through: the brakes were left off (#111)',
+      JSON.stringify(before));
+    check(tapped.wheelsDown === 0 && tapped.dead && tapped.on === before.on && tapped.white === before.white, 'and a tap on it changes nothing: the brakes are as they were left', JSON.stringify(tapped));
   }
   const b = first.inBurner;
   check(!(await pressed('#brake')) && b.pilot.throttle === 1 && Math.abs(b.knob - b.top) <= 1 && b.burner && b.colour === ORANGE && first.lit && first.rolling,
@@ -976,6 +992,10 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(again.mode === 'flying' && parked(again) && again.pilot.throttle === 0 && again.pilot.brake === true && again.pilot.gear === true && again.pilot.speedbrake === false && again.pilot.flaps === 0.5 && (await reads()) === '1/2' &&
     Math.abs(knobAgain.knob - knobAgain.bottom) <= 1 && !knobAgain.burner && (await pressed('#brake')) && (await pressed('#gear')) && Math.abs(again.stick.pitch) < 0.05 && again.pilot.rudder === 0,
     'Restart parks it with the throttle closed, the gear down, the flaps back at 1/2 (from "Full") and the brakes on', `${where(again)}; throttle ${again.pilot.throttle}; the indicator "${await reads()}"`);
+  {
+    const back = await brakes();
+    check(!back.dead && back.opacity === 1 && back.white && back.on === true && back.wheelsDown === 3, 'and on its wheels again the Brakes button is back: not faded, and white', JSON.stringify(back));
+  }
   // The plumes (docs/milestones/3.md, PR 9), on the runway with the brakes on: none at any dry power (idle, 50%, MIL), both at full
   // afterburner, and gone within 1 s of the throttle chopped to idle. What is drawn is read from the scene (src/render/plume.js,
   // shown()) every 50 ms; the frame rate is the overlay's, at idle and in full afterburner.

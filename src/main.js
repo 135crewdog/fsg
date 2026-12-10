@@ -11,6 +11,7 @@ import { createHud } from './hud.js';
 import { createMap } from './map.js';
 import { buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot.js';
 import { createTilt } from './input/tilt.js';
+import { createBrakesButton } from './ui/brakes.js';
 import { createRudder } from './ui/rudder.js';
 import { createThrottle } from './ui/throttle.js';
 import { createTrimButton } from './ui/trim.js';
@@ -102,7 +103,11 @@ const showButtons = () => {
     $('flaps-down').disabled = lever.down === null;
   }
 };
-for (const [control] of buttons) $(control).addEventListener('click', () => { pilot[control] = !pilot[control]; showButtons(); send(); });
+const tap = (control) => { pilot[control] = !pilot[control]; showButtons(); send(); };
+for (const [control] of buttons) if (control !== 'brake') $(control).addEventListener('click', () => tap(control));
+// The Brakes button does nothing with no weight on the wheels, and is faded there: the brakes stay as they were left
+// (src/ui/brakes.js; issue #111). The flight has the same rule (src/sim/game.js).
+const brakesButton = buttons.some(([control]) => control === 'brake') ? createBrakesButton($('brake'), () => tap('brake')) : null;
 // Each press of Up or Dn moves one setting; at the last one the button does nothing.
 for (const way of flapStops ? ['up', 'down'] : []) {
   $(`flaps-${way}`).addEventListener('click', () => {
@@ -131,6 +136,7 @@ const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, 
 /** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Advanced Trim. */
 const began = (reply) => {
   flight.began(reply);
+  brakesButton?.show(flight.onWheels);
   touchdown = null;
   Object.assign(copilot, { flying: Boolean(reply.copilotTrim && trimButton), said: reply.trim ?? null, id: reply.flight });
   trimButton?.letGo();
@@ -193,6 +199,7 @@ const openGame = (start) => {
     first: { copilotTrim: copilot.on },
     onState(message) {
       flight.state(message);
+      brakesButton?.show(flight.onWheels);
       if (copilot.flying && message.flight === copilot.id) { copilot.said = message.trim ?? null; trimButton.show(copilot.said); }
       for (const event of message.events ?? []) if (event.type === 'touchdown') touchdown = event;
       if (message.ended && mode === 'flying') crashed(message.ended);
