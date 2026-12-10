@@ -77,11 +77,13 @@
 
   In: JSBSim's own commands, fcs/elevator-cmd-norm (positive nose down), fcs/pitch-trim-cmd-norm,
   fcs/aileron-cmd-norm (positive right), fcs/roll-trim-cmd-norm, fcs/rudder-cmd-norm (positive nose left: the
-  copilot's, in the air), and this file's own fcs/pilot-rudder-cmd-norm (the same sense: the pilot's) and
-  fcs/copilot-pedals-cmd-norm (the same sense: the copilot's, on the ground).
+  copilot's, in the air), and this file's own fcs/pilot-rudder-cmd-norm (the same sense: the pilot's),
+  fcs/copilot-pedals-cmd-norm (the same sense: the copilot's, on the ground) and fcs/brakes-cmd-norm (the
+  Brakes button).
   Out: JSBSim's own names for the surfaces, which the game's state and the physics read:
   fcs/elevator-pos-rad, fcs/left-aileron-pos-rad, fcs/right-aileron-pos-rad, fcs/rudder-pos-rad (and each
   in degrees). The ailerons are written as an ordinary pair, one down and the other up by the same angle.
+  And JSBSim's own two wheel brakes, fcs/left-brake-cmd-norm and fcs/right-brake-cmd-norm.
 
   On the ground, the pedals steer, and the tilt is the ailerons, always (milestone 4.5,
   docs/milestones/4.5.md, pull request 8; the owner's decision of 7 December 2026, issue #42: "the slider
@@ -105,6 +107,33 @@
     sides of it.
     An airplane whose settings give the pilot no rudder and the copilot no feet has no steering on this
     control run.
+
+  The brakes (milestone 5, docs/milestones/5.md, pull request 5; the owner, 9 December 2026: "Each airplane's
+  brakes are set so it stops without skidding, ground looping or nosing over onto its prop"). The game's one
+  Brakes button is a command this file declares, fcs/brakes-cmd-norm, 1 on and 0 off, and this file works both
+  of JSBSim's wheel brakes from it (fcs/left-brake-cmd-norm and fcs/right-brake-cmd-norm: an airplane on this
+  control run gives the button that one command, not JSBSim's two).
+    No skid   is JSBSim's already: its brake is grip, "rolling + brake x (static - rolling)", and its comment
+              says "The BrakeFCoeff formula assumes that an anti-skid system is used" (FGLGear.cpp, v1.3.3).
+              Its wheels never lock.
+    How hard  they hold is the airplane's own number (aero.xml: simple/brakes-hold), the share of JSBSim's full
+              brake the button gives: all of it on the F-4C, under half on a taildragger, whose main wheels
+              are ahead of its centre of gravity, so that braking pitches it onto its nose.
+    They ease as the tail comes up, on an airplane whose file says where, what a pilot's toes do ("Tailwheel
+              aircraft are more subject to 'nose-over' accidents due to incorrect application of brakes",
+              Wikipedia, "Conventional landing gear"). All of the hold while the steered wheel, the first in
+              the file, a taildragger's tailwheel, carries weight (its leg pressed in simple/brakes-ease-tail-ft
+              or more), or while the nose is simple/brakes-ease-all-deg up or more; less as the tailwheel
+              lightens and the nose comes down; none with the tailwheel off the ground and the nose at
+              simple/brakes-ease-none-deg or lower. The larger of the two counts. The nose's angle is what
+              lets the brakes work with the tail in the air, which a stop from a tail-up roll needs; the
+              tailwheel's load is what keeps them on a hillside, where the nose's angle says nothing of how
+              high the tail is (flown both ways alone, docs/milestones/5.md: by the angle alone it rolls away
+              down an 8 degree slope with the brakes on; by the load alone a stop from 100 knots with the tail
+              up takes 3,500 ft). An airplane whose simple/brakes-ease-tail-ft is nothing has nothing to
+              ease: the F-4C, on its nosewheel.
+    In the air   the button does nothing, and that is the game's rule, not this file's (src/sim/game.js: with no
+              wheel on the ground the Brakes button drives nothing, so this command reads 0 there).
   What it replaces: from milestone 3 (docs/milestones/3-replan.md, pull request 4; the owner, 28 November
   2026) to version 0.0.41 the tilt was the pedals on the ground and the ailerons were neutral there, because
   one tilt did three jobs and steering at 60 knots also rolled the airplane. With a rudder slider the two
@@ -470,6 +499,48 @@
     <product> <property> simple/ground-pedals </property> <property> simple/on-the-ground </property> <property> simple/wheel-share </property> </product>
    </function>
    <output> fcs/steer-cmd-norm </output>
+  </fcs_function>
+ </channel>
+
+ <!--
+  The Brakes button, 1 on and 0 off: nothing, unless the game writes it (and with no wheel on the ground the game
+  writes nothing, whatever the button: src/sim/game.js). Declared here so that a flight needs nothing for it.
+ -->
+ <property value="0"> fcs/brakes-cmd-norm </property>
+
+ <channel name="Brakes">
+  <!--
+   How much of its hold the airplane's brakes have now, 0 to 1: all of it, unless the airplane's file says where
+   they ease (simple/brakes-ease-tail-ft more than nothing). Then the larger of two shares: the steered wheel's
+   leg, the first wheel in the file, by how far it is pressed in, all at simple/brakes-ease-tail-ft; and the
+   nose's angle, none at simple/brakes-ease-none-deg and all at simple/brakes-ease-all-deg.
+  -->
+  <fcs_function name="simple/brakes-eased">
+   <function>
+    <ifthen>
+     <gt> <property> simple/brakes-ease-tail-ft </property> <value> 0 </value> </gt>
+     <max>
+      <quotient> <property> gear/unit[0]/compression-ft </property> <property> simple/brakes-ease-tail-ft </property> </quotient>
+      <quotient>
+       <difference> <property> attitude/theta-deg </property> <property> simple/brakes-ease-none-deg </property> </difference>
+       <difference> <property> simple/brakes-ease-all-deg </property> <property> simple/brakes-ease-none-deg </property> </difference>
+      </quotient>
+     </max>
+     <value> 1 </value>
+    </ifthen>
+   </function>
+   <clipto>
+    <min> 0 </min>
+    <max> 1 </max>
+   </clipto>
+  </fcs_function>
+  <!-- Both wheel brakes, 0 to 1 of JSBSim's full brake: the button, by how hard this airplane's brakes hold, by how much of that they have now. -->
+  <fcs_function name="simple/brakes-asked">
+   <function>
+    <product> <property> fcs/brakes-cmd-norm </property> <property> simple/brakes-hold </property> <property> simple/brakes-eased </property> </product>
+   </function>
+   <output> fcs/left-brake-cmd-norm </output>
+   <output> fcs/right-brake-cmd-norm </output>
   </fcs_function>
  </channel>
 

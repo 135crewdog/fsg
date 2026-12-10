@@ -4,7 +4,7 @@
 //
 // Not yet in the app's list (src/sim/aircraft/list.js): it is flown headless until it has its picture (pull
 // requests 6 and 7). Its copilot's feet on the ground are pull request 4's (tests/p51d-ground.test.js); its
-// brakes are pull request 5.
+// brakes, which ease as its tail comes up, pull request 5's (tests/brakes.test.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -36,8 +36,8 @@ export const P51D = {
   startsNoseUp: true,
   /**
    * Which JSBSim command each of the game's controls drives (f4c.js has the nine). One throttle, one engine. No
-   * speedbrakes: that control drives nothing, and the app shows no button for it. The pilot's rudder and the
-   * Trim button as the F-4C has them.
+   * speedbrakes: that control drives nothing, and the app shows no button for it. The pilot's rudder, the
+   * Trim button and the Brakes button's one command as the F-4C has them.
    */
   controls: {
     pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 },   // JSBSim: positive is nose down
@@ -46,7 +46,7 @@ export const P51D = {
     gear: { to: ['gear/gear-cmd-norm'] },
     flaps: { to: ['fcs/flap-cmd-norm'] },
     speedbrake: { to: [] },
-    brake: { to: ['fcs/left-brake-cmd-norm', 'fcs/right-brake-cmd-norm'] },
+    brake: { to: ['fcs/brakes-cmd-norm'] },   // the control run's own: it works both of JSBSim's wheel brakes from it
     rudder: { to: ['fcs/pilot-rudder-cmd-norm'], sign: -1 },   // the control run's own, in JSBSim's sense: positive is nose left
     trim: { to: [] },   // the copilot's to read
   },

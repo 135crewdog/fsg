@@ -89,6 +89,7 @@ button:active { opacity: 0.6; }
   background: rgba(0, 0, 0, 0.3); color: rgba(255, 255, 255, 0.85);
 }
 #toggles button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
+#toggles button[aria-disabled="true"] { opacity: 0.4; }   /* where it does nothing: Brakes, with no wheel on the ground (#111). Faded as the Trim button is on the ground; white or see-through still, as the brakes were left */
 /* the flap lever (milestone 3, PR F), in the Flaps button's place on an airplane with more than one flap
    setting: a rocker, as an iOS stepper stood on end (the owner, 7 December 2026: smaller, Apple's way). One
    capsule the height of two buttons, its halves the two buttons, 44 points each and joined with no gap: a

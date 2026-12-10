@@ -483,6 +483,34 @@
    is 100 ft or less).
   -->
   <property value="20"> simple/steer-fade-kt </property>
+  <!--
+   The brakes (milestone 5, docs/milestones/5.md, pull request 5; the owner, 9 December 2026: brakes that stop it
+   "without skidding, ground looping or nosing over onto its prop"; aircraft/simple/controls.xml has the rule).
+   Its main wheels are 1.5 ft ahead of its centre of gravity and 6.7 ft below it, so braking pitches it onto its
+   nose: with all of JSBSim's brake and no easing the propeller is on the runway from 100 knots and from 60
+   (tests/brakes.test.js flies both).
+
+   They hold with 0.45 of JSBSim's brake (the plan: "about half"): a grip of 0.37 of the weight on the main
+   wheels, under the 0.46 that tips it from its three wheels (the main wheels 2.9 ft ahead of the centre of
+   gravity as it stands, over the 6.3 ft it stands above them). Set so that a stop from a three-point roll keeps
+   the tailwheel on the runway, where it steers. Flown at 0.4, 0.45 and 0.5 (throwaway flights): from 60 knots
+   three-point it stops in 650, 575 and 520 ft, and with 0.5 the tail floats off the runway all the way to the
+   stop; from 80 knots with full back tilt in 1,372, 1,231 and 1,114 ft.
+
+   They ease as the tail comes up. All of them while the tailwheel's leg is pressed in a tenth of a foot or
+   more (410 lb on it, of the 1,430 it stands with), or while the nose is 8 degrees up or more; none with the
+   tailwheel off the runway and the nose 2 degrees up or lower (it stands 11.6 degrees up; the tailwheel leaves
+   the runway at about 10.5). The two angles are the plan's, flown there and here: from 100 knots with the tail
+   just up the brakes work at once and it stops in 1,870 ft with the tailwheel down again by 48 knots, and with
+   full forward tilt held they ease off altogether and the nose goes 1.6 degrees down at the most. The
+   tailwheel's load is for a hillside, where the nose's angle says nothing of the tail's height: flown at 0.05,
+   0.1 and 0.2 ft, it holds parked down a 12 degree slope with each, and from 60 knots down a 5 degree slope
+   it stops in 901, 1,136 and 1,572 ft (by the angle alone: 1,636 ft, and down 8 degrees it rolls away).
+  -->
+  <property value="0.45"> simple/brakes-hold </property>
+  <property value="0.1"> simple/brakes-ease-tail-ft </property>
+  <property value="2"> simple/brakes-ease-none-deg </property>
+  <property value="8"> simple/brakes-ease-all-deg </property>
  </system>
 
  <!--
