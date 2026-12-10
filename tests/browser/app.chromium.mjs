@@ -1589,9 +1589,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // Its HUD at idle and at full power: its power in percent, never MIL or AB. Its propeller turns, and faster at full power.
   const turnOf = () => k.evaluate(() => window.fsg.picture.propellerTurn);
   const idleTurn = [await turnOf(), await k.waitForTimeout(500).then(turnOf)];
-  await k.evaluate(() => { const r = document.querySelector('#throttle .rail').getBoundingClientRect(); window.throttleTop = { x: r.left + r.width / 2, y: r.top + 2 }; });
-  const top = await k.evaluate(() => window.throttleTop);
-  await k.mouse.move(top.x, top.y); await k.mouse.down(); await k.mouse.up();
+  // Full throttle: the knob slid from the groove's middle up past its top, as a thumb does.
+  const rail = await k.evaluate(() => { const r = document.querySelector('#throttle .rail').getBoundingClientRect(); return { x: r.left + r.width / 2, middle: r.top + r.height / 2, above: r.top - 30 }; });
+  await k.mouse.move(rail.x, rail.middle); await k.mouse.down(); await k.mouse.move(rail.x, rail.above, { steps: 5 }); await k.mouse.up();
   const fullOn = await k.waitForFunction(() => window.fsg.pilot.throttle === 1 && window.fsg.picture.propellerRpm > 1400 && window.hudSays.includes('100%'), null, { timeout: 20000 }).then(() => true, () => false);
   const full = await flown();
   check(p.hudSays.includes('IDLE') && fullOn && !full.hudSays.some((w) => /^(MIL|AB)/.test(w)) && idleTurn[0] !== idleTurn[1] && p.propellerRpm > 250 && p.propellerRpm < 400,
@@ -1601,7 +1601,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   if (shots) await k.screenshot({ path: join(shots, 'p51d-start.png') });
   await k.click('#pause');
   const p51dPaused = await row();
-  check(!p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.locator('#copilot-trim').checkVisibility()),
+  check(!p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
     'paused: the Airplane row not shown, the picker behind it reading the P-51D; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
   if (shots) await k.screenshot({ path: join(shots, 'p51d-pause.png') });
   // Reopen the app: still the P-51D, on the fast build.

@@ -97,11 +97,12 @@ test('centre(): paused, hidden, crashed or a new flight, the rudder is centred a
   }
 });
 
-test('the slider is only for an airplane whose settings give the pilot a rudder: the F-4C, not the Cessna', () => {
+test('the slider is only for an airplane whose settings give the pilot a rudder: the F-4C and the P-51D, not the Cessna', () => {
   assert.ok(F4C.controls.rudder, 'the F-4C has it');
   assert.ok(!C172P.controls.rudder, 'the Cessna has none');
   assert.equal(controlsFrom({ throttle: 0, rudder: 1 }, { pitch: 0, roll: 0 }, C172P).rudder, undefined, 'and sends none');
-  assert.deepEqual(LIST.filter(({ aircraft }) => aircraft.controls.rudder).map(({ aircraft }) => aircraft.model), ['f4c'], 'of the app\'s airplanes, the F-4C');
+  // To 0.0.51 the list was the F-4C alone: ['f4c']. Since 0.0.52 (milestone 5, pull request 7) the P-51D has it too.
+  assert.deepEqual(LIST.filter(({ aircraft }) => aircraft.controls.rudder).map(({ aircraft }) => aircraft.model), ['f4c', 'p51d'], 'of the app\'s airplanes, both');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /const rudder = AIRCRAFT\.controls\.rudder \? createRudder\(\$\('rudder'\)/);
   assert.match(main, /\$\('rudder'\)\.hidden = !rudder;/);

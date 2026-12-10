@@ -279,8 +279,10 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
       if (loaded) {
         airplane.updateMatrixWorld(true);
         // How far each tyre's lowest point is above the ground under the airplane, inches; and which way the nose points (x east, y up, z south).
+        // Measured on the tyre's own points (`precise`): the quick box, the tyre's box turned and boxed again, reaches lower than
+        // the tyre once the airplane stands nose up (the P-51D at 14.8 degrees: 3.5 in below the runway where the tyres touch it).
         const ground = groundUnderJet();
-        out.wheelsIn = wheelNames.map((name) => (box.setFromObject(airplane.getObjectByName(name)).min.y - ground) / 0.0254);
+        out.wheelsIn = wheelNames.map((name) => (box.setFromObject(airplane.getObjectByName(name), true).min.y - ground) / 0.0254);
         out.nose = nose.set(0, 0, -1).applyQuaternion(airplane.quaternion).toArray();
         out.sizeM = airplane.size;
         out.camera = chase.camera.position.toArray();
