@@ -27,8 +27,6 @@ const NACA_RM = 'NACA RM L6J25 (1946)';
 const WIKIPEDIA = 'Wikipedia, "North American P-51 Mustang" (read 10 December 2026)';
 /** The approved plan: its lines, and the numbers the owner gave it. */
 const PLAN = 'docs/milestones/5.md';
-/** JSBSim's own P-51D, whose wheels and inertias are borrowed until the model's are measured. */
-const JSBSIM = 'JSBSim v1.3.3, aircraft/p51d/p51d.xml';
 
 const SPECS = 'the section "Specifications (P-51D Mustang)"';
 
@@ -50,10 +48,6 @@ export const ENGINE_RPM = { value: 3000, unit: 'rpm, at takeoff, military and wa
 export const IDLE_RPM = { value: [650, 700], unit: 'rpm, the throttle against its idle stop', source: HANDBOOK, where: 'section II, p. 31: "idle engine at 650 to 700 rpm"' };
 export const REDUCTION_GEAR = { value: 2.09, unit: 'engine turns to one of the propeller', source: NACA_RM, where: 'p. 3, "General Specifications and Dimensions": "Gear ratio ... 2.09:1"' };
 
-/** Where JSBSim's own P-51D has its centre of gravity and its tyres, in of its own frame (x aft, y right, z up), the legs at full length. */
-export const JSBSIM_CG = { value: [96.5, 0, -9], unit: 'in, JSBSim\'s structural frame', source: JSBSIM, where: 'mass_balance, location "CG"' };
-export const JSBSIM_MAIN_WHEEL = { value: [78, 71, -89.5], unit: 'in, JSBSim\'s structural frame (the right wheel; the left at y -71)', source: JSBSIM, where: 'ground_reactions, RIGHT_MLG' };
-export const JSBSIM_TAIL_WHEEL = { value: [282, 0, -47], unit: 'in, JSBSim\'s structural frame', source: JSBSIM, where: 'ground_reactions, TAIL_LG' };
 /** The real tailwheel's steering, which the game's is five times. */
 export const TAILWHEEL_STEERING = { value: 6, unit: 'degrees right or left, with the stick aft of neutral', source: HANDBOOK, where: 'section I, p. 21: "steering through connecting cables is possible up to 6 degrees right or left by use of the rudder pedals"' };
 
@@ -93,8 +87,12 @@ export const STALL_WARNING = { value: [3, 4], unit: 'mph above the stall, power 
 export const TRIM_SPEEDS = { value: [220, 140, 105], unit: 'kt: clean, flaps 1/2, gear and flaps Full', source: PLAN, where: '"The owner\'s answers", answer 2, and section 3, "Trim speeds"' };
 /** The copilot's slowest nose-up trim: the approach speeds, 1.2 times the stall. The handbook's pattern has 120 mph, 104 knots, over the edge of the field. */
 export const APPROACH_SPEEDS = { value: [105, 100, 100], unit: 'kt: clean, flaps 1/2, flaps Full', source: PLAN, where: 'section 3, "Approach speeds"' };
-/** Line 1: how it stands. */
-export const STANDING_NOSE_UP = { value: [11, 13], unit: 'degrees', source: PLAN, where: 'pull request 3, the first line' };
+/**
+ * Line 1: how it stands. Pull request 3's "nose 11° to 13° up" was JSBSim's bundled P-51D's stance (11.6°), which no
+ * source that opened confirms; on the model's wheels (pull request 6) it stands 14.8° up and failed it. The owner,
+ * 10 December 2026: "In lieu of technical specifications, match the model": the line is now the model's.
+ */
+export const STANDING_NOSE_UP = { value: [14, 16], unit: 'degrees', source: PLAN, where: 'pull request 6: the owner\'s answer, "match the model" (FlightGear\'s P-51D stands 14.8° up)' };
 export const STANDING_TAIL_SHARE = { value: [0.10, 0.20], unit: 'of the weight, on the tailwheel', source: PLAN, where: 'pull request 3, the first line' };
 /** "Within 10%": the plan's allowance on the speeds, the g and the roll. */
 export const WITHIN = { value: 0.10, unit: 'share', source: PLAN, where: 'pull request 3, "Done when"' };

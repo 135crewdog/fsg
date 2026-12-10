@@ -5,8 +5,9 @@ New in FSG, milestone 5 (docs/milestones/5.md, pull request 6), after models/con
 AC3D reader and glTF writer it uses. The owner's exception to "models are never built by Claude Code": a borrowed
 model, converted by a script that is kept here.
 
-The model is FlightGear's P-51D (https://github.com/zaretto/p51d), by Hal Van Engel and, before him, Jim Wilson and
-Jon Berndt; licence GPL version 2, at the commit named below. This script fetches its exterior model (AC3D), its
+The model is FlightGear's P-51D (https://github.com/zaretto/p51d): its exterior by Hal Van Engel (2010 to 2014), after
+Jim Wilson's first (2003), with Jon Berndt and onox (p51d-jsbsim-set.xml's authors); licence GPL version 2, at the
+commit named below. This script fetches its exterior model (AC3D), its
 canopy and propeller, its "Delivery Day" paint and its animation files, checks each against the fingerprint on
 record, and writes one binary glTF to docs/models.md:
 
@@ -409,7 +410,7 @@ def main():
     # ---- the file ----
     glb = Glb()
     j = glb.json
-    j['asset'].update(generator='FSG models/convert-p51d.py', copyright='Hal Van Engel, Jim Wilson, Jon Berndt and the FlightGear contributors; GPL-2.0')
+    j['asset'].update(generator='FSG models/convert-p51d.py', copyright='Hal Van Engel, Jim Wilson, Jon Berndt, onox and the FlightGear contributors; GPL-2.0')
     j['nodes'].append({'name': 'p51d', 'children': []})
     material_index, texture_index = {}, {}
 

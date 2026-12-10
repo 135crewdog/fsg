@@ -65,6 +65,8 @@ export function checkModel(model) {
   const middle = (list, axis) => (Math.max(...list.map((p) => p[axis])) + Math.min(...list.map((p) => p[axis]))) / 2;
   const partsOf = (motion) => (Array.isArray(motions[motion]) ? motions[motion] : Object.keys(motions[motion]));
   // The model itself is checked once (`it`); what an aircraft file must agree with it on, for every airplane that wears it (`wears`).
+  // Its three tyres, the steered wheel first (docs/models.md): a nosewheel airplane's, or the row's (a taildragger's).
+  const tyreNames = model.wheels ?? ['wheel_nose', 'wheel_left', 'wheel_right'], steered = tyreNames[0];
   const label = model.again ? `${file}, as ${aircraft.model} wears it` : file;
   const say = (line) => console.log(`  ${label}: ${line}`);
   const it = (name, ...rest) => { if (!model.again) test(`${file}: ${name}`, ...rest); };
@@ -124,11 +126,11 @@ export function checkModel(model) {
     say(`length ${length.toFixed(2)} m against ${real.lengthM} m (${((length / real.lengthM - 1) * 100).toFixed(2)}%); span ${wide.toFixed(2)} m against ${real.spanM.toFixed(2)} m (${((wide / real.spanM - 1) * 100).toFixed(2)}%)`);
     assert.ok(Math.abs(length / real.lengthM - 1) < real.lengthWithin, `length ${length}`);
     assert.ok(Math.abs(wide / real.spanM - 1) < real.spanWithin, `span ${wide}`);
-    // Nose along -Z, right wing along +X, up along +Y: the nose wheel is ahead of the main wheels, the rudder at
-    // the back and above the wheels, and it is the same either side.
+    // Nose along -Z, right wing along +X, up along +Y: the nose wheel is ahead of the main wheels (a tailwheel
+    // behind them), the rudder at the back and above the wheels, and it is the same either side.
     const back = (name) => (middle(points(name), 2) - box.min[2]) / length;
-    assert.ok(back('wheel_nose') < back('wheel_left') && back('rudder') > 0.8, 'nose to -Z: the rudder is in the last fifth of its length');
-    assert.ok(middle(points('rudder'), 1) > middle(points('wheel_nose'), 1) + 1, 'up along +Y: the rudder is above the wheels');
+    assert.ok((steered === 'wheel_tail' ? back(steered) > back('wheel_left') : back(steered) < back('wheel_left')) && back('rudder') > 0.8, 'nose to -Z: the rudder is in the last fifth of its length');
+    assert.ok(middle(points('rudder'), 1) > middle(points(steered), 1) + 1, 'up along +Y: the rudder is above the wheels');
     assert.ok(Math.abs(middle(all, 0)) < 0.05 && Math.abs(middle(points('airframe'), 0)) < 0.05, 'the centreline is x = 0');
     assert.ok(box.min[1] < 0 && box.max[1] > 0 && box.min[2] < 0 && box.max[2] > 0, 'the origin is inside the airplane');
   });
@@ -184,8 +186,10 @@ export function checkModel(model) {
     }
     if (motions.gear) {
       // Gear up, nothing hangs below the belly: the airplane is at least half a metre shallower. Down, the tyres are the lowest things on it.
-      const up = bounds(everyPoint({ gear: 0 })), down = bounds(everyPoint({ gear: 1 }));
-      const tyres = Math.min(...['wheel_nose', 'wheel_left', 'wheel_right'].map((name) => bounds(points(name, { gear: 1 })).min[1]));
+      // The belly is the airframe's: a propeller's tips, which turn below it, are left out (the P-51D's hang 11 in above its tyres).
+      const turning = new Set(model.propeller ? points('propeller', { gear: 0 }).map(String) : []), belly = (positions) => everyPoint(positions).filter((p) => !turning.has(String(p)));
+      const up = bounds(belly({ gear: 0 })), down = bounds(belly({ gear: 1 }));
+      const tyres = Math.min(...tyreNames.map((name) => bounds(points(name, { gear: 1 })).min[1]));
       say(`gear: down, the tyres are ${((up.min[1] - down.min[1]) / FT).toFixed(2)} ft below the belly`);
       assert.ok(up.min[1] > down.min[1] + 0.5, 'gear up, the airplane is at least half a metre shallower');
       assert.ok(Math.abs(tyres - down.min[1]) < 0.001, 'gear down, the tyres are the lowest things on it');
@@ -201,7 +205,8 @@ export function checkModel(model) {
   });
 
   if (model.propeller) {
-    it('the propeller: a part named `propeller` on the thrust line, at the front, holding the blades and a see-through disc', () => {
+    const { name: whose, diameterM, within, blades: sized } = model.propeller;
+    it(`the propeller: a part named \`propeller\` on the thrust line, at the front, holding the blades and a see-through disc, ${sized ? 'each ' : 'the disc '}${(diameterM / IN).toFixed(0)} in across (${whose}) within ${within * 100}%`, () => {
       const propeller = json.nodes[named('propeller')];
       assert.deepEqual(propeller.children.map((c) => json.nodes[c].name), ['propeller_blades', 'propeller_disc']);
       const local = (name) => json.meshes[json.nodes[named(name)].mesh].primitives.flatMap((p) => readAccessor(glb, p.attributes.POSITION));
@@ -209,7 +214,9 @@ export function checkModel(model) {
       // About the hub's own Z axis: the disc is flat across it and centred on it, and so are the blades.
       assert.ok(span(disc, 2) < 0.2 && Math.abs(middle(disc, 0)) < 0.02 && Math.abs(middle(disc, 1)) < 0.02, 'the disc is square to the thrust line and centred on it');
       assert.ok(Math.abs(middle(blades, 0)) < 0.03 && Math.abs(middle(blades, 1)) < 0.03, 'the blades are centred on the hub');
-      assert.ok(span(disc, 0) > 1.7 && span(disc, 0) < 2.1, 'a propeller about 75 inches across');
+      const across = (list) => Math.max(span(list, 0), span(list, 1));
+      say(`the disc ${across(disc).toFixed(3)} m across and the blades ${across(blades).toFixed(3)} m, against ${diameterM.toFixed(3)} m`);
+      for (const [part, list] of [['disc', disc], ...(sized ? [['blades', blades]] : [])]) assert.ok(Math.abs(across(list) / diameterM - 1) < within, `the ${part} ${across(list)} m across`);
       const material = json.materials[json.meshes[json.nodes[named('propeller_disc')].mesh].primitives[0].material];
       assert.equal(material.alphaMode, 'BLEND');
       assert.ok(middle(points('propeller_blades'), 2) < -1.5, 'the propeller is at the front');
@@ -249,7 +256,7 @@ export function checkModel(model) {
     // Each wheel in the aircraft file: fore and aft from the centre of gravity as loaded, sideways from the
     // centreline. In height its contact point is the ground the airplane stands on.
     const above = (p) => heightFt * FT - p[2] * Math.sin(pitch) + p[1] * Math.cos(pitch);   // of a point of the model, standing
-    ['wheel_nose', 'wheel_left', 'wheel_right'].forEach((name, k) => {
+    tyreNames.forEach((name, k) => {
       const tyre = points(name), ahead = -middle(tyre, 2) / IN, right = middle(tyre, 0) / IN, lowest = Math.min(...tyre.map(above)) / IN;
       say(`${name}: ${(ahead - (cg[0] - wheels[k].at[0])).toFixed(2)} in ahead of JSBSim's, ${(right - wheels[k].at[1]).toFixed(2)} in right of it, ${lowest.toFixed(2)} in above the ground (its leg has given ${wheels[k].givenIn.toFixed(2)} in)`);
       assert.ok(Math.abs(ahead - (cg[0] - wheels[k].at[0])) <= 1, `${name} fore and aft`);
