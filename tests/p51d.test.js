@@ -157,7 +157,7 @@ test('p51d: "`Merlin.xml` is the tool\'s output character for character" and "`J
   flight.dispose();
 });
 
-test('p51d: the settings name its contact points, the tailwheel first and the only wheel that steers; the copilot holds the pitch trim at zero; it is not yet in the app\'s list', async () => {
+test('p51d: the settings name its contact points, the tailwheel first and the only wheel that steers; the copilot holds the pitch trim at zero; it is in the app\'s list (since 0.0.52)', async () => {
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null }));
@@ -184,8 +184,9 @@ test('p51d: the settings name its contact points, the tailwheel first and the on
   assert.ok(Math.abs(corner - STALL_CLEAN.value * Math.sqrt(G_LIMIT.value)) < 0.01);
   assert.equal(A.limits.g, G_LIMIT.value);
   assert.ok(Math.abs(A.limits.knots - BOOK.AIRSPEED_LIMIT.value * MPH) < 2, 'the airspeed limit is the handbook\'s 505 mph');
-  // Flown headless until its picture (models/p51d.glb, pull request 6) is in the app (pull request 7).
-  assert.ok(!LIST.some(({ aircraft }) => aircraft === A || aircraft.model === A.model), 'not yet in the app\'s list');
+  // Flown headless until its picture (models/p51d.glb, pull request 6) was in the app: to 0.0.51 this line read "not
+  // yet in the app's list". Since 0.0.52 (pull request 7) it is, second, wearing its model (tests/p51d-app.test.js).
+  assert.ok(LIST.some(({ aircraft }) => aircraft === A) && A.glb === './models/p51d.glb', 'in the app\'s list, wearing its model');
   report.line(`p51d: ${contacts.length} contact points, the tailwheel first (it steers ${Math.abs(contacts[0].steer)} degrees either way); the stall angle is ${f2(angle)} degrees, the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${A.buffet.onsetDeg} degrees (${cite(STALL_WARNING)}); ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   flight.dispose();
 });

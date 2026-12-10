@@ -125,9 +125,9 @@ Against the F-4C's aircraft file, `aircraft/f4c/f4c.xml`, stood in JSBSim:
 
 The F-4C built from NASA data (milestone 3), set aside in `archive/f4c-nasa/` in version 0.0.28, wears the same model, with the same wheels. Its file's thrust line is NASA CR-2144's, which passes 6 in below the model's exits, and its speedbrake point is the panels' middle above (its `tests/checkride/f4c-reference.js`); its own row of the model's checks, `archive/f4c-nasa/tests/model.test.js`, holds both within an inch.
 
-### The stand-in P-51D, not yet in the app
+### The stand-in P-51D
 
-`models/p51d.glb` is the Mustang's picture until the owner builds his own (milestone 5, pull request 6): FlightGear's P-51D, by Hal Van Engel after Jim Wilson's first, with Jon Berndt and onox, licence GPL version 2, in its "Delivery Day - March 1944" paint, converted by `models/convert-p51d.py`. `models/CREDITS.md` says whose it is and what the script changed. Unlike the Cessna it is built to this page: its origin is the centre of gravity FlightGear's own P-51D flies about, and its gear is drawn at its loaded length. It is 9.86 m long and 11.33 m in span (a real P-51D's are 9.83 m and 11.28 m), 34,473 triangles in 1.7 MB, with its own eleven materials and four textures of 1,024 pixels. Its propeller is 3.48 m across at the disc and 3.45 m at the blades (a real one, 3.40 m).
+`models/p51d.glb` is the Mustang's picture until the owner builds his own (milestone 5, pull request 6; in the app since version 0.0.52, pull request 7): FlightGear's P-51D, by Hal Van Engel after Jim Wilson's first, with Jon Berndt and onox, licence GPL version 2, in its "Delivery Day - March 1944" paint, converted by `models/convert-p51d.py`. `models/CREDITS.md` says whose it is and what the script changed. Unlike the Cessna it is built to this page: its origin is the centre of gravity FlightGear's own P-51D flies about, and its gear is drawn at its loaded length. It is 9.86 m long and 11.33 m in span (a real P-51D's are 9.83 m and 11.28 m), 34,473 triangles in 1.7 MB, with its own eleven materials and four textures of 1,024 pixels. Its propeller is 3.48 m across at the disc and 3.45 m at the blades (a real one, 3.40 m).
 
 It has five motions, each one second, with a key for every frame at 24 frames a second:
 

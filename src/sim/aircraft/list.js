@@ -10,11 +10,16 @@
 // Since version 0.0.28 the list is one airplane, the F-4C (the owner, 28 November 2026: "So, we have a picker but
 // only one plane to pick. That's fine."). JSBSim's C172 and the NASA F-4C have left it: a choice saved for either
 // (`c172p`, or `f4c-simple`, the F-4C's name until then) gives the F-4C.
+//
+// Since version 0.0.52 it is two, the F-4C first and the P-51D (milestone 5, docs/milestones/5.md, pull request 7):
+// the F-4C is still what a new install, or a saved name not in the list, gets.
 import { F4C } from './f4c.js';
+import { P51D } from './p51d.js';
 
 /** The picker's list, first to last: each airplane's settings (src/sim/aircraft/) and the name the pilot reads. */
 export const LIST = Object.freeze([
   Object.freeze({ aircraft: F4C, name: 'F-4C' }),
+  Object.freeze({ aircraft: P51D, name: 'P-51D' }),
 ]);
 
 /** The same airplanes by their model name, as the Worker is asked for them ("fly", { aircraft: model }). */

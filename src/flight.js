@@ -20,7 +20,6 @@ import { surfaceReader } from './render/surfaces.js';
 import { FAR, createWorld } from './render/world.js';
 
 const DEG = Math.PI / 180, KT = 1.6878;
-const WHEELS = ['wheel_nose', 'wheel_left', 'wheel_right'];
 const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds up to this
 
 /**
@@ -57,6 +56,8 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   const chase = createChaseCamera(FAR);
   const look = createLook();   // a finger dragged across the view looks around; let go and the view comes back
   const between = createBetween();
+  // The model's three tyres (docs/models.md): a nosewheel airplane's, or the names its settings give (a taildragger's).
+  const wheelNames = aircraft.wheels ?? ['wheel_nose', 'wheel_left', 'wheel_right'];
   let hawaii = null;    // src/hawaii.js's, once it is on the device: the page's own ground, for the camera
   let steerpoint = null;   // the HUD's steerpoint, the HNL VORTAC, once Hawaii is laid
   let silhouette = null;   // the airplane from above, for the pause screen's map (Wings')
@@ -279,7 +280,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
         airplane.updateMatrixWorld(true);
         // How far each tyre's lowest point is above the ground under the airplane, inches; and which way the nose points (x east, y up, z south).
         const ground = groundUnderJet();
-        out.wheelsIn = WHEELS.map((name) => (box.setFromObject(airplane.getObjectByName(name)).min.y - ground) / 0.0254);
+        out.wheelsIn = wheelNames.map((name) => (box.setFromObject(airplane.getObjectByName(name)).min.y - ground) / 0.0254);
         out.nose = nose.set(0, 0, -1).applyQuaternion(airplane.quaternion).toArray();
         out.sizeM = airplane.size;
         out.camera = chase.camera.position.toArray();

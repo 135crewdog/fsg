@@ -11,27 +11,32 @@
 // only one plane to pick. That's fine."): one airplane, the F-4C, model f4c. A choice saved before it (f4c-simple,
 // c172p) gives the first, as any name not in the list does. (Until then a saved "f4c" was the NASA F-4C, and a
 // saved "c172p" JSBSim's C172: each stayed.)
+//
+// Version 0.0.52 (milestone 5, docs/milestones/5.md, pull request 7): two airplanes, the F-4C first and the P-51D,
+// model p51d. The F-4C is still the default.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BY_MODEL, LIST, aircraftFor } from '../src/sim/aircraft/list.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { P51D } from '../src/sim/aircraft/p51d.js';
 
-test('the list is the owner\'s one airplane, with its name: the F-4C, as "F-4C"', () => {
-  assert.deepEqual(LIST.map(({ name }) => name), ['F-4C']);
-  assert.deepEqual(LIST.map(({ aircraft }) => aircraft), [F4C]);
-  assert.deepEqual(LIST.map(({ aircraft }) => aircraft.model), ['f4c'], 'kept as the airplane\'s JSBSim name');
-  assert.deepEqual(Object.keys(BY_MODEL), ['f4c']);
+test('the list is the fleet so far, with their names: the F-4C first, as "F-4C", and the P-51D, as "P-51D"', () => {
+  assert.deepEqual(LIST.map(({ name }) => name), ['F-4C', 'P-51D']);
+  assert.deepEqual(LIST.map(({ aircraft }) => aircraft), [F4C, P51D]);
+  assert.deepEqual(LIST.map(({ aircraft }) => aircraft.model), ['f4c', 'p51d'], 'kept as the airplane\'s JSBSim name');
+  assert.deepEqual(Object.keys(BY_MODEL), ['f4c', 'p51d']);
   assert.ok(Object.isFrozen(LIST) && LIST.every(Object.isFrozen) && Object.isFrozen(BY_MODEL), 'nothing can change it');
   for (const { aircraft } of LIST) assert.ok(aircraft.glb && aircraft.files.length > 0, `${aircraft.model} has a model and its files`);
 });
 
-test('each saved name gives its airplane: a saved "f4c" is the F-4C', () => {
+test('each saved name gives its airplane: a saved "f4c" is the F-4C, a saved "p51d" the P-51D', () => {
   for (const { aircraft } of LIST) assert.equal(aircraftFor(aircraft.model), aircraft, aircraft.model);
   assert.equal(aircraftFor('f4c'), F4C, 'a saved "f4c" is the F-4C');
+  assert.equal(aircraftFor('p51d'), P51D, 'a saved "p51d" is the P-51D');
 });
 
 test('nothing saved, or a saved name that is not in the list, gives the first in the list: the F-4C, what a new install gets', () => {
-  for (const saved of [null, undefined, '', 'f-16', 'F4C', 'c172x', 'f4c-simple', 'c172p', 'constructor', '__proto__', 'toString', 42]) {
+  for (const saved of [null, undefined, '', 'f-16', 'F4C', 'P51D', 'p-51d', 'c172x', 'f4c-simple', 'c172p', 'constructor', '__proto__', 'toString', 42]) {
     assert.equal(aircraftFor(saved), LIST[0].aircraft, String(saved));
   }
   assert.equal(LIST[0].aircraft, F4C);

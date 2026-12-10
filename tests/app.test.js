@@ -15,6 +15,7 @@ import { BUILDS, homeOf } from '../src/fdm.js';
 import { AIRCRAFT } from '../src/sim/flight-run.js';
 import { BY_MODEL, LIST } from '../src/sim/aircraft/list.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { P51D } from '../src/sim/aircraft/p51d.js';
 import { INDEX, STORE } from '../src/sim/hawaii.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -114,12 +115,17 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   assert.deepEqual(Object.keys(AIRCRAFT), LIST.map(({ aircraft }) => aircraft.model));
   // Pull request 4 (docs/milestones/3-replan.md) put the simple F-4C first: ['f4c-simple', 'f4c', 'c172p'] (it was
   // ['f4c', 'c172p']). Version 0.0.28, the owner's decision of 28 November 2026: the F-4C alone, by its plain name.
-  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c']);
+  // Version 0.0.52 (milestone 5, pull request 7): the F-4C and the P-51D.
+  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c', 'p51d']);
   assert.equal(AIRCRAFT.f4c, F4C);
+  assert.equal(AIRCRAFT.p51d, P51D);
   assert.equal(F4C.glb, './models/f4c.glb', 'the F-4C wears the owner\'s model');
+  assert.equal(P51D.glb, './models/p51d.glb', 'the P-51D wears FlightGear\'s, converted (models/CREDITS.md)');
   // Its own file and engine, and both shared files: with the shared physics missing JSBSim does not fail the load cleanly, it dies (tests/f4c.test.js).
   assert.deepEqual(F4C.files.map((file) => fromSrc(homeOf(F4C) + file)),
     ['./aircraft/f4c/f4c.xml', './aircraft/f4c/Engines/J79.xml', './aircraft/f4c/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
+  assert.deepEqual(P51D.files.map((file) => fromSrc(homeOf(P51D) + file)),
+    ['./aircraft/p51d/p51d.xml', './aircraft/p51d/Engines/Merlin.xml', './aircraft/p51d/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
 });
 
 test('sw.js lists exactly what the app loads: every airplane in the list, its files and model, and nothing it does not load', () => {
@@ -150,7 +156,7 @@ test('each JSBSim build is an Emscripten file with its .wasm beside it, and both
   assert.deepEqual(Object.keys(BUILDS), ['weh', 'jseh'], 'the fast build and the fallback');
 });
 
-test('the credit on the pause screen names the JSBSim that is pinned, and Hawaii\'s photographs', () => {
+test('the credit on the pause screen names the JSBSim that is pinned, Hawaii\'s photographs and the P-51D\'s model', () => {
   const tag = read('jsbsim/pins.env').match(/^JSBSIM_TAG=v(.+)$/m)[1];
   // The credits are the small print at the pause screen's foot (they left its menu so the menu fits a phone's screen).
   // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8), came back with it
@@ -160,12 +166,18 @@ test('the credit on the pause screen names the JSBSim that is pinned, and Hawaii
   // Hawaii's photographs' credit joined JSBSim's on the one line in milestone 4 (pull request 6), as Wings words it
   // (index.html, commit 6d689b7); the index's own credits name the photographs' source. Since pull request 7 the
   // photographs' credit is along the foot of the pause screen's map, as in Wings, and JSBSim's stays under the menu.
+  // Since version 0.0.52 (milestone 5, pull request 7) the P-51D's model, FlightGear's (GPL 2, models/CREDITS.md), is
+  // credited on the line over the photographs': a second line under the menu ran into it on an iPhone 16 with an
+  // update offered, and out over the map (the plan's wording, docs/milestones/5.md, PR 7).
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
   assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1</p>`), `JSBSim ${tag}, on its line`);
   const map = pause.slice(pause.indexOf('<div class="map">'), pause.indexOf('<div class="card"'));
-  assert.ok(map.includes('<p class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the photographs, along the map\'s foot');
+  assert.ok(map.includes('<p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2<br>Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the P-51D\'s model and the photographs, along the map\'s foot');
   assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
-  assert.doesNotMatch(html, /Cessna|c172p|FlightGear/, 'nothing of the Cessna on the page');
+  assert.ok(LIST.some(({ aircraft }) => aircraft === P51D), 'the P-51D is in the app, so its model is credited');
+  assert.match(read('models/CREDITS.md'), /`p51d\.glb`[^]*Hal Van Engel[^]*GNU General Public License, version 2/, 'and its credit, with its authors, is with it in the repo');
+  assert.equal([...html.matchAll(/FlightGear/g)].length, 1, 'FlightGear once, for the P-51D\'s model');
+  assert.doesNotMatch(html, /Cessna|c172p/, 'nothing of the Cessna on the page');
   assert.equal([...html.matchAll(/class="about credits"/g)].length, 1, 'one line of credits');
   assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');
   assert.match(read('jsbsim/jsbsim-data/COPYING'), /GNU LESSER GENERAL PUBLIC LICENSE\s+Version 2\.1/, 'and its licence is in the repo');
@@ -308,8 +320,8 @@ test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random ru
 });
 
 // Milestone 4, pull request 8 (docs/milestones/4.md): the random runway switch, as Wings has it, and the Airplane row
-// hidden while the list has one airplane (the owner, 1 December 2026).
-test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane', () => {
+// hidden while the list has one airplane (the owner, 1 December 2026); since 0.0.52, shown in Settings only.
+test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane, and only in Settings', () => {
   const m = code(main);
   assert.match(html, /<button id="random-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="random-label"><\/button>/, 'off in the page as it opens');
   assert.match(m, /const RANDOM_KEY = 'fsg\.randomRunway';/);
@@ -319,8 +331,13 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and 
   assert.equal(m.match(/newFlight\(nextStart\(\)\)/g)?.length, 2, 'Fly (with the switch on) and Restart');
   // Since pull request 12 of milestone 4.5 also when the Advanced Trim switch was changed since the parked flight was made (on 8R, with random runway off).
   assert.match(m, /if \(randomOn \|\| copilot\.asked !== copilot\.on\) \{\s*await newFlight\(nextStart\(\)\);/, 'Fly moves the airplane only with the switch on: off, it is already parked on 8R');
-  assert.match(m, /picker\.closest\('\.row'\)\.hidden = LIST\.length < 2;/);
-  assert.equal(LIST.length, 1, 'the F-4C alone: the row is hidden');
+  // Milestone 4, pull request 8: hidden while the list had one airplane ("picker.closest('.row').hidden = LIST.length
+  // < 2"). Since 0.0.52 (milestone 5, pull request 7) the list has two, and the row shows in Settings only, before a
+  // flight, where Restart and Recenter leave it room (the owner, docs/milestones/4.md: "When the Mustang arrives the
+  // row comes back, in Settings only"). Part 11 of the Chromium run sees it shown there and not when paused.
+  assert.match(m, /const pickerRow = picker\.closest\('\.row'\);\s*pickerRow\.hidden = true;/, 'hidden as the page opens');
+  assert.match(m, /pickerRow\.hidden = !beforeFlight \|\| LIST\.length < 2;/, 'shown in Settings, with a second airplane');
+  assert.equal(LIST.length, 2, 'the F-4C and the P-51D');
 });
 
 test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim, read when a flight starts; the Trim button only on a flight that flies it', () => {

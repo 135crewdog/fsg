@@ -1,0 +1,62 @@
+// The P-51D in the app, headless: through the Worker, as the page gets it. New in FSG, milestone 5, pull request 7
+// (docs/milestones/5.md), after tests/f4c-app.test.js: the Worker's own list, the files as the page fetches them, and
+// what goes beside the state. The P-51D is the app's first propeller airplane: its propeller's shown speed goes
+// beside the state (the picture turns it), and no engines' numbers do (no plumes). It parks standing on its three
+// wheels at its own standing angle, nose up, with the flaps at 1/2, and its HUD's power is the throttle's own 0 to 1
+// (the HUD writes it in percent, src/hud.js: not a jet). The browser run (tests/browser/app.chromium.mjs, part 11)
+// holds its model's tyres to the runway and its buttons to its settings.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BUILDS, homeOf as pageHomeOf } from '../src/fdm.js';
+import { P51D } from '../src/sim/aircraft/p51d.js';
+import { buildPack } from '../src/sim/files.js';
+import { flightRun } from '../src/sim/flight-run.js';
+import { WorkerClient, createHandler } from '../src/sim/worker-handler.js';
+import { buttonsFor, flapSettings } from '../src/input/pilot.js';
+import { powerText } from '../src/hud.js';
+import { VARIANTS } from '../jsbsim/tests/lib/node.js';
+import { madeUpTimer } from './made-up-timer.js';
+
+test('p51d in the app: its buttons are Gear, the flap rocker and Brakes, with the rudder slider and no Boards; its HUD has no MIL or AB', () => {
+  assert.deepEqual(buttonsFor(P51D).map(([, name]) => name), ['Gear', 'Flaps', 'Brakes'], 'Flaps is drawn as the rocker');
+  assert.deepEqual(flapSettings(P51D).map(({ reads }) => reads), ['Up', '1/2', 'Full'], 'the rocker\'s settings');
+  assert.ok(P51D.controls.rudder.to.length > 0 && P51D.assists.copilotTrim, 'the rudder slider, and Advanced Trim with its Trim button');
+  assert.equal(P51D.mil, undefined, 'no MIL on the throttle');
+  assert.ok(P51D.jet !== true && !P51D.plumes && !P51D.engines, 'not a jet: no plumes and no engines\' numbers');
+  assert.deepEqual([0, 0.5, 1].map((power) => powerText(power, P51D.jet === true)), ['IDLE', '50%', '100%'], 'the HUD reads its power in percent');
+});
+
+for (const variant of VARIANTS) {
+  test(`${variant}, p51d in the app: parked on its three wheels nose up, its propeller's speed beside the state and no engines' numbers, through the Worker, as the page gets them`, async () => {
+    const inSrc = (path) => new URL(path, new URL('../src/', import.meta.url));
+    const timer = madeUpTimer(), states = [];
+    let handle;
+    const client = new WorkerClient((message) => void handle(message));
+    handle = createHandler((message) => {
+      if (message.type === 'state') states.push(message);
+      else queueMicrotask(() => client.receive(message));
+    }, flightRun(timer));
+    const pack = buildPack(new Map(P51D.files.map((path) => [path, readFileSync(fileURLToPath(inSrc(pageHomeOf(P51D) + path)))])));
+    await client.request({ type: 'init', moduleUrl: inSrc(BUILDS[variant].module).href, packs: [['/data', pack]] });
+    const started = await client.request({ type: 'fly', aircraft: 'p51d' });
+    const at = (name) => started.stateNames.indexOf(name);
+    assert.equal(started.stateNames.length, 34 + P51D.contacts.length, 'the state is milestone 1\'s 34 numbers and the contact points: nothing added to it');
+    assert.equal(started.engines, null, 'no engines\' numbers: no plumes');
+    const wheels = [0, 1, 2].map((k) => started.state[at(`gear/unit[${k}]/WOW`)]);
+    const pitchDeg = started.state[at('attitude/theta-rad')] * 180 / Math.PI;
+    assert.deepEqual(wheels, [1, 1, 1], 'parked on its three wheels');
+    assert.ok(Math.abs(pitchDeg - P51D.standingPitchDeg) < 0.1, `standing at its own angle, nose up: ${pitchDeg.toFixed(2)} degrees (its settings: ${P51D.standingPitchDeg})`);
+    assert.ok(Math.abs(started.state[at('position/h-agl-ft')] - P51D.standingFt) < 0.05, `its centre of gravity ${started.state[at('position/h-agl-ft')].toFixed(3)} ft up (its settings: ${P51D.standingFt})`);
+    assert.equal(started.state[at('fcs/flap-pos-norm')], 0.5, 'the flaps at 1/2');
+    assert.ok(started.propellerRpm > 250 && started.propellerRpm < 400, `parked, idle: the propeller at ${started.propellerRpm.toFixed(0)} rpm`);
+    const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true, flaps: 0.5 } }); timer.fire(); timer.run(ms); return states.at(-1); };
+    const full = await after(1, 10000);
+    assert.ok(full.ended === null && full.engines === null, 'still no engines\' numbers');
+    assert.ok(full.propellerRpm > 1400 && full.propellerRpm < 1450, `full power: the propeller at ${full.propellerRpm.toFixed(0)} rpm`);
+    assert.ok(Math.abs(full.state[at('fcs/throttle-pos-norm')] - 1) < 1e-9, 'the HUD\'s power, the throttle\'s own: 1, 100%');
+    console.log(`  ${variant}: parked ${pitchDeg.toFixed(2)} degrees nose up on three wheels; the propeller ${started.propellerRpm.toFixed(0)} rpm at idle, ${full.propellerRpm.toFixed(0)} at full power`);
+    await client.request({ type: 'end' });
+  });
+}
