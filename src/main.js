@@ -124,25 +124,40 @@ for (const way of flapStops ? ['up', 'down'] : []) {
 const rudder = AIRCRAFT.controls.rudder ? createRudder($('rudder'), (value) => { pilot.rudder = value; send(); }) : null;
 $('rudder').hidden = !rudder;
 $('controls').classList.toggle('has-rudder', Boolean(rudder));
-// Advanced Trim (milestone 4.5, pull request 12; docs/milestones/4.5.md, section 6). `on` is the pause screen's switch;
-// `asked` is what the flight now parked or flying was started with, and `flying` whether it flies Advanced Trim (the
-// Worker's reply: an airplane whose copilot cannot trim flies as it always did). `said` is what that flight last said
-// of the copilot's trim beside its state ({ has, trimming, knots }), and `id` its number, so a state of an earlier
-// flight is not taken for it.
-const copilot = { on: false, asked: false, flying: false, said: null, id: null };
+// Advanced Trim (milestone 4.5, pull request 12; docs/milestones/4.5.md, section 6). `on` is the pause screen's switch,
+// and `flying` whether the flight now parked or flying flies Advanced Trim (the Worker's word: an airplane whose
+// copilot cannot trim flies as it always did). `said` is what that flight last said of the copilot's trim beside its
+// state ({ has, trimming, knots, can }), and `id` its number, so a state of an earlier flight is not taken for it.
+const copilot = { on: false, flying: false, said: null, id: null };
 // The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Advanced Trim:
 // held, it sends `trim`; let go after the copilot took the elevator, the phone's angle in pitch is the new level
 // (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
 const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
+/** The flight's word on its trim (the Worker's reply to "fly", or to the switch): the Trim button shows if it flies Advanced Trim. */
+const trimIs = (reply) => {
+  Object.assign(copilot, { flying: Boolean(reply.copilotTrim && trimButton), said: reply.trim ?? null });
+  trimButton?.letGo();
+  trimButton?.show(copilot.said);
+  $('trim').hidden = !copilot.flying;
+};
 /** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Advanced Trim. */
 const began = (reply) => {
   flight.began(reply);
   brakesButton?.show(flight.onWheels);
   touchdown = null;
-  Object.assign(copilot, { flying: Boolean(reply.copilotTrim && trimButton), said: reply.trim ?? null, id: reply.flight });
-  trimButton?.letGo();
-  trimButton?.show(copilot.said);
-  $('trim').hidden = !copilot.flying;
+  copilot.id = reply.flight;
+  trimIs(reply);
+};
+/**
+ * The Advanced trim switch, told to the flight that is there, parked, paused or flying (milestone 5, feel round 1:
+ * docs/milestones/5.md; the owner, 10 December 2026: "the Advanced trim switch should change the trim right away in
+ * flight, not wait for the next Restart"). The flight answers with what it now flies, and the Trim button comes or
+ * goes with it. A new flight still waiting for its ground answers nothing: its own start says (`began`). Answers come
+ * in the order the flights were told, so the last word is the newest.
+ */
+const tellTrim = () => {
+  if (!game || game.failed || !trimButton) return;
+  game.copilotTrim(copilot.on).then((reply) => { if ('copilotTrim' in reply) trimIs(reply); }, () => {});
 };
 // As every flight starts: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap lever), speedbrakes in, brakes on.
 const parkControls = () => {
@@ -195,7 +210,6 @@ const openGame = (start) => {
   stopped = null;
   pickerLive();
   showDev();
-  copilot.asked = copilot.on;
   return startGame(AIRCRAFT, start, {
     first: { copilotTrim: copilot.on },
     onState(message) {
@@ -213,6 +227,7 @@ const openGame = (start) => {
     pickerLive();
     began(opened.first);
     if (!overrideOn) game.override(false).catch(() => {});   // a new Worker starts with the override on
+    if (Boolean(opened.first.copilotTrim) !== copilot.on) tellTrim();   // the switch was changed while JSBSim started
     showDev();
     // The device's proof of the reader (pull request 5): the height of 8R's threshold, the start, as the Worker reads it from the store.
     Object.assign(hawaii, { eightRFt: null, error: null });
@@ -349,8 +364,8 @@ setRandom(savedRandom === 'on');
 randomSwitch.addEventListener('click', () => setRandom(randomSwitch.getAttribute('aria-checked') !== 'true'));
 // Advanced Trim (milestone 4.5, pull request 12): off, the flight flies Simple Trim, the configuration's trim speeds;
 // on, the copilot trims off the tilt the pilot holds steady, and the Trim button shows. Off until the pilot turns it
-// on, kept between visits. It is read when a flight starts, at Fly and at every Restart: a flight under way keeps the
-// trim it started with, since a trim swapped under the pilot's hands would move the nose by itself (section 6).
+// on, kept between visits. A flight starts with it as it is, and a tap tells the flight that is there (`tellTrim`):
+// it takes hold at once, in flight too (milestone 5, feel round 1; to 0.0.52 it waited for the next Restart).
 const COPILOT_TRIM_KEY = 'fsg.copilotTrim';
 const copilotSwitch = $('copilot-trim');
 const setCopilotTrim = (on) => {
@@ -361,7 +376,7 @@ const setCopilotTrim = (on) => {
 let savedCopilotTrim = null;
 try { savedCopilotTrim = localStorage.getItem(COPILOT_TRIM_KEY); } catch { /* storage may be blocked */ }
 setCopilotTrim(savedCopilotTrim === 'on');
-copilotSwitch.addEventListener('click', () => setCopilotTrim(copilotSwitch.getAttribute('aria-checked') !== 'true'));
+copilotSwitch.addEventListener('click', () => { setCopilotTrim(copilotSwitch.getAttribute('aria-checked') !== 'true'); tellTrim(); });
 copilotSwitch.closest('.row').hidden = !(AIRCRAFT.assists?.copilotTrim && trimButton);   // only for an airplane whose copilot can trim
 
 /** Where the next flight starts: a runway end picked at random, or 8R. */
@@ -518,10 +533,7 @@ const newFlight = async (start) => {
   for (const button of buttons) button.disabled = true;
   try {
     if (!game || game.failed) await openGame(start);
-    else {
-      copilot.asked = copilot.on;
-      began(await game.fly({ held: true, crashOverride: overrideOn, copilotTrim: copilot.on, start }));
-    }
+    else began(await game.fly({ held: true, crashOverride: overrideOn, copilotTrim: copilot.on, start }));
   } finally {
     buttons.forEach((button, k) => { button.disabled = were[k]; });
   }
@@ -553,9 +565,9 @@ const fly = () => {
     if (!yes) { letSleep(); show('denied'); return; }
     motionAllowed = true;
     interrupted = false;
-    // A new flight first with random runway on, or if the Advanced Trim switch was changed (in Settings) since the
-    // parked one was made: the switch is read when a flight starts.
-    if (randomOn || copilot.asked !== copilot.on) {
+    // A new flight first with random runway on. (The Advanced trim switch, changed in Settings, has told the parked
+    // flight already: `tellTrim`. To 0.0.52 that took a new flight too.)
+    if (randomOn) {
       await newFlight(nextStart());
       if (!game) return;   // it did not start: the crashed screen says so
       parkControls();

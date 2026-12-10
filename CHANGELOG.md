@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.53
+
+- The Advanced trim switch now changes the trim right away, in flight too: pause, flip it, resume. It no longer waits for the next Restart. Turned on, the copilot picks the trim up where it is, so nothing moves, and the Trim button appears. Turned off, the trim for the flaps and the afterburner counts again at once and the Trim button goes; if you were trimmed for another speed, the nose moves as you resume.
+
 ## 0.0.52
 
 - The P-51D Mustang is here. Pick it under Airplane in Settings on the start screen; your choice is kept, and the F-4C is still what a new install flies. It has gear, a flap rocker (Up, 1/2, Full), brakes and the rudder slider, no speedbrakes and no afterburner: the HUD reads its power in percent. Its picture is FlightGear's P-51D, credited at the foot of the map.

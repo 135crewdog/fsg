@@ -129,7 +129,8 @@ test('p51d ground: every analog airplane has the copilot\'s feet on the ground, 
   // swings away with its tail up; a nosewheel airplane runs straight by itself, and the F-4C's is nothing.
   for (const [aircraft, steadies] of [[A, 0.35], [F4C, 0]]) {
     assert.deepEqual(aircraft.assists.groundFeet, { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies }, `${aircraft.model}: his pedals, right positive, into JSBSim's sense (positive nose left)`);
-    assert.deepEqual(assistWrites(aircraft.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', PEDALS], `${aircraft.model}: the copilot writes the trim he holds, the rudder in the air and the pedals on the ground`);
+    // (And, since milestone 5's feel round 1, the Advanced trim switch and his trim, nothing while the switch is off: tests/trim-switch.test.js.)
+    assert.deepEqual(assistWrites(aircraft.assists), ['fcs/pitch-trim-cmd-norm', aircraft.assists.copilotTrim.on, aircraft.assists.copilotTrim.to, 'fcs/rudder-cmd-norm', PEDALS], `${aircraft.model}: the copilot writes the trim he holds, the rudder in the air and the pedals on the ground`);
   }
   assert.ok(!assistWrites(NO_FEET).includes(PEDALS), 'and a flight started without them does not write it');
   const controls = bytesOf(A, 'aircraft/simple/controls.xml').toString(), live = controls.replace(/<!--[^]*?-->/g, '');

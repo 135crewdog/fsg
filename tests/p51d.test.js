@@ -169,7 +169,8 @@ test('p51d: the settings name its contact points, the tailwheel first and the on
   assert.deepEqual(contacts.slice(0, 3).map((c) => c.brake), ['NONE', 'LEFT', 'RIGHT'], 'brakes on the main wheels only');
   assert.deepEqual(contacts.map((c) => c.type), ['BOGEY', 'BOGEY', 'BOGEY', ...contacts.slice(3).map(() => 'STRUCTURE')]);
   // The copilot, as the F-4C's: he writes the rudder in the air and the pedals on the ground (tests/p51d-ground.test.js), and holds the pitch trim at zero.
-  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', 'fcs/copilot-pedals-cmd-norm']);
+  // (Since milestone 5's feel round 1, the Advanced trim switch and his trim too, at every step: nothing while the switch is off.)
+  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/copilot-trim-on', 'fcs/copilot-trim-norm', 'fcs/rudder-cmd-norm', 'fcs/copilot-pedals-cmd-norm']);
   assert.deepEqual(assistWrites(A.assists), assistWrites(F4C.assists));
   assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
   assert.deepEqual(Object.keys(A.controls), Object.keys(F4C.controls), 'the game\'s nine controls, as the F-4C has them');

@@ -130,8 +130,24 @@ export class Flight {
   state;
   /** The controls as last given to fly(): the seven, and `rudder` and `trim` (the Trim button, held or not) on an airplane that has them. */
   controls;
-  /** True for a flight that flies Advanced Trim: started with `copilotTrim`, on an aircraft whose copilot can. It keeps it to its end. */
-  copilotTrim = false;
+  /** True while the flight flies Advanced Trim: started with `copilotTrim`, or switched to it since (`switchTrim`), on an aircraft whose copilot can. */
+  get copilotTrim() { return Boolean(this.assists?.copilotTrimOn); }
+
+  /**
+   * The pause screen's Advanced trim switch, changed in flight (milestone 5, feel round 1: docs/milestones/5.md;
+   * the owner, 10 December 2026). It takes hold at the next step: turned on, the copilot takes the trim where
+   * the configuration has it, so nothing moves; turned off, the configuration's trim counts again at once
+   * (src/sim/assists.js, "The switch"). It is an input like any other, so it is on the tape. Told what the flight
+   * already flies, or on an aircraft whose copilot cannot trim, or once the flight has ended, nothing changes.
+   * Returns whether the flight now flies Advanced Trim.
+   */
+  switchTrim(on) {
+    if (this.assists && !this.ended) {
+      this.assists.switchTrim(on, this.state);
+      this.#write();
+    }
+    return this.copilotTrim;
+  }
   /**
    * Set by an airborne start: the throttle and stick that hold the trimmed flight (the checkride starts from
    * these), and what JSBSim's own trim found: its pitch trim, and the roll stick with no roll trim at all.
@@ -189,10 +205,13 @@ export class Flight {
    *
    * `copilotTrim` is the pause screen's other switch (milestone 4.5, docs/milestones/4.5.md, section 6), off
    * unless told otherwise: with it on, on an aircraft whose copilot can trim (`assists.copilotTrim`), the flight
-   * flies Advanced Trim from its start to its end: the configuration sets no trim, and the copilot takes off the
-   * tilt the pilot holds steady (src/sim/assists.js). Off, or on any other aircraft, the flight is as it always
-   * was, to the last digit: nothing more is set or written. A flight started in the air with it on starts at the
-   * clean setting (the phone level holds the clean trim speed), whatever its flaps.
+   * flies Advanced Trim from its start: the configuration sets no trim, and the copilot takes off the tilt the
+   * pilot holds steady (src/sim/assists.js). The switch may be changed in flight (`switchTrim`; milestone 5,
+   * feel round 1), so on such an aircraft the switch and the copilot's trim are inputs at every step of every
+   * flight. Off, both are written as nothing, which is what the control run has them as, and the flight is as
+   * it always was, to the last digit; on any other aircraft nothing more is set or written at all. A flight
+   * started in the air with it on starts at the clean setting (the phone level holds the clean trim speed),
+   * whatever its flaps.
    *
    * An aircraft whose settings ask (`startsNoseUp`: a taildragger, the P-51D) starts a flight on the ground at
    * its standing nose-up angle (`standingPitchDeg`), on its three wheels; any other starts level, as every one
@@ -214,7 +233,7 @@ export class Flight {
     const ground = patch.grid;
     const flight = new Flight();
     flight.aircraft = aircraft;
-    const trims = { copilotTrim: flight.copilotTrim = Boolean(copilotTrim && assists?.copilotTrim) };
+    const trims = { copilotTrim: Boolean(copilotTrim && assists?.copilotTrim) };
     Object.assign(flight, { terrain, patch, patchPosts, patchMargin, ground });
     const fdm = flight.fdm = Fdm.create(module, { dt: DT, ground, onEvent, integrators: aircraft.stepping });
     try {
@@ -224,7 +243,7 @@ export class Flight {
       // (A flight started in the air starts with no wheel on the ground: the Brakes button drives nothing there from the start.)
       const commands = commandsFor(aircraft, airborne ? { ...flight.controls, [DEAD_IN_THE_AIR]: false } : flight.controls);
       // The inputs: the commands the controls drive, then any the assists alone write.
-      flight.inputNames = [...new Set([...commands.map(([name]) => name), ...(assists ? assistWrites(assists, trims) : [])])];
+      flight.inputNames = [...new Set([...commands.map(([name]) => name), ...(assists ? assistWrites(assists) : [])])];
       const inputAt = (name) => flight.inputNames.indexOf(name);
       for (const [control, { to, sign = 1 }] of Object.entries(aircraft.controls)) for (const name of to) flight.#drives.push([inputAt(name), control, sign]);
       flight.stateNames = STATE.map(([name]) => name);
@@ -360,10 +379,10 @@ export class Flight {
   /**
    * The copilot's trim, as the flight tells it beside its state: { has, trimming, knots }: whether the copilot has
    * the elevator (the Trim button, held), which way he is trimming by himself (1 nose up, -1 nose down, 0 not),
-   * and the speed the phone level would hold, knots. Null for a flight that does not fly Advanced Trim.
+   * and the speed the phone level would hold, knots. Null while the flight does not fly Advanced Trim.
    */
   get trim() {
-    return this.copilotTrim ? this.assists.copilotTrim(this.state) : null;
+    return this.assists?.copilotTrim(this.state) ?? null;
   }
 
   /** One number of the state by JSBSim's name, as of the last step. */
