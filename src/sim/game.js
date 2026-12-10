@@ -185,6 +185,10 @@ export class Flight {
    * was, to the last digit: nothing more is set or written. A flight started in the air with it on starts at the
    * clean setting (the phone level holds the clean trim speed), whatever its flaps.
    *
+   * An aircraft whose settings ask (`startsNoseUp`: a taildragger, the P-51D) starts a flight on the ground at
+   * its standing nose-up angle (`standingPitchDeg`), on its three wheels; any other starts level, as every one
+   * did before milestone 5, to the last digit.
+   *
    * An aircraft's settings may name JSBSim's stepping rules (`stepping`: see src/sim/aircraft/f4c.js); with
    * none JSBSim keeps its defaults. They are part of the tape, so native JSBSim steps a replay the same way.
    *
@@ -233,7 +237,9 @@ export class Flight {
         // Geodetic latitude: JSBSim's plain "latitude" is geocentric, 10 nm away at this latitude.
         ['ic/lat-geod-deg', lat * DEG], ['ic/long-gc-deg', lon * DEG], ['ic/psi-true-deg', at.headingDeg],
         // The speed goes in last: JSBSim holds it while the height is set, not the other way round.
-        ...(airborne ? [['ic/h-sl-ft', airborne.heightFt], ['ic/vc-kts', airborne.knots]] : [['ic/h-agl-ft', aircraft.standingFt]]),
+        // A taildragger stands nose up, and starts so (`startsNoseUp`): any other airplane starts level, as always.
+        ...(airborne ? [['ic/h-sl-ft', airborne.heightFt], ['ic/vc-kts', airborne.knots]]
+          : [['ic/h-agl-ft', aircraft.standingFt], ...(aircraft.startsNoseUp ? [['ic/theta-deg', aircraft.standingPitchDeg]] : [])]),
         ['propulsion/set-running', -1],   // every engine running
         ['propulsion/fuel_freeze', 1],    // constant weight: fuel never burns
         ...commands,
