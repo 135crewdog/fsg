@@ -6,13 +6,13 @@
 // press the FTR, manipulate the controls to their desired position, and then release the FTR" (US Army, the AH-64's
 // note; the FAA's Helicopter Flying Handbook, ch. 4). Garmin's autopilots trim nothing while the pilot holds the
 // control-wheel-steering button. So here:
-//   - held, it sends `trim`; the flight's copilot then holds the stabilator where it is (in the air, always: the owner, 8 December 2026), and
+//   - held, it sends `trim`; the flight's copilot then holds the elevator where it is (in the air, always: the owner, 8 December 2026), and
 //     the pilot moves the phone to where he wants level to be;
-//   - let go, if the flight said the copilot had the stabilator, the phone's angle in pitch at that moment becomes the
+//   - let go, if the flight said the copilot had the elevator, the phone's angle in pitch at that moment becomes the
 //     tilt's neutral, in the same message that lets the button go, so the stick sent with it is neutral and nothing
 //     jumps. The roll's neutral is not touched. If the flight said he did not have it, only the button is let go;
 //   - it stays held until that finger lifts, wherever it wanders: a drag that starts on it presses nothing else;
-//   - it is white while the copilot has the stabilator, and see-through otherwise; faded, as the flap rocker's
+//   - it is white while the copilot has the elevator, and see-through otherwise; faded, as the flap rocker's
 //     chevron is at its last setting, where it does nothing: on the ground (the owner, 9 December 2026). A chevron
 //     beside the word shows while the copilot trims by himself: up for a faster trim speed, nose down, and down for
 //     a slower one, nose up, as a trim wheel is seen to turn in a cockpit (the owner, 9 December 2026; to 0.0.46
@@ -29,7 +29,7 @@
  * pausing, on a crash and at a new flight; a finger still down then is ignored until it lifts); show(trim) is called
  * with what the flight says beside every state, and draws it.
  *
- * Whether the copilot has the stabilator is decided by the flight at the step it takes the press, and holds until the
+ * Whether the copilot has the elevator is decided by the flight at the step it takes the press, and holds until the
  * button is let go (src/sim/assists.js). A state that answers a press is the first one to come after the flight has
  * the press; one already on its way does not. So a thumb lifted before that answer has come (a quick tap) waits for
  * it, a state or so, about 10 ms, before the button is let go (Codex, on pull request 12): decided from the state

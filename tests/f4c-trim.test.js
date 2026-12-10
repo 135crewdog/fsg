@@ -282,7 +282,7 @@ test('f4c trim: "A level run from 350 knots in full afterburner: the stick that 
 
 test('f4c trim: "Full back tilt at 600 knots in full afterburner: 8.5 g within 3%."', async () => {
   const run = burnerRun(await module(), { heightFt: 2000, fromKt: 500, toKt: 600 }), flight = run.flight, from = P.seen(flight), lit = given(flight), speed = trimSpeed(flight), neutral = flight.get('simple/stick-neutral');
-  const rows = P.fly(flight, 3, (r) => ({ throttle: 1, pitch: 1, roll: P.wingsLevel(r) })), most = Math.max(...rows.map((r) => r.g)), stabilator = Math.min(...rows.map((r) => r.stabilator)), asked = flight.get('simple/pitch-asked');
+  const rows = P.fly(flight, 3, (r) => ({ throttle: 1, pitch: 1, roll: P.wingsLevel(r) })), most = Math.max(...rows.map((r) => r.g)), stabilator = Math.min(...rows.map((r) => r.elevator)), asked = flight.get('simple/pitch-asked');
   // And full forward: all of the forward stick.
   P.fly(flight, 0.5, (r) => ({ throttle: 1, pitch: -1, roll: P.wingsLevel(r) }));
   const forward = flight.get('simple/pitch-asked');

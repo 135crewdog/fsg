@@ -54,7 +54,7 @@
 //             (milestone 3, pull request 8): { thrust, afterburner }, one number for each engine, for an
 //             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null. `trim` goes the same way
 //             (milestone 4.5, pull request 11), for a flight that flies Advanced Trim: { has, trimming, knots }:
-//             whether the copilot has the stabilator (the Trim button, held, where he could take it), which way
+//             whether the copilot has the elevator (the Trim button, held, where he could take it), which way
 //             he is trimming by himself (1 nose up, -1 nose down, 0 not) and the speed the phone level would
 //             hold, knots (null where no speed is). Null for any other flight.
 //             `waiting` is true while the flight stands still for ground that has not loaded; `waitedSeconds`

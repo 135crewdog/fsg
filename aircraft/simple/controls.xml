@@ -11,10 +11,10 @@
   curve against speed, as cables and pushrods would: slow, it moves a long way and does little; fast, it
   moves a little and does a lot. No modes." The curve is Wings' rule (135crewdog/wings, src/sim/aero.js,
   elevatorPower and aileronPower, commit 6d689b7), written here as how far the surface moves:
-    Pitch   Full back stick is all of the stabilator's travel below corner speed, where the wing stalls
+    Pitch   Full back stick is all of the elevator's travel below corner speed, where the wing stalls
             before the g limit; faster, it is only as much travel as holds the g limit in a turn (the pull
             back to the trim angle at that g's angle of attack, and the damping at that turn's pitch rate).
-            Forward stick has the stabilator's smaller travel the other way, and when fast as much of it as
+            Forward stick has the elevator's smaller travel the other way, and when fast as much of it as
             holds the negative g limit.
     Roll    Full stick is all of the ailerons' travel up to the roll rate's speed; faster, less, so that
             the roll rate holds instead of growing.
@@ -29,17 +29,17 @@
             pilot's rudder alone (below).
     Trim    The stick's neutral follows the flaps (feel round 1; the owner, 28 November 2026: "Full: 150. 1/2: about
             200"): each flap setting has a trim speed, the airplane's own, and with the stick at neutral the
-            stabilator holds the nose at the angle of attack that holds it (aero.xml works out the angle). It is
+            elevator holds the nose at the angle of attack that holds it (aero.xml works out the angle). It is
             the airplane's rigging, as a real flap lever that re-trims the tail is: the copilot does no trimming
             and writes nothing for it. It is added to the stick before the curve and before the stops, so full
-            back stick is the same stabilator whatever the flaps. Forward stick takes it out again, and the forward
+            back stick is the same elevator whatever the flaps. Forward stick takes it out again, and the forward
             half is stretched so that full forward stick is still the forward stop (feel round 3, below).
             The rigging also takes out the flaps' own pitch (milestone 5, docs/milestones/5.md, pull request 2):
             an airplane whose flaps pitch the nose (aero.xml, simple/flaps-pitch) has that much more or less of
-            the stabilator as they travel, the tail's push that cancels theirs, so the phone level still holds
+            the elevator as they travel, the tail's push that cancels theirs, so the phone level still holds
             the flap setting's trim speed. An airplane whose number is nothing has nothing added, to the last
             digit. It is a share of the stick like the rest of the rigging's trim, so above corner speed, where
-            the stick moves the stabilator less, it cancels less than all of the flaps' pitch, as the flaps'
+            the stick moves the elevator less, it cancels less than all of the flaps' pitch, as the flaps'
             trim there holds less than their trim speed's angle.
             An airplane's own systems may raise the clean trim speed (milestone 4.5, docs/milestones/4.5.md, pull
             request 5; the owner, 7 December 2026: the F-4C holds 450 knots in full afterburner, issue #75): they
@@ -48,19 +48,19 @@
             because JSBSim stops dead on a number no file declares.) A faster trim speed is a forward trim. It
             moves the stick's neutral forward, and each half of the stick is stretched to reach its own stop:
             full back stick is still all of the back stick (added plainly, a forward trim would stop it short
-            and cost g), full forward still all of the forward stick. Forward of neutral the stabilator goes
-            through the forward curve, and the neutral is set so that the stabilator's angle there is the same
+            and cost g), full forward still all of the forward stick. Forward of neutral the elevator goes
+            through the forward curve, and the neutral is set so that the elevator's angle there is the same
             at any speed, as a real trim's is: phone level then holds the faster trim speed however fast the
             airplane is going when the trim comes in.
             Copilot's Trim (milestone 4.5, docs/milestones/4.5.md, section 6 and pull request 11; issue #103; the
             owner, 8 December 2026: "the configuration's trim does not work" there). Two numbers the game may
             write, both declared below as nothing: whether Copilot's Trim is on (fcs/copilot-trim-on), and the
-            copilot's trim (fcs/copilot-trim-norm), in the rigging's own measure, a share of the back stabilator,
+            copilot's trim (fcs/copilot-trim-norm), in the rigging's own measure, a share of the back elevator,
             nose up positive. On, the stick's neutral is the copilot's trim alone, and the configuration's part
             (the flaps, the afterburner's rise) counts for nothing: the flaps still lift, and the trim stays
             where the copilot left it (src/sim/assists.js, "The copilot's trim"). Off, or on an airplane or a
             flight that never writes them, the neutral is the rigging's trim, to the last digit, as it always was.
-            Either way it goes to the stabilator the same way, below: a trim moves the stick's middle and never
+            Either way it goes to the elevator the same way, below: a trim moves the stick's middle and never
             its ends.
             Full forward stick with a nose-up trim (milestone 4.5, docs/milestones/4.5.md, feel round 3; the owner,
             9 December 2026: "Full deflection of any tilt should give the whole response"). To 0.0.47 a nose-up
@@ -68,12 +68,12 @@
             held of the back stick: with gear and full flaps the F-4C had 63% of its push, and trimmed at the
             stall by the Trim button none. Now the forward half is stretched to its stop, as pull request 5
             stretched both halves for a forward trim. It is eased in by the square of the stick, so the first
-            of the forward tilt moves the stabilator as it always did and only the last of it is keener: a
+            of the forward tilt moves the elevator as it always did and only the last of it is keener: a
             straight stretch made forward tilt 37% keener than back tilt on final with full flaps. The back
             half is not touched: a nose-up trim never took anything from full back stick.
   JSBSim's own trim and the stick are summed before the curve. So they add one for one, which is what the tests'
   airborne start assumes when it turns JSBSim's own trim into a stick position (src/sim/game.js,
-  Flight.start); and the flaps' trim, like the stick, moves the stabilator less the faster the airplane goes.
+  Flight.start); and the flaps' trim, like the stick, moves the elevator less the faster the airplane goes.
 
   In: JSBSim's own commands, fcs/elevator-cmd-norm (positive nose down), fcs/pitch-trim-cmd-norm,
   fcs/aileron-cmd-norm (positive right), fcs/roll-trim-cmd-norm, fcs/rudder-cmd-norm (positive nose left: the
@@ -114,7 +114,7 @@
 <system name="simple controls">
 
  <!--
-  The speed curve in pitch, back stick: the share of the stabilator's travel that full back stick gets,
+  The speed curve in pitch, back stick: the share of the elevator's travel that full back stick gets,
   1 when slow, less when fast. Wings' elevatorPower, with this file's names:
     the angle of attack the g limit takes at this speed, but no more than the full-back angle;
     the g that angle really holds, and the pitch rate of a level turn at that g;
@@ -246,7 +246,7 @@
   The stick's neutral, -1 full back to 1 full forward (JSBSim's sense): the trim that counts. A back trim is that
   share of the back stick. A forward trim is the same push from the tail through the forward stick: more of it,
   by the travel up over the travel down, because the forward stick's full travel is the smaller; and more again
-  when fast, by the forward curve's share, so that the stabilator's angle is the same at any speed. Never past
+  when fast, by the forward curve's share, so that the elevator's angle is the same at any speed. Never past
   the forward stop.
  -->
  <function name="simple/stick-neutral">
@@ -335,7 +335,7 @@
    <input> fcs/pitch-trim-cmd-norm </input>
   </summer>
   <!--
-   What the stabilator is asked: the stick, from the neutral the trim gives it (the rigging's, or the copilot's).
+   What the elevator is asked: the stick, from the neutral the trim gives it (the rigging's, or the copilot's).
    With the neutral forward of the middle (a faster trim speed) each half of the stick is stretched from the
    neutral to its own stop: all of the trim with the stick at neutral, less of it the further the stick is held
    either way, none at either stop. So full back is still full back, to the last digit, and full forward full forward.
@@ -368,8 +368,8 @@
     <max> 1 </max>
    </clipto>
   </fcs_function>
-  <!-- The stabilator, degrees, trailing edge down positive: back stick through its curve to the travel up, forward stick through its own to the travel down. -->
-  <fcs_function name="simple/stabilator-deg">
+  <!-- The elevator, degrees, trailing edge down positive: back stick through its curve to the travel up, forward stick through its own to the travel down. -->
+  <fcs_function name="simple/elevator-deg">
    <function>
     <ifthen>
      <lt> <property> simple/pitch-asked </property> <value> 0 </value> </lt>

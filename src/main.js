@@ -125,7 +125,7 @@ $('controls').classList.toggle('has-rudder', Boolean(rudder));
 // flight is not taken for it.
 const copilot = { on: false, asked: false, flying: false, said: null, id: null };
 // The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Advanced Trim:
-// held, it sends `trim`; let go after the copilot took the stabilator, the phone's angle in pitch is the new level
+// held, it sends `trim`; let go after the copilot took the elevator, the phone's angle in pitch is the new level
 // (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
 const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
 /** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Advanced Trim. */

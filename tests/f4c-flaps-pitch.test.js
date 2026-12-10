@@ -283,9 +283,9 @@ test('f4c flaps pitch: "the Trim button\'s trim holds the stabilator within 0.01
     const held = fly(flight, 2, (r, t) => ({ throttle: power, trim: true, pitch: stick * (1 - Math.min(1, t / 1.5)), roll: P.wingsLevel(r) }));
     const after = fly(flight, 20, (r) => ({ throttle: power, trim: false, pitch: 0, roll: P.wingsLevel(r) })), all = [...held, ...after];
     flight.dispose();
-    const stays = most([...held, ...after.slice(0, 2)], (r) => Math.abs(r.stabilator - held[0].stabilator));
+    const stays = most([...held, ...after.slice(0, 2)], (r) => Math.abs(r.elevator - held[0].elevator));
     says[number] = after.at(-1).says.knots;
-    say(`the Trim button, level at ${f0(from.kt)} kt with the flaps Full, with ${named(number)}: ${back(tiltForPitchStick(stick))} tilt held, the stabilator ${f3(from.stabilator)} degrees; held 2 s as the phone comes level, the stabilator within ${f4(stays)} degrees (the line: 0.01); held and 20 s after with the phone level: ${span(all, (r) => r.g, f3)} g, ${span(all, (r) => r.kt, f1)} kt, the height within ${f1(most(all, (r) => Math.abs(r.ft - from.ft)))} ft; his trim ${f4(after.at(-1).trim)}, which the flight says holds ${f2(says[number])} kt`);
+    say(`the Trim button, level at ${f0(from.kt)} kt with the flaps Full, with ${named(number)}: ${back(tiltForPitchStick(stick))} tilt held, the stabilator ${f3(from.elevator)} degrees; held 2 s as the phone comes level, the stabilator within ${f4(stays)} degrees (the line: 0.01); held and 20 s after with the phone level: ${span(all, (r) => r.g, f3)} g, ${span(all, (r) => r.kt, f1)} kt, the height within ${f1(most(all, (r) => Math.abs(r.ft - from.ft)))} ft; his trim ${f4(after.at(-1).trim)}, which the flight says holds ${f2(says[number])} kt`);
     assert.ok(held.every((r) => r.says.has) && after.every((r) => !r.says.has), 'he has the stabilator while the button is held, and not after');
     assert.ok(stays <= 0.01, `${named(number)}: the stabilator within ${stays} degrees of where it was at the press`);
     assert.ok(all.every((r) => Math.abs(r.g - from.g) <= 0.03 && Math.abs(r.kt - from.kt) <= 5 && Math.abs(r.ft - from.ft) <= 50), 'the phone level then holds it: the g within 0.03, 5 kt and 50 ft');
