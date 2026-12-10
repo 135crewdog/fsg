@@ -117,7 +117,7 @@ test('a release the flight took: the phone\'s pitch angle is the new neutral, an
     phone(-9, 12);   // 9 degrees forward, and a little right: level at 600 knots on Simple Trim's clean setting
     assert.ok(sent.at(-1).pitch < -0.25 && sent.at(-1).roll > 0.05, `forward and right stick held (${sent.at(-1).pitch.toFixed(3)}, ${sent.at(-1).roll.toFixed(3)})`);
     b.fire('pointerdown', 1);
-    flight.said = { has: true, trimming: 0, knots: 600 };   // the copilot has the stabilator
+    flight.said = { has: true, trimming: 0, knots: 600 };   // the copilot has the elevator
     phone(-2, 12);   // the pilot brings the phone to where he wants level to be: 2 degrees forward of the old neutral
     const pitchHeld = tilt.raw.pitch, rollStick = tilt.stick.roll, count = sent.length;
     b.fire('pointerup', 1);
@@ -214,7 +214,7 @@ test('held, it brings up no iPhone magnifier: the touch\'s own action is cancell
   });
 });
 
-test('the button shows what the flight says: white while the copilot has the stabilator, a chevron up or down while he trims by himself', () => {
+test('the button shows what the flight says: white while the copilot has the elevator, a chevron up or down while he trims by himself', () => {
   app(({ b, trim }) => {
     trim.show(null);
     assert.equal(b.attributes['aria-pressed'], 'false');

@@ -332,7 +332,7 @@ export class Flight {
 
   /**
    * The copilot's trim, as the flight tells it beside its state: { has, trimming, knots }: whether the copilot has
-   * the stabilator (the Trim button, held), which way he is trimming by himself (1 nose up, -1 nose down, 0 not),
+   * the elevator (the Trim button, held), which way he is trimming by himself (1 nose up, -1 nose down, 0 not),
    * and the speed the phone level would hold, knots. Null for a flight that does not fly Advanced Trim.
    */
   get trim() {

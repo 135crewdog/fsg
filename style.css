@@ -128,7 +128,7 @@ button:active { opacity: 0.6; }
 /* the Trim button, on a flight that flies Advanced Trim (milestone 4.5, pull request 12): bottom left, inboard of
    the throttle (the owner, 8 December 2026), 20 points clear of it, as Brakes is of the rudder slider and the
    throttle of Pause. Its middle is on the line of the throttle's knob at idle and the rudder's at rest. A button like
-   the others: 64 points wide, 44 tall, its one word "Trim" (the owner). White while the copilot has the stabilator
+   the others: 64 points wide, 44 tall, its one word "Trim" (the owner). White while the copilot has the elevator
    (aria-pressed), see-through otherwise; a held press he did not take does not light, so it is not dimmed as other
    buttons are while pressed. A chevron beside the word, up or down, only while he trims by himself. */
 #trim {

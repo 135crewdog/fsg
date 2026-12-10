@@ -41,13 +41,13 @@
 //                    source: the S-TEC 55X's 3 s wait, Boeing's and Airbus's stops on nose-up trim, Garmin's
 //                    and the helicopters' button). He writes one number, his trim, which the shared control run
 //                    takes as the stick's neutral in place of the rigging's (aircraft/simple/controls.xml,
-//                    "Trim"); and while the Trim button is held and he has the stabilator, the pitch stick's own
+//                    "Trim"); and while the Trim button is held and he has the elevator, the pitch stick's own
 //                    command, held at neutral. `TRIM` and `CopilotTrim` below have the rule.
 //                    Since feel round 3 (docs/milestones/4.5.md; the owner, 9 December 2026) he judges the g and
 //                    the tilt's side over the wait as a whole, as those autopilots do on a filtered signal: judged
 //                    at each step, a hand that wanders a degree restarted the wait at every miss and he trimmed 6%
 //                    to 18% of the time. And he takes off only the tilt that is holding the airplane, not the tilt
-//                    that is moving it: what the stabilator holds beyond what a straight path takes is the pilot
+//                    that is moving it: what the elevator holds beyond what a straight path takes is the pilot
 //                    flying, and is left with him.
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
 const KT = 1.6878;   // ft/s in a knot
@@ -129,7 +129,7 @@ export const TRIM = {
 /**
  * The names of the shared control run's numbers the copilot's trim reads at the start (aircraft/simple/): the
  * ones that make the rigging's measure, a share of the back stick, of a speed and a flap setting. `gearing` is
- * read once more at each press of the Trim button that finds the stabilator nose up, and at each step it is held so.
+ * read once more at each press of the Trim button that finds the elevator nose up, and at each step it is held so.
  */
 const RIGGING = {
   stallKt: 'simple/stall-clean-kt', stallLandingKt: 'simple/stall-landing-kt', liftSlope: 'simple/lift-slope', fullBackOverStall: 'simple/full-back-over-stall',
@@ -185,16 +185,16 @@ export class Lately {
  *                  the throttle still (within 2%), and the tilt outside its dead zone one side of level for most
  *                  of it and never the other side. Then he takes the tilt off as a creep, a quarter of what is
  *                  left each second, while the phone is outside its dead zone that side.
- *                  What is left is what the tilt is holding, not what it is doing. Where the stabilator has been
+ *                  What is left is what the tilt is holding, not what it is doing. Where the elevator has been
  *                  over the wait, as a trim (`#thereNow`), less his trim, is what the stick holds. Of that, the
  *                  part that is curving the flight path is the pilot flying the airplane (a correction to his
  *                  height, a gentle pull), and is not his to take: it is the way from the wing's angle to the
  *                  angle a straight path would take, which the lift says (the lift there is, over the lift a
- *                  straight path takes). In steady flight the stabilator read as a trim is the wing's angle on
+ *                  straight path takes). In steady flight the elevator read as a trim is the wing's angle on
  *                  the rigging's measure, to four digits at any speed, height and flap setting, so with that
  *                  part taken off what is left is the way to the trim that holds the speed flown, and he never
- *                  trims past it. (Where the flaps pitch the nose, milestone 5, the stabilator holds that too,
- *                  the same in a curve as on a straight path: it is in where the stabilator is and in the trim
+ *                  trims past it. (Where the flaps pitch the nose, milestone 5, the elevator holds that too,
+ *                  the same in a curve as on a straight path: it is in where the elevator is and in the trim
  *                  that holds the speed flown alike, so what is left is the same.) (To 0.0.47 every limit was judged at each step, and one step outside restarted
  *                  the wait: under a hand that wanders a degree he trimmed 6% to 18% of the time. Judged as a
  *                  whole and nothing else changed, he trimmed 40% of the time and overshot, 5.7 degrees of back
@@ -203,20 +203,20 @@ export class Lately {
  *   Slowest        By himself he never trims nose-up to a trim slower than the card's slowest trim speed for the
  *                  flaps, and never nose-up while the airplane is slower than that: by the angle of attack (more
  *                  than level flight at that speed has), so g does not fool him. Nose-down he may always trim.
- *   The button     Pressed in the air he takes the stabilator, whatever the airplane is doing: his trim becomes
- *                  where the stabilator is, and the pitch stick is held at neutral for as long as the button is
+ *   The button     Pressed in the air he takes the elevator, whatever the airplane is doing: his trim becomes
+ *                  where the elevator is, and the pitch stick is held at neutral for as long as the button is
  *                  held, so nothing moves whatever the hands do or the speed does. Let go, the trim stays there.
  *                  None of the creep's limits are the button's (the owner, 8 December 2026, after flying 0.0.45:
  *                  "trim whatever I'm doing", and nose-up below the approach speed "always", down to the stall):
  *                  with them a press was refused in any turn, pull or push, and one time in six in level flight.
  *                  On the ground it does nothing, and a press begun there does nothing after liftoff either: he
- *                  takes the stabilator only at the step the thumb lands, so a thumb left on the button through
- *                  the rotation does not freeze the stabilator where the rotation had it.
+ *                  takes the elevator only at the step the thumb lands, so a thumb left on the button through
+ *                  the rotation does not freeze the elevator where the rotation had it.
  *
  * Like the feet's memory, his moves on in `advance`, once for every physics step, and `apply` only reads it.
  */
 class CopilotTrim {
-  /** His trim; whether he has the stabilator (the Trim button, held, and taken); which way he is trimming by himself (1 nose up, -1 nose down, 0 not: the rule as a whole, so it does not flicker with the hand); and whether the Trim button would work (in the air). */
+  /** His trim; whether he has the elevator (the Trim button, held, and taken); which way he is trimming by himself (1 nose up, -1 nose down, 0 not: the rule as a whole, so it does not flicker with the hand); and whether the Trim button would work (in the air). */
   trim = 0;
   has = false;
   can = false;
@@ -227,19 +227,19 @@ class CopilotTrim {
   #takeoff; #slowest;
   /**
    * Steps in a row in the air within the bank, the button not held; and over the wait: the pitch, the throttle,
-   * the side of level the tilt is (1 back, -1 forward, 0 inside its dead zone), the g, where the stabilator is as
+   * the side of level the tilt is (1 back, -1 forward, 0 inside its dead zone), the g, where the elevator is as
    * a trim, the wing's angle, the lift that holds the airplane up and the lift a straight path takes, in g.
    */
   #steady = 0; #wait; #pitch; #throttle; #sides; #g; #there; #alpha; #up; #straight;
   /** Whether the button was down at the last step. */
   #pressed = false;
-  /** The stabilator's angle where he took it with the button, degrees (JSBSim's sense: nose up negative). */
+  /** The elevator's angle where he took it with the button, degrees (JSBSim's sense: nose up negative). */
   #heldDeg = 0;
 
   constructor(settings, stateAt, numberOf, dt) {
     this.#dt = dt;
     this.#read = numberOf;
-    this.#s = { weight: stateAt('inertia/weight-lbs'), flaps: stateAt('fcs/flap-pos-norm'), stabilator: stateAt('fcs/elevator-pos-rad'), alpha: stateAt('aero/alpha-rad'),
+    this.#s = { weight: stateAt('inertia/weight-lbs'), flaps: stateAt('fcs/flap-pos-norm'), elevator: stateAt('fcs/elevator-pos-rad'), alpha: stateAt('aero/alpha-rad'),
       bank: stateAt('attitude/phi-rad'), pitch: stateAt('attitude/theta-rad'), g: stateAt('accelerations/Nz'), vg: stateAt('velocities/vg-fps') };
     const n = this.#n = {};
     for (const [key, name] of Object.entries(RIGGING)) if (key !== 'gearing') n[key] = numberOf(name);
@@ -277,14 +277,14 @@ class CopilotTrim {
     return list.at(-1)[1];
   }
   /**
-   * Where the stabilator is, as a trim: the trim whose neutral is the stabilator's angle now. Nose down of the
+   * Where the elevator is, as a trim: the trim whose neutral is the elevator's angle now. Nose down of the
    * clean setting that is its angle over the travel up, at any speed (controls.xml, simple/stick-neutral: a
-   * forward trim is a fixed stabilator angle). Nose up it is the share of the back stick, which above corner
+   * forward trim is a fixed elevator angle). Nose up it is the share of the back stick, which above corner
    * speed is more than the angle's share, by the speed curve (`gearing`: read from JSBSim for the button, which
    * must be exact; taken as 1 for the creep, which below corner speed it is).
    */
   #thereNow(state, gearing = 1) {
-    const deg = state[this.#s.stabilator] * DEG, up = this.#n.upDeg;
+    const deg = state[this.#s.elevator] * DEG, up = this.#n.upDeg;
     return deg >= 0 ? -deg / up : -deg / (up * gearing);
   }
   #least() { return -this.#n.downDeg / this.#n.upDeg; }
@@ -316,22 +316,22 @@ class CopilotTrim {
     // The slowest trim speed: the trim that holds it, and whether the airplane is slower (the wing at more angle than level flight there has).
     const slowestTrim = this.#trimFor(r, slowestKt, flaps), slow = state[s.alpha] > this.#angleAt(r, slowestKt, flaps);
 
-    // The Trim button. At the press, in the air, he takes the stabilator where it is: at any bank and g, and
+    // The Trim button. At the press, in the air, he takes the elevator where it is: at any bank and g, and
     // nose-up slower than the slowest trim speed too (the owner, 8 December 2026, after flying 0.0.45). The
     // limits are the creep's alone.
     if (!pressed) this.has = false;
     else if (rise) {
-      const deg = state[s.stabilator] * DEG;
+      const deg = state[s.elevator] * DEG;
       this.trim = clamp(this.#thereNow(state, deg < 0 ? this.#read(RIGGING.gearing) : 1), this.#least(), 1);
       this.has = true; this.#heldDeg = deg;
     } else if (this.has && this.#heldDeg < 0) {
-      // He holds the stabilator's angle. Nose up, above corner speed, the share of the back stick that is that
+      // He holds the elevator's angle. Nose up, above corner speed, the share of the back stick that is that
       // angle changes with the speed (the speed curve), so his trim follows it for as long as the button is held.
       this.trim = clamp(-this.#heldDeg / (this.#n.upDeg * this.#read(RIGGING.gearing)), this.#least(), 1);
     }
 
     // What the wait is judged by: the nose and the throttle (still), the tilt's side and the g (as a whole), and
-    // what the tilt held is holding: where the stabilator is as a trim, the wing's angle, the lift that holds the
+    // what the tilt held is holding: where the elevator is as a trim, the wing's angle, the lift that holds the
     // airplane up (the g, less the bank's share) and the lift a straight path takes (the cosine of the path's angle).
     const alpha = state[s.alpha], pitch = state[s.pitch], bank = state[s.bank];
     const sinPath = Math.sin(pitch) * Math.cos(alpha) - Math.cos(pitch) * Math.cos(bank) * Math.sin(alpha);
@@ -345,7 +345,7 @@ class CopilotTrim {
     const side = Math.sign(this.#sides.mean), meanG = this.#g.mean;
     if (side * this.#sides.mean <= TRIM.mostOfTheWait || this.#sides.least * this.#sides.most < 0) return;
     if (meanG < TRIM.leastG || meanG > TRIM.mostG || this.#pitch.range > TRIM.noseStillRad || this.#throttle.range > TRIM.throttleStill) return;
-    // What is left for him to take off: from his trim to where the stabilator has been, as a trim, less the part of
+    // What is left for him to take off: from his trim to where the elevator has been, as a trim, less the part of
     // that which is curving the flight path, not holding it: the way from the wing's angle to the angle it would
     // have with the path straight (as much less as the lift a straight path takes is less than the lift there is).
     const lift = (angle) => angle + r.flapsLift * flaps / this.#n.liftSlope, wing = this.#alpha.mean;
@@ -430,7 +430,7 @@ export class Assists {
   }
 
   /**
-   * The copilot's trim as a flight tells it, beside its state: whether he has the stabilator (`has`), which way
+   * The copilot's trim as a flight tells it, beside its state: whether he has the elevator (`has`), which way
    * he is trimming by himself (`trimming`: 1 nose up, -1 nose down, 0 not), the speed the phone level would
    * hold, knots (`knots`; null where no speed is) and whether the Trim button would work now (`can`: in the air). Null on a flight that does not fly Advanced Trim.
    */
@@ -469,7 +469,7 @@ export class Assists {
   apply(state, controls, inputs) {
     const s = this.#s, at = this.#in, { feet, steer = {} } = this.#settings;
     for (const [i, value] of at.trim) inputs[i] = value;
-    // The copilot's trim; and while he has the stabilator (the Trim button, held), the pitch stick is not read.
+    // The copilot's trim; and while he has the elevator (the Trim button, held), the pitch stick is not read.
     if (this.#trim) {
       inputs[at.copilotTrim] = this.#trim.trim;
       if (this.#trim.has) inputs[at.pitchStick] = 0;

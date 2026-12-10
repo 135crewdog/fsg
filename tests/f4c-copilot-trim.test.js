@@ -327,8 +327,8 @@ function burnerTakeoff(m, { copilotTrim = true, seconds = 45 } = {}) {
 
 test('f4c copilot\'s trim: "Takeoff trim. On the numbers with 1/2 flaps the trim is where Simple Trim has it there: the phone level would hold 200 knots within 5. Nosewheel off and liftoff within 0.5 knot of 148.4 and 177.9."', async () => {
   const m = await module(), his = burnerTakeoff(m, { seconds: 2 }), simple = burnerTakeoff(m, { copilotTrim: false, seconds: 2 });
-  say(`parked on the numbers, 1/2 flaps: the stabilator ${f3(his.parked.stabilator)} degrees on Advanced Trim and ${f3(simple.parked.stabilator)} on Simple Trim; the phone level would hold ${f1(his.parked.says.knots)} kt (the line: 200 within 5); the nosewheel off at ${f2(his.nose.kt)} kt, airborne at ${f2(his.off.kt)} kt (the line: within 0.5 of 148.4 and 177.9; on Simple Trim ${f2(simple.nose.kt)} and ${f2(simple.off.kt)})`);
-  assert.ok(Math.abs(his.parked.stabilator - simple.parked.stabilator) < 1e-9, 'the stabilator is where Simple Trim has it');
+  say(`parked on the numbers, 1/2 flaps: the stabilator ${f3(his.parked.elevator)} degrees on Advanced Trim and ${f3(simple.parked.elevator)} on Simple Trim; the phone level would hold ${f1(his.parked.says.knots)} kt (the line: 200 within 5); the nosewheel off at ${f2(his.nose.kt)} kt, airborne at ${f2(his.off.kt)} kt (the line: within 0.5 of 148.4 and 177.9; on Simple Trim ${f2(simple.nose.kt)} and ${f2(simple.off.kt)})`);
+  assert.ok(Math.abs(his.parked.elevator - simple.parked.elevator) < 1e-9, 'the stabilator is where Simple Trim has it');
   assert.ok(Math.abs(his.parked.says.knots - 200) <= 5, `the phone level would hold ${his.parked.says.knots} kt`);
   assert.ok(his.parked.says.has === false && his.parked.says.trimming === 0, 'on the ground he does not trim, and does not have the stabilator');
   assert.ok(Math.abs(his.nose.kt - 148.4) <= 0.5, `the nosewheel off at ${his.nose.kt} kt`);
@@ -362,12 +362,12 @@ test('f4c copilot\'s trim: "The configuration sets nothing. In the air with the 
   const end = flight.get('fcs/flap-pos-norm');
   flight.dispose();
   // After the step it is read: the stabilator of each row is the step before's, so the first row's is `from`'s own.
-  say(`at 250 kt, his trim ${f3(from.trim)} (the button, from ${back(tiltForPitchStick(stick))} held), then the phone level: the flaps to Full and back, the afterburner lit and cancelled (${f0(least(rows, (r) => r.kt))} to ${f0(most(rows, (r) => r.kt))} kt, ${span(rows, (r) => r.g)} g): his trim ${span(rows, (r) => r.trim, f3)}, the stabilator ${span(rows, (r) => r.stabilator, f3)} degrees (${f3(from.stabilator)} before); the speed the phone level would hold went from ${span(rows, (r) => r.says.knots, f1)} kt with the flaps: the pilot's own`);
+  say(`at 250 kt, his trim ${f3(from.trim)} (the button, from ${back(tiltForPitchStick(stick))} held), then the phone level: the flaps to Full and back, the afterburner lit and cancelled (${f0(least(rows, (r) => r.kt))} to ${f0(most(rows, (r) => r.kt))} kt, ${span(rows, (r) => r.g)} g): his trim ${span(rows, (r) => r.trim, f3)}, the stabilator ${span(rows, (r) => r.elevator, f3)} degrees (${f3(from.elevator)} before); the speed the phone level would hold went from ${span(rows, (r) => r.says.knots, f1)} kt with the flaps: the pilot's own`);
   assert.ok(Math.abs(from.trim) > 0.05 && from.says.has === false, 'his trim is not nothing, and he has let the stabilator go');
   assert.ok(seen.flaps.has(1) && seen.flaps.has(0) && end === 0 && seen.lit, 'the flaps went to Full and back up, and the afterburner lit');
   assert.ok(most(rows, (r) => r.kt) < 400, 'below corner speed (423 knots) throughout');
   assert.ok(rows.every((r) => r.trim === from.trim && r.says.trimming === 0), 'his trim does not move');
-  assert.ok(rows.every((r) => Math.abs(r.stabilator - from.stabilator) <= 0.01), `the stabilator stays within 0.01 degrees (${span(rows, (r) => r.stabilator - from.stabilator, f3)})`);
+  assert.ok(rows.every((r) => Math.abs(r.elevator - from.elevator) <= 0.01), `the stabilator stays within 0.01 degrees (${span(rows, (r) => r.elevator - from.elevator, f3)})`);
 });
 
 test('f4c copilot\'s trim: "Steady at 600 knots and 500 ft, 9° of forward tilt held, from the clean setting. He first trims no sooner than 1.5 s. The tilt held is under 4° within 20 s and inside 2.5° to stay by 25 s. On the way the height stays within 150 ft and the g between 0.75 and 1.25. Then the phone left level for 30 s: within 15 knots of 600 and within 300 ft."', async () => {
@@ -509,7 +509,7 @@ test('f4c copilot\'s trim: "The button, level at 600 knots and 500 ft, 9° of fo
     const held = fly(flight, seconds, (r, t) => ({ throttle: power, trim: true, pitch: eased ? stick * (1 - Math.min(1, (t + DT) / seconds)) : stick, roll: P.wingsLevel(r) }));
     const after = fly(flight, 3, (r) => ({ throttle: power, trim: false, pitch: 0, roll: P.wingsLevel(r) })), all = [...held, ...after, P.seen(flight)], holds = after.at(-1).says.knots;
     flight.dispose();
-    say(`${name} (from ${back(tiltForPitchStick(stick))}, ${f3(from.g)} g): held and 3 s after, ${span(all, (r) => r.g, f3)} g, the height within ${f1(most(all, (r) => Math.abs(r.ft - from.ft)))} ft, the stabilator ${span(all, (r) => r.stabilator, f3)} degrees; his trim ${f3(after.at(-1).trim)}, the phone level then holds ${f1(holds)} kt (the lines: within 0.03 g, 20 ft, 590 to 620 kt; flown 0.99 g, 3 ft, 605 kt)`);
+    say(`${name} (from ${back(tiltForPitchStick(stick))}, ${f3(from.g)} g): held and 3 s after, ${span(all, (r) => r.g, f3)} g, the height within ${f1(most(all, (r) => Math.abs(r.ft - from.ft)))} ft, the stabilator ${span(all, (r) => r.elevator, f3)} degrees; his trim ${f3(after.at(-1).trim)}, the phone level then holds ${f1(holds)} kt (the lines: within 0.03 g, 20 ft, 590 to 620 kt; flown 0.99 g, 3 ft, 605 kt)`);
     assert.ok(held.every((r) => r.says.has) && after.every((r) => !r.says.has), 'he has the stabilator while the button is held, and not after');
     assert.ok(all.every((r) => Math.abs(r.g - from.g) <= 0.03), `the g within 0.03 of ${from.g}`);
     assert.ok(all.every((r) => Math.abs(r.ft - from.ft) <= 20), 'the height within 20 ft');
@@ -522,7 +522,7 @@ test('f4c copilot\'s trim: "While it is held the pitch stick does nothing (full 
   const m = await module(), { flight, stick, power, from } = at600(m);
   fly(flight, 0.5, (r) => ({ throttle: power, trim: true, pitch: stick, roll: P.wingsLevel(r) }));
   const held = [...fly(flight, 1, (r) => ({ throttle: power, trim: true, pitch: 1, roll: P.wingsLevel(r) })), P.seen(flight)];
-  say(`the button held, full back tilt for 1 s: ${span(held, (r) => r.g, f3)} g (${f3(from.g)} before; the line: within 0.03), the stabilator ${span(held, (r) => r.stabilator, f3)} degrees`);
+  say(`the button held, full back tilt for 1 s: ${span(held, (r) => r.g, f3)} g (${f3(from.g)} before; the line: within 0.03), the stabilator ${span(held, (r) => r.elevator, f3)} degrees`);
   assert.ok(held.every((r) => Math.abs(r.g - from.g) <= 0.03), 'the pitch stick does nothing');
   // After it: let go at neutral, a second, then full back in 0.4 s.
   fly(flight, 1, (r) => ({ throttle: power, trim: false, pitch: 0, roll: P.wingsLevel(r) }));
@@ -557,7 +557,7 @@ test('f4c copilot\'s trim: "Full back tilt is full back tilt. At 600 knots, trim
     }
     const from = P.seen(flight), holds = flight.trim.knots, pull = [...fly(flight, 3, (r) => ({ throttle: power, pitch: 1, roll: P.wingsLevel(r) })), P.seen(flight)], top = most(pull, (r) => r.g), asked = flight.get('simple/pitch-asked');
     flight.dispose();
-    say(`full back tilt at ${f0(from.kt)} kt, ${trimmed ? `trimmed for it (the phone level holds ${f0(holds)} kt)` : `from the clean setting (the phone level holds ${f0(holds)} kt)`}: ${f2(top)} g at the most (the line: 8.5 within 3%, 8.25 to 8.76; flown ${trimmed ? '8.39' : '8.38'}), the stabilator to ${f2(-least(pull, (r) => r.stabilator))} degrees nose up`);
+    say(`full back tilt at ${f0(from.kt)} kt, ${trimmed ? `trimmed for it (the phone level holds ${f0(holds)} kt)` : `from the clean setting (the phone level holds ${f0(holds)} kt)`}: ${f2(top)} g at the most (the line: 8.5 within 3%, 8.25 to 8.76; flown ${trimmed ? '8.39' : '8.38'}), the stabilator to ${f2(-least(pull, (r) => r.elevator))} degrees nose up`);
     assert.ok(Math.abs(from.kt - 600) < 2 && Math.abs(holds - (trimmed ? 600 : 350)) < 10);
     assert.equal(asked, -1, 'full back tilt is all of the back stick');
     assert.ok(Math.abs(top / 8.5 - 1) <= 0.03, `${top} g`);
@@ -572,7 +572,7 @@ test('f4c copilot\'s trim: "Full back tilt is full back tilt. At 600 knots, trim
 
 /** The stabilator stays where it was at the press: over the steps the button is held, and the two after it is let go. */
 const stays = (name, held, after, within = 0.02) => {
-  const at = held[0].stabilator, rows = [...held, ...after.slice(0, 2)], off = most(rows, (r) => Math.abs(r.stabilator - at));
+  const at = held[0].elevator, rows = [...held, ...after.slice(0, 2)], off = most(rows, (r) => Math.abs(r.elevator - at));
   assert.ok(held.every((r) => r.says.has), `${name}: the flight says he has the stabilator at every step the button is held`);
   assert.ok(after.every((r) => !r.says.has), `${name}: and not after`);
   assert.ok(off <= within, `${name}: the stabilator within ${within} degrees of where it was (${off})`);
@@ -601,7 +601,7 @@ test('f4c copilot\'s trim, feel round 1: "The button, at any bank and g. In a le
     const at = P.seen(flight), pressed = fly(flight, 1, (r, t) => ({ trim: true, pitch: t > 0.5 ? 0 : to, roll: P.wingsLevel(r) }));
     const let_ = fly(flight, 1, (r) => ({ trim: false, pitch: 0, roll: P.wingsLevel(r) }));
     flight.dispose();
-    say(`${name}, ${f2(at.g)} g (the planning flight: ${planned}), the stabilator ${f2(at.stabilator)} degrees: the button held 1 s, the stabilator within ${f4(stays(name, pressed, let_))} degrees, ${span(pressed, (r) => r.g)} g; his trim ${f3(let_.at(-1).trim)}`);
+    say(`${name}, ${f2(at.g)} g (the planning flight: ${planned}), the stabilator ${f2(at.elevator)} degrees: the button held 1 s, the stabilator within ${f4(stays(name, pressed, let_))} degrees, ${span(pressed, (r) => r.g)} g; his trim ${f3(let_.at(-1).trim)}`);
     assert.ok(to > 0 ? at.g > 2 : at.g < 0.5, `${name}: ${at.g} g`);
     assert.equal(let_.at(-1).trim, let_[0].trim, 'let go, the trim stays');
   }
@@ -637,7 +637,7 @@ test('f4c copilot\'s trim, feel round 1: "The button, at the stall. Clean, idle,
   flight.dispose();
   say(`full back tilt held at the stall, ${f0(from.kt)} kt, the wing at ${f1(from.alpha)} degrees (it stalls at ${f1(angle)}): the button held 1 s, the stabilator within ${f4(stays('the stall', held, after))} degrees, his trim ${f3(held.at(-1).trim)}`);
   say(`reported: the phone level for 10 s, trimmed there: it stays stalled, the wing at ${span(after, (r) => r.alpha, f1)} degrees, ${span(after, (r) => r.kt, f0)} kt, ${f0(after[0].ft - after.at(-1).ft)} ft lost (the planning flight: 26.5 to 27.5 degrees, 130 to 147 kt, 960 ft)`);
-  say(`then full forward tilt: below the stall angle in ${f2(flying)} s (the line: within 2; the planning flight 0.60), the stabilator to ${f2(most(push, (r) => r.stabilator))} degrees at the most (its forward stop is 9: to 0.0.47 a nose-up trim took that much of the forward stick, and here it only centred; feel round 3)`);
+  say(`then full forward tilt: below the stall angle in ${f2(flying)} s (the line: within 2; the planning flight 0.60), the stabilator to ${f2(most(push, (r) => r.elevator))} degrees at the most (its forward stop is 9: to 0.0.47 a nose-up trim took that much of the forward stick, and here it only centred; feel round 3)`);
   assert.equal(held.at(-1).trim, 1, 'his trim is all of the back stick');
   assert.ok(flying >= 0 && flying <= 2, `below the stall angle in ${flying} s`);
 });
@@ -650,7 +650,7 @@ test('f4c copilot\'s trim, feel round 1: "On the ground the button does nothing.
   const from = fly(roll, 0.5, () => ({ throttle: 1, trim: false, pitch: 0.2 })).at(-1);
   const rows = fly(roll, 2, (r, t) => ({ throttle: 1, trim: true, pitch: t >= 1 ? 0.3 : 0.2 }));
   roll.dispose();
-  const first = rows.slice(0, Math.round(1 / DT)), second = rows.slice(Math.round(1 / DT) + 12), went = least(first, (r) => r.stabilator) - least(second, (r) => r.stabilator);
+  const first = rows.slice(0, Math.round(1 / DT)), second = rows.slice(Math.round(1 / DT) + 12), went = least(first, (r) => r.elevator) - least(second, (r) => r.elevator);
   say(`on the runway at ${f0(from.kt)} kt: the button held 2 s: the flight says he has the stabilator at ${rows.filter((r) => r.says.has).length} steps; his trim ${span(rows, (r) => r.trim, f3)} (${f3(from.trim)} before); a tenth more back stick moves the stabilator ${f2(went)} degrees nose up`);
   assert.ok(rows.every((r) => r.onWheels) && from.kt > 95, 'on the runway');
   assert.ok(rows.every((r) => r.says.has === false && r.trim === from.trim && r.says.trimming === 0), 'he does not have the stabilator, and his trim does not move');
@@ -756,7 +756,7 @@ test('f4c copilot\'s trim, feel round 3: "Full forward tilt gives the whole push
     const pushed = [flight, start(before).flight].map((f) => { const from = P.seen(f), rows = fly(f, 2, (r) => ({ throttle: power, pitch: -1, roll: P.wingsLevel(r) })); f.dispose(); return { from, rows }; });
     const neutral = read.level.neutral, tenth = read['a tenth forward'], plain = tenth.stick + tenth.neutral;
     say(`feel round 3, ${name}: the stick's neutral ${f4(neutral)} (a nose-up trim: back of the middle); full forward tilt asks ${f4(read['full forward'].asked)} and the stabilator goes to ${f3(read['full forward'].deg)} degrees (the line: 1 and 9; on 0.0.47 it asked ${f4(Math.min(1, 1 + neutral))}); full back asks ${f4(read['full back'].asked)}; level asks ${f4(read.level.asked)}; a tenth of the forward stick asks ${f4(tenth.asked)}, ${f4(tenth.asked - plain)} from 0.0.47's ${f4(plain)} (the line: within 0.011)`);
-    say(`  reported: full forward tilt held 2 s: ${f2(least(pushed[0].rows, (r) => r.g))} g at the least and the nose from ${f1(pushed[0].from.pitch)} to ${f1(pushed[0].rows.at(-1).pitch)} degrees; on 0.0.47's control run ${f2(least(pushed[1].rows, (r) => r.g))} g and to ${f1(pushed[1].rows.at(-1).pitch)} degrees, the stabilator ${f2(most(pushed[1].rows, (r) => r.stabilator))} degrees at the most`);
+    say(`  reported: full forward tilt held 2 s: ${f2(least(pushed[0].rows, (r) => r.g))} g at the least and the nose from ${f1(pushed[0].from.pitch)} to ${f1(pushed[0].rows.at(-1).pitch)} degrees; on 0.0.47's control run ${f2(least(pushed[1].rows, (r) => r.g))} g and to ${f1(pushed[1].rows.at(-1).pitch)} degrees, the stabilator ${f2(most(pushed[1].rows, (r) => r.elevator))} degrees at the most`);
     assert.ok(neutral < -0.1, `${name}: a nose-up trim (the stick's neutral reads ${neutral})`);
     assert.ok(Math.abs(read['full forward'].stick - 1) < 1e-9 && Math.abs(read['full back'].stick + 1) < 1e-9 && Math.abs(read.level.stick) < 1e-9 && Math.abs(tenth.stick - 0.1) < 1e-9, `${name}: the sticks were sent`);
     assert.ok(Math.abs(read['full forward'].asked - 1) <= 1e-4, `${name}: full forward tilt asks ${read['full forward'].asked} of the forward stick`);
@@ -764,13 +764,13 @@ test('f4c copilot\'s trim, feel round 3: "Full forward tilt gives the whole push
     assert.ok(Math.abs(read['full back'].asked + 1) <= 1e-4, `${name}: full back tilt asks ${read['full back'].asked}`);
     assert.ok(Math.abs(read.level.asked - neutral) <= 1e-4, `${name}: level asks ${read.level.asked}, the neutral is ${neutral}`);
     assert.ok(Math.abs(tenth.asked - plain) <= 0.011, `${name}: a tenth of the forward stick asks ${tenth.asked}; 0.0.47 asked ${plain}`);
-    assert.ok(most(pushed[1].rows, (r) => r.stabilator) < STOP - 0.5, `${name}: on 0.0.47's control run full forward tilt stopped short (${most(pushed[1].rows, (r) => r.stabilator)} degrees)`);
+    assert.ok(most(pushed[1].rows, (r) => r.elevator) < STOP - 0.5, `${name}: on 0.0.47's control run full forward tilt stopped short (${most(pushed[1].rows, (r) => r.elevator)} degrees)`);
   }
   // A trim at or forward of the clean setting: nothing changes at all.
   const clean = (module) => {
     const flight = P.inTheAir(module, A, 8000, 350), power = flight.trimmed.throttle, held = flight.trimmed.pitch, numbers = [], seen = { lit: false, forward: false, stops: new Set() };
     for (const [seconds, pitch, throttle] of [[2, held, power], [1.5, -1, power], [2, held, power], [1.5, 1, power], [3, held, 1], [1, -1, 1], [1, -0.3, 1], [3, held, 1], [1, 0.5, power], [3, held, power]]) {
-      for (const r of fly(flight, seconds, (now) => ({ throttle, pitch, roll: P.wingsLevel(now) }))) numbers.push(r.stabilator, r.alpha, r.pitch, r.bank, r.kt, r.ft, r.g);
+      for (const r of fly(flight, seconds, (now) => ({ throttle, pitch, roll: P.wingsLevel(now) }))) numbers.push(r.elevator, r.alpha, r.pitch, r.bank, r.kt, r.ft, r.g);
       numbers.push(flight.get('simple/pitch-asked'), flight.get('simple/stick-neutral'));
       seen.lit ||= flight.get('fcs/trim-speed-rise-kt') > 50;
       seen.forward ||= flight.get('simple/stick-neutral') > 0.05;
@@ -822,14 +822,14 @@ test('f4c copilot\'s trim: the button holds the stabilator\'s angle as the speed
   const flight = inTheAir(await module(), 5000, 600), power = flight.trimmed.throttle;
   fly(flight, 1, (r) => ({ throttle: power, pitch: flight.trimmed.pitch, roll: P.wingsLevel(r) }));
   fly(flight, DT, () => ({ pitch: 0.06, roll: 0 }));
-  const held = fly(flight, 4, () => ({ throttle: 0, speedbrake: true, trim: true, pitch: 0.06, roll: 0 })), at = held[1].stabilator, rest = held.slice(1);
+  const held = fly(flight, 4, () => ({ throttle: 0, speedbrake: true, trim: true, pitch: 0.06, roll: 0 })), at = held[1].elevator, rest = held.slice(1);
   const end = P.seen(flight);
   flight.dispose();
-  say(`found in review: the button pressed at ${f0(held[0].kt)} kt with the stabilator ${f3(-at)} degrees nose up, then idle and the boards out for 4 s (to ${f0(end.kt)} kt): the stabilator ${span([...rest, end], (r) => r.stabilator, f4)} degrees, his trim ${span(held, (r) => r.trim, f4)} of the back stick`);
+  say(`found in review: the button pressed at ${f0(held[0].kt)} kt with the stabilator ${f3(-at)} degrees nose up, then idle and the boards out for 4 s (to ${f0(end.kt)} kt): the stabilator ${span([...rest, end], (r) => r.elevator, f4)} degrees, his trim ${span(held, (r) => r.trim, f4)} of the back stick`);
   assert.ok(held.every((r) => r.says.has), 'he has the stabilator');
   assert.ok(at < -0.2 && held[0].kt > 500 && end.kt > 430 && held[0].kt - end.kt > 20, 'nose up, above corner speed, and the speed changed');
   assert.ok(most(held, (r) => r.trim) - least(held, (r) => r.trim) > 0.002, 'his trim, a share of the stick, follows the speed');
-  assert.ok([...rest, end].every((r) => Math.abs(r.stabilator - at) < 0.002), 'and the stabilator stays where it was taken');
+  assert.ok([...rest, end].every((r) => Math.abs(r.elevator - at) < 0.002), 'and the stabilator stays where it was taken');
 });
 
 // ---- the tape ----

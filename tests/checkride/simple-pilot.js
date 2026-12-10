@@ -29,7 +29,7 @@ export function seen(flight) {
     t: v('simulation/sim-time-sec'), kt: v('velocities/vc-kts'), ft: v('position/h-sl-ft'), agl: v('position/h-agl-ft'), mach: v('velocities/mach'),
     pitch: v('attitude/theta-rad') * DEG, bank: v('attitude/phi-rad') * DEG, heading: v('attitude/psi-rad') * DEG, alpha: v('aero/alpha-rad') * DEG, slip: v('aero/beta-rad') * DEG,
     g: v('accelerations/Nz'), fpm: -v('velocities/v-down-fps') * 60, pitchRate: v('velocities/q-rad_sec') * DEG, rollRate: v('velocities/p-rad_sec') * DEG,
-    stabilator: v('fcs/elevator-pos-rad') * DEG, touching, onWheels: touching.some((name) => /wheel/.test(name)),
+    elevator: v('fcs/elevator-pos-rad') * DEG, touching, onWheels: touching.some((name) => /wheel/.test(name)),
   };
 }
 
