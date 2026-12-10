@@ -102,7 +102,7 @@ function roll(m, pilot, { seconds = 60, assists } = {}) {
 }
 /** The copilot's rule, read off a row: what his pedals should be with the slider moved (he only resists the swing), by his share at that airspeed. */
 const share = (kt) => P.clamp((kt - FEET.fromKt) / (FEET.fullKt - FEET.fromKt), 0, 1);
-const steadies = (r) => share(r.kt) * P.clamp(-GROUND_FEET.perDegASecond * r.swing, -1, 1);
+const steadies = (r) => share(r.kt) * P.clamp(-A.assists.groundFeet.steadies * r.swing, -1, 1);
 const touched = (rows) => [...new Set(rows.flatMap((r) => r.touching.filter((name) => !/wheel/.test(name))))];
 
 /**
@@ -121,8 +121,10 @@ const tell = (t) => `the tail comes up at ${f1(t.tailUp?.kt)} kt, ${t.off ? `it 
 // ---- the settings ----
 
 test('p51d ground: every analog airplane has the copilot\'s feet on the ground, written to one command the shared control run adds to the pilot\'s pedals; the rule\'s numbers', async () => {
-  for (const aircraft of [A, F4C]) {
-    assert.deepEqual(aircraft.assists.groundFeet, { to: 'fcs/copilot-pedals-cmd-norm', sign: -1 }, `${aircraft.model}: his pedals, right positive, into JSBSim's sense (positive nose left)`);
+  // How hard he steadies the swing while the pilot steers is the airplane's own number: a taildragger's, which
+  // swings away with its tail up; a nosewheel airplane runs straight by itself, and the F-4C's is nothing.
+  for (const [aircraft, steadies] of [[A, 0.2], [F4C, 0]]) {
+    assert.deepEqual(aircraft.assists.groundFeet, { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies }, `${aircraft.model}: his pedals, right positive, into JSBSim's sense (positive nose left)`);
     assert.deepEqual(assistWrites(aircraft.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', PEDALS], `${aircraft.model}: the copilot writes the trim he holds, the rudder in the air and the pedals on the ground`);
   }
   assert.ok(!assistWrites(NO_FEET).includes(PEDALS), 'and a flight started without them does not write it');
@@ -136,7 +138,7 @@ test('p51d ground: every analog airplane has the copilot\'s feet on the ground, 
   assert.ok(flight.inputNames.includes(PEDALS) && !bare.inputNames.includes(PEDALS));
   assert.ok(flight.get(PEDALS) === 0, 'standing, he asks for nothing');
   flight.dispose(); bare.dispose();
-  report.line(`p51d ground: the copilot's feet on the ground: ${GROUND_FEET.perDeg} of the pedals for each degree off the heading he holds, ${GROUND_FEET.perDegASecond} against each degree a second of swing, in from ${FEET.fromKt} to ${FEET.fullKt} kt; written to ${PEDALS} on the P-51D and the F-4C alike. The P-51D's rudder goes ${declared('simple/rudder-deg')} degrees each way and its tailwheel steers ${Math.abs(Number(file.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)[1]))}, a half of it at ${declared('simple/steer-fade-kt')} kt`);
+  report.line(`p51d ground: the copilot's feet on the ground: ${GROUND_FEET.perDeg} of the pedals for each degree off the heading he holds, ${GROUND_FEET.perDegASecond} against each degree a second of swing, in from ${FEET.fromKt} to ${FEET.fullKt} kt; written to ${PEDALS} on the P-51D and the F-4C alike. While the pilot steers he steadies the swing by the airplane's own number: the P-51D's ${A.assists.groundFeet.steadies} for each degree a second, the F-4C's ${F4C.assists.groundFeet.steadies}. The P-51D's rudder goes ${declared('simple/rudder-deg')} degrees each way and its tailwheel steers ${Math.abs(Number(file.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)[1]))}, a half of it at ${declared('simple/steer-fade-kt')} kt`);
 });
 
 // ---- the takeoff ----

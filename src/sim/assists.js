@@ -33,7 +33,9 @@
 //                    heading through the pedals: one more command, which the shared control run adds to the
 //                    pilot's on the ground, so it moves the rudder and the steered wheel as the slider does
 //                    (aircraft/simple/controls.xml). With the slider moved the pilot steers, and the copilot
-//                    only resists the swing; let go, he holds the heading the nose is swinging to. It is the
+//                    only resists the swing, by the airplane's own number (`groundFeet.steadies`: a
+//                    taildragger's; a nosewheel airplane runs straight by itself, and its number is nothing);
+//                    let go, he holds the heading the nose is swinging to. It is the
 //                    assist every sim gives a pilot with no pedals (the plan's table: DCS's take-off assistance,
 //                    IL-2's and War Thunder's auto-rudder; X-Plane 12's automatic rudder, below), and what a
 //                    taildragger's pilot does with his feet: a tail-up Mustang with nobody's swaps ends.
@@ -384,10 +386,9 @@ export const GROUND_FEET = {
   // Pedal for each degree the nose is off the heading he holds: full pedal at 2.5 degrees. The figure the P-51D's
   // first takeoffs were flown with, by a test pilot's feet on the slider (pull request 3).
   perDeg: 0.4,
-  // Pedal against each degree a second the nose is swinging: full pedal at 5 degrees a second. With the slider
-  // moved it is all he does, so it is also how fast the slider turns the airplane at speed. Flown at 0.15, 0.2 and
-  // 0.25: the slider full for 2 s brings the P-51D's nose 8.5, 7.0 and 6.0 degrees round at 100 knots, tail up
-  // (the line: 2 to 10), and for 3 s the F-4C's 7.5, 6.6 and 6.0 (the line: 5 to 15; 11.8 with no copilot).
+  // Pedal against each degree a second the nose is swinging, while he holds a heading: full pedal at 5 degrees a
+  // second. (While the pilot steers, how hard he resists the swing is the airplane's own number, its settings'
+  // `groundFeet.steadies`: see `GroundFeet`, "Steering".)
   perDegASecond: 0.2,
   // Off the wheels he keeps his heading and his pedals this long: the time the control run takes to swap the
   // pedals for the air's rudder (aircraft/simple/controls.xml, simple/on-the-ground), so that nothing jumps at a
@@ -404,11 +405,17 @@ export const GROUND_FEET = {
  *               Lewis and Johnson, "Aircraft Control and Simulation", the chapters on the yaw damper and the
  *               heading hold; Reasoned: from memory). It is the nose he holds, not the track: the tyres bring
  *               the track to the nose, so the airplane goes where it points.
- *   Steering    With the slider moved at all he holds no heading, and only resists the swing. The slider's own
- *               pedal goes straight to the rudder and the wheel, as it always did; his comes off it as the nose
- *               swings faster, so a slider held gives a turn that settles, not a swing that grows (flown with him
- *               doing nothing while the pilot steers: the slider full for 2 s at 100 knots, tail up, brought
- *               the P-51D's nose 21 degrees round, twice the line's most).
+ *   Steering    With the slider moved at all he holds no heading, and only resists the swing, by the airplane's
+ *               own number (`steadies`, pedal for each degree a second). The slider's own pedal goes straight
+ *               to the rudder and the wheel, as it always did; his comes off it as the nose swings faster, so
+ *               a slider held gives a turn that settles, not a swing that grows. A taildragger needs it: with
+ *               him doing nothing while the pilot steers, the slider full for 2 s at 100 knots, tail up, brought
+ *               the P-51D's nose 21 degrees round, twice its line's most; at 0.15, 0.2 and 0.25 it comes 8.5,
+ *               7.0 and 6.0 degrees round (the line: 2 to 10), and the P-51D's number is 0.2. A nosewheel
+ *               airplane runs straight by itself and needs none: steadied by 0.2 the F-4C's slider turned it
+ *               half as far at 100 knots and a seventh as far at 30 (a small push for 3 s: 0.8 degrees for
+ *               1.4, and 1.6 for 11.6), which failed two older lines and is not "it steers as before"; the
+ *               F-4C's number is nothing, and with the slider moved he leaves its pedals alone.
  *   Letting go  The moment he starts to hold, the heading he takes is the one the nose is swinging to: the
  *               heading at which his pedals are neutral for the swing it has (ahead of the nose by its swing
  *               times `perDegASecond` over `perDeg`: half a second's worth). So his pedals do not jump as he
@@ -427,13 +434,16 @@ class GroundFeet {
   /** What he asks of the pedals, -1 to 1, right positive. */
   pedals = 0;
   #s; #dt;
+  /** Pedal against each degree a second of swing while the pilot steers: the airplane's own number (its settings' `groundFeet.steadies`). */
+  #steadies;
   /** The heading he holds, degrees; null while he holds none. */
   #heading = null;
   /** How long no wheel has touched, s. */
   #off = Infinity;
 
-  constructor(stateAt, dt) {
+  constructor(stateAt, dt, steadies = 0) {
     this.#dt = dt;
+    this.#steadies = steadies;
     this.#s = { heading: stateAt('attitude/psi-rad'), rate: stateAt('velocities/r-rad_sec'), vc: stateAt('velocities/vc-kts') };
   }
 
@@ -443,10 +453,11 @@ class GroundFeet {
     this.#off = onGround ? 0 : this.#off + this.#dt;
     if (this.#off > F.keepsSeconds) { this.#heading = null; this.pedals = 0; return; }
     const heading = state[s.heading] * DEG, swing = state[s.rate] * DEG, share = clamp((state[s.vc] - FEET.fromKt) / (FEET.fullKt - FEET.fromKt), 0, 1);
-    if ((controls.rudder ?? 0) !== 0 || share === 0) this.#heading = null;
+    const steering = (controls.rudder ?? 0) !== 0;
+    if (steering || share === 0) this.#heading = null;
     else this.#heading ??= heading + (F.perDegASecond / F.perDeg) * swing;
     const off = this.#heading === null ? 0 : ((heading - this.#heading + 540) % 360) - 180;
-    this.pedals = share * clamp(-F.perDeg * off - F.perDegASecond * swing, -1, 1);
+    this.pedals = share * clamp(-F.perDeg * off - (steering ? this.#steadies : F.perDegASecond) * swing, -1, 1);
   }
 }
 
@@ -489,7 +500,7 @@ export class Assists {
   constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120, numberOf = null, { copilotTrim = false } = {}) {
     this.#dt = dt;
     if (copilotTrim && settings.copilotTrim) this.#trim = new CopilotTrim(settings.copilotTrim, stateAt, numberOf, dt);
-    if (settings.groundFeet) this.#ground = new GroundFeet(stateAt, dt);
+    if (settings.groundFeet) this.#ground = new GroundFeet(stateAt, dt, settings.groundFeet.steadies);
     if (settings.feet?.slip) {
       this.#fullSlip = numberOf(settings.feet.slip.power) / numberOf(settings.feet.slip.stiffness);
       if (!(this.#fullSlip > 0 && this.#fullSlip < 1)) throw new Error(`the slip full rudder holds reads ${this.#fullSlip} rad`);

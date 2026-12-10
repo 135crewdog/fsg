@@ -66,13 +66,15 @@ export const P51D = {
    * trim speeds are the airplane's rigging (220 knots clean, 140 at 1/2 and 105 with gear and full flaps: the
    * owner, 9 December 2026); Wings' feet in the air, holding the slip the pilot's rudder asks for; his feet on
    * the ground (`groundFeet`: milestone 5, pull request 4), which hold the heading on the wheels with the slider
-   * centred and only resist the swing with it moved, what keeps a taildragger from swapping ends; and Advanced
+   * centred and only resist the swing with it moved, what keeps a taildragger from swapping ends (`steadies`,
+   * its own number: 0.2 of the pedals for each degree a second, flown at 0.15, 0.2 and 0.25: the slider full for
+   * 2 s at 100 knots, tail up, brings the nose 8.5, 7.0 and 6.0 degrees round; the F-4C's is nothing); and Advanced
    * Trim on a flight started with it. `knots` and `heightFt` say where the clean trim speed is checked.
    */
   assists: {
     trim: { knots: 220, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
     feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
-    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1 },
+    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies: 0.2 },
     copilotTrim: {
       on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
       takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },

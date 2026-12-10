@@ -85,16 +85,15 @@
 // December 2026: "the copilot's feet keeping every analog airplane straight on its wheels, the rudder slider still
 // steering"): on the ground the pedals are the pilot's slider and the copilot's, added (src/sim/assists.js,
 // `GroundFeet`; aircraft/simple/controls.xml, simple/ground-pedals). The P-51D's lines of that pull request are in
-// tests/p51d-ground.test.js. Three older lines are replaced by that decision and stay here on record:
+// tests/p51d-ground.test.js. How hard he steadies the swing while the pilot steers is the airplane's own number
+// (its settings' `groundFeet.steadies`), and the F-4C's is nothing: a nosewheel airplane runs straight by itself,
+// so with the slider moved its copilot does nothing and the slider steers as it did to 0.0.49. Every steering
+// line above is flown as it was, at the same figures. Two older lines are replaced by the decision and stay here
+// on record:
 //   "on the ground the rudder and the nosewheel take the slider alone"   (milestone 4.5, pull request 8; met from
 //    0.0.42 to 0.0.49.) Now: the slider's and the copilot's pedals, added, and still nothing of the tilt's.
 //   "the copilot's only moving command is the rudder"   (milestone 3; met from 0.0.23 to 0.0.49.) Now two: the
 //    rudder in the air and the pedals on the ground.
-//   "at 100 knots on the roll, a 10 degree tilt for 3 s: the nose comes round 1 to 10 degrees"   (milestone 3;
-//    flown by the slider since 0.0.42, where it read 1.4 degrees.) With the copilot steadying the swing the same
-//    small push of the slider brings the nose round 0.8 degrees: the line's "1 to 10" is no longer met. This pull
-//    request's plan put the slider full over in its place (below); the old flight is still flown and printed, and
-//    its bank and its wheels are still held.
 // The plan's F-4C lines for this pull request, read plainly (written before these tests were first run with them):
 //   "Takeoff, and a quarter of tilt held from 60 knots: heading within 0.5°, as today"   the owner's takeoff with
 //                     the roll stick never touched, and with a quarter of the roll stick held from 60 knots,
@@ -312,14 +311,14 @@ test('f4c ground: on the ground the rudder and the nosewheel take the pedals, th
   flight.dispose();
   report.line(`f4c ground: a takeoff with the tilt moved about (${moved.map((x) => f2(x)).join(', ')} of the stick, a quarter second each) and the slider too (${slid.map((x) => f2(x)).join(', ')}, a fifth of a second each) from 100 kt on the runway and for 4 s after the liftoff:`);
   say(`at every step, on the runway, through the liftoff and in the air: each aileron ${f3(seen.ailerons)} degrees at most from what the tilt asks`);
-  say(`on the runway, ${seen.ground.steps} steps half a second or more after a wheel touched: the rudder ${f3(seen.ground.pedals)} degrees from what the pedals ask (the slider's and the copilot's, added; his went up to ${f0pc(seen.ground.feet)} of their travel, steadying the swing), the nosewheel's command ${seen.ground.wheel.toExponential(1)} from the pedals by its share at that speed, while the copilot's rudder for the air asked for up to ${f0pc(seen.ground.copilot)} of the rudder`);
+  say(`on the runway, ${seen.ground.steps} steps half a second or more after a wheel touched: the rudder ${f3(seen.ground.pedals)} degrees from what the pedals ask (the slider's and the copilot's, added; his went up to ${f0pc(seen.ground.feet)} of their travel, whenever the slider was centred), the nosewheel's command ${seen.ground.wheel.toExponential(1)} from the pedals by its share at that speed, while the copilot's rudder for the air asked for up to ${f0pc(seen.ground.copilot)} of the rudder`);
   say(`in the air, ${seen.air.steps} steps half a second or more after the last wheel left: the rudder ${f3(seen.air.rudder)} degrees at most from the copilot's command and the slider's, added (the copilot asked for up to ${f0pc(seen.air.copilot)} of it); the nosewheel straight, and his pedals for the ground at ${seen.air.feet}`);
   assert.ok(seen.ground.steps > 2 / DT && seen.air.steps > 3 / DT && seen.air.tilts.size >= 6 && seen.ground.sliders.size >= 5, 'both were flown, with the tilt and the slider moved');
   assert.equal(seen.gearing, 1, 'below 400 knots the tilt asks all of the aileron\'s travel');
   assert.ok(seen.ailerons <= 0.01, `the ailerons follow the tilt, on the ground as in the air (${seen.ailerons})`);
   assert.ok(seen.ground.pedals <= 0.01, `on the ground the rudder is the pedals': the slider's and the copilot's, added (${seen.ground.pedals})`);
   assert.ok(seen.ground.wheel < 1e-9, `and so is the nosewheel, by its share (${seen.ground.wheel})`);
-  assert.ok(seen.ground.feet > 0.01, 'and the copilot\'s feet were steadying the swing there');
+  assert.ok(seen.ground.feet > 0.01, 'and the copilot\'s feet were on the pedals there, whenever the slider was centred');
   assert.ok(seen.ground.copilot > 0.01, 'and his rudder for the air was asking there too, which did not count');
   assert.ok(seen.air.rudder <= 0.01, `in the air the rudder is the copilot's and the slider's (${seen.air.rudder})`);
   assert.ok(seen.air.wheel === 0, 'and the nosewheel is straight');
@@ -348,7 +347,7 @@ test('f4c ground: on the ground the rudder and the nosewheel take the pedals, th
   };
   const [airRight, airLeft] = twins((p, { offFor }) => offFor >= 0.5), [groundRight, groundLeft] = twins((p) => p.onWheels && p.kt >= 100);
   say(`two flights the same to half a second after the liftoff (${f1(airRight.kt)} kt), the slider a fifth right from 60 kt, then one step with full right tilt in one and full left in the other: the left aileron ${f2(airRight.left)} and ${f2(airLeft.left)} degrees; the rudder ${airRight.rudder.toFixed(6)} and ${airLeft.rudder.toFixed(6)}`);
-  say(`the same at 100 kt on the runway: the left aileron ${f2(groundRight.left)} and ${f2(groundLeft.left)} degrees; the rudder ${f2(groundRight.rudder)} and ${f2(groundLeft.rudder)}, the nosewheel ${f3(groundRight.wheel)} and ${f3(groundLeft.wheel)} (the copilot's pedals ${f0pc(Math.abs(groundRight.pedals))} against the swing in both, and his rudder for the air asked for ${f0pc(Math.abs(groundRight.copilot))} in both)`);
+  say(`the same at 100 kt on the runway: the left aileron ${f2(groundRight.left)} and ${f2(groundLeft.left)} degrees; the rudder ${f2(groundRight.rudder)} and ${f2(groundLeft.rudder)}, the nosewheel ${f3(groundRight.wheel)} and ${f3(groundLeft.wheel)} (the copilot's pedals at ${Math.abs(groundRight.pedals)} in both: with the slider moved the F-4C's copilot does nothing; his rudder for the air asked for ${f0pc(Math.abs(groundRight.copilot))} in both)`);
   assert.equal(airRight.down + airLeft.down, 0);
   assert.equal(airRight.rudderRad, airLeft.rudderRad, 'in the air the rudder is the same whatever the tilt, to the last digit');
   assert.ok(Math.abs(airRight.left - AILERON) < 1e-6 && Math.abs(airLeft.left + AILERON) < 1e-6 && airRight.right === -airRight.left, 'and the ailerons are the tilt\'s');
@@ -356,7 +355,7 @@ test('f4c ground: on the ground the rudder and the nosewheel take the pedals, th
   assert.ok(Math.abs(groundRight.left - AILERON) < 1e-6 && Math.abs(groundLeft.left + AILERON) < 1e-6 && groundRight.right === -groundRight.left, 'on the ground the ailerons are the tilt\'s too');
   assert.ok(groundRight.rudderRad === groundLeft.rudderRad && groundRight.wheel === groundLeft.wheel, 'and the rudder and the nosewheel are the same whatever the tilt, to the last digit');
   assert.ok(Math.abs(groundRight.rudder - pedalsAsk(0.2, groundRight.pedals) * RUDDER) < 1e-6 && groundRight.rudder < 0 && groundRight.wheel > 0, 'they are the pedals\': right slider, right rudder, the nosewheel to the right');
-  assert.ok(groundRight.pedals === groundLeft.pedals && groundRight.pedals > 0, 'and the copilot\'s pedals are against the swing, the same whatever the tilt');
+  assert.ok(Math.abs(groundRight.pedals) === 0 && Math.abs(groundLeft.pedals) === 0 && A.assists.groundFeet.steadies === 0, 'and with the slider moved the F-4C\'s copilot leaves the pedals alone: its number is nothing');
 });
 
 test('f4c ground: across a liftoff with a 10 degree tilt held, the ailerons are what the tilt asks at every step, and the rudder goes from the pedals\' to the copilot\'s rudder for the air over the third of a second after the wheels leave (reported)', async () => {
@@ -451,12 +450,13 @@ test('f4c ground: "Slider full for 3 s at 100 knots: the nose round 5° to 15°,
   const m = await module();
   for (const [name, stick] of [['right', 1], ['left', -1]]) {
     const r = rollOut(m, holds(100, stick, 3), { until: after(3 + 6) }), round = (r.at3.heading - r.heading0) * Math.sign(stick);
-    report.line(`f4c ground: at ${f1(r.wheel0.groundKt)} kt on the roll, full afterburner, the slider full ${name} for 3 s (to ${f0(r.at3.kt)} kt): the nose comes round ${f2(round)} degrees (the line: 5 to 15; 11.9 to 0.0.49, with no copilot on the ground), the most bank ${f2(r.bank)} degrees (under 2), every wheel down: ${r.wheelsDown ? 'yes' : 'NO'}; the copilot's pedals up to ${f0pc(r.feet)} against the swing; let go, the swing stops ${f2(r.stopped.t - r.at3.t)} s later with the nose ${f2((r.stopped.heading - r.heading0) * Math.sign(stick))} degrees round, and 5 s after letting go it is ${f2(Math.abs(r.at8.heading - r.stopped.heading))} degrees from there (${f0(r.at8.kt)} kt, on ${r.at8.down} wheels); the ailerons ${f2(r.ailerons)}`);
+    report.line(`f4c ground: at ${f1(r.wheel0.groundKt)} kt on the roll, full afterburner, the slider full ${name} for 3 s (to ${f0(r.at3.kt)} kt): the nose comes round ${f2(round)} degrees (the line: 5 to 15; 11.9 to 0.0.49: with the slider moved the F-4C's copilot does nothing, so it steers as it did), the most bank ${f2(r.bank)} degrees (under 2), every wheel down: ${r.wheelsDown ? 'yes' : 'NO'}; the copilot's pedals at ${r.feet} while it is held; let go, the swing stops ${f2(r.stopped.t - r.at3.t)} s later with the nose ${f2((r.stopped.heading - r.heading0) * Math.sign(stick))} degrees round, and 5 s after letting go it is ${f2(Math.abs(r.at8.heading - r.stopped.heading))} degrees from there (${f0(r.at8.kt)} kt, on ${r.at8.down} wheels); the ailerons ${f2(r.ailerons)}`);
     assert.ok(Math.abs(r.wheel0.groundKt - 100) < 2, 'at 100 knots');
     assert.ok(round >= 5 && round <= 15, `the nose comes round ${round} degrees`);
     assert.ok(r.wheelsDown, 'every wheel stays down');
     assert.ok(r.bank < 2, `bank ${r.bank}`);
     assert.equal(r.ailerons, 0, 'and the ailerons do not move');
+    assert.equal(r.feet, 0, 'with the slider moved the F-4C\'s copilot does nothing');
     // "Let go, he holds the new heading": reported above, and held to the P-51D's figure (tests/p51d-ground.test.js).
     assert.ok(Math.abs(r.at8.heading - r.stopped.heading) <= 1, `5 s after letting go the heading is within 1 degree of where the swing stopped (${r.at8.heading - r.stopped.heading})`);
   }
@@ -467,22 +467,19 @@ test('f4c ground: "Slider full for 3 s at 100 knots: the nose round 5° to 15°,
   }
 });
 
-// Milestone 3's line, flown by the slider since milestone 4.5: on record, flown and printed. Its "1 to 10 degrees"
-// was met from 0.0.23 to 0.0.49 (1.4 degrees at the last); with the copilot steadying the swing it is not, and
-// this pull request's plan has the slider full over in its place (above). Its bank and its wheels are still held.
-test('f4c ground: "at 100 knots on the roll, a 10 degree tilt for 3 s: the nose comes round 1 to 10 degrees, the bank stays under 3 degrees, every wheel stays down", with the slider in the tilt\'s place: on record; the nose no longer comes round a degree (reported)', async () => {
+test('f4c ground: "at 100 knots on the roll, a 10 degree tilt for 3 s: the nose comes round 1 to 10 degrees, the bank stays under 3 degrees, every wheel stays down", with the slider in the tilt\'s place', async () => {
   const m = await module();
   for (const [name, stick] of [['right', TEN], ['left', -TEN]]) {
     const r = rollOut(m, holds(100, stick, 3), { until: after(3) }), round = (r.end.heading - r.heading0) * Math.sign(stick);
-    report.line(`f4c ground: at ${f1(r.wheel0.groundKt)} kt on the roll, full afterburner, the slider ${name} by what a 10 degree tilt sent (${f3(TEN)}) for 3 s (to ${f0(r.end.kt)} kt): the nose comes round ${f2(round)} degrees (milestone 3's line: 1 to 10: ${round >= 1 && round <= 10 ? 'met' : 'NOT MET since 0.0.50, where the copilot steadies the swing; 1.4 before'}), the most bank ${f2(r.bank)} degrees (under 3), every wheel down: ${r.wheelsDown ? 'yes' : 'NO'}; the rudder ${f2(r.wheel0.rudder)} degrees, the nosewheel ${f2(r.wheel0.deg)}, the ailerons ${f2(r.ailerons)}; it ends ${f1(Math.abs(r.end.off))} ft off the centreline`);
+    report.line(`f4c ground: at ${f1(r.wheel0.groundKt)} kt on the roll, full afterburner, the slider ${name} by what a 10 degree tilt sent (${f3(TEN)}) for 3 s (to ${f0(r.end.kt)} kt): the nose comes round ${f2(round)} degrees (the line: 1 to 10), the most bank ${f2(r.bank)} degrees (under 3), every wheel down: ${r.wheelsDown ? 'yes' : 'NO'}; the rudder ${f2(r.wheel0.rudder)} degrees, the nosewheel ${f2(r.wheel0.deg)}, the ailerons ${f2(r.ailerons)}; it ends ${f1(Math.abs(r.end.off))} ft off the centreline`);
     assert.ok(Math.abs(r.wheel0.groundKt - 100) < 2, 'at 100 knots');
-    assert.ok(round > 0.5 && round <= 10, `the nose does come round, toward the slider (${round} degrees)`);
+    assert.ok(round >= 1 && round <= 10, `the nose comes round ${round} degrees`);
     assert.ok(r.bank < 3, `bank ${r.bank}`);
     assert.ok(r.wheelsDown, 'every wheel stays down');
     assert.equal(r.ailerons, 0, 'and the ailerons do not move');
   }
-  // Reported beside it: the same slider slower, where the nosewheel has more of it.
-  for (const [what, kt, stick] of [['the same right slider for 3 s from 10 kt', 10, TEN], ['from 30 kt', 30, TEN], ['from 60 kt', 60, TEN], ['from 140 kt', 140, TEN]]) {
+  // Reported beside it: the same slider slower, where the nosewheel has more of it; and the slider full over at 100 knots.
+  for (const [what, kt, stick] of [['the same right slider for 3 s from 10 kt', 10, TEN], ['from 30 kt', 30, TEN], ['from 60 kt', 60, TEN], ['from 140 kt', 140, TEN], ['the slider full right for 3 s from 100 kt', 100, 1]]) {
     const r = rollOut(m, holds(kt, stick, 3), { until: after(3) });
     say(`reported: ${what} (to ${f0(r.end.kt)} kt): the nose comes round ${f1(r.end.heading - r.heading0)} degrees, the most bank ${f2(r.bank)}, every wheel down: ${r.wheelsDown ? 'yes' : 'no'}; the nosewheel ${f2(r.wheel0.deg)} degrees at the start; ${f0(Math.abs(r.end.off))} ft off the centreline at the end`);
   }
@@ -589,7 +586,6 @@ test('f4c ground: "the copilot\'s only moving command is the rudder (and, since 
     assert.ok(trimSent.every((x) => x === 0), 'the pitch trim the copilot holds is zero at every step');
     assert.ok(trim.steps > 300 / DT && trim.most === 0, `and JSBSim's pitch trim reads zero after every step (${trim.most})`);
     assert.ok(new Set(rudderSent).size > 1000, 'the rudder is the copilot\'s moving command');
-    assert.ok(new Set(pedalsSent).size > 1000, 'and so, on the ground, are the pedals');
     say(`${variant}: the copilot: it writes ${copilots.join(', ')}; the pitch trim read back after each of ${trim.steps} steps: ${trim.most} at most; the rudder command ran from ${f2(Math.min(...rudderSent))} to ${f2(Math.max(...rudderSent))}, the pedals from ${f2(Math.min(...pedalsSent))} to ${f2(Math.max(...pedalsSent))}`);
 
     // The swap, all the way round, from the tape: row k + 1 is the state after the step that row k's inputs went into.
@@ -613,10 +609,10 @@ test('f4c ground: "the copilot\'s only moving command is the rudder (and, since 
         swap.feetInAir = Math.max(swap.feetInAir, Math.abs(pedalsSent[k]));
       }
     }
-    say(`${variant}: the swap, all the way round: over ${swap.groundSteps} steps half a second or more after a wheel touched (the slider up to ${f0pc(swap.sliderOnGround)} of its travel) each aileron was ${f3(swap.ground)} degrees at most from what the tilt asked and the rudder ${f3(swap.pedals)} from what the pedals asked (the slider's and the copilot's, added; his up to ${f0pc(swap.feetOnGround)} of their travel); over ${swap.airSteps} steps half a second or more after the last wheel left (never faster than ${f0(swap.fastest)} kt) each aileron was ${f3(swap.air)} degrees at most from what the tilt asked and the rudder ${f3(swap.rudder)} from the copilot's`);
+    say(`${variant}: the swap, all the way round: over ${swap.groundSteps} steps half a second or more after a wheel touched (the slider up to ${f0pc(swap.sliderOnGround)} of its travel) each aileron was ${f3(swap.ground)} degrees at most from what the tilt asked and the rudder ${f3(swap.pedals)} from what the pedals asked (the slider's and the copilot's, added; his up to ${(swap.feetOnGround * 100).toFixed(2)}% of their travel: this pilot steers with the slider nearly all the way, and with it moved the F-4C's copilot does nothing); over ${swap.airSteps} steps half a second or more after the last wheel left (never faster than ${f0(swap.fastest)} kt) each aileron was ${f3(swap.air)} degrees at most from what the tilt asked and the rudder ${f3(swap.rudder)} from the copilot's`);
     assert.ok(swap.groundSteps > 30 / DT && swap.airSteps > 200 / DT && swap.fastest < 400);
     assert.ok(swap.ground <= 0.01 && swap.air <= 0.01 && swap.pedals <= 0.01 && swap.rudder <= 0.01, 'the ailerons are the tilt\'s and the ground\'s rudder the pedals\', all the way round the circuit');
-    assert.ok(swap.feetOnGround > 0.01 && swap.feetInAir === 0, 'the copilot used his pedals on the runway, and let them go in the air');
+    assert.ok(swap.feetInAir === 0, 'the copilot lets his pedals go in the air');
     assert.ok(swap.sliderOnGround > 0 && swap.sliderInAir === 0, 'and the pilot did steer with the slider on the runway, and left it centred in the air');
   }
   assert.ok(bitEqual(flown.weh.tape.states, flown.jseh.tape.states).equal, 'both builds flew the same flight');

@@ -130,8 +130,12 @@ export const F4C = {
    *   groundFeet   His feet on the ground (milestone 5, docs/milestones/5.md, pull request 4; the owner, 9
    *          December 2026: the copilot keeps every analog airplane straight on its wheels). `to` is the shared
    *          control run's command for his pedals there, which it adds to the pilot's: with the slider centred
-   *          he holds the heading, and with it moved he only resists the swing (src/sim/assists.js, "The feet
-   *          on the ground"; tests/f4c-ground.test.js). To 0.0.49 he did nothing on the ground.
+   *          he holds the heading (src/sim/assists.js, "The feet on the ground"; tests/f4c-ground.test.js).
+   *          `steadies` is how hard he resists the swing while the pilot steers, pedal for each degree a
+   *          second: the airplane's own number, and the F-4C's is nothing. On its nosewheel it runs straight by
+   *          itself, so with the slider moved he leaves the pedals alone and the slider steers as it did to
+   *          0.0.49 (steadied by the P-51D's 0.2, a small push of the slider at 30 knots turned it a seventh
+   *          as far). To 0.0.49 he did nothing on the ground at all.
    * No `steer`: the tilt steers nothing on a simple airplane. On the ground the pedals steer, rudder and
    * nosewheel, in the shared control run (aircraft/simple/controls.xml; the tilt did from pull request 4 to
    * 0.0.41): the pilot's rudder slider and the copilot's feet. So the copilot's moving commands are two: the
@@ -140,7 +144,7 @@ export const F4C = {
   assists: {
     trim: { knots: 350, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
     feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
-    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1 },
+    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies: 0 },
     copilotTrim: {
       on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
       takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },
