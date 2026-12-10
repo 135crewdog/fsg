@@ -1472,29 +1472,26 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 }
 
 // 11. The airplane picker (milestone 3 re-planned, pull request 2; docs/milestones/3-replan.md, PR 2). Its own visits,
-//     with the service worker, at two device pixels to the point as on a phone. The plan's lines: the row shows in
-//     Settings and when paused; it is disabled until Fly is enabled; pick the Cessna: within 5 s the start screen is
-//     back, and Fly puts the Cessna on the numbers with only Flaps and Brakes; reopen the app: still the Cessna, on the
-//     fast build; pick the F-4C: its five buttons and its plumes; a made-up saved name gives the first in the list;
-//     no console errors; it works after an offline reload. (The menu's fit with the row in it is part 10's last line.)
-//     Pull request 4 changed the list (docs/milestones/3-replan.md, PR 4): the simple F-4C first, named "F-4C".
-//     Version 0.0.28 changed it again, by the owner's decision of 28 November 2026 ("So, we have a picker but only one
-//     plane to pick. That's fine."): one airplane, the F-4C, model "f4c". So here the row is the same row, with one
-//     name in it and nothing else to pick: with nothing saved, with a made-up saved name, and with a name saved for
-//     an airplane since taken out of the list ("f4c-simple", the F-4C's name until then, and "c172p"), the app flies
-//     the F-4C. The lines about picking another airplane (the Cessna and back to the F-4C, offline) are retired with
-//     the other airplanes; the offline reload is flown on the F-4C here, as part 4 flies it.
-//     Milestone 4, pull request 8 (docs/milestones/4.md): the Airplane row is hidden while the list has one airplane
-//     (the owner, 1 December 2026), so the lines that saw it shown, in Settings and paused, and measured it against a
-//     switch's row, now see it not shown; the picker behind it still reads the F-4C and goes live with Fly.
+//     with the service worker, at two device pixels to the point as on a phone. From version 0.0.28 to 0.0.51 the list
+//     was the F-4C alone, and from milestone 4's pull request 8 its row was hidden (the owner, 1 December 2026), so the
+//     lines here saw it not shown and the F-4C flown whatever was saved; the lines about picking another airplane (the
+//     Cessna, from milestone 3 re-planned) were retired with it.
+//     Version 0.0.52 (milestone 5, docs/milestones/5.md, pull request 7): the P-51D joins the F-4C, and the row comes
+//     back in Settings only, before a flight, where Restart and Recenter leave it room ("When the Mustang arrives the row
+//     comes back, in Settings only": the owner, docs/milestones/4.md). The plan's lines: Settings shows the picker with
+//     both airplanes; the choice is kept between visits; the F-4C is the default; each airplane starts on the numbers of
+//     8R, standing on its wheels, with its own buttons and HUD, the P-51D's model wheels on the runway as JSBSim's are;
+//     the app works offline with the P-51D picked. And as before: the row is disabled until Fly is enabled; a saved name
+//     not in the list gives the F-4C; no console errors.
 {
-  const NAMES = ['F-4C'];   // src/sim/aircraft/list.js
+  const NAMES = ['F-4C', 'P-51D'], MODELS = ['f4c', 'p51d'];   // src/sim/aircraft/list.js
+  const P51D_STANDING_DEG = 14.79;   // src/sim/aircraft/p51d.js, standingPitchDeg: its nose up as it stands on its three wheels
   const picking = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, permissions: MOTION });
   const k = await picking.newPage();
   const pickErrs = [];
   k.on('pageerror', (error) => pickErrs.push(String(error)));
   k.on('console', (m) => { if (m.type() === 'error') pickErrs.push(m.text()); });
-  // The first visit's F-4C files come slowly, so the time before Fly is ready can be watched: every 10 ms until Fly
+  // The first visit's files come slowly, so the time before Fly is ready can be watched: every 10 ms until Fly
   // is enabled, whether the picker is live, and whether Fly and the picker go live in the same look. (The slow files
   // are everything under aircraft/.)
   let slow = true;
@@ -1509,19 +1506,41 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       if (!fly.disabled) { if (picker.disabled) window.pickerWatch.deadLate++; clearInterval(id); }
     }, 10);
   });
+  // What the HUD writes, as part 10 reads it: every text it draws on its canvas in the last whole frame.
+  await k.addInitScript(() => {
+    window.hudSays = [];
+    let drawing = [];
+    const { clearRect, fillText } = CanvasRenderingContext2D.prototype;
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) { if (this.canvas.id === 'hud') { window.hudSays = drawing; drawing = []; } return clearRect.apply(this, args); };
+    CanvasRenderingContext2D.prototype.fillText = function (words, ...args) { if (this.canvas.id === 'hud') drawing.push(String(words)); return fillText.call(this, words, ...args); };
+  });
   const pick = on(k);
   const row = () => k.evaluate(() => {
     const picker = document.getElementById('aircraft'), r = picker.closest('.row').getBoundingClientRect(), s = picker.getBoundingClientRect();
     const sw = document.getElementById('dev-switch').closest('.row').getBoundingClientRect();
+    for (const b of document.querySelectorAll('#screen-pause .update')) b.dataset.was = String(b.hidden);
+    for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = false;   // with an update offered, the menu at its tallest
+    const card = document.querySelector('#screen-pause .card').getBoundingClientRect().bottom;
+    for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = b.dataset.was === 'true';
     return {
       shown: r.height > 0 && picker.checkVisibility(), label: document.getElementById('aircraft-label').textContent, names: [...picker.options].map((o) => o.text),
-      models: [...picker.options].map((o) => o.value), value: picker.value, disabled: picker.disabled, rowHeight: r.height, switchRowHeight: sw.height,
-      font: parseFloat(getComputedStyle(picker).fontSize), selectWidth: s.width, inCard: s.right <= picker.closest('.card').getBoundingClientRect().right,
-      // how wide the chosen name is in the picker's font, and the room it has inside the picker's padding
-      nameWidth: Object.assign(document.createElement('canvas').getContext('2d'), { font: getComputedStyle(picker).font }).measureText(picker.selectedOptions[0].text).width,
+      models: [...picker.options].map((o) => o.value), value: picker.value, reads: picker.selectedOptions[0].text, disabled: picker.disabled, rowHeight: r.height, switchRowHeight: sw.height,
+      font: parseFloat(getComputedStyle(picker).fontSize), inCard: s.right <= picker.closest('.card').getBoundingClientRect().right, card,
+      // how wide the widest name is in the picker's font, and the room it has inside the picker's padding
+      nameWidth: Math.max(...[...picker.options].map((o) => Object.assign(document.createElement('canvas').getContext('2d'), { font: getComputedStyle(picker).font }).measureText(o.text).width)),
       room: s.width - parseFloat(getComputedStyle(picker).paddingLeft) - parseFloat(getComputedStyle(picker).paddingRight),
     };
   });
+  const flown = () => k.evaluate(() => ({ ...window.fsg.picture, pilot: window.fsg.pilot, hudSays: window.hudSays, aircraft: window.fsg.aircraft,
+    buttons: [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent || b.getAttribute('aria-label')),
+    reads: document.getElementById('flaps-reads').textContent, rudder: document.getElementById('rudder').checkVisibility(),
+    stripes: (() => { const ab = document.querySelector('#throttle .ab'); return !ab.hidden && ab.getBoundingClientRect().height > 0; })() }));
+  // On the numbers of 8R as part 3's `parked` has it, for any airplane: within 1 ft of the numbers, heading 090, its
+  // three tyres on the runway within 1 in, gear down and flaps at 1/2 in JSBSim and on the model, stopped.
+  const standing = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
+    f.surfaces.gear === 1 && f.surfaces.flaps === 0.5 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.5) < 1e-5;
+  const noseUpDeg = (f) => Math.asin(f.nose[1]) * 180 / Math.PI;
+
   await k.goto(base);
   const early = await k.evaluate(() => ({ fly: document.getElementById('fly').disabled, picker: document.getElementById('aircraft').disabled }));
   check(await pick.ready(), 'the picker: Fly is ready on a visit of its own');
@@ -1531,36 +1550,89 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(early.fly && early.picker && watched.looks > 20 && watched.liveEarly === 0 && watched.deadLate === 0 && !live.disabled,
     'the Airplane row is disabled until Fly is enabled, and live with it', `${watched.looks} looks every 10 ms while Fly was not ready: live early in ${watched.liveEarly}, still dead once Fly was ready in ${watched.deadLate}; then ${live.disabled ? 'DISABLED' : 'live'}`);
   check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
-  // Settings: the row is not shown (pull request 8); the picker behind it holds the list's one airplane.
+  // Settings: the row shows, with both airplanes, as tall as a switch's row, in a 16 px font or more, inside the menu,
+  // the longer name with room; and the menu with an update offered still fits 348 points (part 10's line, here with the row).
   await k.click('#settings');
   const before = await row();
-  check(!before.shown && before.rowHeight === 0 && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === 'f4c',
-    'Settings, before a flight: the Airplane row is not shown, the list having one airplane; the picker behind it holds "F-4C" and nothing else', `${before.names.join(', ')}; the row ${before.rowHeight} px tall`);
+  check(before.shown && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === MODELS.join(' ') && before.reads === 'F-4C' && !before.disabled &&
+    Math.abs(before.rowHeight - before.switchRowHeight) < 1 && before.font >= 16 && before.inCard && before.nameWidth <= before.room && before.card <= 12 + 348,
+    'Settings, before a flight: the Airplane row shows "F-4C" and "P-51D", reading the F-4C; as tall as a switch\'s row, 16 px or more, inside the menu, the longer name with room; the menu with an update offered fits 348 points',
+    `${before.names.join(', ')}; the row ${before.rowHeight.toFixed(1)} px tall (a switch's ${before.switchRowHeight.toFixed(1)}), ${before.font} px; the longer name ${before.nameWidth.toFixed(0)} px in ${before.room.toFixed(0)}; the menu ends ${Math.round(before.card)} px down`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
-  // Paused: the row shows, reading the F-4C, and is live.
+  // Paused in flight: the row is not shown (Settings only); the picker behind it reads the F-4C.
   await k.click('#pause');
   const paused = await row();
-  check((await pick.mode()) === 'paused' && !paused.shown && paused.value === 'f4c' && paused.names.join(' | ') === NAMES.join(' | ') && !paused.disabled && (await k.locator('#restart').isVisible()),
-    'paused: the row is not shown; the picker behind it reads "F-4C" and is live', `${paused.names.join(', ')}`);
-  if (shots) await k.screenshot({ path: join(shots, 'picker-paused.png') });
-  // Reopen the app: still the F-4C, on the fast build.
+  check((await pick.mode()) === 'paused' && !paused.shown && paused.value === 'f4c' && (await k.locator('#restart').isVisible()),
+    'paused in flight: the Airplane row is not shown, Settings only; the picker behind it reads the F-4C', `the row ${paused.rowHeight} px tall`);
+
+  // Pick the P-51D: a new visit, opened afresh (the app reloads), on the start screen with Fly ready.
+  await k.reload();
+  check(await pick.ready(), 'reopened: Fly is ready');
+  await k.click('#settings');
+  const reloaded = k.waitForEvent('load');
+  await k.selectOption('#aircraft', 'p51d');
+  await reloaded;
+  const pickedP51d = await pick.ready();
+  check(pickedP51d && (await k.evaluate(() => window.fsg.aircraft)) === 'p51d' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'p51d' && (await k.locator('#screen-start').isVisible()),
+    'pick the P-51D in Settings: the app opens afresh on the start screen with the P-51D, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
+  check(await pick.fly(), 'Fly: the P-51D\'s flight within 3 s');
+  await k.waitForTimeout(800);
+  const p = await flown();
+  check(standing(p) && Math.abs(noseUpDeg(p) - P51D_STANDING_DEG) < 0.2 && p.pilot.brake === true,
+    'the P-51D on the numbers of 8R, standing on its three wheels nose up as JSBSim stands it, its model\'s tyres (the tailwheel\'s too) on the runway within 1 in; gear down, flaps at 1/2, brakes on',
+    `${where(p)}; the nose ${noseUpDeg(p).toFixed(2)} degrees up`);
+  check(p.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Brakes' && p.reads === '1/2' && p.rudder && !p.stripes && p.engines === null && p.plumes.length === 0,
+    'its own buttons: Gear, the flap rocker at "1/2" and Brakes, no Boards; the rudder slider; no caution stripes on the throttle, and no plumes',
+    `${p.buttons.join(', ')}; the indicator reads "${p.reads}"; the slider ${p.rudder ? 'shown' : 'NOT SHOWN'}; stripes ${p.stripes}; ${p.plumes.length} plumes`);
+  // Its HUD at idle and at full power: its power in percent, never MIL or AB. Its propeller turns, and faster at full power.
+  const turnOf = () => k.evaluate(() => window.fsg.picture.propellerTurn);
+  const idleTurn = [await turnOf(), await k.waitForTimeout(500).then(turnOf)];
+  // Full throttle: the knob slid from the groove's middle up past its top, as a thumb does.
+  const rail = await k.evaluate(() => { const r = document.querySelector('#throttle .rail').getBoundingClientRect(); return { x: r.left + r.width / 2, middle: r.top + r.height / 2, above: r.top - 30 }; });
+  await k.mouse.move(rail.x, rail.middle); await k.mouse.down(); await k.mouse.move(rail.x, rail.above, { steps: 5 }); await k.mouse.up();
+  const fullOn = await k.waitForFunction(() => window.fsg.pilot.throttle === 1 && window.fsg.picture.propellerRpm > 1400 && window.hudSays.includes('100%'), null, { timeout: 20000 }).then(() => true, () => false);
+  const full = await flown();
+  check(p.hudSays.includes('IDLE') && fullOn && !full.hudSays.some((w) => /^(MIL|AB)/.test(w)) && idleTurn[0] !== idleTurn[1] && p.propellerRpm > 250 && p.propellerRpm < 400,
+    'its HUD reads IDLE parked and 100% at full throttle, never MIL or AB; its propeller turns, about 300 rpm at idle and 1,400 or more at full power',
+    `parked the HUD writes ${p.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(', ')}, at full throttle ${full.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(', ')}; the propeller ${p.propellerRpm.toFixed(0)} rpm, then ${full.propellerRpm.toFixed(0)}`);
+  await k.evaluate(() => { for (const el of document.querySelectorAll('#dev')) el.style.visibility = 'hidden'; });
+  if (shots) await k.screenshot({ path: join(shots, 'p51d-start.png') });
+  await k.click('#pause');
+  const p51dPaused = await row();
+  check(!p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
+    'paused: the Airplane row not shown, the picker behind it reading the P-51D; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
+  if (shots) await k.screenshot({ path: join(shots, 'p51d-pause.png') });
+  // Reopen the app: still the P-51D, on the fast build.
   await k.reload();
   check(await pick.ready(), 'reopened: Fly is ready');
   const again = await pick.jsbsim();
-  check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && (await row()).value === 'f4c' && !again.error && again.build === 'weh',
-    'reopen the app: still the F-4C, on the fast build', `${await k.evaluate(() => window.fsg.aircraft)}; ${again.build}`);
-  // Offline: the F-4C's files and model are in the app's download, so a reload with the network off flies it.
+  check((await k.evaluate(() => window.fsg.aircraft)) === 'p51d' && (await row()).value === 'p51d' && !again.error && again.build === 'weh',
+    'reopen the app: still the P-51D, on the fast build', `${await k.evaluate(() => window.fsg.aircraft)}; ${again.build}`);
+  // Offline: the P-51D's files and model are in the app's download, so a reload with the network off flies it.
   await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
   await picking.setOffline(true);
   await k.reload();
   const offlineReady = await pick.ready();
   const offlineFlew = offlineReady && (await pick.fly());
   await k.waitForTimeout(800);
-  const f1 = await pick.flight();
-  check(offlineReady && offlineFlew && (await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && parked(f1), 'offline: a reload flies the F-4C all the same', where(f1));
+  const f1 = await flown();
+  check(offlineReady && offlineFlew && f1.aircraft === 'p51d' && standing(f1), 'offline: a reload flies the P-51D all the same', where(f1));
   await picking.setOffline(false);
+  // Back to the F-4C: its five buttons and the caution stripes, on the numbers.
+  await k.reload();
+  check(await pick.ready(), 'reopened: Fly is ready');
+  await k.click('#settings');
+  const backToF4c = k.waitForEvent('load');
+  await k.selectOption('#aircraft', 'f4c');
+  await backToF4c;
+  check(await pick.ready(), 'pick the F-4C: Fly is ready');
+  check(await pick.fly(), 'Fly: the F-4C\'s flight within 3 s');
+  await k.waitForTimeout(800);
+  const f4 = await flown();
+  check(f4.aircraft === 'f4c' && parked(f4) && f4.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && f4.stripes && f4.plumes.length === 2 && f4.propellerRpm === null,
+    'pick the F-4C again: on the numbers with Gear, the flap rocker, Boards and Brakes, the throttle\'s caution stripes and its two plumes, and no propeller', `${where(f4)}; ${f4.buttons.join(', ')}`);
   check(pickErrs.length === 0, 'no page errors or console errors with the picker', pickErrs.join(' | '));
   await picking.close();
 
@@ -1746,11 +1818,12 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const climbing = await now();
   check(climbing.mode === 'flying' && climbing.ended === null && climbing.wheelsDown === 0 && climbing.aboveGroundFt > liftoff.aboveGroundFt + 10 && climbing.reading.pitch > 0 && climbing.reading.pitch < 30 && Math.abs(climbing.reading.roll) < 20 && climbing.knots > liftoff.knots,
     'eased, it climbs away: nose up, wings near level, speeding up', `${((climbing.time - liftoff.time)).toFixed(1)} s after liftoff: ${(climbing.aboveGroundFt - 6.403).toFixed(0)} ft up, ${climbing.knots.toFixed(0)} kt, the nose ${climbing.reading.pitch.toFixed(1)} degrees up, banked ${climbing.reading.roll.toFixed(1)}`);
-  // Paused: the picker reads "F-4C". (Since pull request 8 of milestone 4 its row is hidden, the list having one airplane.)
+  // Paused: the picker reads "F-4C". (Since pull request 8 of milestone 4 its row is hidden, the list having one airplane;
+  // since 0.0.52, with the P-51D in the list, it is hidden in flight all the same: Settings only, part 11.)
   await s.click('#pause');
   const pausedPicker = await s.evaluate(() => { const picker = document.getElementById('aircraft'); return { mode: window.fsg.mode, reads: picker.selectedOptions[0].text, value: picker.value, shown: picker.checkVisibility(), names: [...picker.options].map((o) => o.text) }; });
-  check(pausedPicker.mode === 'paused' && !pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C',
-    'paused: the picker, its row not shown, reads "F-4C", the list\'s one airplane', pausedPicker.names.join(', '));
+  check(pausedPicker.mode === 'paused' && !pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D',
+    'paused: the picker, its row not shown in flight, reads "F-4C", the first of the list\'s two airplanes', pausedPicker.names.join(', '));
   await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the slider slid full right at 100 knots.
   if (shots) {
@@ -2101,7 +2174,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 // 17. Random runway (milestone 4, pull request 8; docs/milestones/4.md, PR 8). A visit of its own, served the whole of
 //     Hawaii, which downloads into the store first. The plan's lines: switch on, Fly: parked on a runway that is not 8R,
 //     tyres within 1 in of it, the map's jet on that airport; Restart: another; switch off, Restart: 8R; the switch is
-//     kept across a reload; the Airplane row is not shown; the menu fits 348 points; 0 console errors. Written before
+//     kept across a reload; the Airplane row is not shown (since 0.0.52 it is, in Settings: part 11); the menu fits 348 points; 0 console errors. Written before
 //     the first run: "parked on a runway" is every wheel down, under 0.1 knot, within 1 ft of one of the 54 starts
 //     (src/sim/world.js, runwayStart) and on its heading within 0.1 degree; "the map's jet on that airport" is the
 //     jet's green within 4 pt of where src/map.js puts the jet, and the jet within 3 km of that airport's dot; "the
@@ -2171,7 +2244,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const switchIs = () => r.evaluate(() => document.getElementById('random-switch').getAttribute('aria-checked'));
   const shot = async (name) => { if (shots) { await r.waitForTimeout(2500); await r.screenshot({ path: join(shots, name) }); } };
 
-  // Settings: the switch, between HUD and Crash override, off; no Airplane row; the menu fits.
+  // Settings: the switch, between HUD and Crash override, off; the menu fits. (To 0.0.51 the Airplane row was not shown,
+  // the list having one airplane; since 0.0.52 it is, in Settings, first: part 11.)
   await r.click('#settings');
   const menu = await r.evaluate(() => {
     const rows = [...document.querySelectorAll('#screen-pause .card .row')].filter((el) => el.checkVisibility()).map((el) => el.querySelector('span').textContent);
@@ -2179,8 +2253,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     return { rows, bottom: card.bottom, airplane: document.getElementById('aircraft').closest('.row').checkVisibility(), saved: localStorage.getItem('fsg.randomRunway') };
   });
   // Since 0.0.44 (milestone 4.5, pull request 12) Advanced Trim is the fifth switch, above Debug overlay.
-  check(menu.rows.join(', ') === 'HUD, Random runway, Crash override, Advanced trim, Debug overlay' && !menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
-    'Settings: the Random runway switch, off, between HUD and Crash override; the Airplane row is not shown', `${menu.rows.join(', ')}; the switch ${await switchIs()}, saved ${menu.saved}`);
+  check(menu.rows.join(', ') === 'Airplane, HUD, Random runway, Crash override, Advanced trim, Debug overlay' && menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
+    'Settings: the Random runway switch, off, between HUD and Crash override; the Airplane row first, as the owner ordered them', `${menu.rows.join(', ')}; the switch ${await switchIs()}, saved ${menu.saved}`);
   check(menu.bottom <= 12 + 348, 'the menu fits 348 points', `it ends ${Math.round(menu.bottom)} px down`);
   await r.click('#random-switch');
   check((await switchIs()) === 'true' && (await r.evaluate(() => localStorage.getItem('fsg.randomRunway'))) === 'on', 'a tap turns it on, and it is kept as fsg.randomRunway');

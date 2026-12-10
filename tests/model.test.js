@@ -76,7 +76,7 @@ const MODELS = [
   {
     file: 'models/p51d.glb', aircraft: P51D, kind: 'borrowed',
     real: { name: 'a P-51D\'s', lengthM: 9.83, spanM: 11.28, lengthWithin: 0.02, spanWithin: 0.02 },
-    textures: ['fuselage', 'propeller', 'wing1', 'wing2'], keys: 25, wheels: ['wheel_tail', 'wheel_left', 'wheel_right'],
+    textures: ['fuselage', 'propeller', 'wing1', 'wing2'], keys: 25, wheels: P51D.wheels,   // its settings' names, which the page measures too (src/flight.js)
     motions: {
       gear: ['links_left', 'links_right', 'door_inner_left', 'door_inner_right', 'landing_light', 'leg_left', 'leg_right', 'wheel_left', 'wheel_right',
         'door_outer_left', 'door_outer_right', 'wheel_tail', 'door_tail_left', 'door_tail_right', 'leg_tail'],

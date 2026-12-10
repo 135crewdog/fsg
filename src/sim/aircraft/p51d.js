@@ -2,9 +2,10 @@
 // on the shared simple physics and control run (aircraft/simple/). New in FSG, milestone 5 (docs/milestones/5.md,
 // pull request 3), after the F-4C's settings (f4c.js), which say at more length what each setting is.
 //
-// Not yet in the app's list (src/sim/aircraft/list.js): it is flown headless until its picture (models/p51d.glb,
-// pull request 6) is in the app (pull request 7). Its copilot's feet on the ground are pull request 4's (tests/p51d-ground.test.js); its
-// brakes, which ease as its tail comes up, pull request 5's (tests/brakes.test.js).
+// In the app's list (src/sim/aircraft/list.js) since version 0.0.52 (pull request 7), wearing its picture
+// (models/p51d.glb, pull request 6); flown headless from pull request 3. Its copilot's feet on the ground are pull
+// request 4's (tests/p51d-ground.test.js); its brakes, which ease as its tail comes up, pull request 5's
+// (tests/brakes.test.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -24,6 +25,13 @@ export const P51D = {
     'aircraft/simple/aero.xml',
     'aircraft/simple/controls.xml',
   ],
+  /**
+   * Its picture: FlightGear's P-51D, converted to docs/models.md by models/convert-p51d.py (pull request 6; GPL 2,
+   * models/CREDITS.md), as the app's page finds it. The Mustang's stand-in until the owner builds his own.
+   */
+  glb: './models/p51d.glb',
+  /** The model's three tyres, the steered wheel first (docs/models.md): a taildragger's. The page measures them against the runway (src/flight.js). */
+  wheels: ['wheel_tail', 'wheel_left', 'wheel_right'],
   /**
    * Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a
    * parked flight). Since pull request 6 it stands on the model's wheels (models/p51d.glb), FlightGear's P-51D's.
@@ -98,7 +106,7 @@ export const P51D = {
    *   onsetDeg   17.8: the angle of attack in level flight 3 knots above its 88 knot stall, 19.1 x (88 / 91)
    *              squared. The flight handbook: "In a straight power-off stall, some warning is given about 3 to
    *              4 mph above the stall by a slight elevator buffet" (T.O. 1F-51D-1, section VI).
-   * The same with the flaps down. The owner's phone is its test, once it has a picture (pull request 7).
+   * The same with the flaps down. The owner's phone is its test (0.0.52).
    */
   buffet: { onsetDeg: 17.8, fullDeg: 19.1 },
   /** A name for each wheel and airframe contact point, in the aircraft file's order (tests/p51d.test.js checks it against the file). The tailwheel is first: it is the steered wheel. */

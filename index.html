@@ -3,14 +3,16 @@
      cut down to the picture, the pause button, the start, pause and crashed
      screens, the HUD, the throttle and buttons, the motion-access screen, the
      debug overlay and the rotate screen. FSG's own since: the airplane picker
-     on the pause screen (milestone 3 re-planned, pull request 2). Hawaii's
+     on the pause screen (milestone 3 re-planned, pull request 2), in Settings only since
+     the P-51D joined the F-4C (milestone 5, pull request 7), with that model's credit over the photographs'
+     along the map's foot (the map draws the airplane from its model). Hawaii's
      download line on the start screen, and Settings waiting for it, are
      Wings' (milestone 4, pull request 5), and so is the pause screen's map on
      the left of its menu, with its zoom button and the photographs' credit
      along its foot (pull request 7). FSG's own: the settings in the owner's
      order (6 December 2026): Airplane, HUD, Random runway, Crash override,
      Debug overlay. The random runway switch is Wings' (pull request 8); the
-     Airplane row is hidden while the list has one airplane. FSG's own, the
+     Airplane row was hidden while the list had one airplane (to 0.0.51). FSG's own, the
      owner's design of 7 December 2026 (milestone 4.5, pull request 7): the
      rudder slider in the bottom-right corner under the buttons, the pause
      button in the top-left corner, one-word buttons and the flap rocker. The owner's of 8 December 2026 (pull
@@ -84,7 +86,7 @@
       <button id="zoom" aria-label="Zoom in">
         <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M12.8 12.8 18 18M5.5 8.5h6"/><path class="plus" d="M8.5 5.5v6"/></svg>
       </button>
-      <p class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>
+      <p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2<br>Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>
     </div>
     <div class="card" aria-label="Paused">
       <button id="resume" class="btn primary">Resume</button>
@@ -94,7 +96,8 @@
         <button id="recenter" class="btn">Recenter</button>
       </div>
       <!-- the airplane picker (milestone 3 re-planned, pull request 2): the device's own picker, filled from
-           src/sim/aircraft/list.js by src/main.js; live once Fly is, and shown once there is a second airplane -->
+           src/sim/aircraft/list.js by src/main.js; live once Fly is, and shown once there is a second airplane, in
+           Settings only, where Restart and Recenter leave it room -->
       <div class="row">
         <span id="aircraft-label">Airplane</span>
         <select id="aircraft" class="picker" aria-labelledby="aircraft-label" disabled></select>

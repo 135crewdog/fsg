@@ -34,7 +34,8 @@ const show = (name) => {
 // The airplane is the pilot's choice on the pause screen's Airplane picker, kept between visits as its model
 // name (milestone 3 re-planned, pull request 2): one of the picker's list (src/sim/aircraft/list.js), and the
 // first in it if nothing is saved or the saved one is no longer there. It is chosen once, as the page opens:
-// another pick reloads the page. (The F-4C alone from milestone 3's pull request 8; the Cessna, c172p, before it.)
+// another pick reloads the page. (The F-4C alone from milestone 3's pull request 8; the Cessna, c172p, before it. Since
+// 0.0.52 the F-4C or the P-51D.)
 const AIRCRAFT_KEY = 'fsg.aircraft';
 let savedAircraft = null;
 try { savedAircraft = localStorage.getItem(AIRCRAFT_KEY); } catch { /* storage may be blocked: the first in the list */ }
@@ -370,12 +371,16 @@ const nextStart = () => {
 };
 
 // The Airplane picker (milestone 3 re-planned, pull request 2; #44): the device's own picker, a <select>, filled
-// from the one list. A pick is kept as fsg.aircraft and reloads the app, to the start screen with that airplane
+// from the one list (since 0.0.52 the F-4C and the P-51D). A pick is kept as fsg.aircraft and reloads the app, to the start screen with that airplane
 // parked on the numbers. It is live only once Fly is, and dead again while a fresh Worker starts: a reload while
 // JSBSim's fast build is still starting would leave its marker set (src/fdm.js, fsg.fdmStarting) and send the
 // next launch to the slow build.
+// Its row shows once there is a second airplane (the owner, 1 December 2026; since 0.0.52, the P-51D), and only in
+// Settings, before a flight (menu, below): "When the Mustang arrives the row comes back, in Settings only" (the
+// owner, docs/milestones/4.md), since the pause menu in flight has no room left for it on a phone.
 const picker = $('aircraft');
-picker.closest('.row').hidden = LIST.length < 2;   // shown once there is a second airplane (the owner, 1 December 2026)
+const pickerRow = picker.closest('.row');
+pickerRow.hidden = true;
 for (const { aircraft, name } of LIST) picker.add(new Option(name, aircraft.model));
 picker.value = AIRCRAFT.model;
 let pictureReady = false;   // the airplane's model has loaded: with the game started, Fly is ready
@@ -466,6 +471,7 @@ const menu = (beforeFlight) => {
   $('restart').hidden = beforeFlight;
   recenterButton.hidden = beforeFlight;
   $('pair').hidden = beforeFlight;   // their row with them
+  pickerRow.hidden = !beforeFlight || LIST.length < 2;   // the Airplane row, in the room they leave: Settings only
 };
 const pause = () => {
   if (starting) interrupted = true;
