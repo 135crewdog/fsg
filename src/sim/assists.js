@@ -3,8 +3,8 @@
 // is the copilot, and an airplane's own systems (its FCS, in its aircraft file) are not. New in FSG, milestone 1 (docs/milestones/1.md, "Automatic feet and nosewheel steering" and
 // "Phone at neutral = a trimmed speed").
 //
-// They act only through the controls a pilot has: pitch and roll trim, the rudder, the nosewheel steering and
-// the two wheel brakes. They add no force and change nothing in the aircraft file. Every number they write
+// They act only through the controls a pilot has: pitch and roll trim, the rudder, the pedals on the ground, the
+// nosewheel steering and the two wheel brakes. They add no force and change nothing in the aircraft file. Every number they write
 // goes through the flight's one input array, so it is on the tape.
 //
 //   Neutral trim     set once: JSBSim's own pitch and roll trim for the aircraft's neutral speed, never moved.
@@ -25,8 +25,21 @@
 //                    while he holds rudder leave the nose swinging (section 1, "Rudder").
 //   Steering         on the ground the roll stick steers: the nosewheel where a pilot can steer it, and the
 //                    rudder and the wheel brake on the inside of the turn where he cannot (see c172x.js).
-//   The copilot's feet on the ground (milestone 3, docs/milestones/3.md, PR 2; an aircraft's `steer.hold`
-//                    chooses it): two jobs, three controls. The ailerons are always the pilot's tilt. The
+//   The feet on the ground (milestone 5, docs/milestones/5.md, section 2, "A taildragger on the runway", and
+//                    pull request 4; an aircraft's `groundFeet` gives them: every analog airplane of the fleet).
+//                    The owner, 9 December 2026: "The copilot should keep the plane coordinated with the rudder.
+//                    Same goes for steering on the ground. Basically, since the pilot doesn't have foot controls,
+//                    the copilot does that." On the wheels, with the pilot's rudder slider centred, he holds the
+//                    heading through the pedals: one more command, which the shared control run adds to the
+//                    pilot's on the ground, so it moves the rudder and the steered wheel as the slider does
+//                    (aircraft/simple/controls.xml). With the slider moved the pilot steers, and the copilot
+//                    only resists the swing; let go, he holds the heading the nose is swinging to. It is the
+//                    assist every sim gives a pilot with no pedals (the plan's table: DCS's take-off assistance,
+//                    IL-2's and War Thunder's auto-rudder; X-Plane 12's automatic rudder, below), and what a
+//                    taildragger's pilot does with his feet: a tail-up Mustang with nobody's swaps ends.
+//                    `GROUND_FEET` and `GroundFeet` below have the rule.
+//   JSBSim's Cessna's feet on the ground (milestone 3, docs/milestones/3.md, PR 2; an aircraft's `steer.hold`
+//                    chooses it: `c172p` alone, a headless test aircraft, where the tilt still steers): two jobs, three controls. The ailerons are always the pilot's tilt. The
 //                    nosewheel turns the airplane as the tilt asks, less and less with speed, on one smooth
 //                    curve. The rudder is the copilot's alone: it never takes the stick directly; it holds the
 //                    nose against any swing the tilt did not ask for (the engine's pull), more and more as the
@@ -101,6 +114,7 @@ export function assistWrites(settings, { copilotTrim = false } = {}) {
   if (settings.trim) for (const [name] of settings.trim.sets) names.push(name);
   if (copilotTrim && settings.copilotTrim) names.push(settings.copilotTrim.to);
   if (settings.feet) names.push(settings.feet.to);
+  if (settings.groundFeet) names.push(settings.groundFeet.to);
   if (settings.steer?.rudder) names.push(settings.steer.rudder.to);
   if (settings.steer?.wheel) names.push(settings.steer.wheel.to);
   if (settings.steer?.brakes) names.push(settings.steer.brakes.left, settings.steer.brakes.right);
@@ -363,6 +377,80 @@ class CopilotTrim {
 }
 
 /**
+ * The copilot's feet on the ground, in the rule's own numbers: the same for every airplane (milestone 5,
+ * docs/milestones/5.md, pull request 4, "As built", has the flights).
+ */
+export const GROUND_FEET = {
+  // Pedal for each degree the nose is off the heading he holds: full pedal at 2.5 degrees. The figure the P-51D's
+  // first takeoffs were flown with, by a test pilot's feet on the slider (pull request 3).
+  perDeg: 0.4,
+  // Pedal against each degree a second the nose is swinging: full pedal at 5 degrees a second. With the slider
+  // moved it is all he does, so it is also how fast the slider turns the airplane at speed. Flown at 0.15, 0.2 and
+  // 0.25: the slider full for 2 s brings the P-51D's nose 8.5, 7.0 and 6.0 degrees round at 100 knots, tail up
+  // (the line: 2 to 10), and for 3 s the F-4C's 7.5, 6.6 and 6.0 (the line: 5 to 15; 11.8 with no copilot).
+  perDegASecond: 0.2,
+  // Off the wheels he keeps his heading and his pedals this long: the time the control run takes to swap the
+  // pedals for the air's rudder (aircraft/simple/controls.xml, simple/on-the-ground), so that nothing jumps at a
+  // liftoff and a skip shorter than that is not a new landing.
+  keepsSeconds: 1 / 3,
+};
+
+/**
+ * The copilot's feet on the ground, for one flight: what he asks of the pedals, which the shared control run adds
+ * to the pilot's and sends to the rudder and the steered wheel (aircraft/simple/controls.xml, simple/ground-pedals).
+ *
+ *   Holding     With a wheel on the ground and the slider centred he holds a heading: pedal against the nose's
+ *               angle off it and against its swing, an autopilot's heading hold with a yaw damper (Stevens,
+ *               Lewis and Johnson, "Aircraft Control and Simulation", the chapters on the yaw damper and the
+ *               heading hold; Reasoned: from memory). It is the nose he holds, not the track: the tyres bring
+ *               the track to the nose, so the airplane goes where it points.
+ *   Steering    With the slider moved at all he holds no heading, and only resists the swing. The slider's own
+ *               pedal goes straight to the rudder and the wheel, as it always did; his comes off it as the nose
+ *               swings faster, so a slider held gives a turn that settles, not a swing that grows (flown with him
+ *               doing nothing while the pilot steers: the slider full for 2 s at 100 knots, tail up, brought
+ *               the P-51D's nose 21 degrees round, twice the line's most).
+ *   Letting go  The moment he starts to hold, the heading he takes is the one the nose is swinging to: the
+ *               heading at which his pedals are neutral for the swing it has (ahead of the nose by its swing
+ *               times `perDegASecond` over `perDeg`: half a second's worth). So his pedals do not jump as he
+ *               takes over (a controller switched in without a bump: Astrom and Hagglund, "PID Controllers",
+ *               bumpless transfer; Reasoned: from memory), and he does not drag the nose back to where the
+ *               thumb happened to lift. The same at a touchdown, and as he comes in with the speed.
+ *   With speed  He comes in from 20 to 40 knots, as his feet do in the air (`FEET`), by the same airspeed. Slower
+ *               he does nothing and holds no heading: a taxi is the pilot's, wheel and all, and what the nose
+ *               did there is not saved up to be paid back when the speed comes (the lesson of `#drift`, below).
+ *               A taildragger slower than that sits on its tailwheel and runs straight by itself.
+ *
+ * His memory is one number, the heading. It moves on in `advance`, once for every physics step; `apply` only
+ * writes what this keeps.
+ */
+class GroundFeet {
+  /** What he asks of the pedals, -1 to 1, right positive. */
+  pedals = 0;
+  #s; #dt;
+  /** The heading he holds, degrees; null while he holds none. */
+  #heading = null;
+  /** How long no wheel has touched, s. */
+  #off = Infinity;
+
+  constructor(stateAt, dt) {
+    this.#dt = dt;
+    this.#s = { heading: stateAt('attitude/psi-rad'), rate: stateAt('velocities/r-rad_sec'), vc: stateAt('velocities/vc-kts') };
+  }
+
+  /** Moves his memory on by one physics step: the state after the last one, the controls for the next, and whether a wheel is on the ground. */
+  advance(state, controls, onGround) {
+    const F = GROUND_FEET, s = this.#s;
+    this.#off = onGround ? 0 : this.#off + this.#dt;
+    if (this.#off > F.keepsSeconds) { this.#heading = null; this.pedals = 0; return; }
+    const heading = state[s.heading] * DEG, swing = state[s.rate] * DEG, share = clamp((state[s.vc] - FEET.fromKt) / (FEET.fullKt - FEET.fromKt), 0, 1);
+    if ((controls.rudder ?? 0) !== 0 || share === 0) this.#heading = null;
+    else this.#heading ??= heading + (F.perDegASecond / F.perDeg) * swing;
+    const off = this.#heading === null ? 0 : ((heading - this.#heading + 540) % 360) - 180;
+    this.pedals = share * clamp(-F.perDeg * off - F.perDegASecond * swing, -1, 1);
+  }
+}
+
+/**
  * One flight's assists. `settings` is the aircraft's `assists` (src/sim/aircraft/); `stateAt` and `inputAt`
  * give where a JSBSim name is in the flight's state and input arrays; `wheels` is where each wheel's
  * "on the ground" number is in the state.
@@ -378,7 +466,7 @@ export class Assists {
   /** The sideslip the airplane holds with full rudder and no help, rad: its own numbers. 0 where the pilot has no rudder. */
   #fullSlip = 0;
   /**
-   * How far the nose has swung, unasked, on the ground (rad), forgotten slowly: the copilot's sense of the
+   * JSBSim's Cessna's (`steer.hold`). How far the nose has swung, unasked, on the ground (rad), forgotten slowly: the copilot's sense of the
    * heading it is holding. It is moved on by `advance`, once for every physics step and never by `apply`, so
    * that sending the same controls twice changes nothing. It gathers only as fast as the feet have a say
    * (the hold's weight): a swing at a taxi, where the nosewheel has the airplane and the feet have none, is
@@ -387,6 +475,8 @@ export class Assists {
   #drift = 0;
   /** The copilot's trim (`CopilotTrim`), on a flight that flies Advanced Trim; null on any other. */
   #trim = null;
+  /** The copilot's feet on the ground (`GroundFeet`), for an airplane whose settings give them (`groundFeet`); null for any other. */
+  #ground = null;
 
   /**
    * `numberOf` gives one of the airplane's own numbers by JSBSim's name: needed for an aircraft whose feet hold
@@ -399,6 +489,7 @@ export class Assists {
   constructor(settings, stateAt, inputAt, wheels, dt = 1 / 120, numberOf = null, { copilotTrim = false } = {}) {
     this.#dt = dt;
     if (copilotTrim && settings.copilotTrim) this.#trim = new CopilotTrim(settings.copilotTrim, stateAt, numberOf, dt);
+    if (settings.groundFeet) this.#ground = new GroundFeet(stateAt, dt);
     if (settings.feet?.slip) {
       this.#fullSlip = numberOf(settings.feet.slip.power) / numberOf(settings.feet.slip.stiffness);
       if (!(this.#fullSlip > 0 && this.#fullSlip < 1)) throw new Error(`the slip full rudder holds reads ${this.#fullSlip} rad`);
@@ -419,6 +510,7 @@ export class Assists {
       wheel: steer.wheel ? inputAt(steer.wheel.to) : -1,
       left: steer.brakes ? inputAt(steer.brakes.left) : -1,
       right: steer.brakes ? inputAt(steer.brakes.right) : -1,
+      pedals: this.#ground ? inputAt(settings.groundFeet.to) : -1,
       copilotTrim: this.#trim ? inputAt(settings.copilotTrim.to) : -1,
       pitchStick: this.#trim ? inputAt(settings.copilotTrim.stick) : -1,
     };
@@ -451,10 +543,11 @@ export class Assists {
    */
   advance(state, controls) {
     const { steer = {} } = this.#settings, hold = steer.hold;
-    if (!this.#trim && (!hold || !this.#feet)) return;
+    if (!this.#trim && !this.#ground && (!hold || !this.#feet)) return;
     let onGround = false;
     for (const i of this.#wheels) if (state[i] === 1) { onGround = true; break; }
     this.#trim?.advance(state, controls, onGround);
+    this.#ground?.advance(state, controls, onGround);
     if (!hold || !this.#feet) return;
     if (!onGround) { this.#drift = 0; return; }
     const share = wheelShare(state[this.#s.vg] / KT, steer.wheel), weight = (1 - share) ** 2;
@@ -474,6 +567,9 @@ export class Assists {
       inputs[at.copilotTrim] = this.#trim.trim;
       if (this.#trim.has) inputs[at.pitchStick] = 0;
     }
+
+    // The copilot's pedals on the ground: the control run counts them only there.
+    if (this.#ground) inputs[at.pedals] = this.#settings.groundFeet.sign * this.#ground.pedals;
 
     let onGround = false;
     for (const i of this.#wheels) if (state[i] === 1) { onGround = true; break; }

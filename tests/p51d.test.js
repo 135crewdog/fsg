@@ -3,8 +3,8 @@
 // "PR 3. The P-51D's file, in the air, headless"). The "done" lines were written in the plan before any of this
 // was built; each test that holds one is named for it, in the plan's words, and asserts what the line says. The
 // test pilots are the F-4C's (tests/checkride/simple-pilot.js, tilt-pilot.js); the book's figures are
-// tests/checkride/p51d-book.js. Not here: the ground (the copilot's feet, pull request 4; the brakes, pull
-// request 5), the picture (6) and the app (7).
+// tests/checkride/p51d-book.js. Not here: the ground (the copilot's feet, pull request 4:
+// tests/p51d-ground.test.js; the brakes, pull request 5), the picture (6) and the app (7).
 //
 // How each line is read, where the plan's words leave a choice. Written before this file's first run, after
 // the throwaway flights the plan asks for first (their results are in docs/milestones/5.md, "As built"):
@@ -168,8 +168,9 @@ test('p51d: the settings name its contact points, the tailwheel first and the on
   assert.ok(contacts[0].steer < 0, 'a tailwheel turns the other way from a nosewheel for the same turn');
   assert.deepEqual(contacts.slice(0, 3).map((c) => c.brake), ['NONE', 'LEFT', 'RIGHT'], 'brakes on the main wheels only');
   assert.deepEqual(contacts.map((c) => c.type), ['BOGEY', 'BOGEY', 'BOGEY', ...contacts.slice(3).map(() => 'STRUCTURE')]);
-  // The copilot, as the F-4C's: he writes the rudder, and holds the pitch trim at zero.
-  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm']);
+  // The copilot, as the F-4C's: he writes the rudder in the air and the pedals on the ground (tests/p51d-ground.test.js), and holds the pitch trim at zero.
+  assert.deepEqual(assistWrites(A.assists), ['fcs/pitch-trim-cmd-norm', 'fcs/rudder-cmd-norm', 'fcs/copilot-pedals-cmd-norm']);
+  assert.deepEqual(assistWrites(A.assists), assistWrites(F4C.assists));
   assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
   assert.deepEqual(Object.keys(A.controls), Object.keys(F4C.controls), 'the game\'s nine controls, as the F-4C has them');
   assert.deepEqual([A.controls.speedbrake.to, A.controls.trim.to, A.controls.throttle.to.length], [[], [], 1], 'no speedbrakes; the Trim button drives no command; one throttle');
@@ -595,37 +596,7 @@ test('p51d: "The F-4C\'s circuit tapes the same to the last digit": against scra
 
 // ---- 7. The tape, and what else was flown ----
 
-/** A pilot's feet on the runway, until the copilot has his (pull request 4): the rudder slider holds the heading. */
-const feetHold = (flight, heading) => (r) => P.clamp(-0.4 * (((r.heading - heading + 540) % 360) - 180) - 0.15 * flight.value('velocities/r-rad_sec') * DEG, -1, 1);
-
-/**
- * A takeoff from the numbers with 1/2 flaps and full throttle, the pilot's feet holding the heading with the rudder
- * slider, `stick(r, off)` the pitch stick. Returns where the tailwheel left, where the last wheel did, the lowest
- * the nose went on the roll, what else touched, and `after(s)`.
- */
-function takeoff(m, stick, { seconds = 45 } = {}) {
-  const flight = Flight.start(m, A), from = flight.where(), heading = P.seen(flight).heading, feet = feetHold(flight, heading), out = { tailUp: null, off: null, lowestNose: Infinity, offHeading: 0, touched: new Set(), angle: P.stallAngle(flight) };
-  let clear = 0, candidate = null;
-  const rows = P.fly(flight, seconds, (r) => {
-    if (out.off && r.t > out.off.t + 6) return false;
-    if (!out.tailUp && !r.touching.includes('tail wheel')) out.tailUp = { ...r };
-    if (!out.off) {
-      out.lowestNose = Math.min(out.lowestNose, r.pitch); out.offHeading = Math.max(out.offHeading, Math.abs(((r.heading - heading + 540) % 360) - 180));
-      if (r.onWheels) { clear = 0; candidate = null; } else {
-        if (clear === 0) { const at = flight.where(); candidate = { ...r, rollFt: Math.hypot(at.north - from.north, at.east - from.east) / FT }; }
-        if (++clear >= 1 / DT) out.off = candidate;
-      }
-    }
-    for (const name of r.touching) if (!/wheel/.test(name)) out.touched.add(name);
-    return { throttle: 1, brake: false, flaps: 0.5, pitch: stick(r, out.off), roll: out.off ? P.wingsLevel(r) : 0, rudder: r.onWheels ? feet(r) : 0 };
-  });
-  flight.dispose();
-  out.touched = [...out.touched];
-  out.after = (s) => (out.off ? rows.find((r) => r.t >= out.off.t + s) ?? null : null);
-  return Object.assign(out, { seconds, fastest: most(rows, (r) => r.kt) });
-}
-
-test('p51d, reported, no pass or fail: how it handles besides the lines: a step of the stick, a sloppy stall, a power-on stall, full rudder, and the takeoff pull request 4 will fly', async () => {
+test('p51d, reported, no pass or fail: how it handles besides the lines: a step of the stick, a sloppy stall, a power-on stall and full rudder', async () => {
   const m = await module();
   report.line('p51d, reported:');
   for (const [feet, knots] of [[2000, 250], [10000, 220], [25000, 200]]) { const s = P.stickStep(m, A, { heightFt: feet, knots, more: 0.05 }); say(`a step of 5% of the stick at ${knots} kt and ${feet.toLocaleString('en-US')} ft: ${f2(s.g0)} to ${f2(s.g)} g, ${f2(s.most)} at the most: ${f0(s.overshoot * 100)}% of overshoot`); }
@@ -639,23 +610,17 @@ test('p51d, reported, no pass or fail: how it handles besides the lines: a step 
     flight.dispose();
     say(`full right rudder held 8 s at ${knots} kt, wings held level: ${span(last, (r) => Math.abs(r.slip), f2)} degrees of sideslip over the last 2 s, ${f2(most(rows, (r) => Math.abs(r.slip)))} at the most; the nose goes ${f1(((rows.at(-1).heading - rows[0].heading + 540) % 360) - 180)} degrees to the right`);
   }
-  const tell = (t) => `the tail comes up at ${f1(t.tailUp?.kt)} kt, ${t.off ? `off at ${f1(t.off.kt)} kt after ${f0(t.off.rollFt)} ft with the nose ${f1(t.off.pitch)} degrees up and the wing at ${f1(t.off.alpha)} of ${f1(t.angle)} degrees` : `and it does not fly off in ${t.seconds} s (${f0(t.fastest)} kt then)`}; the lowest the nose went on the roll ${f1(t.lowestNose)}; the heading within ${f2(t.offHeading)} degrees; touched besides the wheels: ${t.touched.join(', ') || 'nothing'}${t.off ? `; 3 s after liftoff ${f0(t.after(3)?.kt)} kt, the nose ${f0(t.after(3)?.pitch)} up, the wing at ${f1(t.after(3)?.alpha)}` : ''}`;
-  say('the takeoff, 1/2 flaps, full throttle, a pilot\'s feet on the rudder slider holding the heading (the copilot\'s are pull request 4\'s, and its lines):');
-  say(`  the phone level: ${tell(takeoff(m, () => 0))}`);
-  say(`  full back tilt held: ${tell(takeoff(m, () => 1))}`);
-  say(`  a third back from 90 kt: ${tell(takeoff(m, (r) => (r.kt > 90 ? 1 / 3 : 0)))}`);
-  say(`  full forward tilt held: ${tell(takeoff(m, () => -1))}`);
 });
 
 /** Two minutes from the brakes' release, using every control it has: a takeoff, a climb to 3,000 ft, a turn, and a slow-down with the gear and the flaps coming down. */
 function twoMinutes(m) {
-  const flight = Flight.start(m, A, { record: true }), level = P.levelPilot(3000), heading = P.seen(flight).heading, feet = feetHold(flight, heading), seen = { controls: new Set(), highest: 0, off: null, touched: new Set() };
+  const flight = Flight.start(m, A, { record: true }), level = P.levelPilot(3000), seen = { controls: new Set(), highest: 0, off: null, touched: new Set() };
   let cleaned = false, levelling = false;
   P.fly(flight, 120, (r, t) => {
     let c;
-    if (!cleaned) {   // the phone level until it flies off, then the nose 10 degrees up; gear and flaps up at 200 ft
+    if (!cleaned) {   // the phone level until it flies off, the copilot's feet keeping it straight (pull request 4); then the nose 10 degrees up; gear and flaps up at 200 ft
       cleaned = r.agl > 200;
-      c = { throttle: 1, brake: false, gear: true, flaps: 0.5, pitch: r.onWheels ? 0 : P.clamp(0.08 * (10 - r.pitch) - 0.03 * r.pitchRate, -1, 1), roll: r.onWheels ? 0 : P.wingsLevel(r), rudder: r.onWheels ? feet(r) : 0 };
+      c = { throttle: 1, brake: false, gear: true, flaps: 0.5, pitch: r.onWheels ? 0 : P.clamp(0.08 * (10 - r.pitch) - 0.03 * r.pitchRate, -1, 1), roll: r.onWheels ? 0 : P.wingsLevel(r), rudder: 0 };
     } else {
       levelling ||= r.ft > 2400;
       const turning = t > 60 && t < 85, slowing = t > 95;

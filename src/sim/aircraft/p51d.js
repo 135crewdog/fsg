@@ -3,7 +3,8 @@
 // pull request 3), after the F-4C's settings (f4c.js), which say at more length what each setting is.
 //
 // Not yet in the app's list (src/sim/aircraft/list.js): it is flown headless until it has its picture (pull
-// requests 6 and 7). Its copilot's feet on the ground and its brakes are pull requests 4 and 5.
+// requests 6 and 7). Its copilot's feet on the ground are pull request 4's (tests/p51d-ground.test.js); its
+// brakes are pull request 5.
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -63,12 +64,15 @@ export const P51D = {
   /**
    * The copilot (src/sim/assists.js), as on the F-4C (f4c.js): no trimming of his own on Simple Trim, where the
    * trim speeds are the airplane's rigging (220 knots clean, 140 at 1/2 and 105 with gear and full flaps: the
-   * owner, 9 December 2026); Wings' feet in the air, holding the slip the pilot's rudder asks for; and Advanced
+   * owner, 9 December 2026); Wings' feet in the air, holding the slip the pilot's rudder asks for; his feet on
+   * the ground (`groundFeet`: milestone 5, pull request 4), which hold the heading on the wheels with the slider
+   * centred and only resist the swing with it moved, what keeps a taildragger from swapping ends; and Advanced
    * Trim on a flight started with it. `knots` and `heightFt` say where the clean trim speed is checked.
    */
   assists: {
     trim: { knots: 220, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
     feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
+    groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1 },
     copilotTrim: {
       on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
       takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },
