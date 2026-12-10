@@ -15,7 +15,16 @@ const FT = 0.3048;
 const body = ([x, y, z]) => [-z / FT, x / FT, -y / FT];
 const roots = (json) => json.scenes[json.scene ?? 0].nodes;
 
-export function contactPoints(glb) {
+/**
+ * A model's three tyres, as docs/models.md names them: the steered wheel first (`wheel_nose`, or a taildragger's
+ * `wheel_tail`), then `wheel_left` and `wheel_right`. Milestone 5 (pull request 6): the P-51D is the first taildragger.
+ */
+export function wheelsOf({ json }) {
+  const has = (name) => json.nodes.some((n) => n.name === name);
+  return [has('wheel_tail') && !has('wheel_nose') ? 'wheel_tail' : 'wheel_nose', 'wheel_left', 'wheel_right'];
+}
+
+export function contactPoints(glb, wheelNames = wheelsOf(glb)) {
   const { json } = glb;
   const named = (name) => {
     const index = json.nodes.findIndex((n) => n.name === name);
@@ -31,7 +40,7 @@ export function contactPoints(glb) {
     const box = bounds(verticesUnder(glb, named(name), down));
     return { at: [(box.min[0] + box.max[0]) / 2, box.min[1], (box.min[2] + box.max[2]) / 2], width: box.max[0] - box.min[0] };
   };
-  const measured = { nose: wheel('wheel_nose'), left: wheel('wheel_left'), right: wheel('wheel_right') };
+  const measured = Object.fromEntries(wheelNames.map((name) => [name.slice('wheel_'.length), wheel(name)]));   // nose (or tail), left, right
   const wheels = {}, tyres = {}, corners = [];
   for (const [name, w] of Object.entries(measured)) {
     wheels[name] = body(w.at);

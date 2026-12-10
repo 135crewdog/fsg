@@ -25,9 +25,9 @@ export const P51D = {
     'aircraft/simple/controls.xml',
   ],
   /** Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a parked flight). */
-  standingFt: 5.872,
+  standingFt: 5.505,
   /** How far its nose is up as it stands there, degrees (read back the same way): a taildragger's. */
-  standingPitchDeg: 11.58,
+  standingPitchDeg: 14.79,
   /**
    * A taildragger: a flight on the ground starts at its standing angle, not level. Started level at its standing
    * height it would begin with its tailwheel three feet in the air and drop onto it. An airplane whose settings

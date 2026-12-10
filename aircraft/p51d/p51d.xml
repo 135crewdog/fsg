@@ -106,9 +106,9 @@
  <ground_reactions>
   <contact type="BOGEY" name="TAIL_WHEEL">
    <location unit="IN">
-    <x> 185.5 </x>
-    <y> 0 </y>
-    <z> -38.0 </z>
+    <x> 172.9 </x>
+    <y> 0.0 </y>
+    <z> -27.8 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
@@ -121,9 +121,9 @@
   </contact>
   <contact type="BOGEY" name="LEFT_MAIN_WHEEL">
    <location unit="IN">
-    <x> -18.5 </x>
-    <y> -71.0 </y>
-    <z> -80.5 </z>
+    <x> -22.7 </x>
+    <y> -72.0 </y>
+    <z> -78.8 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
@@ -137,9 +137,9 @@
   </contact>
   <contact type="BOGEY" name="RIGHT_MAIN_WHEEL">
    <location unit="IN">
-    <x> -18.5 </x>
-    <y> 71.0 </y>
-    <z> -80.5 </z>
+    <x> -22.7 </x>
+    <y> 72.0 </y>
+    <z> -78.8 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
@@ -171,9 +171,9 @@
   -->
   <contact type="STRUCTURE" name="PROPELLER">
    <location unit="IN">
-    <x> -86.5 </x>
+    <x> -112.4 </x>
     <y> 0 </y>
-    <z> -58.5 </z>
+    <z> -61.9 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -182,9 +182,9 @@
   </contact>
   <contact type="STRUCTURE" name="NOSE">
    <location unit="IN">
-    <x> -71.5 </x>
+    <x> -81.8 </x>
     <y> 0 </y>
-    <z> -21.0 </z>
+    <z> -20.4 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -193,9 +193,9 @@
   </contact>
   <contact type="STRUCTURE" name="BELLY">
    <location unit="IN">
-    <x> -11.5 </x>
+    <x> 13.2 </x>
     <y> 0 </y>
-    <z> -18.0 </z>
+    <z> -28.7 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -204,9 +204,9 @@
   </contact>
   <contact type="STRUCTURE" name="RADIATOR_SCOOP">
    <location unit="IN">
-    <x> 88.5 </x>
+    <x> 43.8 </x>
     <y> 0 </y>
-    <z> -36.0 </z>
+    <z> -37.8 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -215,9 +215,9 @@
   </contact>
   <contact type="STRUCTURE" name="LEFT_WINGTIP">
    <location unit="IN">
-    <x> 3.5 </x>
-    <y> -222.0 </y>
-    <z> 2.0 </z>
+    <x> 0.8 </x>
+    <y> -223.1 </y>
+    <z> 1.0 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -226,9 +226,9 @@
   </contact>
   <contact type="STRUCTURE" name="RIGHT_WINGTIP">
    <location unit="IN">
-    <x> 3.5 </x>
-    <y> 222.0 </y>
-    <z> 2.0 </z>
+    <x> 0.8 </x>
+    <y> 223.1 </y>
+    <z> 1.0 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -237,9 +237,9 @@
   </contact>
   <contact type="STRUCTURE" name="TAIL_UNDERSIDE">
    <location unit="IN">
-    <x> 203.5 </x>
+    <x> 240.2 </x>
     <y> 0 </y>
-    <z> -16.0 </z>
+    <z> 2.9 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -248,9 +248,9 @@
   </contact>
   <contact type="STRUCTURE" name="FIN_TOP">
    <location unit="IN">
-    <x> 203.5 </x>
+    <x> 219.5 </x>
     <y> 0 </y>
-    <z> 59.0 </z>
+    <z> 73.8 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
@@ -259,9 +259,9 @@
   </contact>
   <contact type="STRUCTURE" name="CANOPY">
    <location unit="IN">
-    <x> 13.5 </x>
+    <x> 32.9 </x>
     <y> 0 </y>
-    <z> 39.0 </z>
+    <z> 44.0 </z>
    </location>
    <static_friction> 0.4 </static_friction>
    <dynamic_friction> 0.4 </dynamic_friction>
