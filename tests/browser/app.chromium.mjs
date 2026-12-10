@@ -870,7 +870,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // ground, and a tap changes nothing. On its wheels, before the takeoff and after Restart (below), it is not faded.
   {
     const before = await brakes();
-    await c.click('#brake');
+    await c.click('#brake', { force: true });   // a finger taps it all the same; Playwright by itself waits for a button that says it is disabled
     await c.waitForTimeout(300);
     const tapped = await brakes();
     check(!parkedBrakes.dead && parkedBrakes.opacity === 1 && parkedBrakes.white && parkedBrakes.on === true && parkedBrakes.wheelsDown === 3, 'parked on its wheels the Brakes button is not faded, and white: the brakes are on',
