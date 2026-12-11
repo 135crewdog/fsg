@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.55
+
+- The F-4C's camera at rotation and in the flare is back to how it was before 0.0.54: the nose comes up past it. The Mustang keeps its higher view on the ground, as an airplane that sits nose up on its wheels.
+
 ## 0.0.54
 
 - On the ground you can see where you are going. The camera never goes lower than where it sits with the airplane level on its wheels, so the parked Mustang no longer hides the runway behind its nose. In the air nothing changes; in the F-4C the runway stays in view as the nose comes up at rotation and in the flare.

@@ -8,6 +8,11 @@
 // points, with each airplane where its settings stand it and its model's own size and nose (models/*.glb). "Where
 // 0.0.53 put it" is worked out here the plain way from Wings' numbers, not by the camera: 21 m behind and 4.2 m
 // above a 17.7 m airplane, in the airplane's own frame, and never lower than 1.2 m above the ground.
+//
+// The milestone's closeout (the owner, 11 December 2026, after flying 0.0.54): the F-4C's view at rotation and in the
+// flare "liked it lower", as 0.0.53 had it. The floor is only for an airplane that stands nose up on its wheels (a
+// taildragger, `startsNoseUp`); feel round 2's line 4 (the horizon above the F-4C's nose at rotation) is overruled by
+// him, and replaced below by the closeout's lines, written before the change.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readGlb, poseOf, verticesUnder, worldMatrices } from '../models/glb.mjs';
@@ -40,7 +45,7 @@ async function look(plane, up, pitch, bank = 0, buffet = 0) {
   const chase = createChaseCamera(20000);
   chase.camera.aspect = W / H;
   chase.camera.updateProjectionMatrix();
-  chase.frame(plane.size, standing);
+  chase.frame(plane.size, standing, plane.aircraft.startsNoseUp === true);   // as the page does (src/flight.js)
   const position = new THREE.Vector3(0, up, 0), q = new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch * D, 0, -bank * D, 'YXZ'));
   chase.update(position, q, 1 / 60, 0, buffet);
   chase.camera.updateMatrixWorld();
@@ -84,12 +89,13 @@ test('"In the air nothing changes. Each airplane level and 15 degrees nose up at
   }
 });
 
-test('"The F-4C at rotation, 10 degrees nose up on its wheels: the horizon is above the tip of its nose"', async () => {
+test('"The F-4C at rotation, 10 degrees nose up on its wheels, and 15 degrees up 2 m off the runway: the camera is where 0.0.53 put it, to the last digit; its floor is Wings\' 1.2 m" (the closeout)', async () => {
   const p = AIRPLANES[0];
   const v = await look(p, F4C.standingFt * FT + 0.5, 10), off = await look(p, F4C.standingFt * FT + 2, 15);
-  // 0.0.53's own picture of it, for the record: the same camera with no standing height given keeps Wings' 1.2 m.
-  say(`the F-4C 10 degrees up on its wheels: the camera ${f2(v.camera.y)} m up (0.0.53: ${f2(v.was.y)}), the horizon ${f1(v.nose - v.horizon)} points above the nose; 15 degrees up and 2 m off the runway: ${f2(off.camera.y)} m (0.0.53: ${f2(off.was.y)}), the horizon ${f1(off.nose - off.horizon)} above the nose`);
-  assert.ok(v.nose - v.horizon > 0, 'the horizon is above the nose');
+  say(`the F-4C 10 degrees up on its wheels: the camera ${f2(v.camera.y)} m up (0.0.53: ${f2(v.was.y)}; 0.0.54: 6.15), the horizon ${f1(v.horizon - v.nose)} points below the nose; 15 degrees up and 2 m off the runway: ${f2(off.camera.y)} m (0.0.53: ${f2(off.was.y)}), the horizon ${f1(off.horizon - off.nose)} below the nose`);
+  assert.equal(v.floor, 1.2, 'the floor is Wings\' 1.2 m');
+  assert.deepEqual(v.camera.toArray(), v.was.toArray(), 'at rotation, where 0.0.53 put it');
+  assert.deepEqual(off.camera.toArray(), off.was.toArray(), 'just off the runway, where 0.0.53 put it');
 });
 
 test('"The shake is the same size on screen for every airplane", and "the F-4C\'s shake is what it was: 0.14 m for each 17.7 m of airplane"', async () => {
@@ -111,4 +117,8 @@ test('an airplane that gives no standing height keeps Wings\' 1.2 m', async () =
   assert.equal(chase.floor, CLEAR);
   chase.frame(10);
   assert.equal(chase.floor, 1.2);
+  chase.frame(10, 2);
+  assert.equal(chase.floor, 1.2, 'nor does one that stands level on its wheels (the closeout)');
+  chase.frame(10, 2, true);
+  assert.ok(chase.floor > 1.2, 'one that stands nose up has the floor');
 });

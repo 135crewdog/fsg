@@ -16,6 +16,11 @@
 // than X feet above the ground. X is some height that ensures the pilot can see the horizon." A taildragger parked
 // nose up swung the camera down onto Wings' 1.2 m, looking up past the tail with the runway behind the airplane.
 // In the air nothing changes. Wings' 1.2 m is still the least for an airplane that gives no standing height.
+// The milestone's closeout (the owner, 11 December 2026, after flying 0.0.54): the F-4C's view at rotation and in the
+// flare was better as it was, the nose coming up past a camera that sinks behind the tail. So the floor is only for an
+// airplane that stands nose up on its wheels (a taildragger, `startsNoseUp` in its settings), whose stance it undoes;
+// one that stands level on its wheels already has that view parked, and keeps Wings' 1.2 m. One rule, by the kind of
+// landing gear, which each airplane's settings already say.
 // Milestone 4 (pull request 6): the ground it keeps clear of may be given as a function of where the camera is,
 // so over Hawaii it is the ground at the camera's own new place (Wings reads it where the camera was a frame before).
 
@@ -41,7 +46,7 @@ const SHAKE = 0.14 / F4C;          // airplane sizes: how far buffet moves the c
  * where the camera would stand (three.js axes). The camera stays CLEAR above it.
  * `far` is how far it sees (metres): as far as the haze lets it. `size` is the airplane's, in metres (the
  * larger of its length and span), and can be set again when the model has loaded, with how high its centre of
- * gravity stands on its wheels (metres), which sets the floor.
+ * gravity stands on its wheels (metres) and whether it stands nose up there, which set the floor.
  */
 export function createChaseCamera(far, size = F4C) {
   const camera = new THREE.PerspectiveCamera(55, 1, NEAR, far);
@@ -55,9 +60,14 @@ export function createChaseCamera(far, size = F4C) {
     shaking,
     /**
      * The airplane's size, metres: the camera stands off in proportion. `standing` is how high its centre of
-     * gravity stands on its wheels, metres: the camera's floor is where it then stands with the airplane level.
+     * gravity stands on its wheels, metres, and `noseUp` whether it stands nose up there (a taildragger): if so,
+     * the camera's floor is where it stands with the airplane level on its wheels, and otherwise Wings' 1.2 m.
      */
-    frame(metres, standing = 0) { size = metres; floor = Math.max(CLEAR, standing > 0 ? standing + ABOVE * size : 0); first = true; },
+    frame(metres, standing = 0, noseUp = false) {
+      size = metres;
+      floor = Math.max(CLEAR, noseUp && standing > 0 ? standing + ABOVE * size : 0);
+      first = true;
+    },
     /** How far above the ground the camera stays, metres. */
     get floor() { return floor; },
     /** The next update snaps to the airplane instead of easing: for a new flight. */
