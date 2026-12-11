@@ -320,8 +320,8 @@ test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random ru
 });
 
 // Milestone 4, pull request 8 (docs/milestones/4.md): the random runway switch, as Wings has it, and the Airplane row
-// hidden while the list has one airplane (the owner, 1 December 2026); since 0.0.52, shown in Settings only.
-test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane, and only in Settings', () => {
+// hidden while the list has one airplane (the owner, 1 December 2026); since 0.0.52 shown in Settings, and since 0.0.54 paused in flight too.
+test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane, in Settings and (since 0.0.54) paused in flight', () => {
   const m = code(main);
   assert.match(html, /<button id="random-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="random-label"><\/button>/, 'off in the page as it opens');
   assert.match(m, /const RANDOM_KEY = 'fsg\.randomRunway';/);
@@ -335,9 +335,12 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and 
   // Milestone 4, pull request 8: hidden while the list had one airplane ("picker.closest('.row').hidden = LIST.length
   // < 2"). Since 0.0.52 (milestone 5, pull request 7) the list has two, and the row shows in Settings only, before a
   // flight, where Restart and Recenter leave it room (the owner, docs/milestones/4.md: "When the Mustang arrives the
-  // row comes back, in Settings only"). Part 11 of the Chromium run sees it shown there and not when paused.
+  // row comes back, in Settings only"). Part 11 of the Chromium run saw it shown there and not when paused.
+  // Overruled by the owner, 11 December 2026 (milestone 5, feel round 2: "There is no way to change planes except
+  // from the start screen. I should be able to pause, pick a new plane, and start again"): since 0.0.54 the row
+  // shows paused in flight too, and this line, "pickerRow.hidden = !beforeFlight || LIST.length < 2", is replaced.
   assert.match(m, /const pickerRow = picker\.closest\('\.row'\);\s*pickerRow\.hidden = true;/, 'hidden as the page opens');
-  assert.match(m, /pickerRow\.hidden = !beforeFlight \|\| LIST\.length < 2;/, 'shown in Settings, with a second airplane');
+  assert.match(m, /pickerRow\.hidden = LIST\.length < 2;/, 'shown with a second airplane, in Settings and paused in flight');
   assert.equal(LIST.length, 2, 'the F-4C and the P-51D');
 });
 

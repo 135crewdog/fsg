@@ -1561,11 +1561,23 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
-  // Paused in flight: the row is not shown (Settings only); the picker behind it reads the F-4C.
+  // Paused in flight: to 0.0.53 the row was not shown ("paused in flight: the Airplane row is not shown, Settings only").
+  // Overruled by the owner, 11 December 2026 (milestone 5, feel round 2: "I should be able to pause, pick a new plane,
+  // and start again"): since 0.0.54 it is shown there too, under Restart and Recenter, live, reading the airplane flown,
+  // and the menu with an update offered still fits 348 points, no button of it less than 34 points tall.
   await k.click('#pause');
   const paused = await row();
-  check((await pick.mode()) === 'paused' && !paused.shown && paused.value === 'f4c' && (await k.locator('#restart').isVisible()),
-    'paused in flight: the Airplane row is not shown, Settings only; the picker behind it reads the F-4C', `the row ${paused.rowHeight} px tall`);
+  const pausedMenu = await k.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect();
+    return { pair: box('#pair').bottom, row: document.getElementById('aircraft').closest('.row').getBoundingClientRect().top, hud: box('#hud-switch').top,
+      buttons: [...document.querySelectorAll('#screen-pause .card .btn')].filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect().height), credits: box('.credits').top };
+  });
+  check((await pick.mode()) === 'paused' && paused.shown && !paused.disabled && paused.value === 'f4c' && (await k.locator('#restart').isVisible())
+    && pausedMenu.row >= pausedMenu.pair && pausedMenu.row < pausedMenu.hud && Math.abs(paused.rowHeight - paused.switchRowHeight) < 1,
+    'paused in flight: the Airplane row is shown under Restart and Recenter, live, reading the F-4C, as tall as a switch\'s row', `the row ${paused.rowHeight} px tall, ${Math.round(pausedMenu.row)} px down; "${paused.reads}"${paused.disabled ? ', DISABLED' : ''}`);
+  check(paused.card <= 12 + 348 && pausedMenu.credits >= paused.card - 1 && pausedMenu.buttons.every((h) => h >= 34),
+    'paused in flight with the Airplane row and an update offered: the menu fits 348 points, the credit line clear of it, no button less than 34 points tall',
+    `the menu ends ${Math.round(paused.card)} px down; its buttons ${pausedMenu.buttons.map((h) => h.toFixed(1)).join(', ')} px tall; the credit from ${Math.round(pausedMenu.credits)}`);
 
   // Pick the P-51D: a new visit, opened afresh (the app reloads), on the start screen with Fly ready.
   await k.reload();
@@ -1601,8 +1613,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   if (shots) await k.screenshot({ path: join(shots, 'p51d-start.png') });
   await k.click('#pause');
   const p51dPaused = await row();
-  check(!p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
-    'paused: the Airplane row not shown, the picker behind it reading the P-51D; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
+  check(p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
+    'paused: the Airplane row shown (since 0.0.54), reading the P-51D; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
   if (shots) await k.screenshot({ path: join(shots, 'p51d-pause.png') });
   // Reopen the app: still the P-51D, on the fast build.
   await k.reload();
@@ -1621,13 +1633,19 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(offlineReady && offlineFlew && f1.aircraft === 'p51d' && standing(f1), 'offline: a reload flies the P-51D all the same', where(f1));
   await picking.setOffline(false);
   // Back to the F-4C: its five buttons and the caution stripes, on the numbers.
+  // Picked on the pause screen in flight (since 0.0.54; to 0.0.53 in Settings, the only place the row was): the app
+  // opens afresh on the start screen with the F-4C, as a pick in Settings does.
   await k.reload();
   check(await pick.ready(), 'reopened: Fly is ready');
-  await k.click('#settings');
+  check(await pick.fly(), 'Fly: the P-51D\'s flight within 3 s');
+  await k.waitForTimeout(800);
+  await k.click('#pause');
   const backToF4c = k.waitForEvent('load');
   await k.selectOption('#aircraft', 'f4c');
   await backToF4c;
-  check(await pick.ready(), 'pick the F-4C: Fly is ready');
+  const pickedF4c = await pick.ready();
+  check(pickedF4c && (await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'f4c' && (await k.locator('#screen-start').isVisible()),
+    'pick the F-4C on the pause screen in flight: the app opens afresh on the start screen with the F-4C, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
   check(await pick.fly(), 'Fly: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
   const f4 = await flown();

@@ -234,7 +234,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   for (const type of ['resize', 'orientationchange']) window.addEventListener(type, wake);
   attachLook(canvas, look, () => flying);
   const ready = airplane.ready.then(() => {
-    chase.frame(airplane.size);
+    chase.frame(airplane.size, (aircraft.standingFt ?? 0) * 0.3048);   // its size, and how high it stands: the camera's floor (feel round 2 of milestone 5)
     silhouette = airplane.silhouette(renderer);
     loaded = true;
     wake();

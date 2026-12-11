@@ -8,6 +8,14 @@
 // Cessna wider than it is long, and framed by its length alone its tail fell off the bottom of the screen.
 // Wings' buffet shake is kept as Wings has it, and since milestone 3 (pull request 10) it is fed (src/sim/buffet.js,
 // src/flight.js); `shaking` says what the last frame did, for the browser checks.
+// Milestone 5, feel round 2 (docs/milestones/5.md; the owner, 11 December 2026): two more things in airplane sizes.
+// The shake: Wings' 0.14 m was for its F-4C with the camera 21 m behind, and behind the P-51D, 13 m off, the same
+// 0.14 m was half as much again on screen ("It looks like the plane is going to rattle apart"). And the floor: the
+// camera never goes lower above the ground than where it stands with the airplane level on its wheels (its standing
+// height, and the camera's height above it), the owner's rule: "The camera stays in position *but* will go no lower
+// than X feet above the ground. X is some height that ensures the pilot can see the horizon." A taildragger parked
+// nose up swung the camera down onto Wings' 1.2 m, looking up past the tail with the runway behind the airplane.
+// In the air nothing changes. Wings' 1.2 m is still the least for an airplane that gives no standing height.
 // Milestone 4 (pull request 6): the ground it keeps clear of may be given as a function of where the camera is,
 // so over Hawaii it is the ground at the camera's own new place (Wings reads it where the camera was a frame before).
 
@@ -17,11 +25,11 @@ const F4C = 17.7;                                   // m: the airplane Wings' di
 const BEHIND = 21 / F4C, ABOVE = 4.2 / F4C;         // airplane sizes from the airplane's centre of gravity
 const AHEAD = 18 / F4C, AIM_ABOVE = 3.2 / F4C;      // where it looks: ahead of the airplane, so the airplane sits low on screen
 const LAG = 0.12;                  // s: how late the camera follows a change of attitude
-export const CLEAR = 1.2;          // m: the camera never goes lower than this above the ground
+export const CLEAR = 1.2;          // m: the camera never goes lower than this above the ground, whatever the airplane
 const NEAR = 0.5;                  // m: the nearest thing it draws (Wings had 1 m, behind a jet twice as far off)
 
 const DEG = Math.PI / 180;
-const SHAKE = 0.14;                // m: how far buffet moves the camera at its worst
+const SHAKE = 0.14 / F4C;          // airplane sizes: how far buffet moves the camera at its worst (Wings' 0.14 m, for its F-4C)
 
 /**
  * Returns { camera, reset(), update(position, quaternion, dt, groundY, buffet, look) }.
@@ -32,20 +40,26 @@ const SHAKE = 0.14;                // m: how far buffet moves the camera at its 
  * `groundY` is the height of the ground in metres, or a function that gives it for a place: groundY(position),
  * where the camera would stand (three.js axes). The camera stays CLEAR above it.
  * `far` is how far it sees (metres): as far as the haze lets it. `size` is the airplane's, in metres (the
- * larger of its length and span), and can be set again when the model has loaded.
+ * larger of its length and span), and can be set again when the model has loaded, with how high its centre of
+ * gravity stands on its wheels (metres), which sets the floor.
  */
 export function createChaseCamera(far, size = F4C) {
   const camera = new THREE.PerspectiveCamera(55, 1, NEAR, far);
   const q = new THREE.Quaternion(), offset = new THREE.Vector3(), aim = new THREE.Vector3(), shake = new THREE.Vector3();
   const turned = new THREE.Quaternion(), swing = new THREE.Quaternion(), euler = new THREE.Euler();
-  let first = true, t = 0;
+  let first = true, t = 0, floor = CLEAR;
   const shaking = { buffet: 0, metres: 0 };
   return {
     camera,
     /** The last frame's shake: the buffet it was given (0 to 1) and how far it moved the camera, metres. */
     shaking,
-    /** The airplane's size, metres: the camera stands off in proportion. */
-    frame(metres) { size = metres; first = true; },
+    /**
+     * The airplane's size, metres: the camera stands off in proportion. `standing` is how high its centre of
+     * gravity stands on its wheels, metres: the camera's floor is where it then stands with the airplane level.
+     */
+    frame(metres, standing = 0) { size = metres; floor = Math.max(CLEAR, standing > 0 ? standing + ABOVE * size : 0); first = true; },
+    /** How far above the ground the camera stays, metres. */
+    get floor() { return floor; },
     /** The next update snaps to the airplane instead of easing: for a new flight. */
     reset() { first = true; },
     update(position, quaternion, dt, groundY, buffet = 0, look = { yaw: 0, pitch: 0 }) {
@@ -58,10 +72,10 @@ export function createChaseCamera(far, size = F4C) {
       shaking.metres = 0;
       if (buffet > 0) {
         shake.set(Math.sin(t * 61.3) + 0.5 * Math.sin(t * 97.1), Math.sin(t * 73.7 + 1.3) + 0.5 * Math.sin(t * 113.9), Math.sin(t * 53.1 + 2.1));
-        camera.position.add(shake.multiplyScalar(SHAKE * buffet * buffet).applyQuaternion(q));
+        camera.position.add(shake.multiplyScalar(SHAKE * size * buffet * buffet).applyQuaternion(q));
         shaking.metres = shake.length();
       }
-      camera.position.y = Math.max(camera.position.y, (typeof groundY === 'function' ? groundY(camera.position) : groundY) + CLEAR);
+      camera.position.y = Math.max(camera.position.y, (typeof groundY === 'function' ? groundY(camera.position) : groundY) + floor);
       camera.up.set(0, 1, 0).applyQuaternion(turned);
       camera.lookAt(aim.set(0, AIM_ABOVE * size, -AHEAD * size).applyQuaternion(turned).add(position));
     },

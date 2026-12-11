@@ -2,6 +2,12 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.54
+
+- On the ground you can see where you are going. The camera never goes lower than where it sits with the airplane level on its wheels, so the parked Mustang no longer hides the runway behind its nose. In the air nothing changes; in the F-4C the runway stays in view as the nose comes up at rotation and in the flare.
+- The camera's shake near the stall is now the same size on screen for every airplane. The Mustang's was half as much again as the F-4C's; the F-4C's is unchanged.
+- Change airplanes from the pause screen: the Airplane row is there in flight too. A pick goes to the start screen with that airplane.
+
 ## 0.0.53
 
 - The Advanced trim switch now changes the trim right away, in flight too: pause, flip it, resume. It no longer waits for the next Restart. Turned on, the copilot picks the trim up where it is, so nothing moves, and the Trim button appears. Turned off, the trim for the flaps and the afterburner counts again at once and the Trim button goes; if you were trimmed for another speed, the nose moves as you resume.

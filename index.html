@@ -96,8 +96,9 @@
         <button id="recenter" class="btn">Recenter</button>
       </div>
       <!-- the airplane picker (milestone 3 re-planned, pull request 2): the device's own picker, filled from
-           src/sim/aircraft/list.js by src/main.js; live once Fly is, and shown once there is a second airplane, in
-           Settings only, where Restart and Recenter leave it room -->
+           src/sim/aircraft/list.js by src/main.js; live once Fly is, and shown once there is a second airplane: in
+           Settings and, since 0.0.54, paused in flight too (the owner, 11 December 2026: "I should be able to pause,
+           pick a new plane, and start again"). A pick reloads the app to the start screen with that airplane -->
       <div class="row">
         <span id="aircraft-label">Airplane</span>
         <select id="aircraft" class="picker" aria-labelledby="aircraft-label" disabled></select>
