@@ -186,11 +186,12 @@ button:active { opacity: 0.6; }
 /* the pause screen (Wings'): the map on the left, the menu on the right. The menu is as compact as Wings': four
    buttons (with an update offered; Restart and Recenter on one row since 0.0.44) and five switches fit an iPhone's
    landscape safe area, 348 points tall. Since 0.0.54 (milestone 5, feel round 2) the Airplane row shows paused in
-   flight too, a sixth row: with it the menu would have ended 383 points down, so its spacing is tighter (the gap 2
-   points for 5, the padding 7 for 10, the buttons 2 points shorter) and it ends where it did, 347. The owner's
-   rework of these screens (#122) is the lasting answer. */
+   flight too, a sixth row: with it the menu would have ended 383 points down, so its spacing is tighter (the gap 3
+   points for 5, the padding 8 for 10, the buttons 2 points shorter), and JSBSim's credit, which was under it, is on
+   the start screen (the owner, 11 December 2026: "If we trashed that, I could use the whole space"): the menu ends
+   358 points down of the 360 there are. The owner's rework of these screens (#122) is the lasting answer. */
 #screen-pause { gap: 12px; }
-#screen-pause .card { width: 280px; flex: none; margin: 0 0 auto; padding: 7px 16px; gap: 2px; }
+#screen-pause .card { width: 280px; flex: none; margin: 0 0 auto; padding: 8px 16px; gap: 3px; }
 #screen-pause .btn { padding: 8px 8px; white-space: nowrap; }
 #screen-pause .row { padding: 0 4px 0 16px; }
 /* Restart and Recenter side by side, each half the menu's width (the owner, 8 December 2026): with the fifth switch,
@@ -206,11 +207,7 @@ button:active { opacity: 0.6; }
 #zoom[aria-label="Zoom out"] .plus { display: none; }
 /* the photographs' credit, in small print along the map's foot, as a map's attribution */
 .map .about { position: absolute; left: 10px; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 2px #000; pointer-events: none; }
-/* JSBSim's credit: small print at the pause screen's foot, on the right, under the menu (the photographs' is along the map's foot) */
-.credits {
-  position: absolute; right: calc(env(safe-area-inset-right, 0px) + 16px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-  margin: 0; font-size: 11px; line-height: 1.35; text-align: right; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 2px #000; pointer-events: none;
-}
+/* JSBSim's credit was small print under the menu to 0.0.53; since 0.0.54 it is on the start screen, under the app's version */
 /* a setting: its name on the left, an on/off switch on the right, as in iOS Settings */
 .row { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 6px 16px; font-size: 17px; text-align: left; }
 .switch { position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(120, 120, 128, 0.5); transition: background 0.2s; }
