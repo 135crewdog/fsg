@@ -1840,11 +1840,14 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(climbing.mode === 'flying' && climbing.ended === null && climbing.wheelsDown === 0 && climbing.aboveGroundFt > liftoff.aboveGroundFt + 10 && climbing.reading.pitch > 0 && climbing.reading.pitch < 30 && Math.abs(climbing.reading.roll) < 20 && climbing.knots > liftoff.knots,
     'eased, it climbs away: nose up, wings near level, speeding up', `${((climbing.time - liftoff.time)).toFixed(1)} s after liftoff: ${(climbing.aboveGroundFt - 6.403).toFixed(0)} ft up, ${climbing.knots.toFixed(0)} kt, the nose ${climbing.reading.pitch.toFixed(1)} degrees up, banked ${climbing.reading.roll.toFixed(1)}`);
   // Paused: the picker reads "F-4C". (Since pull request 8 of milestone 4 its row is hidden, the list having one airplane;
-  // since 0.0.52, with the P-51D in the list, it is hidden in flight all the same: Settings only, part 11.)
+  // since 0.0.52, with the P-51D in the list, it was hidden in flight all the same: Settings only, part 11. Overruled by
+  // the owner, 11 December 2026, milestone 5's feel round 2: since 0.0.54 it is shown in flight too, and this line's
+  // "its row not shown in flight" is replaced. The whole run of 0.0.54 failed here on the old wording, on record in
+  // docs/milestones/5.md.)
   await s.click('#pause');
   const pausedPicker = await s.evaluate(() => { const picker = document.getElementById('aircraft'); return { mode: window.fsg.mode, reads: picker.selectedOptions[0].text, value: picker.value, shown: picker.checkVisibility(), names: [...picker.options].map((o) => o.text) }; });
-  check(pausedPicker.mode === 'paused' && !pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D',
-    'paused: the picker, its row not shown in flight, reads "F-4C", the first of the list\'s two airplanes', pausedPicker.names.join(', '));
+  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D',
+    'paused: the picker, its row shown in flight (since 0.0.54), reads "F-4C", the first of the list\'s two airplanes', pausedPicker.names.join(', '));
   await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the slider slid full right at 100 knots.
   if (shots) {
