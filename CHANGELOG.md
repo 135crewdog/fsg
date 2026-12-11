@@ -7,7 +7,7 @@ What changed in each version a player can see, newest first.
 - On the ground you can see where you are going. The camera never goes lower than where it sits with the airplane level on its wheels, so the parked Mustang no longer hides the runway behind its nose. In the air nothing changes; in the F-4C the runway stays in view as the nose comes up at rotation and in the flare.
 - The camera's shake near the stall is now the same size on screen for every airplane. The Mustang's was half as much again as the F-4C's; the F-4C's is unchanged.
 - Change airplanes from the pause screen: the Airplane row is there in flight too. A pick goes to the start screen with that airplane.
-- The start screen's small print now reads "FSG" and its version, then "JSBSim" and its own. The credit line under the pause menu is gone, to give the menu the room.
+- The start screen's small print now reads "FSG" and its version, then "JSBSim", its own and its licence. The credit line under the pause menu is gone, to give the menu the room.
 
 ## 0.0.53
 

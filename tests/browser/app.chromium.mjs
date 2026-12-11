@@ -146,7 +146,7 @@ for (const size of [{ width: 852, height: 393 }, { width: 667, height: 375 }]) {
 }
 await page.setViewportSize({ width: 852, height: 393 });
 check((await text('#screen-start .version')) === version, 'the version shows', version);
-check((await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText)) === `FSG ${version}\nJSBSim 1.3.3`, 'under it JSBSim\'s, two lines of small print: "FSG" and the version, "JSBSim" and its own', await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText.replace('\n', ' | ')));
+check((await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText)) === `FSG ${version}\nJSBSim 1.3.3, LGPL 2.1`, 'under it JSBSim\'s, two lines of small print: "FSG" and the version, "JSBSim", its own and its licence', await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText.replace('\n', ' | ')));
 check(!(await visible('#rotate')), 'no rotate screen in landscape');
 check(!(await visible('#screen-start .update')), 'no update offered on a first visit');
 

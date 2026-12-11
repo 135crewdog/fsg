@@ -170,12 +170,12 @@ test('the credits name the JSBSim that is pinned (on the start screen), and on t
   // credited on the line over the photographs': a second line under the menu ran into it on an iPhone 16 with an
   // update offered, and out over the map (the plan's wording, docs/milestones/5.md, PR 7).
   // Since 0.0.54 (milestone 5, feel round 2; the owner, 11 December 2026: "Move the credit to the start screen. You can
-  // make it simpler. FSG [version number] JSBSim [version number]") JSBSim's credit is on the start screen, under the
+  // make it simpler. FSG [version number] JSBSim [version number]", and of the licence's name, "JSBSim 1.3.3, LGPL 2.1 that's fine") JSBSim's credit is on the start screen, under the
   // app's version, and nothing is under the pause menu: this test's "<p class="about credits">Flight model: JSBSim
   // 1.3.3, LGPL 2.1</p> on the pause screen" is replaced. Its licence is in the repo, as the line below checks.
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
   const start = html.slice(html.indexOf('id="screen-start"'), html.indexOf('id="screen-pause"'));
-  assert.ok(start.includes(`<p class="about">FSG <span class="version"></span><br>JSBSim ${tag}</p>`), `"FSG" and the version, then JSBSim ${tag}, on the start screen`);
+  assert.ok(start.includes(`<p class="about">FSG <span class="version"></span><br>JSBSim ${tag}, LGPL 2.1</p>`), `"FSG" and the version, then JSBSim ${tag} and its licence, on the start screen`);
   assert.doesNotMatch(pause, /JSBSim/, 'and not on the pause screen');
   assert.equal([...html.matchAll(/JSBSim \d/g)].length, 1, 'once');
   const map = pause.slice(pause.indexOf('<div class="map">'), pause.indexOf('<div class="card"'));
