@@ -146,6 +146,7 @@ for (const size of [{ width: 852, height: 393 }, { width: 667, height: 375 }]) {
 }
 await page.setViewportSize({ width: 852, height: 393 });
 check((await text('#screen-start .version')) === version, 'the version shows', version);
+check((await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText)) === `FSG ${version}\nJSBSim 1.3.3, LGPL 2.1`, 'under it JSBSim\'s, two lines of small print: "FSG" and the version, "JSBSim", its own and its licence', await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText.replace('\n', ' | ')));
 check(!(await visible('#rotate')), 'no rotate screen in landscape');
 check(!(await visible('#screen-start .update')), 'no update offered on a first visit');
 
@@ -1458,12 +1459,14 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     recenter.textContent = 'Recentered ✓';
     const fits = recenter.scrollWidth <= recenter.clientWidth;
     recenter.textContent = was;
-    return { card: box('#screen-pause .card').bottom, update: box('#screen-pause .update').bottom, restart: box('#restart'), recenter: box('#recenter'), resume: box('#resume'), fits, credits: box('.credits'), height: innerHeight };
+    return { card: box('#screen-pause .card').bottom, update: box('#screen-pause .update').bottom, restart: box('#restart'), recenter: box('#recenter'), resume: box('#resume'), fits, height: innerHeight };
   });
   const paired = Math.abs(menu.restart.top - menu.recenter.top) < 0.5 && menu.restart.right < menu.recenter.left && Math.abs(menu.restart.width - menu.recenter.width) < 0.5 && Math.abs(menu.restart.height - menu.resume.height) < 0.5;
-  check(menu.card <= 12 + 348 && menu.update < menu.card && paired && menu.fits && menu.credits.bottom <= menu.height && menu.credits.top >= menu.card - 1,
-    'the pause menu with its five switches and an update offered fits an iPhone\'s landscape safe area, Restart and Recenter side by side, and the credits are on screen under it',
-    `the menu ends ${Math.round(menu.card)} px down of ${menu.height}; Restart ${Math.round(menu.restart.width)} and Recenter ${Math.round(menu.recenter.width)} wide at ${Math.round(menu.restart.top)} and ${Math.round(menu.recenter.top)} down; "Recentered ✓" ${menu.fits ? 'fits' : 'DOES NOT FIT'}; the credits ${Math.round(menu.credits.top)} to ${Math.round(menu.credits.bottom)}`);
+  // (To 0.0.53 JSBSim's credit was small print under the menu, and this line also held it on screen and clear of the menu.
+  // Since 0.0.54 it is on the start screen: the owner, 11 December 2026, milestone 5's feel round 2.)
+  check(menu.card <= 12 + 348 && menu.update < menu.card && paired && menu.fits,
+    'the pause menu with its five switches and an update offered fits an iPhone\'s landscape safe area, Restart and Recenter side by side',
+    `the menu ends ${Math.round(menu.card)} px down of ${menu.height}; Restart ${Math.round(menu.restart.width)} and Recenter ${Math.round(menu.recenter.width)} wide at ${Math.round(menu.restart.top)} and ${Math.round(menu.recenter.top)} down; "Recentered ✓" ${menu.fits ? 'fits' : 'DOES NOT FIT'}`);
   if (shots) await t.screenshot({ path: join(shots, 'pause-menu.png') });
   await t.evaluate(() => { for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = true; });
   await t.click('#resume');
@@ -1561,11 +1564,23 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
-  // Paused in flight: the row is not shown (Settings only); the picker behind it reads the F-4C.
+  // Paused in flight: to 0.0.53 the row was not shown ("paused in flight: the Airplane row is not shown, Settings only").
+  // Overruled by the owner, 11 December 2026 (milestone 5, feel round 2: "I should be able to pause, pick a new plane,
+  // and start again"): since 0.0.54 it is shown there too, under Restart and Recenter, live, reading the airplane flown,
+  // and the menu with an update offered still fits 348 points, no button of it less than 34 points tall.
   await k.click('#pause');
   const paused = await row();
-  check((await pick.mode()) === 'paused' && !paused.shown && paused.value === 'f4c' && (await k.locator('#restart').isVisible()),
-    'paused in flight: the Airplane row is not shown, Settings only; the picker behind it reads the F-4C', `the row ${paused.rowHeight} px tall`);
+  const pausedMenu = await k.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect();
+    return { pair: box('#pair').bottom, row: document.getElementById('aircraft').closest('.row').getBoundingClientRect().top, hud: box('#hud-switch').top,
+      buttons: [...document.querySelectorAll('#screen-pause .card .btn')].filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect().height) };
+  });
+  check((await pick.mode()) === 'paused' && paused.shown && !paused.disabled && paused.value === 'f4c' && (await k.locator('#restart').isVisible())
+    && pausedMenu.row >= pausedMenu.pair && pausedMenu.row < pausedMenu.hud && Math.abs(paused.rowHeight - paused.switchRowHeight) < 1,
+    'paused in flight: the Airplane row is shown under Restart and Recenter, live, reading the F-4C, as tall as a switch\'s row', `the row ${paused.rowHeight} px tall, ${Math.round(pausedMenu.row)} px down; "${paused.reads}"${paused.disabled ? ', DISABLED' : ''}`);
+  check(paused.card <= 12 + 348 && pausedMenu.buttons.every((h) => h >= 34),
+    'paused in flight with the Airplane row and an update offered: the menu fits 348 points, no button less than 34 points tall',
+    `the menu ends ${Math.round(paused.card)} px down; its buttons ${pausedMenu.buttons.map((h) => h.toFixed(1)).join(', ')} px tall`);
 
   // Pick the P-51D: a new visit, opened afresh (the app reloads), on the start screen with Fly ready.
   await k.reload();
@@ -1601,8 +1616,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   if (shots) await k.screenshot({ path: join(shots, 'p51d-start.png') });
   await k.click('#pause');
   const p51dPaused = await row();
-  check(!p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
-    'paused: the Airplane row not shown, the picker behind it reading the P-51D; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
+  check(p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
+    'paused: the Airplane row shown (since 0.0.54), reading the P-51D; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
   if (shots) await k.screenshot({ path: join(shots, 'p51d-pause.png') });
   // Reopen the app: still the P-51D, on the fast build.
   await k.reload();
@@ -1621,13 +1636,19 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(offlineReady && offlineFlew && f1.aircraft === 'p51d' && standing(f1), 'offline: a reload flies the P-51D all the same', where(f1));
   await picking.setOffline(false);
   // Back to the F-4C: its five buttons and the caution stripes, on the numbers.
+  // Picked on the pause screen in flight (since 0.0.54; to 0.0.53 in Settings, the only place the row was): the app
+  // opens afresh on the start screen with the F-4C, as a pick in Settings does.
   await k.reload();
   check(await pick.ready(), 'reopened: Fly is ready');
-  await k.click('#settings');
+  check(await pick.fly(), 'Fly: the P-51D\'s flight within 3 s');
+  await k.waitForTimeout(800);
+  await k.click('#pause');
   const backToF4c = k.waitForEvent('load');
   await k.selectOption('#aircraft', 'f4c');
   await backToF4c;
-  check(await pick.ready(), 'pick the F-4C: Fly is ready');
+  const pickedF4c = await pick.ready();
+  check(pickedF4c && (await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'f4c' && (await k.locator('#screen-start').isVisible()),
+    'pick the F-4C on the pause screen in flight: the app opens afresh on the start screen with the F-4C, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
   check(await pick.fly(), 'Fly: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
   const f4 = await flown();
@@ -1819,11 +1840,14 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(climbing.mode === 'flying' && climbing.ended === null && climbing.wheelsDown === 0 && climbing.aboveGroundFt > liftoff.aboveGroundFt + 10 && climbing.reading.pitch > 0 && climbing.reading.pitch < 30 && Math.abs(climbing.reading.roll) < 20 && climbing.knots > liftoff.knots,
     'eased, it climbs away: nose up, wings near level, speeding up', `${((climbing.time - liftoff.time)).toFixed(1)} s after liftoff: ${(climbing.aboveGroundFt - 6.403).toFixed(0)} ft up, ${climbing.knots.toFixed(0)} kt, the nose ${climbing.reading.pitch.toFixed(1)} degrees up, banked ${climbing.reading.roll.toFixed(1)}`);
   // Paused: the picker reads "F-4C". (Since pull request 8 of milestone 4 its row is hidden, the list having one airplane;
-  // since 0.0.52, with the P-51D in the list, it is hidden in flight all the same: Settings only, part 11.)
+  // since 0.0.52, with the P-51D in the list, it was hidden in flight all the same: Settings only, part 11. Overruled by
+  // the owner, 11 December 2026, milestone 5's feel round 2: since 0.0.54 it is shown in flight too, and this line's
+  // "its row not shown in flight" is replaced. The whole run of 0.0.54 failed here on the old wording, on record in
+  // docs/milestones/5.md.)
   await s.click('#pause');
   const pausedPicker = await s.evaluate(() => { const picker = document.getElementById('aircraft'); return { mode: window.fsg.mode, reads: picker.selectedOptions[0].text, value: picker.value, shown: picker.checkVisibility(), names: [...picker.options].map((o) => o.text) }; });
-  check(pausedPicker.mode === 'paused' && !pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D',
-    'paused: the picker, its row not shown in flight, reads "F-4C", the first of the list\'s two airplanes', pausedPicker.names.join(', '));
+  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D',
+    'paused: the picker, its row shown in flight (since 0.0.54), reads "F-4C", the first of the list\'s two airplanes', pausedPicker.names.join(', '));
   await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the slider slid full right at 100 knots.
   if (shots) {
@@ -2144,10 +2168,10 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(paused && (await on(h).mode()) === 'paused' && m.label === 'Zoom in' && at.off <= 4 && at.toDot < 3000, 'Pause in flight: the map, zoomed out, with the jet at Honolulu', says(m, at));
   const menu = await h.evaluate(() => {
     const box = (s) => document.querySelector(s).getBoundingClientRect();
-    return { card: box('#screen-pause .card'), map: box('#screen-pause .map'), credits: box('.credits'), height: innerHeight };
+    return { card: box('#screen-pause .card'), map: box('#screen-pause .map'), height: innerHeight };
   });
-  check(menu.card.bottom <= 12 + 348 && menu.map.right <= menu.card.left && menu.credits.top >= menu.card.bottom - 1 && menu.credits.bottom <= menu.height,
-    'the menu still fits 348 points, on the map\'s right, with JSBSim\'s credit under it', `the menu ${Math.round(menu.card.left)} to ${Math.round(menu.card.right)} across and down to ${Math.round(menu.card.bottom)} px; the map ${Math.round(menu.map.left)} to ${Math.round(menu.map.right)} across; the credit ${Math.round(menu.credits.top)} to ${Math.round(menu.credits.bottom)} px down`);
+  check(menu.card.bottom <= 12 + 348 && menu.map.right <= menu.card.left,
+    'the menu still fits 348 points, on the map\'s right (JSBSim\'s credit, under it to 0.0.53, is on the start screen since 0.0.54)', `the menu ${Math.round(menu.card.left)} to ${Math.round(menu.card.right)} across and down to ${Math.round(menu.card.bottom)} px; the map ${Math.round(menu.map.left)} to ${Math.round(menu.map.right)} across`);
   // A turn of the device, to portrait and back, paused.
   await h.setViewportSize({ width: 393, height: 852 });
   await h.waitForTimeout(500);

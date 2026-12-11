@@ -156,7 +156,7 @@ test('each JSBSim build is an Emscripten file with its .wasm beside it, and both
   assert.deepEqual(Object.keys(BUILDS), ['weh', 'jseh'], 'the fast build and the fallback');
 });
 
-test('the credit on the pause screen names the JSBSim that is pinned, Hawaii\'s photographs and the P-51D\'s model', () => {
+test('the credits name the JSBSim that is pinned (on the start screen), and on the pause screen Hawaii\'s photographs and the P-51D\'s model', () => {
   const tag = read('jsbsim/pins.env').match(/^JSBSIM_TAG=v(.+)$/m)[1];
   // The credits are the small print at the pause screen's foot (they left its menu so the menu fits a phone's screen).
   // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8), came back with it
@@ -169,8 +169,15 @@ test('the credit on the pause screen names the JSBSim that is pinned, Hawaii\'s 
   // Since version 0.0.52 (milestone 5, pull request 7) the P-51D's model, FlightGear's (GPL 2, models/CREDITS.md), is
   // credited on the line over the photographs': a second line under the menu ran into it on an iPhone 16 with an
   // update offered, and out over the map (the plan's wording, docs/milestones/5.md, PR 7).
+  // Since 0.0.54 (milestone 5, feel round 2; the owner, 11 December 2026: "Move the credit to the start screen. You can
+  // make it simpler. FSG [version number] JSBSim [version number]", and of the licence's name, "JSBSim 1.3.3, LGPL 2.1 that's fine") JSBSim's credit is on the start screen, under the
+  // app's version, and nothing is under the pause menu: this test's "<p class="about credits">Flight model: JSBSim
+  // 1.3.3, LGPL 2.1</p> on the pause screen" is replaced. Its licence is in the repo, as the line below checks.
   const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.ok(pause.includes(`<p class="about credits">Flight model: JSBSim ${tag}, LGPL 2.1</p>`), `JSBSim ${tag}, on its line`);
+  const start = html.slice(html.indexOf('id="screen-start"'), html.indexOf('id="screen-pause"'));
+  assert.ok(start.includes(`<p class="about">FSG <span class="version"></span><br>JSBSim ${tag}, LGPL 2.1</p>`), `"FSG" and the version, then JSBSim ${tag} and its licence, on the start screen`);
+  assert.doesNotMatch(pause, /JSBSim/, 'and not on the pause screen');
+  assert.equal([...html.matchAll(/JSBSim \d/g)].length, 1, 'once');
   const map = pause.slice(pause.indexOf('<div class="map">'), pause.indexOf('<div class="card"'));
   assert.ok(map.includes('<p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2<br>Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the P-51D\'s model and the photographs, along the map\'s foot');
   assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
@@ -178,7 +185,7 @@ test('the credit on the pause screen names the JSBSim that is pinned, Hawaii\'s 
   assert.match(read('models/CREDITS.md'), /`p51d\.glb`[^]*Hal Van Engel[^]*GNU General Public License, version 2/, 'and its credit, with its authors, is with it in the repo');
   assert.equal([...html.matchAll(/FlightGear/g)].length, 1, 'FlightGear once, for the P-51D\'s model');
   assert.doesNotMatch(html, /Cessna|c172p/, 'nothing of the Cessna on the page');
-  assert.equal([...html.matchAll(/class="about credits"/g)].length, 1, 'one line of credits');
+  assert.equal([...html.matchAll(/class="about credits"/g)].length, 0, 'no line of credits under the menu');
   assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');
   assert.match(read('jsbsim/jsbsim-data/COPYING'), /GNU LESSER GENERAL PUBLIC LICENSE\s+Version 2\.1/, 'and its licence is in the repo');
 });
@@ -320,8 +327,8 @@ test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random ru
 });
 
 // Milestone 4, pull request 8 (docs/milestones/4.md): the random runway switch, as Wings has it, and the Airplane row
-// hidden while the list has one airplane (the owner, 1 December 2026); since 0.0.52, shown in Settings only.
-test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane, and only in Settings', () => {
+// hidden while the list has one airplane (the owner, 1 December 2026); since 0.0.52 shown in Settings, and since 0.0.54 paused in flight too.
+test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane, in Settings and (since 0.0.54) paused in flight', () => {
   const m = code(main);
   assert.match(html, /<button id="random-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="random-label"><\/button>/, 'off in the page as it opens');
   assert.match(m, /const RANDOM_KEY = 'fsg\.randomRunway';/);
@@ -335,9 +342,12 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and 
   // Milestone 4, pull request 8: hidden while the list had one airplane ("picker.closest('.row').hidden = LIST.length
   // < 2"). Since 0.0.52 (milestone 5, pull request 7) the list has two, and the row shows in Settings only, before a
   // flight, where Restart and Recenter leave it room (the owner, docs/milestones/4.md: "When the Mustang arrives the
-  // row comes back, in Settings only"). Part 11 of the Chromium run sees it shown there and not when paused.
+  // row comes back, in Settings only"). Part 11 of the Chromium run saw it shown there and not when paused.
+  // Overruled by the owner, 11 December 2026 (milestone 5, feel round 2: "There is no way to change planes except
+  // from the start screen. I should be able to pause, pick a new plane, and start again"): since 0.0.54 the row
+  // shows paused in flight too, and this line, "pickerRow.hidden = !beforeFlight || LIST.length < 2", is replaced.
   assert.match(m, /const pickerRow = picker\.closest\('\.row'\);\s*pickerRow\.hidden = true;/, 'hidden as the page opens');
-  assert.match(m, /pickerRow\.hidden = !beforeFlight \|\| LIST\.length < 2;/, 'shown in Settings, with a second airplane');
+  assert.match(m, /pickerRow\.hidden = LIST\.length < 2;/, 'shown with a second airplane, in Settings and paused in flight');
   assert.equal(LIST.length, 2, 'the F-4C and the P-51D');
 });
 

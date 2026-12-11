@@ -486,7 +486,7 @@ const menu = (beforeFlight) => {
   $('restart').hidden = beforeFlight;
   recenterButton.hidden = beforeFlight;
   $('pair').hidden = beforeFlight;   // their row with them
-  pickerRow.hidden = !beforeFlight || LIST.length < 2;   // the Airplane row, in the room they leave: Settings only
+  pickerRow.hidden = LIST.length < 2;   // the Airplane row: in Settings and, since 0.0.54, paused in flight too (the owner, 11 December 2026)
 };
 const pause = () => {
   if (starting) interrupted = true;
