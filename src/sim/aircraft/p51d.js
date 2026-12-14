@@ -95,7 +95,7 @@ export const P51D = {
     groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies: 0.35 },
     copilotTrim: {
       on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
-      takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },
+      takeoff: { knots: 'simple/trim-speed-half-flaps-kt', flaps: 0.5 },
       slowest: [[0, 'copilot/slowest-trim-kt'], [0.5, 'copilot/slowest-trim-half-flaps-kt'], [1, 'copilot/slowest-trim-landing-kt']],
     },
   },

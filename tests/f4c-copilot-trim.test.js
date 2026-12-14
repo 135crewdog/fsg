@@ -261,8 +261,11 @@ test('f4c copilot\'s trim: a ninth control, the Trim button, and a start option,
     assert.ok(!('trim' in parkedFor(aircraft)), `${aircraft.model} is parked as it always was`);
   }
   // The card's numbers, each where the plan put it.
-  assert.equal(declared('copilot/takeoff-trim-kt'), declared('simple/trim-speed-half-flaps-kt'), 'takeoff trim is the trim Simple Trim holds on 1/2 flaps');
-  assert.equal(declared('copilot/takeoff-trim-flaps-norm'), parkedFor(A).flaps, 'at the flaps the flight starts with');
+  // To 0.0.55 takeoff trim was a number of its own in the file, copilot/takeoff-trim-kt, held here to the half-flap trim speed, with
+  // copilot/takeoff-trim-flaps-norm. Since milestone 6 (docs/milestones/6.md, pull request 3) the copilot reads the half-flap trim
+  // speed itself, and his settings say where the flaps are there.
+  assert.equal(A.assists.copilotTrim.takeoff.knots, 'simple/trim-speed-half-flaps-kt', 'takeoff trim is the trim Simple Trim holds on 1/2 flaps');
+  assert.equal(A.assists.copilotTrim.takeoff.flaps, parkedFor(A).flaps, 'at the flaps the flight starts with');
   assert.deepEqual(SLOWEST.map(([, knots]) => knots), [175, 155, 150], 'the slowest trim speeds: 175 knots clean, 155 at 1/2, 150 at Full');
   // Read back in JSBSim: off, both numbers read nothing and are not the game's to write; on, the switch is set from the start.
   const m = await module();
@@ -274,7 +277,7 @@ test('f4c copilot\'s trim: a ninth control, the Trim button, and a start option,
   assert.ok(on.copilotTrim === true && on.inputNames.includes(TRIM) && on.get(ON) === 1, 'on: his trim is an input, and the switch reads 1');
   assert.deepEqual(Object.keys(on.trim), ['has', 'trimming', 'knots', 'can'], 'and the flight says whether he has the stabilator, which way he trims and the speed the phone level would hold');
   off.dispose(); on.dispose();
-  say(`the F-4C's ninth control: trim, held or not, read by the copilot alone; Advanced Trim is a start option, off unless told; the card: takeoff trim ${declared('copilot/takeoff-trim-kt')} kt at flaps ${declared('copilot/takeoff-trim-flaps-norm')}, slowest trim speeds ${SLOWEST.map(([flaps, knots]) => `${knots} kt at flaps ${flaps}`).join(', ')}`);
+  say(`the F-4C's ninth control: trim, held or not, read by the copilot alone; Advanced Trim is a start option, off unless told; the card: takeoff trim ${declared(A.assists.copilotTrim.takeoff.knots)} kt at flaps ${A.assists.copilotTrim.takeoff.flaps}, slowest trim speeds ${SLOWEST.map(([flaps, knots]) => `${knots} kt at flaps ${flaps}`).join(', ')}`);
 });
 
 test('f4c copilot\'s trim: "Off is Simple Trim, untouched. With Copilot\'s Trim off, the F-4C\'s checkride tape is the same to the last digit as before this pull request, and the copilot\'s trim reads nothing at every step."', async () => {

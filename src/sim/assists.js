@@ -129,7 +129,14 @@ export function assistWrites(settings) {
 /**
  * The copilot's trim, in the rule's own numbers (docs/milestones/4.5.md, section 6, "Copilot's Trim: the rule";
  * the owner's answers of 8 December 2026). They are the same for every airplane; an airplane's own are on its
- * card (its takeoff trim and its slowest trim speeds: aircraft/f4c/f4c.xml).
+ * card (its takeoff trim and its slowest trim speeds: aircraft/f4c/f4c.xml), one for each flap setting it has
+ * (milestone 6, docs/milestones/6.md, pull request 3). Its settings say where to read them:
+ *   takeoff   `knots`: the file's name for the trim speed of the takeoff flap setting, Simple Trim's own number
+ *             there, so a takeoff is the same on either trim (to 0.0.55 a second number, written beside it);
+ *             `flaps`: where the flaps are at that setting, 0 up to 1 fully down.
+ *   slowest   a pair for each flap setting, from up to fully down: where the flaps are there, and the file's name
+ *             for the slowest trim speed there. Between two settings, as the flaps travel, a straight line
+ *             (`#slowestAt`), as the trim speed itself is in the airplane's file.
  */
 export const TRIM = {
   waitSeconds: 1.5,                  // he starts when all of it has been true this long. The S-TEC 55X waits 3 s, and so did he
@@ -278,8 +285,13 @@ class CopilotTrim {
       bank: stateAt('attitude/phi-rad'), pitch: stateAt('attitude/theta-rad'), g: stateAt('accelerations/Nz'), vg: stateAt('velocities/vg-fps') };
     const n = this.#n = {};
     for (const [key, name] of Object.entries(RIGGING)) if (key !== 'gearing') n[key] = numberOf(name);
-    this.#takeoff = { knots: numberOf(settings.takeoff.knots), flaps: numberOf(settings.takeoff.flaps) };
+    this.#takeoff = { knots: numberOf(settings.takeoff.knots), flaps: settings.takeoff.flaps };
     this.#slowest = settings.slowest.map(([flaps, name]) => [flaps, numberOf(name)]);
+    // Where the flaps are at each setting: from up (0) to fully down (1), each further down than the one before, and the takeoff setting one of them.
+    const ats = this.#slowest.map(([flaps]) => flaps);
+    if (ats[0] !== 0 || ats.at(-1) !== 1 || ats.some((at, i) => i > 0 && !(at > ats[i - 1])) || !ats.includes(this.#takeoff.flaps)) {
+      throw new Error(`the copilot's trim: the flap settings read ${ats.join(', ')}, and the takeoff setting ${this.#takeoff.flaps}`);
+    }
     for (const [key, value] of [...Object.entries(n), ['takeoff trim', this.#takeoff.knots], ...this.#slowest.map(([flaps, knots]) => [`slowest trim speed at flaps ${flaps}`, knots])]) {
       if (!(value > 0)) throw new Error(`the copilot's trim: ${key} reads ${value}`);
     }

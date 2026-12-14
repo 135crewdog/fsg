@@ -390,12 +390,26 @@
   <property value="141.0"> simple/trim-speed-half-flaps-kt </property>
   <property value="105.9"> simple/trim-speed-landing-kt </property>
   <!--
-   The copilot's trim on Advanced Trim (src/sim/assists.js reads these, once, at the start of a flight).
-   Takeoff trim: the trim Simple Trim holds on 1/2 flaps, the setting every flight starts with, so the takeoff
-   is the same on either trim.
+   Which trim speed belongs to which flap setting (milestone 6, docs/milestones/6.md, pull request 3): where the
+   flaps are at each of its settings, 0 Up to 1 Full, and the trim speed there, the three numbers above; on
+   straight lines between as the flaps travel. The shared physics reads this (aircraft/simple/aero.xml, "The flap
+   settings"). type="post": worked out when the airplane's systems have had their turn each step, so after the
+   flaps have moved, and before the physics, whose turn is next, reads it.
   -->
-  <property value="141.0"> copilot/takeoff-trim-kt </property>
-  <property value="0.5"> copilot/takeoff-trim-flaps-norm </property>
+  <function name="simple/trim-speed-flaps-kt" type="post">
+   <interpolate1d>
+    <property> fcs/flap-pos-norm </property>
+    <value> 0 </value>   <property> simple/trim-speed-kt </property>
+    <value> 0.5 </value> <property> simple/trim-speed-half-flaps-kt </property>
+    <value> 1 </value>   <property> simple/trim-speed-landing-kt </property>
+   </interpolate1d>
+  </function>
+  <!--
+   The copilot's trim on Advanced Trim (src/sim/assists.js reads his numbers, once, at the start of a flight).
+   Takeoff trim: the trim Simple Trim holds on 1/2 flaps, the setting every flight starts with, so the takeoff
+   is the same on either trim. It has no number of its own: he reads the half-flap trim speed above (the settings
+   name it: src/sim/aircraft/p51d.js).
+  -->
   <!--
    The slowest trim speeds: by himself he never trims nose-up to slower. The approach speed for the flaps, in
    whole fives: 1.2 times the stall, the F-4C's rule (the plan, section 3): 105 knots clean, 100 at 1/2 and at

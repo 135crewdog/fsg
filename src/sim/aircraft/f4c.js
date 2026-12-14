@@ -129,9 +129,12 @@ export const F4C = {
    *          `to` are the shared control run's two numbers for it (aircraft/simple/controls.xml, "Trim"): that it
    *          is on, and his trim, both written at every step (nothing while it is off). `stick` is the pitch stick's
    *          command, which he holds at neutral while the Trim button is held and he has the stabilator.
-   *          `takeoff` and `slowest` name the card's numbers (aircraft/f4c/f4c.xml, "The copilot's trim"): takeoff
-   *          trim, as the speed the phone level holds at a flap setting, and the slowest trim speeds, by the
-   *          flaps' position. While it is off he does nothing.
+   *          `takeoff` and `slowest` name the card's numbers (aircraft/f4c/f4c.xml, "The copilot's trim"), by the
+   *          flap settings above (milestone 6, docs/milestones/6.md, pull request 3; tests/flaps.test.js holds
+   *          the three together). Takeoff trim is the trim Simple Trim holds at the takeoff setting: `knots`
+   *          names that setting's own trim speed in the file, and `flaps` says where the flaps are there.
+   *          `slowest` is a pair for each flap setting: where the flaps are there, and the file's name for
+   *          the slowest trim speed there. While it is off he does nothing.
    *   groundFeet   His feet on the ground (milestone 5, docs/milestones/5.md, pull request 4; the owner, 9
    *          December 2026: the copilot keeps every analog airplane straight on its wheels). `to` is the shared
    *          control run's command for his pedals there, which it adds to the pilot's: with the slider centred
@@ -152,7 +155,7 @@ export const F4C = {
     groundFeet: { to: 'fcs/copilot-pedals-cmd-norm', sign: -1, steadies: 0 },
     copilotTrim: {
       on: 'fcs/copilot-trim-on', to: 'fcs/copilot-trim-norm', stick: 'fcs/elevator-cmd-norm',
-      takeoff: { knots: 'copilot/takeoff-trim-kt', flaps: 'copilot/takeoff-trim-flaps-norm' },
+      takeoff: { knots: 'simple/trim-speed-half-flaps-kt', flaps: 0.5 },
       slowest: [[0, 'copilot/slowest-trim-kt'], [0.5, 'copilot/slowest-trim-half-flaps-kt'], [1, 'copilot/slowest-trim-landing-kt']],
     },
   },
