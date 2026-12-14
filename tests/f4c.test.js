@@ -60,7 +60,7 @@ import { Report } from '../jsbsim/tests/lib/harness.js';
 import { VARIANTS } from '../jsbsim/tests/lib/node.js';
 import { headTrace, runNative } from '../jsbsim/tests/lib/scenario.js';
 import * as THRUST from '../tools/simple-thrust.mjs';
-import { bytesOf, moduleWith, rootWith } from './checkride/files.js';
+import { bytesOf, flapSettingsOf, moduleWith, rootWith } from './checkride/files.js';
 import * as BOOK from './checkride/f4c-book.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 import * as P from './checkride/simple-pilot.js';
@@ -153,16 +153,22 @@ test('f4c: the settings name its contact points, and the copilot holds the pitch
 
 test('f4c: every number the shared physics asks for is declared once in the airplane\'s file, each with a comment, and nothing else is', () => {
   const aero = bytesOf(A, 'aircraft/simple/aero.xml').toString(), controls = bytesOf(A, 'aircraft/simple/controls.xml').toString();
-  const listed = [...aero.slice(aero.indexOf('THE NUMBERS AN AIRPLANE\'S FILE DECLARES'), aero.indexOf('What this file gives back')).matchAll(/simple\/([a-z0-9-]+)/g)].map((m) => m[1]);
+  const listed = [...aero.slice(aero.indexOf('THE NUMBERS AN AIRPLANE\'S FILE DECLARES'), aero.indexOf('THE FLAP SETTINGS')).matchAll(/simple\/([a-z0-9-]+)/g)].map((m) => m[1]);
   const declared = [...file.matchAll(/<property value="[^"]*"> simple\/([a-z0-9-]+) <\/property>/g)].map((m) => m[1]);
-  assert.deepEqual([...declared].sort(), [...new Set(listed)].sort(), 'the file declares exactly the numbers aero.xml lists');
+  // Since milestone 6 (docs/milestones/6.md, pull request 3) the trim speeds of the flap settings, but the clean one, are under
+  // the airplane's own names, as many as it has settings: aero.xml lists none of them ("The flap settings"), the airplane's own
+  // function reads them, and the shared files read the function. To 0.0.55 aero.xml listed two, half flaps and landing.
+  const flaps = flapSettingsOf(file), ofTheFlaps = flaps.slice(1).map((s) => s.name.replace('simple/', ''));
+  assert.deepEqual(flaps.map((s) => [s.at, s.name]), [[0, 'simple/trim-speed-kt'], [0.5, 'simple/trim-speed-half-flaps-kt'], [1, 'simple/trim-speed-landing-kt']], 'its function has a trim speed for each of its three flap settings');
+  assert.deepEqual(flaps.map((s) => s.at), A.flaps.settings.map((s) => s.at), 'at the settings the game\'s flap lever has');
+  assert.deepEqual(declared.filter((name) => !ofTheFlaps.includes(name)).sort(), [...new Set(listed)].sort(), 'the file declares exactly the numbers aero.xml lists, and a trim speed for each of its other flap settings');
   assert.equal(new Set(declared).size, declared.length, 'each once');
   // Each is used by the shared files, and each made-up name the shared files read is one of them or one they make themselves.
   // (Since pull request 4 the control run also makes one with JSBSim's <kinematic>: simple/on-the-ground.)
   const made = new Set([...(aero + controls).matchAll(/<(?:function|summer|fcs_function|pure_gain|kinematic) name="simple\/([a-z0-9-]+)"/g)].map((m) => m[1]));
   const read = new Set([...(aero + controls).replace(/<!--[^]*?-->/g, '').matchAll(/<(?:property|input)>\s*simple\/([a-z0-9-]+)\s*<\/(?:property|input)>/g)].map((m) => m[1]));
-  for (const name of declared) assert.ok(read.has(name), `simple/${name} is used`);
-  for (const name of read) assert.ok(made.has(name) || declared.includes(name), `simple/${name} is declared or made`);
+  for (const name of declared) assert.ok(read.has(name) || ofTheFlaps.includes(name), `simple/${name} is used`);
+  for (const name of read) assert.ok(made.has(name) || declared.includes(name) || name === 'trim-speed-flaps-kt', `simple/${name} is declared or made`);
   // A comment stands before every number (or before the group it is the next of).
   const numbers = file.slice(file.indexOf('<system name="numbers">'), file.indexOf('</system>'));
   assert.doesNotMatch(numbers, /TOPSPEED|PULL|TAIL|DAMPING|SLOPPY/, 'no placeholder is left');

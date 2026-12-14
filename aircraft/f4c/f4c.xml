@@ -387,16 +387,31 @@
   <property value="203.3"> simple/trim-speed-half-flaps-kt </property>
   <property value="153.7"> simple/trim-speed-landing-kt </property>
   <!--
+   Which trim speed belongs to which flap setting (milestone 6, docs/milestones/6.md, pull request 3): where the
+   flaps are at each of its settings, 0 Up to 1 Full, and the trim speed there, the three numbers above; on
+   straight lines between as the flaps travel. The shared physics reads this, and nothing of the three but the
+   clean one (aircraft/simple/aero.xml, "The flap settings"); to 0.0.55 it read three numbers itself, Up, half
+   and Full, and no airplane could have more. type="post": worked out when the airplane's systems have had their
+   turn each step, so after the flaps have moved, and before the physics, whose turn is next, reads it.
+  -->
+  <function name="simple/trim-speed-flaps-kt" type="post">
+   <interpolate1d>
+    <property> fcs/flap-pos-norm </property>
+    <value> 0 </value>   <property> simple/trim-speed-kt </property>
+    <value> 0.5 </value> <property> simple/trim-speed-half-flaps-kt </property>
+    <value> 1 </value>   <property> simple/trim-speed-landing-kt </property>
+   </interpolate1d>
+  </function>
+  <!--
    The copilot's trim (Copilot's Trim: milestone 4.5, docs/milestones/4.5.md, section 6 and pull request 11; issue
-   #103). The shared files do not read these four: the copilot does, once, at the start of a flight
+   #103). The shared files do not read his numbers: the copilot does, once, at the start of a flight
    (src/sim/assists.js), as he reads the slip full rudder holds.
    Takeoff trim: where the trim is at brake release, and on the wheels below 40 knots. The trim Simple Trim holds
    on 1/2 flaps, the takeoff setting: phone level holds 200 knots there (the owner, 8 December 2026: "This equates
-   to 'set trim for takeoff' in a pilot's checklist"). The number is the half-flap trim speed above, so the
-   takeoff is the same on either trim (tests/f4c-copilot-trim.test.js holds the two together).
+   to 'set trim for takeoff' in a pilot's checklist"). It has no number of its own: he reads the half-flap trim
+   speed above (the settings name it: src/sim/aircraft/f4c.js), so the takeoff is the same on either trim. To
+   0.0.55 the same 203.3 was written a second time for him.
   -->
-  <property value="203.3"> copilot/takeoff-trim-kt </property>
-  <property value="0.5"> copilot/takeoff-trim-flaps-norm </property>
   <!--
    The slowest trim speeds: he never trims nose-up to a trim slower than these, nor while the airplane is slower.
    The approach speed for the flaps, in whole fives (the owner, 8 December 2026): clean, at 1/2 and at Full, on
@@ -714,6 +729,19 @@
    </summer>
   </channel>
 
+  <channel name="Flaps">
+   <actuator name="fcs/flap-actuator">
+    <input> fcs/flap-cmd-norm </input>
+    <rate_limit sense="incr"> 0.125 </rate_limit>
+    <rate_limit sense="decr"> 0.16666666666666666 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/flap-pos-norm </output>
+   </actuator>
+  </channel>
+
   <!--
    The afterburner trim (milestone 4.5, issues #75 and #103): the knots the clean trim speed rises, from nothing
    with no afterburner to all of the way to the afterburner trim speed with any afterburner lit. "Lit" is the
@@ -723,8 +751,16 @@
    (a tenth of a knot of trim speed, 4.1 s on) where the afterburner's own is at a ten-thousandth (5.5 s): the
    line it is built to reads 450 knots once the afterburner has been lit 5 s (docs/milestones/4.5.md, pull
    request 10; without it, 449.98). Before pull request 10 it was the afterburner the engines gave, so part
-   afterburner was part of the trim; the owner chose all of it (8 December 2026). The shared files do the rest
-   (aircraft/simple/controls.xml, "Trim").
+   afterburner was part of the trim; the owner chose all of it (8 December 2026).
+   Only the clean trim speed rises: all of the rise with the flaps up, less as they come down, none from 1/2 on,
+   so the flaps' two trim speeds are the file's whatever the afterburner (fcs/afterburner-trim-rise-now-kt: the
+   rise, times one less twice the flaps' position, never less than nothing). That is this airplane's own rule,
+   so since milestone 6 (docs/milestones/6.md, pull request 3) it is here; to 0.0.55 the shared physics faded
+   every airplane's rise by half flaps, when every airplane had three flap settings. What comes out,
+   fcs/trim-speed-rise-kt, is the knots the shared physics adds to the trim speed for the flaps
+   (aircraft/simple/aero.xml, simple/trim-speed-now-kt; the control run declares the name as nothing). This
+   channel stands after the flaps', because it reads where the flaps are now: the physics, whose turn comes
+   after every system's, has always worked the rise out from the flaps as this step left them.
   -->
   <channel name="Afterburner trim">
    <switch name="fcs/afterburner-trim-target-norm">
@@ -771,21 +807,16 @@
       <property> fcs/afterburner-trim-state-norm </property>
      </product>
     </function>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-trim-rise-now-kt">
+    <function>
+     <product>
+      <difference> <value> 1 </value> <min> <value> 1 </value> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> </min> </difference>
+      <property> fcs/afterburner-trim-rise-kt </property>
+     </product>
+    </function>
     <output> fcs/trim-speed-rise-kt </output>
    </fcs_function>
-  </channel>
-
-  <channel name="Flaps">
-   <actuator name="fcs/flap-actuator">
-    <input> fcs/flap-cmd-norm </input>
-    <rate_limit sense="incr"> 0.125 </rate_limit>
-    <rate_limit sense="decr"> 0.16666666666666666 </rate_limit>
-    <clipto>
-     <min> 0 </min>
-     <max> 1 </max>
-    </clipto>
-    <output> fcs/flap-pos-norm </output>
-   </actuator>
   </channel>
 
   <channel name="Speedbrakes">

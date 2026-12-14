@@ -107,8 +107,8 @@ test('the P-51D\'s numbers in the table are its files\'', () => {
   has('No afterburner, so no afterburner trim', 'no afterburner');
   has('no MIL or afterburner, and the HUD reads the power in percent', 'p51d.js: not a jet');
   // Advanced Trim: takeoff trim at 1/2 flaps, and the slowest trim speeds.
-  assert.equal(declared('copilot/takeoff-trim-kt'), declared('simple/trim-speed-half-flaps-kt'), 'takeoff trim is Simple Trim\'s at 1/2');
-  assert.equal(declared('copilot/takeoff-trim-flaps-norm'), 0.5);
+  // (To 0.0.55 a number of its own in the file, held here to the half-flap trim speed; since milestone 6, pull request 3, the copilot reads that speed itself.)
+  assert.deepEqual(P51D.assists.copilotTrim.takeoff, { knots: 'simple/trim-speed-half-flaps-kt', flaps: 0.5 }, 'takeoff trim is Simple Trim\'s at 1/2');
   has(`${declared('copilot/slowest-trim-kt')} knots clean, ${declared('copilot/slowest-trim-half-flaps-kt')} at 1/2 flaps or ${declared('copilot/slowest-trim-landing-kt')} at Full`, 'the copilot\'s slowest trim speeds');
   // The g limits and the elevator's travel either way; forward tilt's share of the power, the travel down over up.
   has(`holds ${declared('simple/g-limit')} g`, 'simple/g-limit');

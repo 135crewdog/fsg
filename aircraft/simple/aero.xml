@@ -6,8 +6,9 @@
       <aerodynamics file="../simple/aero.xml"/>
   and declares the numbers below. Nothing here belongs to one airplane.
 
-  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-eight
-  numbers (and five more for the control run alone, the steering's and the brakes') of the kind a spec sheet has (stall speeds, trim speed, g limit, roll rate) and a few set by
+  What it is. Lift, drag and three turning moments as plain forces, worked out from thirty-six
+  numbers (and five more for the control run alone, the steering's and the brakes'; and a trim speed for each
+  flap setting the airplane has) of the kind a spec sheet has (stall speeds, trim speed, g limit, roll rate) and a few set by
   feel. It stalls, it bleeds speed in a hard turn, and it comes back to its trim speed. Nothing is scripted.
 
   Where the rules came from. Wings (135crewdog/wings, src/sim/aero.js and src/sim/card.js, commit 6d689b7),
@@ -46,6 +47,11 @@
                elevator with the flaps (aircraft/simple/controls.xml), and this file works out the angle
                of attack that holds the flaps' trim speed, for it. An airplane's own systems may raise the
                clean trim speed the same way (the F-4C's afterburner, milestone 4.5).
+               For as many flap settings as the airplane has (milestone 6, docs/milestones/6.md, pull request
+               3; the KC-135R has five, and two of them hold the same speed): the airplane's file says which
+               trim speed belongs to which setting ("The flap settings", below), in JSBSim's own way for a
+               thing that follows the flaps, points with straight lines between (its c172p's flap tables).
+               To 0.0.55 this file read three numbers, flaps up, half and full.
                How the flaps pitch the nose is the airplane's own number (milestone 5, docs/milestones/5.md,
                pull request 2; the owner, 9 December 2026: its flap pitch is an airplane's own number, in
                its file, as its lift and drag are): one number times the flaps' position, as the
@@ -81,9 +87,7 @@
       simple/boards-pitch          how the open speedbrakes pitch the nose (negative: down)
     Pitch
       simple/flaps-pitch           how full flaps pitch the nose (negative: down; nothing: they lift without pitching), less by their position
-      simple/trim-speed-kt         the speed it holds with the stick at neutral, clean, knots
-      simple/trim-speed-half-flaps-kt   the same with the flaps half down, knots, gliding at idle (with power on, a few knots less)
-      simple/trim-speed-landing-kt      the same with the flaps fully down: the trim follows the flaps as they travel
+      simple/trim-speed-kt         the speed it holds with the stick at neutral, clean, knots (and one for each of its other flap settings: "The flap settings", below)
       simple/g-limit               the g that full back stick asks for above corner speed
       simple/g-limit-push          the negative g that full forward stick asks for when fast
       simple/full-back-over-stall  full back stick, slow, holds this many times the stall angle (Wings: 1.2)
@@ -114,6 +118,33 @@
       simple/brakes-ease-all-deg   ... and all of them with it this many degrees up or higher
   The airplane's own file also gives JSBSim its wing area, span and chord (metrics), its weight and
   inertias, its wheels and its engines.
+
+  THE FLAP SETTINGS, which an airplane's file declares beside its numbers (milestone 6, pull request 3):
+    A trim speed for each flap setting it has, knots: the speed it holds with the stick at neutral there, gliding
+    at idle (with power on, a few knots less). The clean one is simple/trim-speed-kt, above. The others are
+    numbers like the rest, under names of the airplane's own choosing (the F-4C's and the P-51D's:
+    simple/trim-speed-half-flaps-kt and simple/trim-speed-landing-kt): this file does not read them.
+    And one function, simple/trim-speed-flaps-kt, which says which belongs to which: JSBSim's <interpolate1d>
+    on the flaps' position, fcs/flap-pos-norm, with a pair for each setting from up to fully down, where the
+    flaps are there (0 up, 1 fully down) and the trim speed there. This file reads it as the trim speed for the
+    flaps where they are now: the setting's own at a setting, on a straight line between two as the flaps
+    travel, so the trim follows the flaps, and between two settings that hold the same speed it does not move.
+        <function name="simple/trim-speed-flaps-kt" type="post">
+         <interpolate1d>
+          <property> fcs/flap-pos-norm </property>
+          <value> 0 </value>   <property> simple/trim-speed-kt </property>
+          <value> 0.5 </value> <property> simple/trim-speed-half-flaps-kt </property>
+          <value> 1 </value>   <property> simple/trim-speed-landing-kt </property>
+         </interpolate1d>
+        </function>
+    It stands among the airplane's numbers, in a <system>. type="post" is when JSBSim works it out: each step,
+    when the systems have had their turn, so after the flaps have moved; this file's turn is next (JSBSim
+    v1.3.3, FGFCS::Run and FGModelFunctions::RunPostFunctions, read). Without it JSBSim works a system's
+    function out before the systems' turn, from where the flaps were a step ago. (Why a function in the
+    airplane's file and not numbers this file reads: a JSBSim function reads a fixed list of names, so a file
+    shared by every airplane could only read a fixed count of settings; and the airplane's function cannot be
+    in its <aerodynamics>, which is this file.) An airplane with no flaps declares the function as its clean
+    trim speed alone.
 
   What this file gives back, for the control run, the tests and the game's settings:
       simple/stall-angle-rad   the stall angle (the tests' "stalled" is an angle of attack beyond it)
@@ -191,30 +222,21 @@
   <quotient> <property> simple/lift-trim </property> <property> simple/lift-slope </property> </quotient>
  </function>
  <!--
-  The trim speed follows the flaps (feel round 1): the clean one with them up, the airplane's half-flap one
-  with them half down and its landing one with them fully down, on straight lines between as they travel.
-  The clean one may be raised by the airplane's own systems (fcs/trim-speed-rise-kt: the F-4C's afterburner,
-  milestone 4.5; the knots to add: nothing, unless its systems write them. The control run declares the name,
-  aircraft/simple/controls.xml, "Trim"). The flaps blend from the raised speed, so the rise is all there with the flaps up and gone
-  by half flaps: the half-flap and landing speeds are the file's whatever the rise, to the last digit.
+  The trim speed follows the flaps (feel round 1): the airplane's trim speed for each of its flap settings, on
+  straight lines between as they travel. Which speed belongs to which setting is the airplane's own to say, in its
+  file (simple/trim-speed-flaps-kt, "The flap settings", above), for as many settings as it has; to 0.0.55 this
+  file read three numbers, clean, half flaps and landing, and blended them itself.
+  The airplane's own systems may add to it (fcs/trim-speed-rise-kt: the knots to add: nothing, unless its systems
+  write them. The control run declares the name, aircraft/simple/controls.xml, "Trim". The F-4C's afterburner
+  raises its clean trim speed so, and its own system takes the rise off again as its flaps come down:
+  aircraft/f4c/f4c.xml, "Afterburner trim").
   And the angle of attack that holds that speed in a glide, with the lift the flaps give now. With the flaps
   up it is the trim angle, to the last digit. The control run holds the nose there with the elevator.
  -->
  <function name="simple/trim-speed-now-kt">
   <sum>
-   <property> simple/trim-speed-kt </property>
-   <product>
-    <min> <value> 1 </value> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> </min>
-    <difference> <property> simple/trim-speed-half-flaps-kt </property> <property> simple/trim-speed-kt </property> </difference>
-   </product>
-   <product>
-    <max> <value> 0 </value> <difference> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> <value> 1 </value> </difference> </max>
-    <difference> <property> simple/trim-speed-landing-kt </property> <property> simple/trim-speed-half-flaps-kt </property> </difference>
-   </product>
-   <product>
-    <difference> <value> 1 </value> <min> <value> 1 </value> <product> <value> 2 </value> <property> fcs/flap-pos-norm </property> </product> </min> </difference>
-    <property> fcs/trim-speed-rise-kt </property>
-   </product>
+   <property> simple/trim-speed-flaps-kt </property>
+   <property> fcs/trim-speed-rise-kt </property>
   </sum>
  </function>
  <function name="simple/trim-angle-now-rad">

@@ -28,7 +28,8 @@
             copilot's feet take back nothing of what the pilot puts in. On the ground the pedals are the
             pilot's rudder and the copilot's pedals, added (below).
     Trim    The stick's neutral follows the flaps (feel round 1; the owner, 28 November 2026: "Full: 150. 1/2: about
-            200"): each flap setting has a trim speed, the airplane's own, and with the stick at neutral the
+            200"): each flap setting has a trim speed, the airplane's own, for as many settings as it has
+            (milestone 6, docs/milestones/6.md, pull request 3), and with the stick at neutral the
             elevator holds the nose at the angle of attack that holds it (aero.xml works out the angle). It is
             the airplane's rigging, as a real flap lever that re-trims the tail is: the copilot does no trimming
             and writes nothing for it. It is added to the stick before the curve and before the stops, so full
@@ -41,10 +42,13 @@
             digit. It is a share of the stick like the rest of the rigging's trim, so above corner speed, where
             the stick moves the elevator less, it cancels less than all of the flaps' pitch, as the flaps'
             trim there holds less than their trim speed's angle.
-            An airplane's own systems may raise the clean trim speed (milestone 4.5, docs/milestones/4.5.md, pull
+            An airplane's own systems may raise the trim speed (milestone 4.5, docs/milestones/4.5.md, pull
             request 5; the owner, 7 December 2026: the F-4C holds 450 knots in full afterburner, issue #75): they
             write the knots to add as fcs/trim-speed-rise-kt, declared below as nothing, so an airplane that
-            has no such thing needs no number for it. (It is written, not read from the airplane's numbers,
+            has no such thing needs no number for it. What they write is added to the trim speed for the flaps
+            as it stands: a rise that is the clean trim speed's alone, as the F-4C's is, is taken off again by
+            the airplane's own system as its flaps come down (since milestone 6; to 0.0.55 the physics did it,
+            by half flaps, for every airplane). (It is written, not read from the airplane's numbers,
             because JSBSim stops dead on a number no file declares.) A faster trim speed is a forward trim. It
             moves the stick's neutral forward, and each half of the stick is stretched to reach its own stop:
             full back stick is still all of the back stick (added plainly, a forward trim would stop it short
@@ -234,9 +238,9 @@
  </function>
 
  <!--
-  Knots added to the clean trim speed by the airplane's own systems: nothing, unless they write it (the F-4C's
-  afterburner does). Declared here because the control run loads before an airplane's own systems and the
-  physics after them.
+  Knots added to the trim speed by the airplane's own systems: nothing, unless they write it (the F-4C's
+  afterburner does, for its clean trim speed). Declared here because the control run loads before an airplane's
+  own systems and the physics after them.
  -->
  <property value="0"> fcs/trim-speed-rise-kt </property>
 

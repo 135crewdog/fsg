@@ -50,10 +50,12 @@ const SEVEN = ['pitch', 'roll', 'throttle', 'gear', 'flaps', 'speedbrake', 'brak
  * Flies one circuit. Returns what was seen: the downwind leg's heights and speeds, every touch, where it
  * touched down and stopped, the fuel, and (with `record`) the tape. `watch(flight)`, if given, is called after
  * every step, for a test that reads something more all the way round (milestone 3 re-planned, pull request 4).
+ * `copilotTrim`: the circuit is flown on Advanced Trim (milestone 6, pull request 3: the same pilot, with the
+ * copilot trimming under him).
  */
-export function flyCircuit(module, aircraft, { record = false, field = FIELD, mostSeconds = 900, watch = null } = {}) {
+export function flyCircuit(module, aircraft, { record = false, field = FIELD, mostSeconds = 900, watch = null, copilotTrim = false } = {}) {
   const how = CIRCUIT.get(aircraft);
-  const flight = Flight.start(module, aircraft, { crashOverride: false, record });
+  const flight = Flight.start(module, aircraft, { crashOverride: false, record, copilotTrim });
   const pilot = circuitPilot(how, { field });
   const fuel = flight.value('propulsion/total-fuel-lbs');
   const out = { how, events: [], downwind: { low: Infinity, high: -Infinity, slow: Infinity, fast: -Infinity, seconds: 0 }, final: { slow: Infinity, fast: -Infinity, seconds: 0 }, highest: 0, controls: new Set(), stoppedFor: 0 };

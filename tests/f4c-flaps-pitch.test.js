@@ -299,7 +299,7 @@ test('f4c flaps pitch: "the Trim button\'s trim holds the stabilator within 0.01
     const trim = his.inputs[his.inputNames.indexOf(TRIM)], rigging = simple.get('simple/rigging-trim'), deg = [his.get('fcs/elevator-pos-deg'), simple.get('fcs/elevator-pos-deg')];
     say(`takeoff trim with ${named(number)}: parked at 1/2 flaps on Advanced Trim his trim is ${f4(trim)} of the back stick, the stabilator ${f3(-deg[0])} degrees nose up; on Simple Trim the rigging's is ${f4(rigging)}, ${f3(-deg[1])} degrees; the flight says his holds ${f1(his.trim.knots)} kt`);
     assert.ok(Math.abs(trim - rigging) < 1e-9 && Math.abs(deg[0] - deg[1]) < 1e-6, `${named(number)}: takeoff trim is where Simple Trim has it (${trim} and ${rigging})`);
-    assert.ok(Math.abs(his.trim.knots - declared('copilot/takeoff-trim-kt')) < 0.01, 'and it holds the card\'s takeoff trim speed');
+    assert.ok(Math.abs(his.trim.knots - declared(A.assists.copilotTrim.takeoff.knots)) < 0.01, 'and it holds the card\'s takeoff trim speed');
     his.dispose(); simple.dispose();
   }
 });

@@ -84,7 +84,7 @@ import { VARIANTS, loadVariant } from '../jsbsim/tests/lib/node.js';
 import { headTrace, runNative } from '../jsbsim/tests/lib/scenario.js';
 import * as THRUST from '../tools/simple-thrust.mjs';
 import { flyCircuit } from './checkride/circuit.js';
-import { REPO, bytesOf, moduleWith, mount, rootWith } from './checkride/files.js';
+import { REPO, bytesOf, flapSettingsOf, moduleWith, mount, rootWith } from './checkride/files.js';
 import * as BOOK from './checkride/p51d-book.js';
 import * as P from './checkride/simple-pilot.js';
 import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
@@ -194,17 +194,26 @@ test('p51d: the settings name its contact points, the tailwheel first and the on
 
 test('p51d: every number the shared physics asks for is declared once in the airplane\'s file, each with a comment, and nothing else is; the F-4C declares its steering speed as the 28 knots the control run had', () => {
   const aero = bytesOf(A, 'aircraft/simple/aero.xml').toString(), controls = bytesOf(A, 'aircraft/simple/controls.xml').toString();
-  const listed = [...aero.slice(aero.indexOf('THE NUMBERS AN AIRPLANE\'S FILE DECLARES'), aero.indexOf('What this file gives back')).matchAll(/simple\/([a-z0-9-]+)/g)].map((m) => m[1]);
+  const listed = [...aero.slice(aero.indexOf('THE NUMBERS AN AIRPLANE\'S FILE DECLARES'), aero.indexOf('THE FLAP SETTINGS')).matchAll(/simple\/([a-z0-9-]+)/g)].map((m) => m[1]);
   const names = [...file.matchAll(/<property value="[^"]*"> simple\/([a-z0-9-]+) <\/property>/g)].map((m) => m[1]);
-  assert.deepEqual([...names].sort(), [...new Set(listed)].sort(), 'the file declares exactly the numbers aero.xml lists');
+  // Since milestone 6 (docs/milestones/6.md, pull request 3) the trim speeds of the flap settings, but the clean one, are under
+  // the airplane's own names: aero.xml lists none of them, the airplane's own function reads them (simple/trim-speed-flaps-kt),
+  // and the shared files read the function. To 0.0.55 aero.xml listed two, half flaps and landing.
+  const flaps = flapSettingsOf(file), ofTheFlaps = flaps.slice(1).map((s) => s.name.replace('simple/', ''));
+  assert.deepEqual(flaps.map((s) => [s.at, s.name]), [[0, 'simple/trim-speed-kt'], [0.5, 'simple/trim-speed-half-flaps-kt'], [1, 'simple/trim-speed-landing-kt']], 'its function has a trim speed for each of its three flap settings');
+  assert.deepEqual(flaps.map((s) => s.at), A.flaps.settings.map((s) => s.at), 'at the settings the game\'s flap lever has');
+  assert.deepEqual(names.filter((name) => !ofTheFlaps.includes(name)).sort(), [...new Set(listed)].sort(), 'the file declares exactly the numbers aero.xml lists, and a trim speed for each of its other flap settings');
   assert.equal(new Set(names).size, names.length, 'each once');
   const read = new Set([...(aero + controls).replace(/<!--[^]*?-->/g, '').matchAll(/<(?:property|input)>\s*simple\/([a-z0-9-]+)\s*<\/(?:property|input)>/g)].map((m) => m[1]));
-  for (const name of names) assert.ok(read.has(name), `simple/${name} is used`);
+  for (const name of names) assert.ok(read.has(name) || ofTheFlaps.includes(name), `simple/${name} is used`);
   // The copilot's numbers, as the F-4C's file has them, and the ones the settings name.
   const copilot = [...file.matchAll(/<property value="[^"]*"> (copilot\/[a-z0-9-]+) <\/property>/g)].map((m) => m[1]);
-  assert.deepEqual(copilot.sort(), [A.assists.copilotTrim.takeoff.knots, A.assists.copilotTrim.takeoff.flaps, ...A.assists.copilotTrim.slowest.map(([, name]) => name)].sort());
-  assert.equal(declared('copilot/takeoff-trim-kt'), declared('simple/trim-speed-half-flaps-kt'), 'takeoff trim is the trim Simple Trim holds at 1/2 flaps');
-  assert.equal(declared('copilot/takeoff-trim-flaps-norm'), A.flaps.settings[A.flaps.takeoff].at, 'at the takeoff setting');
+  assert.deepEqual(copilot.sort(), A.assists.copilotTrim.slowest.map(([, name]) => name).sort());
+  // Takeoff trim. To 0.0.55 a number of its own, copilot/takeoff-trim-kt, held here to the half-flap trim speed, and
+  // copilot/takeoff-trim-flaps-norm; since milestone 6 (pull request 3) the copilot reads the takeoff setting's own trim speed.
+  assert.equal(A.assists.copilotTrim.takeoff.knots, 'simple/trim-speed-half-flaps-kt', 'takeoff trim is the trim Simple Trim holds at 1/2 flaps');
+  assert.equal(flaps[A.flaps.takeoff].name, A.assists.copilotTrim.takeoff.knots, 'which is the takeoff setting\'s in the file');
+  assert.equal(A.assists.copilotTrim.takeoff.flaps, A.flaps.settings[A.flaps.takeoff].at, 'at the takeoff setting');
   assert.deepEqual(A.assists.copilotTrim.slowest.map(([, name]) => declared(name)), APPROACH_SPEEDS.value, `the slowest trim speeds are the approach speeds: ${cite(APPROACH_SPEEDS)}`);
   assert.deepEqual([declared('simple/stall-clean-kt'), declared('simple/stall-landing-kt'), declared('simple/g-limit'), declared('simple/g-limit-push'), declared('simple/roll-rate-dps'), declared('simple/drag-clean')],
     [STALL_CLEAN.value, STALL_LANDING.value, G_LIMIT.value, G_LIMIT_PUSH.value, ROLL_RATE.value, BOOK.DRAG_CLEAN.value], 'the headline numbers are the book\'s and the plan\'s');

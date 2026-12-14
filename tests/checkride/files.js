@@ -22,6 +22,24 @@ export const homeOf = (aircraft) => (aircraft.own ? join(REPO, aircraft.home ?? 
 /** One of an aircraft's files. */
 export const bytesOf = (aircraft, file) => readFileSync(join(homeOf(aircraft), file));
 
+/**
+ * A simple airplane's flap settings as its own file has them (aircraft/simple/aero.xml, "The flap settings";
+ * milestone 6, pull request 3): from its one function, simple/trim-speed-flaps-kt, for each setting from up to
+ * fully down where the flaps are there (`at`), the name of its trim speed there (`name`) and the knots the file
+ * declares for it (`knots`). `text` is the airplane's file.
+ */
+export function flapSettingsOf(text) {
+  const made = [...text.matchAll(/<function name="simple\/trim-speed-flaps-kt" type="post">\s*<interpolate1d>\s*<property> fcs\/flap-pos-norm <\/property>([^]*?)<\/interpolate1d>\s*<\/function>/g)];
+  if (made.length !== 1) throw new Error(`the file has simple/trim-speed-flaps-kt ${made.length} times, as JSBSim's interpolate1d on the flaps' position`);
+  const pairs = [...made[0][1].matchAll(/<value> (\S+) <\/value>\s*<property> (\S+) <\/property>/g)];
+  if (made[0][1].replace(/<value> \S+ <\/value>\s*<property> \S+ <\/property>/g, '').trim() !== '') throw new Error('the function is not all pairs of a flap position and a trim speed\'s name');
+  return pairs.map(([, at, name]) => {
+    const declared = [...text.matchAll(new RegExp(`<property value="([^"]+)"> ${name} </property>`, 'g'))];
+    if (declared.length !== 1) throw new Error(`the file declares ${name} ${declared.length} times`);
+    return { at: Number(at), name, knots: Number(declared[0][1]) };
+  });
+}
+
 /** Puts an aircraft's files (all of them, or the ones given) into a module, under /data. */
 export function mount(module, aircraft, files = aircraft.files) {
   for (const file of files) module.writeFile(`/data/${file}`, bytesOf(aircraft, file));
