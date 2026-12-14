@@ -47,8 +47,9 @@
 //                     figure and is not cut to meet a line; the line stays on record in the plan as failed, and
 //                     is flown and printed here. In its place, written before this file's first run: the nose
 //                     comes round 3° to 18°, with every wheel on the runway, banked under 3° and nothing but
-//                     wheels touching. Whether the slider swings a tanker too keenly at speed is the owner's
-//                     phone's to judge.
+//                     wheels touching. The owner's decision, asked after Codex's review of this pull request
+//                     (#134; 14 December 2026): leave the rudder as it is, the limit 18, and judge it on his
+//                     phone from the flight card.
 //   "let go, held within 1°"   as the F-4C's and the P-51D's: 5 s after letting go the heading is within 1
 //                     degree of where the swing stopped (the first moment after letting go that the nose is
 //                     turning slower than half a degree a second), and at every step between.
@@ -245,7 +246,7 @@ test('kc135r ground: "A landing from a 149 knot final, gear and flaps 50, brakes
 
 // ---- the slider ----
 
-test('kc135r ground: "The slider full for 3 s at 100 knots: the nose comes round 3° to 12°" (NOT MET: 15.4°, on record; in its place, written before this file\'s first run: 3° to 18°, every wheel on the runway, banked under 3°, nothing but wheels touching); "let go, held within 1°."', async () => {
+test('kc135r ground: "The slider full for 3 s at 100 knots: the nose comes round 3° to 12°" (NOT MET: 15.4°, on record; in its place, the owner\'s choice, 14 December 2026: 3° to 18°, every wheel on the runway, banked under 3°, nothing but wheels touching); "let go, held within 1°."', async () => {
   const m = await module();
   for (const [name, slider] of [['right', 1], ['left', -1]]) {
     let began = null;
