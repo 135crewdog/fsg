@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.56
+
+- The KC-135R Stratotanker joins the fleet, third in the airplane picker after the F-4C and the P-51D: the owner's own model, four engines, one weight (185,000 lb). It starts on the numbers at flaps 20, with Gear, the flap rocker (Up, 20, 30, 40, 50), Boards and Brakes, and the rudder slider.
+- Its throttle has a detent at 60% N1: the knob holds still across a short stretch of the slider, with nothing on screen to mark it. Its HUD reads the power as N1, from the engines, so the spool-up shows.
+
 ## 0.0.55
 
 - The F-4C's camera at rotation and in the flare is back to how it was before 0.0.54: the nose comes up past it. The Mustang keeps its higher view on the ground, as an airplane that sits nose up on its wheels.

@@ -187,8 +187,14 @@ export function vsiText(fpm) {
  * power, MIL, or AB with how much of the afterburner is lit. `power` is the
  * engine's own state (0 idle, 1 MIL, 2 full afterburner), not the throttle's
  * position, so the spool-up shows.
+ *
+ * FSG: `n1`, for an airplane whose power is shown as its fan's speed (the
+ * KC-135R: milestone 6, pull request 6), is that, per cent, and is written as
+ * War Wagon's HUD writes it (135crewdog/warwagon, src/hud/hud.js, commit
+ * bb46391): "N1 60". It is JSBSim's spool, so the spool-up shows there too.
  */
-export function powerText(power, jet = true) {
+export function powerText(power, jet = true, n1 = null) {
+  if (Number.isFinite(n1)) return `N1 ${Math.round(n1)}`;
   // FSG: an airplane with no MIL power and no afterburner (the Cessna) reads its throttle in percent to the top.
   if (!jet) return power < 0.005 ? 'IDLE' : `${Math.round(Math.min(1, power) * 100)}%`;
   if (power > 1.005) return `AB ${Math.round((power - 1) * 100)}%`;
@@ -292,6 +298,7 @@ export function createHud(canvas, safe) {
   /**
    * reading: { airspeed, altitude (text), knots (the airspeed as a number: FSG), heading, pitch, roll (deg), g,
    * alpha (deg), mach, vsi (ft/min), power (0..2), jet (false for an airplane with no MIL or afterburner: FSG),
+   * n1 (per cent, for an airplane whose power is shown as its fan's speed, or null: FSG),
    * velocity, nose, up (unit north, east, down), and
    * steer, the steerpoint: { dir (unit north, east, down to it), bearing
    * (deg true), range (nm), name } };
@@ -489,7 +496,7 @@ export function createHud(canvas, safe) {
     text(`${reading.g.toFixed(1)} G`, sx, rows[0], 'left', 14);
     text(alphaText(reading.alpha, airData), sx, rows[1], 'left', 14);
     text(`M ${reading.mach.toFixed(2)}`, sx, rows[2], 'left', 14);
-    text(powerText(reading.power, reading.jet !== false), sx, rows[3], 'left', 14);
+    text(powerText(reading.power, reading.jet !== false, reading.n1), sx, rows[3], 'left', 14);
   }
 
   function clear() {

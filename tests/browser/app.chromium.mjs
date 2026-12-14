@@ -1486,9 +1486,16 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     8R, standing on its wheels, with its own buttons and HUD, the P-51D's model wheels on the runway as JSBSim's are;
 //     the app works offline with the P-51D picked. And as before: the row is disabled until Fly is enabled; a saved name
 //     not in the list gives the F-4C; no console errors.
+//     Version 0.0.56 (milestone 6, docs/milestones/6.md, pull request 6): the KC-135R joins them, third. The plan's
+//     lines: the picker lists three airplanes and the menu still fits the screen, with an update offered; it starts on
+//     the numbers of 8R on its wheels, at flaps 20, with its own buttons; the rocker steps Up, 20, 30, 40, 50; a thumb
+//     anywhere in the detent's band gives exactly the detent's power, the HUD reads 60% N1 there within 1%, and nothing
+//     on the throttle shows where it is; the F-4C's MIL detent and the P-51D's plain throttle are as they were; all of it
+//     and its wingtips are in the picture, parked and in the air; the app works offline with it picked.
 {
-  const NAMES = ['F-4C', 'P-51D'], MODELS = ['f4c', 'p51d'];   // src/sim/aircraft/list.js
+  const NAMES = ['F-4C', 'P-51D', 'KC-135R'], MODELS = ['f4c', 'p51d', 'kc135r'];   // src/sim/aircraft/list.js
   const P51D_STANDING_DEG = 14.79;   // src/sim/aircraft/p51d.js, standingPitchDeg: its nose up as it stands on its three wheels
+  const KC135R_DETENT = Math.sqrt(((60 / 102) ** 2 - 0.07) / 0.93);   // src/sim/aircraft/kc135r.js, detent: the throttle at 60% N1
   const picking = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, permissions: MOTION });
   const k = await picking.newPage();
   const pickErrs = [];
@@ -1559,7 +1566,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const before = await row();
   check(before.shown && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === MODELS.join(' ') && before.reads === 'F-4C' && !before.disabled &&
     Math.abs(before.rowHeight - before.switchRowHeight) < 1 && before.font >= 16 && before.inCard && before.nameWidth <= before.room && before.card <= 12 + 348,
-    'Settings, before a flight: the Airplane row shows "F-4C" and "P-51D", reading the F-4C; as tall as a switch\'s row, 16 px or more, inside the menu, the longer name with room; the menu with an update offered fits 348 points',
+    'Settings, before a flight: the Airplane row shows "F-4C", "P-51D" and "KC-135R", reading the F-4C; as tall as a switch\'s row, 16 px or more, inside the menu, the longest name with room; the menu with an update offered fits 348 points',
     `${before.names.join(', ')}; the row ${before.rowHeight.toFixed(1)} px tall (a switch's ${before.switchRowHeight.toFixed(1)}), ${before.font} px; the longer name ${before.nameWidth.toFixed(0)} px in ${before.room.toFixed(0)}; the menu ends ${Math.round(before.card)} px down`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
@@ -1598,7 +1605,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(standing(p) && Math.abs(noseUpDeg(p) - P51D_STANDING_DEG) < 0.2 && p.pilot.brake === true,
     'the P-51D on the numbers of 8R, standing on its three wheels nose up as JSBSim stands it, its model\'s tyres (the tailwheel\'s too) on the runway within 1 in; gear down, flaps at 1/2, brakes on',
     `${where(p)}; the nose ${noseUpDeg(p).toFixed(2)} degrees up`);
-  check(p.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Brakes' && p.reads === '1/2' && p.rudder && !p.stripes && p.engines === null && p.plumes.length === 0,
+  check(p.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Brakes' && p.reads === '1/2' && p.rudder && !p.stripes && p.engines === null && p.n1 === null && p.plumes.length === 0,
     'its own buttons: Gear, the flap rocker at "1/2" and Brakes, no Boards; the rudder slider; no caution stripes on the throttle, and no plumes',
     `${p.buttons.join(', ')}; the indicator reads "${p.reads}"; the slider ${p.rudder ? 'shown' : 'NOT SHOWN'}; stripes ${p.stripes}; ${p.plumes.length} plumes`);
   // Its HUD at idle and at full power: its power in percent, never MIL or AB. Its propeller turns, and faster at full power.
@@ -1635,12 +1642,105 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const f1 = await flown();
   check(offlineReady && offlineFlew && f1.aircraft === 'p51d' && standing(f1), 'offline: a reload flies the P-51D all the same', where(f1));
   await picking.setOffline(false);
-  // Back to the F-4C: its five buttons and the caution stripes, on the numbers.
-  // Picked on the pause screen in flight (since 0.0.54; to 0.0.53 in Settings, the only place the row was): the app
-  // opens afresh on the start screen with the F-4C, as a pick in Settings does.
+
+  // The KC-135R (0.0.56): picked on the pause screen in flight, from the P-51D's.
   await k.reload();
   check(await pick.ready(), 'reopened: Fly is ready');
   check(await pick.fly(), 'Fly: the P-51D\'s flight within 3 s');
+  await k.waitForTimeout(800);
+  await k.click('#pause');
+  const toKc135r = k.waitForEvent('load');
+  await k.selectOption('#aircraft', 'kc135r');
+  await toKc135r;
+  check(await pick.ready() && (await k.evaluate(() => window.fsg.aircraft)) === 'kc135r' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'kc135r' && (await k.locator('#screen-start').isVisible()),
+    'pick the KC-135R on the pause screen in flight: the app opens afresh on the start screen with the KC-135R, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
+  await k.evaluate(madeUpDevice);   // held level in landscape, as a pilot holds the phone at Fly
+  check(await pick.fly(), 'Fly: the KC-135R\'s flight within 3 s');
+  await k.waitForTimeout(800);
+  // On the numbers of 8R as `standing` has it, but at flaps 20 (0.4 of the flaps' travel), level on its three legs.
+  const atFlaps20 = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
+    f.surfaces.gear === 1 && Math.abs(f.surfaces.flaps - 0.4) < 1e-9 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.4) < 1e-5 && f.ended === null;
+  // All of it in the picture: every point of the model on the canvas, none behind the camera.
+  const inPicture = (r) => r && r.behind === 0 && r.left >= 0 && r.top >= 0 && r.right <= r.width && r.bottom <= r.height;
+  const box = (r) => (r ? `the airplane from ${r.left.toFixed(0)} to ${r.right.toFixed(0)} px across and ${r.top.toFixed(0)} to ${r.bottom.toFixed(0)} down, on a ${r.width} by ${r.height} picture${r.behind ? `, ${r.behind} points behind the camera` : ''}` : 'no model');
+  const t = await flown(), tFramed = await k.evaluate(() => window.fsg.framed);
+  check(atFlaps20(t) && Math.abs(noseUpDeg(t)) < 0.2 && t.pilot.brake === true && t.pilot.flaps === 0.4,
+    'the KC-135R on the numbers of 8R, level on its three legs, its model\'s tyres on the runway within 1 in; gear down, flaps at 20, brakes on', `${where(t)}; the nose ${noseUpDeg(t).toFixed(2)} degrees up`);
+  check(t.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && t.reads === '20' && t.rudder && !t.stripes && t.engines === null && t.propellerRpm === null && t.plumes.length === 0,
+    'its own buttons: Gear, the flap rocker at "20", Boards and Brakes; the rudder slider; no caution stripes on the throttle, no plumes and no propeller',
+    `${t.buttons.join(', ')}; the indicator reads "${t.reads}"; the slider ${t.rudder ? 'shown' : 'NOT SHOWN'}; stripes ${t.stripes}; ${t.plumes.length} plumes`);
+  check(inPicture(tFramed), 'parked: all of the KC-135R, wingtips and all, is in the picture', box(tFramed));
+  if (shots) await k.screenshot({ path: join(shots, 'kc135r-start.png') });
+  // The rocker: Dn three times to 50, where Dn is dimmed; Up four times to Up, where Up is dimmed; Dn once, back to 20.
+  const rocker = () => k.evaluate(() => ({ reads: document.getElementById('flaps-reads').textContent, flaps: window.fsg.pilot.flaps,
+    up: document.getElementById('flaps-up').disabled, down: document.getElementById('flaps-down').disabled }));
+  const stepped = [];
+  for (const way of ['down', 'down', 'down', 'up', 'up', 'up', 'up', 'down']) { await k.click(`#flaps-${way}`, { force: true }); const r = await rocker(); stepped.push(`${r.reads}${r.up ? ' (Up dimmed)' : ''}${r.down ? ' (Dn dimmed)' : ''}`); }
+  check(stepped.join(', ') === '30, 40, 50 (Dn dimmed), 40, 30, 20, Up (Up dimmed), 20' && (await rocker()).flaps === 0.4,
+    'the rocker steps Up, 20, 30, 40, 50: from 20, Dn to 30, 40 and 50, where Dn does nothing; Up to 40, 30, 20 and Up, where Up does nothing; Dn back to 20', stepped.join(', '));
+  // The detent: a thumb put down at a place along the groove (0 its bottom, 1 its top, where the knob's middle can go).
+  const thumbAt = async (place) => {
+    const r = await k.evaluate(() => { const g = document.querySelector('#throttle .rail').getBoundingClientRect(); return { x: g.left + g.width / 2, top: g.top, height: g.height }; });
+    await k.mouse.move(r.x, r.top + (1 - place) * r.height); await k.mouse.down(); await k.mouse.up();
+    return k.evaluate(() => {
+      const root = document.getElementById('throttle'), thumb = root.querySelector('.thumb'), look = getComputedStyle(thumb);
+      return { throttle: window.fsg.pilot.throttle, top: thumb.getBoundingClientRect().top, colour: look.backgroundColor, border: look.borderColor, burner: root.classList.contains('burner'),
+        stripes: (() => { const ab = root.querySelector('.ab'); return !ab.hidden && ab.getBoundingClientRect().height > 0; })(),
+        marks: [...root.querySelectorAll('*')].filter((el) => el.checkVisibility() && el !== thumb && !el.classList.contains('rail')).length };
+    });
+  };
+  const idleLook = await thumbAt(0);
+  const band = 0.8 - 0.66, from = KC135R_DETENT * (1 - band), to = from + band;   // src/ui/throttle.js: the MIL detent's band, as wide, where the detent falls
+  const inBand = [];
+  for (const place of [from + 0.01, (from + to) / 2, to - 0.01]) inBand.push(await thumbAt(place));
+  const below = await thumbAt(from - 0.02), above = await thumbAt(to + 0.02);
+  check(inBand.every((x) => x.throttle === KC135R_DETENT) && below.throttle < KC135R_DETENT && above.throttle > KC135R_DETENT && Math.max(...inBand.map((x) => x.top)) - Math.min(...inBand.map((x) => x.top)) < 0.5,
+    'a thumb anywhere in the detent\'s band gives exactly the detent\'s power, the knob holding still; just below and above the band, less and more',
+    `in the band ${inBand.map((x) => x.throttle.toFixed(4)).join(', ')} (the detent ${KC135R_DETENT.toFixed(4)}), the knob ${inBand.map((x) => x.top.toFixed(1)).join(', ')} px down; below ${below.throttle.toFixed(4)}, above ${above.throttle.toFixed(4)}`);
+  const looks = [idleLook, ...inBand, below, above, await thumbAt(1)];
+  check(looks.every((x) => !x.stripes && !x.burner && x.colour === idleLook.colour && x.border === idleLook.border && x.marks === idleLook.marks),
+    'nothing on the throttle shows where the detent is: no stripes, no mark, the knob the same colour at idle, in the band and at full power',
+    looks.map((x) => `${x.throttle.toFixed(2)}: ${x.colour}${x.burner ? ', burner' : ''}${x.stripes ? ', stripes' : ''}, ${x.marks} other parts shown`).join('; '));
+  await thumbAt((from + to) / 2);
+  const onDetent = await k.waitForFunction(() => Math.abs(window.fsg.picture.n1 - 60) < 0.05 && window.hudSays.includes('N1 60'), null, { timeout: 30000 }).then(() => true, () => false);
+  const d = await flown();
+  check(onDetent && Math.abs(d.n1 - 60) < 0.6 && d.pilot.throttle === KC135R_DETENT && t.hudSays.includes('N1 27') && !d.hudSays.some((w) => /^(MIL|AB|IDLE)|%$/.test(w)),
+    'on the detent the HUD reads 60% N1 within 1% ("N1 60"), from the engines: parked at idle it read "N1 27"; never MIL, AB, IDLE or a percent',
+    `parked the HUD writes ${t.hudSays.filter((w) => /N1|IDLE|MIL|AB|%/.test(w)).join(', ')}; on the detent ${d.hudSays.filter((w) => /N1|IDLE|MIL|AB|%/.test(w)).join(', ')}, N1 ${d.n1?.toFixed(2)}`);
+  // In the air: brakes off and full power; full back tilt from 130 knots until every wheel is off, then the phone
+  // level, the wings held level with the tilt, until it is 300 ft up (the plan's numbers: off at about 158 knots).
+  await thumbAt(1);
+  await k.click('#brake', { force: true });
+  const until = (fn, arg, timeout) => k.waitForFunction(fn, arg, { timeout, polling: 100 }).then(() => true, () => false);
+  await k.evaluate(() => { window.held = { back: 0, clockwise: 0, level: true }; });
+  const rolled = await until(() => window.fsg.picture.knots >= 130, null, 90000);
+  await k.evaluate(() => { window.held = { back: 27, clockwise: 0, level: true }; });
+  const off = await until(() => window.fsg.picture.wheelsDown === 0, null, 60000);
+  await k.evaluate(() => { window.held = { back: 0, clockwise: 0, level: true }; });
+  const up = await until(() => window.fsg.picture.wheelsDown === 0 && window.fsg.picture.aboveGroundFt > 300 + 9.84, null, 60000);
+  const a = await flown(), aFramed = await k.evaluate(() => window.fsg.framed);
+  check(rolled && off && up && a.ended === null && inPicture(aFramed),
+    'in the air (off with full back tilt, then the phone level, 300 ft up): all of the KC-135R, wingtips and all, is in the picture',
+    `${rolled ? '' : 'NEVER REACHED 130 KT; '}${off ? '' : 'NEVER OFF; '}${(a.aboveGroundFt - 9.84).toFixed(0)} ft up at ${a.knots.toFixed(0)} kt, the nose ${a.pitchDeg.toFixed(1)} degrees up, banked ${a.rollDeg.toFixed(1)}; ${box(aFramed)}`);
+  if (shots) await k.screenshot({ path: join(shots, 'kc135r-air.png') });
+  // Offline: the KC-135R's files and model are in the app's download, so a reload with the network off flies it.
+  await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
+  await picking.setOffline(true);
+  await k.reload();
+  const kcOfflineReady = await pick.ready();
+  const kcOfflineFlew = kcOfflineReady && (await pick.fly());
+  await k.waitForTimeout(800);
+  const t1 = await flown();
+  check(kcOfflineReady && kcOfflineFlew && t1.aircraft === 'kc135r' && atFlaps20(t1), 'offline: a reload flies the KC-135R all the same', where(t1));
+  await picking.setOffline(false);
+
+  // Back to the F-4C: its five buttons and the caution stripes, on the numbers.
+  // Picked on the pause screen in flight (since 0.0.54; to 0.0.53 in Settings, the only place the row was): the app
+  // opens afresh on the start screen with the F-4C, as a pick in Settings does. (From the P-51D's flight to 0.0.55;
+  // since 0.0.56 from the KC-135R's.)
+  await k.reload();
+  check(await pick.ready(), 'reopened: Fly is ready');
+  check(await pick.fly(), 'Fly: the KC-135R\'s flight within 3 s');
   await k.waitForTimeout(800);
   await k.click('#pause');
   const backToF4c = k.waitForEvent('load');
@@ -1652,6 +1752,16 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(await pick.fly(), 'Fly: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
   const f4 = await flown();
+  // Its MIL detent as it was: a thumb at the mark gives MIL, the knob turns orange past it (0.0.56: the KC-135R's detent changed nothing here).
+  const f4Mil = await k.evaluate(() => {
+    const g = document.querySelector('#throttle .rail').getBoundingClientRect();
+    return { x: g.left + g.width / 2, top: g.top, height: g.height };
+  });
+  const thumbF4 = async (place) => { await k.mouse.move(f4Mil.x, f4Mil.top + (1 - place) * f4Mil.height); await k.mouse.down(); await k.mouse.up(); return k.evaluate(() => ({ throttle: window.fsg.pilot.throttle, burner: document.getElementById('throttle').classList.contains('burner') })); };
+  const atMark = await thumbF4(0.72), past = await thumbF4(0.9);
+  await thumbF4(0);
+  check(atMark.throttle === 0.8 && !atMark.burner && past.throttle > 0.8 && past.burner && f4.n1 === null,
+    'the F-4C\'s throttle as it was: a thumb on the mark is exactly MIL, past the band the knob turns to the afterburner\'s colour; no N1', `${atMark.throttle} at the mark, ${past.throttle.toFixed(3)} past it${past.burner ? ', burner' : ''}`);
   check(f4.aircraft === 'f4c' && parked(f4) && f4.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && f4.stripes && f4.plumes.length === 2 && f4.propellerRpm === null,
     'pick the F-4C again: on the numbers with Gear, the flap rocker, Boards and Brakes, the throttle\'s caution stripes and its two plumes, and no propeller', `${where(f4)}; ${f4.buttons.join(', ')}`);
   check(pickErrs.length === 0, 'no page errors or console errors with the picker', pickErrs.join(' | '));

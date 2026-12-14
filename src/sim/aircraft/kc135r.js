@@ -3,9 +3,10 @@
 // (docs/milestones/6.md, pull request 4), after the F-4C's settings (f4c.js), which say at more length what each
 // setting is.
 //
-// Not yet in the app's list (src/sim/aircraft/list.js): flown headless, in the air (tests/kc135r.test.js) and, since
-// pull request 5, on its wheels (tests/kc135r-ground.test.js). In the app it is pull request 6's, which adds what the
-// picture and the screen need.
+// Flown headless in the air (tests/kc135r.test.js) since pull request 4 and on its wheels (tests/kc135r-ground.test.js)
+// since pull request 5. In the app's list (src/sim/aircraft/list.js), third, since version 0.0.56 (pull request 6),
+// wearing the owner's model (models/kc135r.glb), with its throttle's detent at 60% N1 and the HUD's power as N1
+// (tests/kc135r-app.test.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -25,6 +26,12 @@ export const KC135R = {
     'aircraft/simple/aero.xml',
     'aircraft/simple/controls.xml',
   ],
+  /**
+   * Its picture: the owner's own model, built to docs/models.md (milestone 6, pull request 2; models/CREDITS.md), as
+   * the app's page finds it. Its three tyres are the handoff's usual names (wheel_nose, wheel_left, wheel_right):
+   * each main leg's four tyres are one object, its truck's.
+   */
+  glb: './models/kc135r.glb',
   /** Height of its centre of gravity above the ground when it stands on its three legs, ft (read back from a parked flight). The owner's model's (models/kc135r.glb): its origin stands 9.84 ft up. */
   standingFt: 9.84,
   /** How far its nose is up as it stands there, degrees (read back the same way): level, as the model is drawn. */
@@ -57,6 +64,17 @@ export const KC135R = {
   },
   /** How the tilt's stick is sent: the fleet's way, pitch straight and roll through the softer middle (f4c.js). */
   stick: { pitch: 'straight', roll: 'gentle' },
+  /**
+   * Where the throttle's detent is, 0 to 1: the throttle that holds 60% N1 with the spool settled, the owner's one
+   * power setting that flies almost the whole pattern "close enough" (14 December 2026: "Lets try a detent there like
+   * the F-4C's afterburner detent. Except there is not barberpole warning area. It's just an invisible detent. You feel
+   * it, you don't see it."). A thumb anywhere in a band of the track gives exactly this, as the F-4C's MIL detent does
+   * (src/ui/throttle.js), with no stripes, no mark and no change of colour. Worked out by the aircraft file's own rule
+   * for the N1 it shows (aircraft/kc135r/kc135r.xml, "N1": 102% at all of the thrust, the idle 7% of it, N1 as the
+   * square root of the thrust's share): 54.5% of the throttle. tests/kc135r-app.test.js reads 60% back from JSBSim.
+   * An airplane with an afterburner has its detent at MIL (`mil`, f4c.js) instead.
+   */
+  detent: Math.sqrt(((60 / 102) ** 2 - 0.07) / 0.93),
   /**
    * Its flap settings, from up to fully down: Up, 20, 30, 40 and 50, the real handle's five (the owner, 14
    * December 2026), each where the flaps are of their 50 degrees. Every flight starts at 20, the setting of its
@@ -129,8 +147,9 @@ export const KC135R = {
   },
   /**
    * The power the game shows, as the fan's speed, N1, per cent: a JSBSim number the airplane's own system works
-   * out from the engines' spool (aircraft/kc135r/kc135r.xml, "N1"). Pull request 6's HUD and its throttle's detent
-   * (60% N1) read it.
+   * out from the engines' spool (aircraft/kc135r/kc135r.xml, "N1"), so the spool's lag shows. It goes beside every
+   * state, as a propeller's speed does (src/sim/flight-run.js), and the HUD writes it as War Wagon's does, "N1 60"
+   * (src/hud.js). The throttle's detent (`detent`, above) is where it reads 60.
    */
   n1: 'fcs/n1-percent',
 };

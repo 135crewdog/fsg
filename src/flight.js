@@ -38,6 +38,7 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  *   onWheels          true while any wheel is on the ground in the newest state (and before any flight: it stands
  *                     parked). The Brakes button reads it (src/ui/brakes.js)
  *   status()          what is on screen and how it is running, for the debug overlay and the browser checks
+ *   framed()          where the airplane falls on the screen, for the browser checks
  *   silhouette()      the airplane seen from above, nose up, for the pause screen's map (src/map.js); null until
  *                     the model has loaded (Wings')
  * }
@@ -108,7 +109,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
     at = { time: index('simulation/sim-time-sec'), lat: index('position/lat-geod-rad'), lon: index('position/long-gc-rad'), height: index('position/h-sl-ft'), agl: index('position/h-agl-ft'),
       heading: index('attitude/psi-rad'), pitch: index('attitude/theta-rad'), roll: index('attitude/phi-rad'), down: index('velocities/v-down-fps'), knots: index('velocities/vc-kts'), alpha: index('aero/alpha-rad'), flaps: index('fcs/flap-pos-norm'), vn: index('velocities/v-north-fps'), ve: index('velocities/v-east-fps'),
       wheels: start.stateNames.map((name, i) => (/^gear\/unit\[\d+\]\/WOW$/.test(name) ? i : -1)).filter((i) => i >= 0) };
-    newest = { state: start.state, propellerRpm: start.propellerRpm, engines: start.engines ?? null, ended: null, totalSteps: 0 };
+    newest = { state: start.state, propellerRpm: start.propellerRpm, engines: start.engines ?? null, n1: start.n1 ?? null, ended: null, totalSteps: 0 };
     between.reset();
     between.push(start.state[at.time], start.state);
     between.hold(true);
@@ -209,6 +210,8 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
       reading = instruments(shown.hud);
       reading.vsi = vsi.toward(reading.climb, flying ? elapsed : 0);
       reading.jet = aircraft.jet === true;
+      // An airplane whose power is shown as its fan's speed (the KC-135R: milestone 6, pull request 6): the newest N1, from JSBSim's spool.
+      reading.n1 = aircraft.n1 ? newest.n1 ?? null : null;
       onReadout?.(reading, project, { looking: look.active, yaw: look.yaw, pitch: look.pitch, focal: focalLength(chase.camera.fov, canvas.clientHeight) });
     }
     frames++;
@@ -272,6 +275,28 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
       wake();
     },
     get onWheels() { return newest === null || at.wheels.some((i) => newest.state[i] === 1); },
+    /**
+     * For the browser checks (milestone 6, pull request 6: "all of it and its wingtips are in the picture"): where the
+     * airplane falls on the screen in the frame last drawn, from every point of its model as drawn, wingtips and all:
+     * { left, right, top, bottom } in CSS pixels from the canvas's top left, `behind` the points behind the camera,
+     * and the canvas's `width` and `height`. Null until the model has loaded. Not for the phone: it visits every point.
+     */
+    framed() {
+      if (!loaded) return null;
+      airplane.updateMatrixWorld(true);
+      const width = canvas.clientWidth, height = canvas.clientHeight, point = new THREE.Vector3();
+      const out = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity, behind: 0, width, height };
+      airplane.traverseVisible((part) => {
+        const points = part.isMesh ? part.geometry.attributes.position : null;
+        for (let k = 0; points && k < points.count; k++) {
+          point.fromBufferAttribute(points, k).applyMatrix4(part.matrixWorld).project(chase.camera);
+          if (point.z > 1) { out.behind++; continue; }
+          const x = ((point.x + 1) / 2) * width, y = ((1 - point.y) / 2) * height;
+          out.left = Math.min(out.left, x); out.right = Math.max(out.right, x); out.top = Math.min(out.top, y); out.bottom = Math.max(out.bottom, y);
+        }
+      });
+      return out;
+    },
     /** For the debug overlay and the browser checks. Angles in degrees, distances in feet. */
     status() {
       // `frames` counts every frame drawn; `withModel`, those drawn since the airplane's model arrived.
@@ -308,7 +333,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
           // The ground under the airplane in the newest state: JSBSim's own, and the page's at the same place (null until decoded).
           groundFt: { jsbsim: s[at.height] - s[at.agl], page: pageFt === null || pageFt === undefined ? null : pageFt / FT }, waitedSeconds: run.waited, headingDeg: s[at.heading] / DEG, knots: s[at.knots],
           groundKt: Math.hypot(s[at.vn], s[at.ve]) / KT, wheelsDown: at.wheels.filter((i) => s[i] === 1).length, propellerRpm: newest.propellerRpm,
-          engines: newest.engines, surfaces: surfaces(s), ended: newest.ended,
+          engines: newest.engines, n1: newest.n1 ?? null, surfaces: surfaces(s), ended: newest.ended,
           states: run.states, missing: run.missing, outOfOrder: run.outOfOrder, steps: run.steps, seconds: run.seconds, stepsPerSecond: run.seconds > 0 ? run.steps / run.seconds : 0, droppedSeconds: run.dropped,
           fps: run.fps, leastFps: Number.isFinite(run.leastFps) ? run.leastFps : 0, behindMs: run.behindNow, behindWithinMs: run.behindCount ? within : 0, behindMostMs: run.behindMost,
           look: { yaw: look.yaw, pitch: look.pitch },

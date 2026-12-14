@@ -13,13 +13,17 @@
 //
 // Since version 0.0.52 it is two, the F-4C first and the P-51D (milestone 5, docs/milestones/5.md, pull request 7):
 // the F-4C is still what a new install, or a saved name not in the list, gets.
+//
+// Since version 0.0.56 it is three, the KC-135R third (milestone 6, docs/milestones/6.md, pull request 6).
 import { F4C } from './f4c.js';
+import { KC135R } from './kc135r.js';
 import { P51D } from './p51d.js';
 
 /** The picker's list, first to last: each airplane's settings (src/sim/aircraft/) and the name the pilot reads. */
 export const LIST = Object.freeze([
   Object.freeze({ aircraft: F4C, name: 'F-4C' }),
   Object.freeze({ aircraft: P51D, name: 'P-51D' }),
+  Object.freeze({ aircraft: KC135R, name: 'KC-135R' }),
 ]);
 
 /** The same airplanes by their model name, as the Worker is asked for them ("fly", { aircraft: model }). */

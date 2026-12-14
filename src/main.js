@@ -35,7 +35,7 @@ const show = (name) => {
 // name (milestone 3 re-planned, pull request 2): one of the picker's list (src/sim/aircraft/list.js), and the
 // first in it if nothing is saved or the saved one is no longer there. It is chosen once, as the page opens:
 // another pick reloads the page. (The F-4C alone from milestone 3's pull request 8; the Cessna, c172p, before it. Since
-// 0.0.52 the F-4C or the P-51D.)
+// 0.0.52 the F-4C or the P-51D; since 0.0.56 the KC-135R too.)
 const AIRCRAFT_KEY = 'fsg.aircraft';
 let savedAircraft = null;
 try { savedAircraft = localStorage.getItem(AIRCRAFT_KEY); } catch { /* storage may be blocked: the first in the list */ }
@@ -84,7 +84,7 @@ const tilt = createTilt({
   },
   onStick: send,
 });
-const throttle = createThrottle($('throttle'), (value) => { pilot.throttle = value; send(); }, { mil: AIRCRAFT.mil ?? null });
+const throttle = createThrottle($('throttle'), (value) => { pilot.throttle = value; send(); }, { mil: AIRCRAFT.mil ?? null, detent: AIRCRAFT.detent ?? null });
 // A button shows only if the airplane has the thing: the Cessna has flaps and brakes. An airplane with more
 // than one flap setting has the flap lever in the Flaps button's place: up and down, and between them what the
 // setting is (milestone 3, PR F; a rocker with chevrons since 0.0.41). Each button says only its name; its colour says
@@ -286,6 +286,7 @@ function showDev() {
       `heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
         (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
         (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`) +   // a jet: both engines' thrust
+        (s.n1 === null ? '' : `, N1 ${s.n1.toFixed(1)}`) +   // a fan airplane's N1, as JSBSim's spool has it
         // On a flight that flies Advanced Trim (pull request 12): the speed the phone level would hold.
         (copilot.flying ? `   level holds ${Number.isFinite(copilot.said?.knots) ? `${copilot.said.knots.toFixed(0)} kt` : '-'}` : ''),
       `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
@@ -442,6 +443,7 @@ window.fsg = Object.freeze({
   get mode() { return mode; },
   get jsbsim() { return jsbsim; },   // null while JSBSim starts; then { build, why, version, says }, or { error }
   get picture() { return flight.status(); },   // what is on screen and how the flight is running
+  get framed() { return flight.framed(); },   // where the airplane falls on the screen, every point of it (for the browser checks)
   get stick() { return { ...tilt.stick }; },
   get pilot() { return { ...pilot }; },
   get copilotTrim() { return { on: copilot.on, flying: copilot.flying, said: copilot.said && { ...copilot.said } }; },   // the switch, and the flight's
