@@ -275,7 +275,7 @@ test('kc135r: "`F108.xml` is the tool\'s output" and "`J79.xml` and `Merlin.xml`
   flight.dispose();
 });
 
-test('kc135r: the settings name its wheels, the nosewheel first and the only one that steers; one throttle works four engines; the copilot is the F-4C\'s; the spoilers\' picture: both wings\' as speedbrakes, the down-going wing\'s in a roll; not yet in the app\'s list', async () => {
+test('kc135r: the settings name its wheels, the nosewheel first and the only one that steers; one throttle works four engines; the copilot is the F-4C\'s; the spoilers\' picture: both wings\' as speedbrakes, the down-going wing\'s in a roll; in the app\'s list, third, since 0.0.56', async () => {
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null }));
@@ -324,7 +324,8 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
   assert.deepEqual([A.surfaces.spoiler_left.from, A.surfaces.spoiler_right.from], ['fcs/spoiler-left-pos-deg', 'fcs/spoiler-right-pos-deg']);
   assert.equal(A.n1, 'fcs/n1-percent');
   // Flown headless until pull request 6 puts it in the app's list with its model.
-  assert.ok(!LIST.some(({ aircraft }) => aircraft === A) && A.glb === undefined, 'not yet in the app\'s list');
+  // To pull request 5 "not yet in the app's list"; since 0.0.56 (pull request 6) third in it, wearing the owner's model.
+  assert.ok(LIST.at(-1).aircraft === A && A.glb === './models/kc135r.glb', 'in the app\'s list, third, wearing its model');
   report.line(`kc135r: ${contacts.length} contact points, its three legs, the nosewheel first (it steers ${contacts[0].steer} degrees either way); the stall angle is ${f2(angle)} degrees, the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${A.buffet.onsetDeg} degrees; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   say(`the spoilers' picture, left and right wing, degrees up, parked: ${looks.join('; ')}`);
   flight.dispose();

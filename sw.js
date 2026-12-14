@@ -7,7 +7,7 @@
 // skips waiting on its own; the app offers the update and posts
 // "skip-waiting" when the pilot accepts.
 
-const VERSION = '0.0.55';   // the same value as APP_VERSION in src/version.js
+const VERSION = '0.0.56';   // the same value as APP_VERSION in src/version.js
 const CACHE = `fsg-${VERSION}`;
 // Hawaii's tiles (173 MB) live in a store of their own that no update touches:
 // src/hawaii.js fills it once, and replaces only the sheets that change. Its
@@ -43,6 +43,7 @@ const FILES = [
   './src/render/terrain.js',
   './src/render/world.js',
   './src/sim/aircraft/f4c.js',
+  './src/sim/aircraft/kc135r.js',
   './src/sim/aircraft/list.js',
   './src/sim/aircraft/p51d.js',
   './src/sim/assists.js',
@@ -71,8 +72,10 @@ const FILES = [
   './vendor/three/examples/jsm/loaders/GLTFLoader.js',
   './vendor/three/examples/jsm/utils/BufferGeometryUtils.js',
   './vendor/three/examples/jsm/utils/SkeletonUtils.js',
-  // Each airplane's model (models/CREDITS.md): the F-4C's, the owner's own, and the P-51D's, FlightGear's (GPL 2).
+  // Each airplane's model (models/CREDITS.md): the F-4C's and the KC-135R's, the owner's own, and the P-51D's,
+  // FlightGear's (GPL 2).
   './models/f4c.glb',
+  './models/kc135r.glb',
   './models/p51d.glb',
   // JSBSim: two builds of it, each an Emscripten file and the .wasm it loads from beside itself.
   './jsbsim/dist-wasm/fdm-weh.mjs',
@@ -80,15 +83,18 @@ const FILES = [
   './jsbsim/dist-wasm/fdm-jseh.mjs',
   './jsbsim/dist-wasm/fdm-jseh.wasm',
   // The files JSBSim reads to load each airplane in the picker's list (src/sim/aircraft/list.js), FSG's own, in
-  // aircraft/: the F-4C's (src/sim/aircraft/f4c.js) and the P-51D's (p51d.js), each its own file and engine, and
-  // the two shared files every simple airplane flies on, aircraft/simple/. With the shared physics missing JSBSim
-  // does not fail the load cleanly, it dies.
+  // aircraft/: the F-4C's (src/sim/aircraft/f4c.js), the P-51D's (p51d.js) and the KC-135R's (kc135r.js), each its
+  // own file and engine, and the two shared files every simple airplane flies on, aircraft/simple/. With the shared
+  // physics missing JSBSim does not fail the load cleanly, it dies.
   './aircraft/f4c/f4c.xml',
   './aircraft/f4c/Engines/J79.xml',
   './aircraft/f4c/Engines/direct.xml',
   './aircraft/p51d/p51d.xml',
   './aircraft/p51d/Engines/Merlin.xml',
   './aircraft/p51d/Engines/direct.xml',
+  './aircraft/kc135r/kc135r.xml',
+  './aircraft/kc135r/Engines/F108.xml',
+  './aircraft/kc135r/Engines/direct.xml',
   './aircraft/simple/aero.xml',
   './aircraft/simple/controls.xml',
   // Hawaii's index: which sheets make it, and under which keys they are kept in the store HAWAII.

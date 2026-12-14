@@ -13,7 +13,7 @@
 //                                                            start: { north, east, headingDeg }, a place in Hawaii
 //                                                            (src/sim/world.js, runwayStart); with none it is
 //                                                            parked on the flat test field's runway
-//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, copilotTrim, trim, start }
+//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, n1, parts, copilotTrim, trim, start }
 //             start: { north, east, headingDeg, groundFt }: where the flight was parked, and the height of the
 //             ground there, feet above sea level (the runway's height), as the terrain has it
 //             copilotTrim: whether the flight flies Advanced Trim; trim: as beside every state, below
@@ -50,7 +50,7 @@
 //   reply     { groundFt }                                   feet above sea level
 //   request   { type: "game-bench", aircraft, steps?, batches? }   times whole batches of game steps of a parked airplane
 //   reply     { usPerStep, steps }
-//   unasked   { type: "state", flight, n, steps, totalSteps, seconds, state, propellerRpm, engines, trim, events, waiting, waitedSeconds, groundError, ended, droppedSeconds }
+//   unasked   { type: "state", flight, n, steps, totalSteps, seconds, state, propellerRpm, engines, n1, parts, trim, events, waiting, waitedSeconds, groundError, ended, droppedSeconds }
 //             after every firing of the clock that ran a step: n counts these messages from 1, `seconds` is
 //             the Worker's clock since its first firing, `state` is the flight's state (game.js, STATE),
 //             `events` what the rules reported in those steps, `ended` why the flight is over, or null.
@@ -59,7 +59,11 @@
 //             picture, or null for an aircraft without one: it goes beside the state, not in it, because the
 //             state's list is the same for every aircraft (milestone 2). `engines` goes beside it the same way
 //             (milestone 3, pull request 8): { thrust, afterburner }, one number for each engine, for an
-//             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null. `trim` goes the same way
+//             aircraft whose settings name them (src/sim/aircraft/f4c.js), or null. `n1` too (milestone 6, pull
+//             request 6): the fan's speed the HUD shows, per cent, for an aircraft whose settings name it (the
+//             KC-135R's, src/sim/aircraft/kc135r.js), or null. And `parts`: the numbers that drive the model's
+//             moving parts and are not in the state, by name (the KC-135R's spoilers), or null for an aircraft
+//             with none (partsBeside, below; src/render/surfaces.js reads them). `trim` goes the same way
 //             (milestone 4.5, pull request 11), while the flight flies Advanced Trim: { has, trimming, knots, can }:
 //             whether the copilot has the elevator (the Trim button, held, where he could take it), which way
 //             he is trimming by himself (1 nose up, -1 nose down, 0 not) and the speed the phone level would
@@ -103,9 +107,15 @@ const workerEnv = () => ({
 });
 
 /** Returns the function createHandler() hands the requests it does not know. */
+/** The numbers an aircraft's moving parts are driven by (its settings' `surfaces`) that are not in the state: these go beside it as `parts`. */
+export function partsBeside(surfaces, stateNames) {
+  const names = Object.values(surfaces ?? {}).flatMap(({ from, minus }) => (minus === undefined ? [from] : [from, minus]));
+  return [...new Set(names)].filter((name) => !stateNames.includes(name));
+}
+
 export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
   let flight = null, loop = null, clock = null, first = null, last = null, states = 0, steps = 0;
-  let flights = 0, fires = 0, start = null, propellerRpm = null, engines = null, waited = 0;
+  let flights = 0, fires = 0, start = null, propellerRpm = null, engines = null, n1 = null, parts = null, waited = 0;
   /** Hawaii, once a flight has asked for it; and the "fly" that waits for its ground now, if one does. */
   let hawaii = null, wanted = null;
   /** The Worker rests: its timer is stopped. The firings it made are kept for the count. */
@@ -137,7 +147,7 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
     const did = { steps, seconds: first === null ? 0 : last - first, droppedSeconds: loop ? loop.droppedSeconds : 0, fires, states };
     if (flight) flight.dispose();
     const givenUp = wanted;   // a "fly" still waiting is given up, and told so
-    flight = loop = first = last = start = propellerRpm = engines = wanted = null;
+    flight = loop = first = last = start = propellerRpm = engines = n1 = parts = wanted = null;
     givenUp?.changed?.();
     states = steps = fires = waited = 0;
     return did;
@@ -159,6 +169,10 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
     } });
     const id = ++flights, rpm = now.aircraft.propellerRpm;
     const readRpm = () => { if (rpm && !now.ended) propellerRpm = now.get(rpm); return propellerRpm; };   // an ended flight keeps its last
+    const n1Name = now.aircraft.n1;
+    const readN1 = () => { if (n1Name && !now.ended) n1 = now.get(n1Name); return n1; };   // the same
+    const partNames = partsBeside(now.aircraft.surfaces, now.stateNames);
+    const readParts = () => { if (partNames.length && !now.ended) parts = Object.fromEntries(partNames.map((name) => [name, now.get(name)])); return parts; };   // the same
     const engineNames = now.aircraft.engines ?? null;
     const readEngines = () => {   // the same: an ended flight keeps its last
       if (engineNames && !now.ended) engines = { thrust: engineNames.thrust.map((name) => now.get(name)), afterburner: engineNames.afterburner.map((name) => now.get(name)) };
@@ -173,7 +187,7 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
           if (asked === 0) return;
           // A copy: the view points into WebAssembly memory, which never leaves the Worker.
           const state = Float64Array.from(now.state);
-          held.post({ type: "state", flight: id, n: ++states, steps: now.stepsRun, totalSteps: steps, seconds: t - first, state, propellerRpm: readRpm(), engines: readEngines(), trim: now.trim, events: now.rules.takeEvents(),
+          held.post({ type: "state", flight: id, n: ++states, steps: now.stepsRun, totalSteps: steps, seconds: t - first, state, propellerRpm: readRpm(), engines: readEngines(), n1: readN1(), parts: readParts(), trim: now.trim, events: now.rules.takeEvents(),
             waiting: now.waiting, waitedSeconds: waited * DT, groundError: now.groundError, ended: now.ended, droppedSeconds: loop.droppedSeconds }, [state.buffer]);
           if (now.ended) rest();   // the flight is over: nothing more to run until the next "fly"
         },
@@ -182,7 +196,7 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
     if (ask.held) loop.pause();
     else start();
     const at = ask.at ? { north: ask.at.north, east: ask.at.east, headingDeg: ask.at.headingDeg } : FIELD.start;
-    return { aircraft: ask.name, flight: id, dt: DT, stateNames: now.stateNames, inputNames: now.inputNames, state: Float64Array.from(now.state), propellerRpm: readRpm(), engines: readEngines(), copilotTrim: now.copilotTrim, trim: now.trim,
+    return { aircraft: ask.name, flight: id, dt: DT, stateNames: now.stateNames, inputNames: now.inputNames, state: Float64Array.from(now.state), propellerRpm: readRpm(), engines: readEngines(), n1: readN1(), parts: readParts(), copilotTrim: now.copilotTrim, trim: now.trim,
       start: { ...at, groundFt: heightAt(now.terrain, at.north, at.east) } };
   };
 

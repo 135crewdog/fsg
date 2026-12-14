@@ -12,6 +12,7 @@ import { VARIANTS, loadVariant } from '../jsbsim/tests/lib/node.js';
 import { positionFromThrottle, throttleFromPosition } from '../src/ui/throttle.js';
 import { C172P } from '../src/sim/aircraft/c172p.js';
 import { F16 } from '../src/sim/aircraft/f16.js';
+import { KC135R } from '../src/sim/aircraft/kc135r.js';
 
 const D = Math.PI / 180;
 const near = (a, b, tolerance, what) => assert.ok(Math.abs(a - b) <= tolerance, `${what}: ${a} vs ${b}`);
@@ -188,6 +189,31 @@ test('the throttle: idle at the bottom, full at the top, a straight line between
   assert.equal(throttleFromPosition(1, mil), 1);
   assert.ok(throttleFromPosition(0.6, mil) < mil);
   assert.equal(positionFromThrottle(mil, mil), 0.72, 'at MIL the knob sits on the mark');
+});
+
+// Milestone 6, pull request 6 (docs/milestones/6.md): a detent with no afterburner, the KC-135R's 60% N1. "A thumb anywhere
+// in the detent's band gives exactly the detent's power", and the F-4C's MIL detent and a plain throttle are as they were.
+test('the throttle with a detent and no afterburner (the KC-135R\'s 60% N1): the MIL detent\'s band, as wide, anywhere in it exactly the detent; either side one straight line of the same gearing; a place and back is the same place', () => {
+  const detent = KC135R.detent, band = 0.8 - 0.66;   // the F-4C's band: MIL from 0.66 to 0.8 of the track
+  const from = detent * (1 - band), to = from + band;
+  for (const place of [from, from + 0.01, (from + to) / 2, to - 0.01, to]) assert.equal(throttleFromPosition(place, null, detent), detent, `a thumb at ${place.toFixed(3)} gives exactly the detent`);
+  assert.ok(throttleFromPosition(from - 0.001, null, detent) < detent && throttleFromPosition(to + 0.001, null, detent) > detent, 'and just outside the band, less and more');
+  assert.equal(throttleFromPosition(0, null, detent), 0, 'idle at the bottom');
+  assert.equal(throttleFromPosition(1, null, detent), 1, 'full at the top');
+  // The same gearing either side: as far along the throttle for each place along the track, below the band and above it.
+  near((throttleFromPosition(from - 0.1, null, detent) - throttleFromPosition(from - 0.2, null, detent)) / 0.1, 1 / (1 - band), 1e-12, 'the gearing below the band');
+  near((throttleFromPosition(to + 0.2, null, detent) - throttleFromPosition(to + 0.1, null, detent)) / 0.1, 1 / (1 - band), 1e-12, 'and above it');
+  for (const place of [0, 0.1, 0.3, from - 0.001, to + 0.001, 0.8, 1]) near(positionFromThrottle(throttleFromPosition(place, null, detent), null, detent), place, 1e-12, `place ${place}`);
+  near(positionFromThrottle(detent, null, detent), (from + to) / 2, 1e-12, 'at the detent the knob sits in the band\'s middle');
+  // The F-4C's MIL detent is as it was, with a detent given or not, and so is a plain throttle.
+  for (const place of [0, 0.3, 0.66, 0.7, 0.72, 0.8, 0.9, 1]) assert.equal(throttleFromPosition(place, 0.8, null), throttleFromPosition(place, 0.8));
+  for (const place of [0, 0.3, 0.5, 0.9, 1]) assert.equal(throttleFromPosition(place, null, null), place);
+  // Nothing on the throttle shows where it is: no caution stripes and no afterburner colour (src/ui/throttle.js), only for a MIL detent.
+  const ui = readFileSync(new URL('../src/ui/throttle.js', import.meta.url), 'utf8');
+  assert.match(ui, /stripes\.hidden = mil === null;/, 'the stripes only with MIL');
+  assert.match(ui, /root\.classList\.toggle\('burner', mil !== null && value > mil\);/, 'the afterburner\'s colour only past MIL');
+  assert.ok(KC135R.mil === undefined && KC135R.plumes === undefined, 'the KC-135R has no MIL and no afterburner');
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /\{ mil: AIRCRAFT\.mil \?\? null, detent: AIRCRAFT\.detent \?\? null \}/, 'the page gives the throttle the airplane\'s detent');
 });
 
 test('a button shows only if the airplane has the thing, and says only its name, in title case (its colour says whether it is down, out or on)', () => {

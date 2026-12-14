@@ -5,23 +5,53 @@
 // the mark gives exactly MIL, so reaching for MIL gets MIL, and the band has to be crossed to light the
 // afterburner. An airplane with no afterburner (the Cessna) has a plain throttle: idle at the bottom, full at
 // the top, a straight line between, and no caution stripes.
+//
+// Milestone 6, pull request 6 (docs/milestones/6.md): a detent with no afterburner (`detent`, the throttle position
+// of one power setting the airplane's settings name: the KC-135R's 60% N1). It is the MIL detent's band, as wide, cut
+// out of the plain throttle where the detent falls, so the throttle either side of it is still one straight line of
+// the same gearing; anywhere in the band gives exactly the detent. Felt and not seen (the owner, 14 December 2026:
+// "It's just an invisible detent. You feel it, you don't see it"): no stripes, no mark, no change of colour. The
+// knob holds still while the thumb crosses the band, which is the feel: iPhone Safari gives a web app no vibration.
+// War Wagon's throttle has a detent of its own, at maximum continuous thrust (135crewdog/warwagon, CLAUDE.md).
 
 // Places along the track, 0 at the bottom, 1 at the top, for a throttle with a MIL detent.
 const DRY = 0.66;    // idle to MIL runs up to here
 const MARK = 0.72;   // where the thumb sits at MIL, and where the caution stripes start
 const BURNER = 0.8;  // the afterburner starts here and is full at the top
+const BAND = BURNER - DRY;   // how much of the track a detent holds
 
-/** A finger's place along the track (0 bottom, 1 top) to a throttle position 0..1. `mil`: MIL's position, or null for none. */
-export function throttleFromPosition(place, mil = null) {
+/** Where a detent with no afterburner holds, along the track: { from, to, mark } (the band's ends, and the knob's place in its middle). */
+function band(detent) {
+  const from = detent * (1 - BAND), to = from + BAND;
+  return { from, to, mark: (from + to) / 2 };
+}
+
+/**
+ * A finger's place along the track (0 bottom, 1 top) to a throttle position 0..1. `mil`: MIL's position, or null for
+ * none. `detent`: a detent with no afterburner, its throttle position, or null for none (an airplane has one or the other).
+ */
+export function throttleFromPosition(place, mil = null, detent = null) {
   const p = Math.max(0, Math.min(1, place));
+  if (mil === null && detent !== null) {
+    const { from, to } = band(detent);
+    if (p < from) return (p / from) * detent;
+    if (p <= to) return detent;
+    return detent + ((p - to) / (1 - to)) * (1 - detent);
+  }
   if (mil === null) return p;
   if (p <= DRY) return (p / DRY) * mil;
   if (p <= BURNER) return mil;
   return mil + ((p - BURNER) / (1 - BURNER)) * (1 - mil);
 }
 
-/** The other way, for drawing the thumb: at MIL it sits on the mark. */
-export function positionFromThrottle(throttle, mil = null) {
+/** The other way, for drawing the thumb: at MIL, or at the detent, it sits on the mark. */
+export function positionFromThrottle(throttle, mil = null, detent = null) {
+  if (mil === null && detent !== null) {
+    const { from, to, mark } = band(detent), t = Math.max(0, Math.min(1, throttle));
+    if (t < detent) return (t / detent) * from;
+    if (t === detent) return mark;
+    return to + ((t - detent) / (1 - detent)) * (1 - to);
+  }
   if (mil === null) return Math.max(0, Math.min(1, throttle));
   if (throttle < mil) return (throttle / mil) * DRY;
   if (throttle === mil) return MARK;
@@ -29,7 +59,7 @@ export function positionFromThrottle(throttle, mil = null) {
 }
 
 /** Makes the slider work. onChange(throttle) is called on every change; returns { set(throttle) }. */
-export function createThrottle(root, onChange, { mil = null } = {}) {
+export function createThrottle(root, onChange, { mil = null, detent = null } = {}) {
   const rail = root.querySelector('.rail'), thumb = root.querySelector('.thumb'), stripes = root.querySelector('.ab');
   // The caution stripes run from the knob's place at MIL to the top of the groove; with no afterburner there are none.
   stripes.hidden = mil === null;
@@ -38,7 +68,7 @@ export function createThrottle(root, onChange, { mil = null } = {}) {
   let finger = null;
   const set = (throttle) => {
     const value = Number.isFinite(throttle) ? Math.max(0, Math.min(1, throttle)) : 0;
-    const place = positionFromThrottle(value, mil);
+    const place = positionFromThrottle(value, mil, detent);
     thumb.style.top = `${(1 - place) * 100}%`;
     root.classList.toggle('burner', mil !== null && value > mil);
     root.setAttribute('aria-valuenow', String(Math.round(value * 100)));
@@ -46,7 +76,7 @@ export function createThrottle(root, onChange, { mil = null } = {}) {
   };
   const follow = (event) => {
     const r = rail.getBoundingClientRect();
-    set(throttleFromPosition(1 - (event.clientY - r.top) / r.height, mil));
+    set(throttleFromPosition(1 - (event.clientY - r.top) / r.height, mil, detent));
   };
   root.addEventListener('pointerdown', (event) => {
     if (finger !== null) return;

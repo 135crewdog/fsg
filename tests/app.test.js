@@ -16,6 +16,7 @@ import { AIRCRAFT } from '../src/sim/flight-run.js';
 import { BY_MODEL, LIST } from '../src/sim/aircraft/list.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
+import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { INDEX, STORE } from '../src/sim/hawaii.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -115,17 +116,21 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   assert.deepEqual(Object.keys(AIRCRAFT), LIST.map(({ aircraft }) => aircraft.model));
   // Pull request 4 (docs/milestones/3-replan.md) put the simple F-4C first: ['f4c-simple', 'f4c', 'c172p'] (it was
   // ['f4c', 'c172p']). Version 0.0.28, the owner's decision of 28 November 2026: the F-4C alone, by its plain name.
-  // Version 0.0.52 (milestone 5, pull request 7): the F-4C and the P-51D.
-  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c', 'p51d']);
+  // Version 0.0.52 (milestone 5, pull request 7): the F-4C and the P-51D. Version 0.0.56 (milestone 6, pull request 6): and the KC-135R.
+  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c', 'p51d', 'kc135r']);
   assert.equal(AIRCRAFT.f4c, F4C);
   assert.equal(AIRCRAFT.p51d, P51D);
+  assert.equal(AIRCRAFT.kc135r, KC135R);
   assert.equal(F4C.glb, './models/f4c.glb', 'the F-4C wears the owner\'s model');
   assert.equal(P51D.glb, './models/p51d.glb', 'the P-51D wears FlightGear\'s, converted (models/CREDITS.md)');
+  assert.equal(KC135R.glb, './models/kc135r.glb', 'the KC-135R wears the owner\'s model');
   // Its own file and engine, and both shared files: with the shared physics missing JSBSim does not fail the load cleanly, it dies (tests/f4c.test.js).
   assert.deepEqual(F4C.files.map((file) => fromSrc(homeOf(F4C) + file)),
     ['./aircraft/f4c/f4c.xml', './aircraft/f4c/Engines/J79.xml', './aircraft/f4c/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
   assert.deepEqual(P51D.files.map((file) => fromSrc(homeOf(P51D) + file)),
     ['./aircraft/p51d/p51d.xml', './aircraft/p51d/Engines/Merlin.xml', './aircraft/p51d/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
+  assert.deepEqual(KC135R.files.map((file) => fromSrc(homeOf(KC135R) + file)),
+    ['./aircraft/kc135r/kc135r.xml', './aircraft/kc135r/Engines/F108.xml', './aircraft/kc135r/Engines/direct.xml', './aircraft/simple/aero.xml', './aircraft/simple/controls.xml']);
 });
 
 test('sw.js lists exactly what the app loads: every airplane in the list, its files and model, and nothing it does not load', () => {
@@ -348,7 +353,7 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and 
   // shows paused in flight too, and this line, "pickerRow.hidden = !beforeFlight || LIST.length < 2", is replaced.
   assert.match(m, /const pickerRow = picker\.closest\('\.row'\);\s*pickerRow\.hidden = true;/, 'hidden as the page opens');
   assert.match(m, /pickerRow\.hidden = LIST\.length < 2;/, 'shown with a second airplane, in Settings and paused in flight');
-  assert.equal(LIST.length, 2, 'the F-4C and the P-51D');
+  assert.equal(LIST.length, 3, 'the F-4C, the P-51D and, since 0.0.56, the KC-135R');
 });
 
 test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight starts with it as it is, and a tap tells the flight that is there (milestone 5, feel round 1; to 0.0.52 it was read only when a flight started); the Trim button only on a flight that flies it', () => {

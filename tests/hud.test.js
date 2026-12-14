@@ -40,6 +40,11 @@ test('power: a jet reads IDLE, percent, MIL and AB as in Wings; the Cessna reads
   assert.equal(powerText(0.62, false), '62%');
   assert.equal(powerText(1, false), '100%', 'no MIL on an airplane that has none');
   assert.notEqual(C172P.jet, true, 'the Cessna is not a jet');
+  // Milestone 6, pull request 6: an airplane whose power is shown as its fan's speed (the KC-135R) reads N1, as War Wagon's HUD writes it, whatever the throttle.
+  assert.equal(powerText(0.5, false, 60), 'N1 60');
+  assert.equal(powerText(0, false, 27.0), 'N1 27');
+  assert.equal(powerText(1, false, 101.6), 'N1 102');
+  assert.equal(powerText(0.62, false, null), '62%', 'with no N1, as before');
 });
 
 test('the heading tape reads magnetic, War Wagon style', () => {

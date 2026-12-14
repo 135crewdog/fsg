@@ -1,0 +1,99 @@
+// The KC-135R in the app, headless: through the Worker, as the page gets it. New in FSG, milestone 6, pull request 6
+// (docs/milestones/6.md), after tests/p51d-app.test.js: the Worker's own list, the files as the page fetches them, and
+// what goes beside the state. The KC-135R is the app's first airplane whose power is shown as its fan's speed: its N1
+// goes beside the state (the HUD writes it, src/hud.js), and no propeller's speed or engines' numbers do (no plumes). It
+// parks level on its three legs at flaps 20. Its throttle has a detent at 60% N1 (src/ui/throttle.js). The browser run
+// (tests/browser/app.chromium.mjs, part 11) holds its model's tyres to the runway, its buttons to its settings, the
+// detent on the page to the HUD, and the whole airplane, wingtips and all, to the picture.
+//
+// The plan's lines here (pull request 6): "it starts on the numbers of 8R on its wheels, at flaps 20, with its own
+// buttons; the rocker steps Up, 20, 30, 40, 50; a thumb anywhere in the detent's band gives exactly the detent's power,
+// the HUD reads 60% N1 there within 1%". On the numbers of 8R, a thumb in the band, nothing on the throttle showing it
+// and the picture are the browser run's; the band itself is tests/tilt.test.js's.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { BUILDS, homeOf as pageHomeOf } from '../src/fdm.js';
+import { F4C } from '../src/sim/aircraft/f4c.js';
+import { KC135R } from '../src/sim/aircraft/kc135r.js';
+import { LIST } from '../src/sim/aircraft/list.js';
+import { P51D } from '../src/sim/aircraft/p51d.js';
+import { parkedFor } from '../src/sim/game.js';
+import { buildPack } from '../src/sim/files.js';
+import { flightRun } from '../src/sim/flight-run.js';
+import { WorkerClient, createHandler } from '../src/sim/worker-handler.js';
+import { buttonsFor, flapLever, flapSettings } from '../src/input/pilot.js';
+import { powerText } from '../src/hud.js';
+import { VARIANTS } from '../jsbsim/tests/lib/node.js';
+import { madeUpTimer } from './made-up-timer.js';
+
+test('kc135r in the app: third in the picker; its buttons are Gear, the flap rocker, Boards and Brakes, with the rudder slider; the rocker steps Up, 20, 30, 40, 50 and starts at 20; no MIL, no plumes, a detent at 60% N1 and the HUD reads N1', () => {
+  assert.deepEqual(LIST.map(({ name }) => name), ['F-4C', 'P-51D', 'KC-135R']);
+  assert.deepEqual(buttonsFor(KC135R).map(([, name]) => name), ['Gear', 'Flaps', 'Boards', 'Brakes'], 'Flaps is drawn as the rocker');
+  const stops = flapSettings(KC135R);
+  assert.deepEqual(stops.map(({ reads }) => reads), ['Up', '20', '30', '40', '50'], 'the rocker\'s settings');
+  assert.equal(parkedFor(KC135R).flaps, 0.4, 'every flight starts at 20');
+  assert.equal(flapLever(stops, parkedFor(KC135R).flaps).reads, '20');
+  // Down a setting at a time to 50, where Dn does nothing, then up to Up, where Up does nothing.
+  const read = [];
+  let at = 0;
+  for (const way of ['down', 'down', 'down', 'down', 'up', 'up', 'up', 'up', 'up']) {
+    const next = flapLever(stops, at)[way];
+    if (next === null) { read.push(`${way}: nothing`); continue; }
+    at = next;
+    read.push(flapLever(stops, at).reads);
+  }
+  assert.deepEqual(read, ['20', '30', '40', '50', '40', '30', '20', 'Up', 'up: nothing']);
+  assert.equal(flapLever(stops, 1).down, null, 'at 50, Dn does nothing');
+  assert.ok(KC135R.controls.rudder.to.length > 0 && KC135R.assists.copilotTrim, 'the rudder slider, and Advanced Trim with its Trim button');
+  assert.ok(KC135R.mil === undefined && KC135R.jet !== true && !KC135R.plumes && !KC135R.engines && !KC135R.propellerRpm, 'no MIL, no afterburner, no plumes, no propeller');
+  assert.ok(KC135R.detent > 0 && KC135R.detent < 1, 'a detent on the throttle');
+  assert.ok(F4C.detent === undefined && P51D.detent === undefined && F4C.n1 === undefined && P51D.n1 === undefined, 'the F-4C\'s throttle keeps its MIL detent and the P-51D\'s stays plain; neither shows N1');
+  assert.equal(powerText(KC135R.detent, KC135R.jet === true, 60), 'N1 60', 'the HUD writes the power as N1');
+});
+
+for (const variant of VARIANTS) {
+  test(`${variant}, kc135r in the app: parked level on its three legs at flaps 20; its N1 and its spoilers beside the state and no propeller's or engines' numbers, through the Worker, as the page gets them; on the detent the N1 reads 60 within 1%`, async () => {
+    const inSrc = (path) => new URL(path, new URL('../src/', import.meta.url));
+    const timer = madeUpTimer(), states = [];
+    let handle;
+    const client = new WorkerClient((message) => void handle(message));
+    handle = createHandler((message) => {
+      if (message.type === 'state') states.push(message);
+      else queueMicrotask(() => client.receive(message));
+    }, flightRun(timer));
+    const pack = buildPack(new Map(KC135R.files.map((path) => [path, readFileSync(fileURLToPath(inSrc(pageHomeOf(KC135R) + path)))])));
+    await client.request({ type: 'init', moduleUrl: inSrc(BUILDS[variant].module).href, packs: [['/data', pack]] });
+    const started = await client.request({ type: 'fly', aircraft: 'kc135r' });
+    const at = (name) => started.stateNames.indexOf(name);
+    assert.equal(started.stateNames.length, 34 + KC135R.contacts.length, 'the state is milestone 1\'s 34 numbers and the contact points: nothing added to it');
+    assert.ok(started.propellerRpm === null && started.engines === null, 'no propeller\'s speed and no engines\' numbers: no plumes');
+    const wheels = started.stateNames.slice(34).map((name) => started.state[at(name)]);   // every wheel's and contact point's, gear/unit[k] or contact/unit[k]
+    const pitchDeg = started.state[at('attitude/theta-rad')] * 180 / Math.PI;
+    assert.deepEqual(wheels, [1, 1, 1, ...KC135R.contacts.slice(3).map(() => 0)], 'parked on its three legs and nothing else');
+    assert.ok(Math.abs(pitchDeg - KC135R.standingPitchDeg) < 0.1, `standing level: ${pitchDeg.toFixed(2)} degrees`);
+    assert.ok(Math.abs(started.state[at('position/h-agl-ft')] - KC135R.standingFt) < 0.05, `its centre of gravity ${started.state[at('position/h-agl-ft')].toFixed(3)} ft up (its settings: ${KC135R.standingFt})`);
+    assert.equal(started.state[at('fcs/flap-pos-norm')], 0.4, 'the flaps at 20');
+    assert.ok(started.n1 > 26 && started.n1 < 28, `parked, idle: N1 ${started.n1.toFixed(1)} beside the state`);
+    // Its spoilers are worked out by its own systems and are not in the state: they go beside it too, so the picture can move them.
+    assert.deepEqual(started.parts, { 'fcs/spoiler-left-pos-deg': 0, 'fcs/spoiler-right-pos-deg': 0 }, 'the spoilers beside the state, flush');
+    const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true, flaps: 0.4 } }); timer.fire(); timer.run(ms); return states.at(-1); };
+    await client.request({ type: 'controls', controls: { speedbrake: true } });
+    timer.fire(); timer.run(2000);
+    assert.deepEqual(states.at(-1).parts, { 'fcs/spoiler-left-pos-deg': 60, 'fcs/spoiler-right-pos-deg': 60 }, 'Boards out: both wings\' spoilers 60 degrees up, beside the state');
+    await client.request({ type: 'controls', controls: { speedbrake: false } });
+    const detent = await after(KC135R.detent, 15000);
+    assert.ok(detent.ended === null && detent.engines === null && detent.propellerRpm === null, 'still no engines\' or propeller\'s numbers');
+    assert.ok(Math.abs(detent.n1 - 60) < 0.6, `on the detent, the spool settled: N1 ${detent.n1.toFixed(2)}, 60 within 1%`);
+    assert.equal(powerText(detent.state[at('fcs/throttle-pos-norm')], false, detent.n1), 'N1 60', 'the HUD writes "N1 60"');
+    // The spool's lag shows: a moment after full throttle the N1 is still on its way up.
+    const soon = await after(1, 500);
+    const full = await after(1, 15000);
+    assert.ok(soon.n1 > 60 && soon.n1 < full.n1 - 5, `half a second after full throttle: N1 ${soon.n1.toFixed(1)}, on its way`);
+    assert.ok(Math.abs(full.n1 - 102) < 0.5, `full throttle, settled: N1 ${full.n1.toFixed(1)}`);
+    assert.ok(full.state[at('gear/unit[0]/WOW')] === 1 && full.state[at('gear/unit[1]/WOW')] === 1, 'still on its wheels');
+    console.log(`  ${variant}: parked ${pitchDeg.toFixed(2)} degrees on three legs at flaps 20; N1 ${started.n1.toFixed(1)} at idle, ${detent.n1.toFixed(2)} on the detent (the throttle at ${(KC135R.detent * 100).toFixed(1)}%), ${soon.n1.toFixed(1)} half a second into full throttle, ${full.n1.toFixed(1)} settled`);
+    await client.request({ type: 'end' });
+  });
+}
