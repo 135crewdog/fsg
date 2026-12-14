@@ -3,8 +3,9 @@
 // (docs/milestones/6.md, pull request 4), after the F-4C's settings (f4c.js), which say at more length what each
 // setting is.
 //
-// Not yet in the app's list (src/sim/aircraft/list.js): flown headless (tests/kc135r.test.js). On its wheels it is
-// pull request 5's, and in the app pull request 6's, which adds what the picture and the screen need.
+// Not yet in the app's list (src/sim/aircraft/list.js): flown headless, in the air (tests/kc135r.test.js) and, since
+// pull request 5, on its wheels (tests/kc135r-ground.test.js). In the app it is pull request 6's, which adds what the
+// picture and the screen need.
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -94,8 +95,14 @@ export const KC135R = {
    *              (Reasoned: no source read for it; the owner's phone is its test in pull request 6).
    */
   buffet: { onsetDeg: 11.7, fullDeg: 13.4 },
-  /** A name for each wheel, in the aircraft file's order (tests/kc135r.test.js checks it against the file). The nosewheel is first: it is the steered wheel. The points of its airframe are pull request 5's. */
-  contacts: ['nose wheel', 'left main wheels', 'right main wheels'],
+  /**
+   * A name for each wheel and airframe contact point, in the aircraft file's order (tests/kc135r.test.js checks it
+   * against the file). The nosewheel is first: it is the steered wheel. The points of its airframe are the owner's
+   * model's (models/measure.mjs; milestone 6, pull request 5).
+   */
+  contacts: ['nose wheel', 'left main wheels', 'right main wheels', 'nose', 'belly (forward)', 'belly (aft)',
+    'left inboard pod', 'right inboard pod', 'left outboard pod', 'right outboard pod', 'left wingtip', 'right wingtip',
+    'tail underside', 'boom', 'left stabilizer tip', 'right stabilizer tip', 'top of the fin', 'top of the fuselage'],
   /** The crash line: closing with the ground faster than this at a touch is a hard impact. Wings' 8 m/s, one rule for every airplane. */
   crash: { closingFpm: WINGS_CRASH_FPM },
   /**

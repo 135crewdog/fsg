@@ -29,6 +29,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { DT, Flight } from '../src/sim/game.js';
 import { heightAt } from '../src/sim/ground.js';
 import { FT, earthHeadingDeg, randomEnd, runwayEnds, runwayStart } from '../src/sim/world.js';
@@ -38,6 +39,9 @@ import { flyOver, hawaii, index } from './tiles.js';
 
 const KT = 1.6878, DEG = 180 / Math.PI;
 const module = await moduleWith(F4C, 'weh');
+/** Each airplane's JSBSim, loaded when first asked for: the F-4C's is the one above. */
+const modules = new Map([[F4C, module]]);
+const moduleOf = async (aircraft) => { if (!modules.has(aircraft)) modules.set(aircraft, await moduleWith(aircraft, 'weh')); return modules.get(aircraft); };
 const source = hawaii();
 const feet = (x, to = 10) => (Math.round(x / to) * to).toLocaleString('en-US');
 const turn = (a) => ((a + 540) % 360) - 180;   // an angle as -180..180
@@ -54,9 +58,9 @@ const against = (at, place) => {
   return { along: n * along.north + e * along.east + startBackFt, across: e * along.north - n * along.east };
 };
 /** A flight parked on a runway end, as the game starts one, its ground decoded first. */
-async function parkedOn(end, options) {
+async function parkedOn(end, options, aircraft = F4C) {
   await source.near(end.at.north, end.at.east);
-  return Flight.start(module, F4C, { at: end.at, terrain: source, ...options });
+  return Flight.start(await moduleOf(aircraft), aircraft, { at: end.at, terrain: source, ...options });
 }
 
 test('"parked on each of the 54 runway ends": every wheel on the ground, the centre of gravity within 0.05 ft of its standing height above that runway, under 0.1 knot, and JSBSim\'s heading within 0.01 degrees of the runway\'s own on the Earth', async () => {
@@ -86,14 +90,16 @@ const centreline = (kt, acrossM, offDeg) => clamp(-(0.05 * acrossM + 0.1 * offDe
 /**
  * The owner's takeoff from a runway end, crash override off, flown until 20 s after liftoff. `noseUp` is the
  * pitch held once it flies. With `fumble`, the rudder slider slips right from 30 to 45 knots and steers back after.
+ * Another `aircraft` flies it from the numbers as the game parks that airplane; with `phoneLevel`, once it flies
+ * the phone is level instead (the KC-135R's takeoff line, tests/kc135r-ground.test.js).
  */
-async function takeoff(end, { noseUp = 10, fumble = false } = {}) {
-  const { at, name } = end, flight = await parkedOn(end, { crashOverride: false }), angle = stallAngle(flight), from = against(at, flight.where());
+async function takeoff(end, { noseUp = 10, fumble = false, aircraft = F4C, phoneLevel = false } = {}) {
+  const { at, name } = end, flight = await parkedOn(end, { crashOverride: false }, aircraft), angle = stallAngle(flight), from = against(at, flight.where());
   const out = { name, at, off: null, at50: null, after: null, touched: new Set(), widest: 0, nose: null };
   let clear = 0, candidate = null, where = from;
   await flyOver(flight, source, 120, (r) => {
     if (out.off && r.t >= out.off.t + 20) return false;
-    const pitch = r.onWheels ? (r.kt > 80 ? 1 : 0) : clamp(0.08 * (noseUp - r.pitch) - 0.03 * r.pitchRate, -1, 1);
+    const pitch = r.onWheels ? (r.kt > 80 ? 1 : 0) : phoneLevel ? 0 : clamp(0.08 * (noseUp - r.pitch) - 0.03 * r.pitchRate, -1, 1);
     const groundKt = flight.value('velocities/vg-fps') / KT;
     const rudder = !fumble || !r.onWheels ? 0 : groundKt > 30 && groundKt < 45 ? 0.15 : groundKt >= 45 ? centreline(groundKt, where.across * FT, turn(r.heading - at.headingDeg)) : 0;
     return { throttle: 1, brake: false, pitch, roll: 0, rudder };
@@ -108,7 +114,7 @@ async function takeoff(end, { noseUp = 10, fumble = false } = {}) {
         if (++clear >= 1 / DT) out.off = candidate;
       }
     }
-    if (out.off && !out.at50 && r.ft - at.heightFt - F4C.standingFt >= 50) out.at50 = { kt: r.kt, leftFt: at.runway.lengthFt - where.along };
+    if (out.off && !out.at50 && r.ft - at.heightFt - aircraft.standingFt >= 50) out.at50 = { kt: r.kt, leftFt: at.runway.lengthFt - where.along };
     if (out.off && r.t >= out.off.t + 20) out.after = { ...r, stalled: r.alpha > angle };
   });
   out.ended = flight.ended;
@@ -159,6 +165,22 @@ test('"the owner\'s takeoff from each of the 54 ends, crash override off": withi
   const at10 = all.find((o) => o.name === bradshaw.name);
   console.log(`  Bradshaw 09 at 10 degrees: ${at10.ended ? `the flight ends ${(at10.ended.time - at10.off.t).toFixed(1)} s after liftoff: ${at10.ended.reason}, ${at10.ended.point}` : `it clears the rise${at10.touched.length ? `, touching ${at10.touched.join(', ')}` : ''}`}`);
   assert.ok(source.mostHeld <= 64, `never more than 64 tiles decoded (${source.mostHeld})`);
+});
+
+test('KC-135R, reported, no pass or fail (milestone 6, pull request 5): "The same takeoff from all 54 runway ends: the ground roll and runway left are reported, and the ends it cannot leave are listed."', async () => {
+  // "The same takeoff": flaps 20, full power, full back tilt from 80 knots, the slider untouched; once it flies, the phone level. Crash override off.
+  const all = [];
+  for (const end of ends) all.push(await takeoff(end, { aircraft: KC135R, phoneLevel: true }));
+  console.log(`\n  the KC-135R, 185,000 lb, flaps 20:\n  ${HEAD}\n${all.map((o) => `  ${line(o)}`).join('\n')}\n${KEY}`);
+  assert.equal(all.length, 54);
+  // An end it cannot leave: it is not off the ground before the runway's end, or the flight ends, or 20 s after liftoff it is not flying and climbing.
+  const why = (o) => (!o.off ? 'never lifts off' : o.off.leftFt <= 0 ? `lifts off ${feet(-o.off.leftFt)} ft past the runway's end` : o.ended ? `the flight ends: ${o.ended.reason} (${o.ended.point})` : !o.after || o.after.touching.length || o.after.fpm <= 0 ? 'not flying and climbing 20 s after liftoff' : null);
+  const cannot = all.filter(why), can = all.filter((o) => !why(o)), tight = can.filter((o) => !o.at50 || o.at50.leftFt < 0), scraped = all.filter((o) => o.touched.length);
+  console.log(`  it leaves ${can.length} of the ${all.length} ends: liftoff at ${Math.min(...can.map((o) => o.off.kt)).toFixed(0)} to ${Math.max(...can.map((o) => o.off.kt)).toFixed(0)} kt after ${feet(Math.min(...can.map((o) => o.off.rollFt)))} to ${feet(Math.max(...can.map((o) => o.off.rollFt)))} ft, with ${feet(Math.min(...can.map((o) => o.off.leftFt)))} ft of runway left at the least`);
+  console.log(`  the ends it cannot leave (${cannot.length}): ${cannot.map((o) => `${o.name} (${feet(o.at.runway.lengthFt)} ft: ${why(o)})`).join('; ') || 'none'}`);
+  console.log(`  of those it leaves, past the runway's end before its wheels are 50 ft up (${tight.length}): ${tight.map((o) => `${o.name} (${o.at50 ? feet(o.at50.leftFt) : 'never'})`).join(', ') || 'none'}`);
+  console.log(`  something besides its wheels touches at ${scraped.length}: ${scraped.map((o) => `${o.name} (${o.touched.join(', ')})`).join('; ') || 'none'}`);
+  for (const o of all) assert.equal(o.stepsOutside, 0, `${o.name}: no step outside its patch`);
 });
 
 test('"tilt holds the centreline", with the slider in the tilt\'s place: at Princeville, a little right slider from 30 to 45 knots pushes the jet more than 1 m off the centreline; steered back, its main wheels never leave the 60 ft runway', async () => {
