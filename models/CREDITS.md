@@ -45,3 +45,9 @@ What the script changed (10 December 2026):
 - named the propeller's parts and the three tyres as `docs/models.md` asks.
 
 It wears FlightGear's "Delivery Day - March 1944" livery: bare metal, an olive drab anti-glare panel and the national insignia. Since milestone 5's pull request 6, the P-51D's aircraft file (`aircraft/p51d/p51d.xml`) has its wheels and contact points where this model has them. It has been in the app since version 0.0.52 (milestone 5, pull request 7), the P-51D's picture in the airplane picker, with its credit at the foot of the pause screen's map. It is the Mustang's picture until the owner builds his own.
+
+## `kc135r.glb`: the KC-135R Stratotanker (milestone 6)
+
+The owner's own model, built in Blender with Claude in his model chat, from his reference photos and drawings. Its Blender file, `KC-135R.blend`, is in the owner's Google Drive, with the script that exports it (`kcfsg.py`, a text in the Blender file): it bakes the seven motions from the model's rig and writes only the `FSG` collection.
+
+It came into FSG on 14 December 2026 (milestone 6, pull request 2), checked against `docs/models.md` by `tests/model.test.js`. Its airplane's file, `aircraft/kc135r/`, is written on its wheels and engines in pull request 4.

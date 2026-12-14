@@ -3,7 +3,9 @@
      stand-in's budget, and the stand-in Cessna. In milestone 3 (docs/milestones/3.md, pull request 4) Wings'
      speedbrake and engine-exit rules came back, written for a JSBSim aircraft file where Wings has its card,
      with the owner's F-4C. In milestone 5 (docs/milestones/5.md, pull request 6): a taildragger's wheels, a
-     propeller's size, and the stand-in P-51D. -->
+     propeller's size, and the stand-in P-51D. In milestone 6 (docs/milestones/6.md, pull request 2): the airframe's
+     name, a hinge's rotation, spoilers that are the speedbrakes too, a fan engine's exit, a truck's tyres, and the
+     owner's KC-135R. -->
 # What the app needs from a 3D model
 
 This is the handoff between a model chat and the app: what an airplane's model must be.
@@ -17,7 +19,8 @@ Claude Code writes this page and keeps it current. If a rule here is impractical
 - **Real size, in metres.** An F-4C is 17.7 m long with a span of 11.7 m. The test allows 2% either way.
 - **Axes in the exported file:** nose along −Z, right wing along +X, up along +Y. In Blender, which has Z up, that means the nose points along +Y and the right wing along +X; the glTF exporter's "+Y Up" option (on by default) does the rest.
 - **The origin is the centre of gravity:** the one JSBSim flies the airplane about, as loaded, read back from a run (it is not the empty airplane's, which is the one written in an aircraft file). JSBSim turns and pitches the airplane around this point, so a wrong origin makes it look as if it pivots about its nose or tail.
-- Apply rotation and scale to every object before animating anything (Ctrl-A, "Rotation & Scale"), so the file carries no hidden scaling. Not "All Transforms" and not "Location": those move each object's origin to the middle of the scene, which throws away the hinges below.
+- Apply scale to every object before animating anything (Ctrl-A, "Scale"), so the file carries no hidden scaling, and rotation to every part that does not move. A hinged part may keep its rotation, turned so that its own axis lies along its hinge: that is what lets one channel turn it (the KC-135R's). Not "All Transforms" and not "Location": those move each object's origin to the middle of the scene, which throws away the hinges below.
+- **The fuselage is a part named exactly `airframe`.** `tests/model.test.js` finds the centreline by it.
 
 ## The parts that move
 
@@ -44,6 +47,7 @@ Rules for the motions:
 - **Deflections are the real airplane's.** Check them against the references; for the F-4C they are about: stabilator 21° trailing edge up to 9° down; ailerons 30° down, with the spoiler on the other wing up 45°; rudder 30° each way; trailing-edge flaps 60° and leading-edge flaps 30°; speedbrakes 60°.
 - The gear should take its whole second: doors opening first, legs swinging down after.
 - **A model may carry other motions.** The app leaves any it doesn't know at 0 s, so 0 s must be the closed, flush position. No spinning wheels, no pilots' heads.
+- **Spoilers that are the speedbrakes too,** as the KC-135's are: each wing's spoilers rise to roll the airplane, and both wings' rise together to slow it. A part belongs to one motion only, so such an airplane has no `speedbrake` motion and its spoilers are not in `aileron`: each wing's are a motion of their own, `spoiler_left` and `spoiler_right`, 0 s flush and 1 s fully up. `aileron` moves only the ailerons. The aircraft file's control run gives each wing's spoiler position, mixing the roll and the speedbrake as the real airplane does, and the airplane's settings drive each motion from it (`surfaces` in `src/sim/aircraft/`). The speedbrakes' drag acts where both wings' spoilers are, fully up: `models/measure.mjs` measures their middle as it does a `speedbrake` motion's.
 - **`speedbrake`,** if the airplane has them: 0 s closed and flush, 1 s fully open, every panel it moves opening into the airflow, one each side. The app opens them with the speedbrake button. Their drag is JSBSim's, from the airplane's aircraft file, and acts where the model has the panels: the middle of the open panels, on the centreline, is measured from the model (`models/measure.mjs`) and the aircraft file's speedbrake point is written there. `tests/model.test.js` holds the two together, within an inch.
 
 ## The engines' exits
@@ -51,6 +55,8 @@ Rules for the motions:
 A jet's exits need nothing named: Claude Code measures the middle and the opening of each one from the model (`models/measure.mjs` finds them by their shape). Fore and aft and sideways, the aircraft file's thrust points are written there, and `tests/model.test.js` holds the two together, within an inch. The afterburner plumes start there too: the aircraft's settings carry the same measure (`plumes` in `src/sim/aircraft/`), and `tests/plume.test.js` holds each plume to its exit within an inch. In height the thrust line is the real airplane's, from its data, and the test reports how far that is from the model's exits.
 
 An exit must be a round rim, open at the back, with nothing of the airframe inside the opening for the first metre behind it, or the flame would come out through the skin.
+
+**A fan engine** (a turbofan, the KC-135R's CFM56) is not an open pipe: its fan stream leaves through a ring round its core, whose cowl and plug run on behind the fan nozzle. Its exit is the fan nozzle: a round rim at least 30 cm in radius, with the core inside it and nothing else in its stream for the metre behind it. Build the nacelle as the real one is, a fan nozzle round a core cowl and plug; nothing is named for it, and a nozzle drawn with as few as ten sides is found. Fore and aft and sideways, the aircraft file's thrust points are written at the middle of the fan nozzle's rearmost edge. A fan engine has no plume.
 
 ## The propeller
 
@@ -62,7 +68,7 @@ The disc is the real propeller's size: `tests/model.test.js` holds it to the rea
 
 ## The wheels
 
-Three objects named exactly `wheel_nose`, `wheel_left` and `wheel_right`: the tyres. A taildragger's are `wheel_tail`, `wheel_left` and `wheel_right`. If a leg has two tyres, as the F-4's nose leg does, join them into one object. They may be children of their gear legs: they are measured where they end up with the gear down. Each tyre must touch the ground where the airplane's JSBSim file has that wheel, with the gear down, so that the airplane sits and rolls on the wheels you can see. `tests/model.test.js` stands the airplane in JSBSim and checks all three, within an inch.
+Three objects named exactly `wheel_nose`, `wheel_left` and `wheel_right`: the tyres. A taildragger's are `wheel_tail`, `wheel_left` and `wheel_right`. If a leg has two tyres, as the F-4's nose leg does, join them into one object; a truck of four, as each of the KC-135's main legs has, is one object too, and JSBSim's wheel for it is the truck's middle, as JSBSim's own `737` and `B747` have theirs. They may be children of their gear legs: they are measured where they end up with the gear down. Each tyre must touch the ground where the airplane's JSBSim file has that wheel, with the gear down, so that the airplane sits and rolls on the wheels you can see. `tests/model.test.js` stands the airplane in JSBSim and checks all three, within an inch.
 
 Model the gear at its length with the airplane's weight on it, not hanging fully extended: JSBSim's springs are squeezed that far when it stands.
 
@@ -77,7 +83,7 @@ Model the gear at its length with the airplane's weight on it, not hanging fully
 
 - The `.glb` is under **2 MB**.
 - Under **50,000 triangles.**
-- **One material, single-sided, and up to two textures**, each up to 1024 × 1024 pixels, packed into the file: base colour, and optionally roughness with metalness in the standard glTF layout. No normal or emission maps.
+- **One material, single-sided, and up to two textures**, each up to 1024 × 1024 pixels, packed into the file: base colour, and optionally roughness with metalness in the standard glTF layout. No normal or emission maps. (The KC-135R's are 2,048, the owner's choice for an airplane that big: its row in `tests/model.test.js` allows them.)
 - No cameras, lights, empties left over from modelling, or hidden objects.
 - **A borrowed stand-in** (a model made for another simulator, converted by a script) may keep its own materials, and up to four textures of 1,024 pixels. The 2 MB and the 50,000 triangles hold for it too.
 
@@ -142,3 +148,27 @@ It has five motions, each one second, with a key for every frame at 24 frames a 
 The surfaces turn about FlightGear's own hinge lines, to the travel the game flies them to (`aircraft/p51d/p51d.xml`). Its flaps hinge below their leading edge, as FlightGear draws them.
 
 The P-51D's aircraft file has its wheels and contact points where this model has them: the main tyres meet the runway 6.19 ft below the origin, 1.89 ft ahead of it and 6.0 ft out; the tailwheel 1.89 ft below it and 14.41 ft behind. On them it stands 14.8° nose-up, as FlightGear drew it: no source that opened gives the real airplane's angle, and the owner's answer was to match the model (10 December 2026). Every tyre is within half an inch of the file's wheel, fore and aft, sideways and in height. Level, its propeller's tips clear the runway by 11.4 in.
+
+### The owner's KC-135R
+
+`models/kc135r.glb` is the owner's own KC-135R, built in Blender with Claude in his model chat (milestone 6, pull request 2). Its Blender file, `KC-135R.blend`, is in the owner's Drive, and exports with its own script, `kcfsg.py`, which bakes the motions from the model's rig: not File → Export. It is 41.53 m long and 39.88 m in span (the USAF fact sheet's 136 ft 3 in and 130 ft 10 in), 6,788 triangles in 1.4 MB, with one material and two textures of 2,048 pixels. Its origin is a quarter of the way back on the wing's mean chord: the wing it is drawn with is 226.7 m² with a mean chord of 6.19 m (the public 226.0 m² and 6.14 m), and the origin is 0.12 m ahead of its quarter point, at 23% of it. It is not yet in the app; its aircraft file comes in pull request 4.
+
+It has seven motions, each one second, with a key for every frame at 24 frames a second. The deflections are the model chat's, most of them estimates from drawings: if the aircraft file's data says otherwise, the rig changes in one place.
+
+| Motion | What it moves | Travel |
+|---|---|---|
+| `gear` | both main legs, braces and trucks, the nose leg and its tyres, and eleven doors | up and closed to down and locked, the real sequence: going down the main inboard doors open over the first quarter, the legs swing through the middle half and the inboard doors close over the last quarter; the nose leg is down two thirds of the way through |
+| `flaps` | inboard and outboard flaps | 50° down, 25° at 0.5 s |
+| `elevator` | the two elevators (the stabilizer does not move) | 15° trailing edge down (forward stick) to 20° up (back stick) |
+| `aileron` | inboard and outboard ailerons | 20° each way |
+| `rudder` | the rudder | 25° each way |
+| `spoiler_left`, `spoiler_right` | each wing's inboard and outboard spoilers | flush to 60° up |
+
+Its four engines are numbered 1 to 4 from the left. Each has a nacelle, the fan's hub, its 18 blades and the fan's disc, the blade row as it looks spinning: drawn together, only the disc shows, and the blades are kept so that the disc can be hidden.
+
+What `models/measure.mjs` finds on it, in feet forward, right and down from its origin:
+- **Its wheels.** With the gear down the airplane sits level on its tyres. The nose pair is 41.83 ft ahead of the origin, 2.62 ft wide; each main truck 3.94 ft behind it and 11.04 ft out, 4.40 ft wide. All three meet the ground 9.84 ft below it.
+- **Its engine exits,** the fan nozzles: the inboard pair 6.19 ft ahead of the origin, 26.25 ft out and 4.31 ft below it; the outboard pair 8.73 ft behind it, 45.41 ft out and 1.75 ft below it; each opening 6.56 ft across.
+- **Its spoilers,** both wings' fully up: their middle 8.87 ft behind the origin and 2.64 ft above it.
+- **Its pods.** The inboard nacelles hang 1.37 ft above the tyres' ground line, as the real jet's nearly do: with the gear up they are the lowest things on it, so the test's "gear up, the airplane is half a metre shallower" is of the airframe without them (with them it is 1.37 ft).
+

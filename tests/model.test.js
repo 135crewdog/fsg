@@ -53,6 +53,11 @@ const IN = 0.0254;
 //           by its first row; this row checks only what is the aircraft file's: its wheels and its engines against the model.
 //           (No row has it today.)
 // speedbrake  the reference number for the middle of the open panels.
+// pixels    the largest texture it may have, if not docs/models.md's 1,024 (the KC-135R's 2,048, the owner's word).
+// pods      engine pods that hang below the wing, left out of "gear up, the airplane is half a metre shallower" (the
+//           KC-135R's, whose inboard pair hang 1.37 ft above its tyres, as the real jet's nearly do).
+// An `aircraft` of null: a model that comes before its airplane's file. It is checked as a model; its wheels and engines
+// are checked against the file once there is one (the KC-135R's, milestone 6: its model in pull request 2, its file in 4).
 const MODELS = [
   {
     file: 'models/c172p.glb', aircraft: C172P, kind: 'borrowed',
@@ -87,6 +92,31 @@ const MODELS = [
     },
     hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the P-51D\'s, 11 ft 2 in', diameterM: 3.40, within: 0.05, blades: true },   // its flaps hinge below their leading edge
     leftOut: /inside|instrument|panel|shroud|seat|cockpit|pilot|baffle|hydraulic|piston|retract|gun|sight/i,
+  },
+  // The owner's KC-135R (milestone 6, pull request 2), built in his model chat. The plan's lines (docs/milestones/6.md):
+  // 41.53 m long and 39.88 m in span (the USAF fact sheet's 136 ft 3 in and 130 ft 10 in) within 2%. The degrees are
+  // the model chat's, from drawings (docs/models.md, the KC-135R's own section). Its spoilers both roll it and slow it,
+  // so each wing's are a motion of their own and there is no `speedbrake` (the owner's choice, 14 December 2026). Its
+  // airplane's file is pull request 4's: until then the checks against it wait.
+  {
+    file: 'models/kc135r.glb', aircraft: null, kind: 'built',
+    real: { name: 'a KC-135R\'s', lengthM: (136 * 12 + 3) * IN, spanM: (130 * 12 + 10) * IN, lengthWithin: 0.02, spanWithin: 0.02 },
+    textures: ['KC135R_skin', 'KC135R_skin_orm'], keys: 25, pixels: 2048,
+    motions: {
+      gear: ['Brace_Main_L', 'Brace_Main_R', 'Door_Main_Fold_L', 'Door_Main_Fold_R', 'Door_Main_In_L', 'Door_Main_In_R', 'Door_Main_Out_Fold_L', 'Door_Main_Out_Fold_R',
+        'Door_Main_Out_L', 'Door_Main_Out_R', 'Door_Nose_Aft', 'Door_Nose_L', 'Door_Nose_R', 'Gear_Main_L', 'Gear_Main_R', 'Gear_Nose', 'wheel_left', 'wheel_right'],
+      flaps: { Flap_Inbd_L: [[0, 0], [-1, 50]], Flap_Inbd_R: [[0, 0], [-1, 50]], Flap_Outbd_L: [[0, 0], [-1, 50]], Flap_Outbd_R: [[0, 0], [-1, 50]] },
+      elevator: { Elevator_L: [[-1, 15], [1, 20]], Elevator_R: [[-1, 15], [1, 20]] },
+      aileron: {
+        Aileron_Inbd_L: [[1, 20], [-1, 20]], Aileron_Outbd_L: [[1, 20], [-1, 20]],
+        Aileron_Inbd_R: [[-1, 20], [1, 20]], Aileron_Outbd_R: [[-1, 20], [1, 20]],
+      },
+      rudder: { rudder: [[-1, 25], [1, 25]] },
+      spoiler_left: { Spoiler_Inbd_L: [[0, 0], [1, 60]], Spoiler_Outbd_L: [[0, 0], [1, 60]] },
+      spoiler_right: { Spoiler_Inbd_R: [[0, 0], [1, 60]], Spoiler_Outbd_R: [[0, 0], [1, 60]] },
+    },
+    hinged: ['elevator', 'aileron', 'rudder', 'spoiler_left', 'spoiler_right'], engines: 4,
+    pods: [1, 2, 3, 4].flatMap((n) => ['Nacelle', 'N1_Fan', 'Fan_Disc'].map((part) => `Engine${n}_${part}`)),   // the fan's blades are the fan's children
   },
   // The owner's F-4C as the F-4C wears it (since version 0.0.28 its first and only airplane; from milestone 3 re-planned,
   // pull request 3, the simple F-4C wore it as a second row, after the NASA F-4C's): the model's own particulars
