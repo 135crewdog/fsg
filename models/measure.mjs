@@ -60,13 +60,18 @@ export function contactPoints(glb, wheelNames = wheelsOf(glb)) {
  * `speedbrake` motion moves, with them fully open, on the centreline (the
  * panels come in pairs, so their side forces cancel). Feet from the centre
  * of gravity, body axes. Null for a model with no speedbrakes.
+ *
+ * Milestone 6 (pull request 2): an airplane whose spoilers are its speedbrakes, as the KC-135R's are, has no
+ * `speedbrake` motion. Its spoilers both roll it and slow it, so each wing's are a motion of their own,
+ * `spoiler_left` and `spoiler_right` (docs/models.md), and its speedbrakes are both sides' together, fully up.
  */
+export const SPOILERS = ['spoiler_left', 'spoiler_right'];
 export function speedbrakeAt(glb) {
   const { json } = glb;
-  const motion = json.animations?.find((a) => a.name === 'speedbrake');
-  if (!motion) return null;
-  const open = worldMatrices(json, poseOf(glb, { speedbrake: 1 }));
-  const parts = [...new Set(motion.channels.map((c) => c.target.node))];
+  const motions = json.animations?.some((a) => a.name === 'speedbrake') ? ['speedbrake'] : SPOILERS.filter((name) => json.animations?.some((a) => a.name === name));
+  if (!motions.length) return null;
+  const open = worldMatrices(json, poseOf(glb, Object.fromEntries(motions.map((name) => [name, 1]))));
+  const parts = [...new Set(json.animations.filter((a) => motions.includes(a.name)).flatMap((a) => a.channels.map((c) => c.target.node)))];
   const points = parts.flatMap((part) => verticesUnder(glb, part, open));
   const mean = [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length);
   const [x, , z] = body(mean);
@@ -83,6 +88,11 @@ export function speedbrakeAt(glb) {
  *     rule for its plumes: the flame comes out into open air);
  *   - a pipe, not a cap or a cone: nothing inside the opening for the half metre ahead of it either.
  * An airplane with no jet engine has none.
+ *
+ * Milestone 6 (pull request 2), for the KC-135R: a fan engine's (a turbofan's) exit is not an open pipe, and is
+ * found by a second rule (fanExits, below). An engine has one exit: where a rim found by the first rule lies on a
+ * fan's axis (the back of its fan's hub), the fan's exit is the engine's. The F-4C's two are found as they were, to
+ * the last digit.
  */
 const STATION = 0.01, LINK = 0.2, LIP = 0.06, SMALLEST = 0.15;   // m
 export function engineExits(glb) {
@@ -91,7 +101,7 @@ export function engineExits(glb) {
   const skin = roots(json).flatMap((root) => verticesUnder(glb, root, world));
   const stations = new Map();
   for (const p of skin) { const k = Math.round(p[2] / STATION); (stations.get(k) ?? stations.set(k, []).get(k)).push(p); }
-  const exits = [];
+  const rims = [], pipes = [];
   for (const points of stations.values()) {
     if (points.length < 12) continue;
     // The rims at this station: points joined to their neighbours (within 20 cm of one another).
@@ -103,12 +113,69 @@ export function engineExits(glb) {
       const box = bounds(rim), cx = (box.min[0] + box.max[0]) / 2, cy = (box.min[1] + box.max[1]) / 2, cz = (box.min[2] + box.max[2]) / 2;
       const out = rim.map((p) => Math.hypot(p[0] - cx, p[1] - cy)), radius = Math.min(...out);
       if (radius < SMALLEST || Math.max(...out) - radius > LIP) continue;
+      rims.push([cx, cy]);
       const inside = (from, to) => skin.some((p) => p[2] > cz + from && p[2] < cz + to && Math.hypot(p[0] - cx, p[1] - cy) < radius * 0.8);
       if (inside(0.05, 1) || inside(-0.5, -0.05)) continue;
-      exits.push({ at: body([cx, cy, cz]), radius: radius / FT });
+      pipes.push({ at: body([cx, cy, cz]), radius: radius / FT });
     }
   }
-  return exits.sort((a, b) => a.at[1] - b.at[1]);
+  const fans = fanExits(skin, stations, rims);
+  const onAxis = (pipe) => fans.some((fan) => Math.hypot(fan.at[1] - pipe.at[1], fan.at[2] - pipe.at[2]) * FT < AXIS);
+  return [...pipes.filter((pipe) => !onAxis(pipe)), ...fans].sort((a, b) => a.at[1] - b.at[1]);
+}
+
+/**
+ * A fan engine's exits (milestone 6, pull request 2). A turbofan's fan stream leaves through a ring round its core,
+ * whose cowl and plug run on for more than a metre behind the fan nozzle, so the nozzle is not an open pipe. And a
+ * big nozzle drawn with few sides (the KC-135R's have ten) has its corners further apart than the first rule's 20 cm,
+ * so its rim is not found by joining neighbours. So a fan is found about an axis: the middle of any round rim the
+ * first rule found (the back of a fan's hub is one), and at each station the rings about that axis:
+ *   - a ring: at least 12 points of the skin at one station, all within 6 cm of one circle about the axis and all
+ *     round it (no gap between them of more than 60 degrees), at least 30 cm in radius: a fan's nozzle is big (the
+ *     KC-135R's is a metre), and a small cone that closes behind its rim, such as the cap on top of its fin, is not one;
+ *   - its duct ends there: nothing of the airplane within a tenth of its radius of its circle from 10 cm to a metre
+ *     behind it (a lip's other edge is closer than 10 cm; a pylon above the core is further in);
+ *   - with a core inside it: something of the airplane well inside the opening (within eight tenths of it) in the
+ *     metre and a half behind it.
+ * Of the rings on one axis that pass, the exit is the widest lip, where most of its stream leaves: at the lip's
+ * rearmost edge, its opening the lip's inside (its edges within 6 cm of the widest).
+ */
+const AXIS = 0.1;      // m: rims whose middles are this close across are on one axis
+const ROUND = 60;      // degrees: the most a ring's points may leave open between them
+const FAN = 0.3;       // m: the smallest fan nozzle's radius
+function fanExits(skin, stations, rims) {
+  const axes = [];
+  for (const [cx, cy] of rims) if (!axes.some(([x, y]) => Math.hypot(x - cx, y - cy) < AXIS)) axes.push([cx, cy]);
+  const exits = [];
+  for (const [cx, cy] of axes) {
+    const across = (p) => Math.hypot(p[0] - cx, p[1] - cy);
+    const rings = [];
+    for (const points of stations.values()) {
+      if (points.length < 12) continue;
+      // Group the station's points by their distance from the axis: a group ends where the next is more than 6 cm further out.
+      const sorted = points.map((p) => [across(p), Math.atan2(p[1] - cy, p[0] - cx), p[2]]).sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < sorted.length;) {
+        let j = i + 1;
+        while (j < sorted.length && sorted[j][0] - sorted[i][0] <= LIP) j++;
+        const group = sorted.slice(i, j);
+        i = j;
+        if (group.length < 12 || group[0][0] < FAN) continue;
+        const angles = group.map((g) => g[1]).sort((a, b) => a - b);
+        const gap = Math.max(...angles.map((a, k) => (k ? a - angles[k - 1] : a + 2 * Math.PI - angles.at(-1))));
+        if (gap > (ROUND * Math.PI) / 180) continue;
+        rings.push({ radius: group[0][0], cz: group.reduce((sum, g) => sum + g[2], 0) / group.length });
+      }
+    }
+    const fan = rings.filter(({ radius, cz }) => {
+      const any = (from, to, test) => skin.some((p) => p[2] > cz + from && p[2] < cz + to && test(across(p)));
+      return !any(0.1, 1, (r) => Math.abs(r - radius) < radius * 0.1) && any(0.1, 1.5, (r) => r < radius * 0.8);
+    });
+    if (!fan.length) continue;
+    const widest = Math.max(...fan.map((r) => r.radius)), lip = fan.filter((r) => r.radius > widest - LIP);
+    const rear = lip.reduce((a, r) => (r.cz > a.cz ? r : a));
+    exits.push({ at: body([cx, cy, rear.cz]), radius: Math.min(...lip.map((r) => r.radius)) / FT });
+  }
+  return exits;
 }
 
 const feet = (p) => p.map((v) => v / FT);

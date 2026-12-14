@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { bounds, poseAt, poseOf, readAccessor, readGlb, verticesUnder, worldMatrices } from '../models/glb.mjs';
-import { engineExits, speedbrakeAt } from '../models/measure.mjs';
+import { SPOILERS, engineExits, speedbrakeAt } from '../models/measure.mjs';
 import { Flight } from '../src/sim/game.js';
 import { sha256 } from '../tools/from-fdm.mjs';
 import { bytesOf, moduleWith } from './checkride/files.js';
@@ -13,13 +13,15 @@ import { bytesOf, moduleWith } from './checkride/files.js';
 const here = (path) => new URL(`../${path}`, import.meta.url);
 const IN = 0.0254, FT = 0.3048, DEG = 180 / Math.PI;
 
-// docs/models.md's budget. Every model: under 2 MB and 50,000 triangles, its textures 1,024 pixels at most.
+// docs/models.md's budget. Every model: under 2 MB and 50,000 triangles, its textures 1,024 pixels at most (a row's
+// `pixels` may say otherwise, on the owner's word: the KC-135R's 2,048, milestone 6, pull request 2).
 const BUDGET = {
   built: { materials: 1, textures: 2 },            // one material; colour, and roughness with metalness
   borrowed: { materials: Infinity, textures: 4 },  // its own materials, and up to four textures
 };
-// Where each motion rests: gear down, flaps up, speedbrakes in, controls centred.
-const REST = { gear: 1, flaps: 0, speedbrake: 0, elevator: 0.5, aileron: 0.5, rudder: 0.5 };
+// Where each motion rests: gear down, flaps up, speedbrakes in, controls centred. An airplane whose spoilers are its
+// speedbrakes has a motion for each wing's (milestone 6, pull request 2: the KC-135R), and they rest flush.
+const REST = { gear: 1, flaps: 0, speedbrake: 0, elevator: 0.5, aileron: 0.5, rudder: 0.5, spoiler_left: 0, spoiler_right: 0 };
 
 /**
  * The owner's F-4C model's own particulars, for a row of the table (tests/model.test.js says what each holds): all
@@ -70,7 +72,10 @@ export function checkModel(model) {
   const label = model.again ? `${file}, as ${aircraft.model} wears it` : file;
   const say = (line) => console.log(`  ${label}: ${line}`);
   const it = (name, ...rest) => { if (!model.again) test(`${file}: ${name}`, ...rest); };
-  const wears = (name, ...rest) => test(`${label}: ${name}`, ...rest);
+  // A model that comes before its airplane's file (the KC-135R's, milestone 6, pull request 2; its file is pull request 4's)
+  // has no airplane yet: the checks against the file join in when it does.
+  const wears = (name, ...rest) => { if (aircraft) test(`${label}: ${name}`, ...rest); };
+  const pixels = model.pixels ?? 1024;
 
   if (model.from) {
     it('"The file is Wings\' byte for byte, locked in provenance.json"', () => {
@@ -85,7 +90,7 @@ export function checkModel(model) {
     });
   }
 
-  it(`the budget: under 2 MB and 50,000 triangles; ${model.kind === 'built' ? 'one material and two textures at most' : 'a borrowed stand-in\'s four textures'}, of 1,024 pixels at most`, () => {
+  it(`the budget: under 2 MB and 50,000 triangles; ${model.kind === 'built' ? 'one material and two textures at most' : 'a borrowed stand-in\'s four textures'}, of ${pixels.toLocaleString('en-US')} pixels at most`, () => {
     const budget = BUDGET[model.kind], bytes = statSync(path).size;
     assert.ok(bytes < 2e6, `${bytes} bytes`);
     const triangles = json.meshes.reduce((sum, m) => sum + m.primitives.reduce((s, p) => s + json.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0), 0);
@@ -102,7 +107,7 @@ export function checkModel(model) {
         while (!(data[i] === 0xff && data[i + 1] >= 0xc0 && data[i + 1] <= 0xc2)) i += 2 + data.readUInt16BE(i + 2);
         size = [data.readUInt16BE(i + 7), data.readUInt16BE(i + 5)];
       }
-      assert.ok(Math.max(...size) <= 1024, `${image.name} is ${size.join(' x ')}`);
+      assert.ok(Math.max(...size) <= pixels, `${image.name} is ${size.join(' x ')}`);
       sizes.push(`${image.name} ${size.join(' x ')}`);
     }
     assert.deepEqual(json.images.map((i) => i.name).sort(), model.textures);
@@ -186,11 +191,14 @@ export function checkModel(model) {
     }
     if (motions.gear) {
       // Gear up, nothing hangs below the belly: the airplane is at least half a metre shallower. Down, the tyres are the lowest things on it.
-      // The belly is the airframe's: a propeller's tips, which turn below it, are left out (the P-51D's hang 11 in above its tyres).
+      // The belly is the airframe's: a propeller's tips, which turn below it, are left out (the P-51D's hang 11 in above its tyres),
+      // and so are engine pods that hang below the wing (`pods`: the KC-135R's inboard pair hang 1.37 ft above its tyres).
       const turning = new Set(model.propeller ? points('propeller', { gear: 0 }).map(String) : []), belly = (positions) => everyPoint(positions).filter((p) => !turning.has(String(p)));
-      const up = bounds(belly({ gear: 0 })), down = bounds(belly({ gear: 1 }));
+      const pods = new Set((model.pods ?? []).flatMap((name) => points(name, { gear: 0 }).map(String)));
+      const up = bounds(belly({ gear: 0 }).filter((p) => !pods.has(String(p)))), down = bounds(belly({ gear: 1 }));
       const tyres = Math.min(...tyreNames.map((name) => bounds(points(name, { gear: 1 })).min[1]));
       say(`gear: down, the tyres are ${((up.min[1] - down.min[1]) / FT).toFixed(2)} ft below the belly`);
+      if (pods.size) say(`gear: down, the tyres are ${((Math.min(...[...pods].map((p) => Number(p.split(',')[1]))) - down.min[1]) / FT).toFixed(2)} ft below the lowest pod`);
       assert.ok(up.min[1] > down.min[1] + 0.5, 'gear up, the airplane is at least half a metre shallower');
       assert.ok(Math.abs(tyres - down.min[1]) < 0.001, 'gear down, the tyres are the lowest things on it');
     }
@@ -202,7 +210,30 @@ export function checkModel(model) {
       say(`speedbrake: open, the panels hang ${((lowest(0) - lowest(1)) / FT).toFixed(2)} ft lower than shut`);
       assert.ok(lowest(1) < lowest(0) - 0.2, 'open, the panels hang well below where they sit shut');
     }
+    if (motions.spoiler_left || motions.spoiler_right) {
+      // Spoilers that are the speedbrakes too (milestone 6, pull request 2): each wing's in a motion of its own, on its own
+      // side, and up, they stand well above where they sit flush.
+      assert.ok(SPOILERS.every((motion) => motions[motion]) && !motions.speedbrake, 'both wings\' spoilers, and no `speedbrake` motion');
+      SPOILERS.forEach((motion, k) => {
+        assert.ok(partsOf(motion).every((part) => Math.sign(middle(points(part), 0)) === (k ? 1 : -1)), `${motion}: every part on its own wing`);
+        const highest = (t) => Math.max(...partsOf(motion).map((part) => bounds(points(part, { [motion]: t })).max[1]));
+        say(`${motion}: up, the spoilers stand ${((highest(1) - highest(0)) / FT).toFixed(2)} ft higher than flush`);
+        assert.ok(highest(1) > highest(0) + 0.2, `${motion}: up, they stand well above where they sit flush`);
+      });
+    }
   });
+
+  if (model.engines) {
+    it(`models/measure.mjs finds its ${model.engines} engine exits, the same either side`, () => {
+      const exits = engineExits(glb), half = model.engines / 2;
+      exits.forEach((exit, k) => say(`exit ${k + 1} of ${exits.length}: its middle [${exit.at.map((feet) => feet.toFixed(2)).join(', ')}] ft forward, right and down, its opening ${(2 * exit.radius).toFixed(2)} ft across`));
+      assert.equal(exits.length, model.engines);
+      for (let k = 0; k < half; k++) {
+        const left = exits[k], right = exits[model.engines - 1 - k];
+        assert.ok(Math.abs(left.at[0] - right.at[0]) < 0.01 && Math.abs(left.at[1] + right.at[1]) < 0.01 && Math.abs(left.at[2] - right.at[2]) < 0.01 && Math.abs(left.radius - right.radius) < 0.01, `exits ${k + 1} and ${model.engines - k} are a pair`);
+      }
+    });
+  }
 
   if (model.propeller) {
     const { name: whose, diameterM, within, blades: sized } = model.propeller;
@@ -238,7 +269,7 @@ export function checkModel(model) {
     return answer;
   })());
 
-  wears(`the wheels are where JSBSim's ${aircraft.model} has them: standing in JSBSim, every tyre within 1 in of its wheel fore and aft, sideways and in height`, async () => {
+  wears(`the wheels are where JSBSim's ${aircraft?.model ?? 'airplane'} has them: standing in JSBSim, every tyre within 1 in of its wheel fore and aft, sideways and in height`, async () => {
     const { cg, wheels, heightFt, pitch } = await standing();
     if (model.script) {
       // The numbers the script sat the model to are these, read back.
@@ -267,7 +298,7 @@ export function checkModel(model) {
     assert.ok(Math.min(...everyPoint().map(above)) / IN > -1, 'nothing reaches below the tyres');
   });
 
-  if (model.engines) {
+  if (model.engines && aircraft) {
     wears(model.thrust.line ?? '"The file\'s two thrust points are within 1 in of the model\'s engine exits fore and aft and sideways ... In height the thrust line is CR-2144\'s; how far that is from the model\'s exits is reported"', async () => {
       const { cg } = await standing(), { tilt, aboveCg } = model.thrust;
       // The model: each exit's middle and its opening (models/measure.mjs finds them by their shape), in feet forward, right and down.
