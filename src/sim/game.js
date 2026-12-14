@@ -275,6 +275,8 @@ export class Flight {
         ...commands,
         ...(flight.assists ? flight.assists.startSets : []),   // the trim is there from before the first step
         ...(flight.controls.gear ? [] : aircraft.controls.gear.to.map(() => ['gear/gear-pos-norm', 0])),   // gear up means already up
+        // Where JSBSim's own trim stops looking for level flight, on an airplane whose settings say (`trimsToDeg`: kc135r.js).
+        ...(airborne && aircraft.trimsToDeg ? [['aero/alpha-max-rad', aircraft.trimsToDeg / DEG]] : []),
         ...sets,
       ];
       for (const [name, value] of flight.startSets) fdm.setByName(name, value);

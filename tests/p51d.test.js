@@ -124,7 +124,7 @@ function run(flight, seconds, each) {
 
 test('p51d: "`Merlin.xml` is the tool\'s output character for character" and "`J79.xml` is unchanged"; standing still at sea level the propeller gives 4,500 lb at full throttle within 2% and 3% of it at idle; the thrust does not pitch the nose; the propeller\'s shown speed', async () => {
   for (const [path, { rule, machs, says }] of Object.entries(THRUST.ENGINES)) assert.equal(THRUST.inFile(path).tables, THRUST.asXml(THRUST.thrustTables(rule, machs), says), `node tools/simple-thrust.mjs --write would change nothing in ${path}`);
-  assert.deepEqual(Object.keys(THRUST.ENGINES), [F4C.files[1], A.files[1]], 'the tool writes the J79 and the Merlin, and nothing else');
+  assert.deepEqual(Object.keys(THRUST.ENGINES).slice(0, 2), [F4C.files[1], A.files[1]], 'the tool writes the J79 and the Merlin, as it did (the KC-135R\'s F108 since milestone 6: tests/kc135r.test.js holds the whole list)');
   // The J79's file is the one of the commit before this pull request (114d25f). A pull request that changes the F-4C's engine on purpose changes this line.
   const j79 = createHash('sha256').update(readFileSync(join(REPO, F4C.files[1]))).digest('hex');
   assert.equal(j79, 'b70b413c6ef516043a6f70d83d99aab9bb592134fc7677e8133299935c56b7b9', 'J79.xml is unchanged');

@@ -313,7 +313,7 @@ export function checkModel(model) {
         const exit = exits[k], behind = (x - cg[0]) - -exit.at[0] * 12, right = y - exit.at[1] * 12, below = -(z - cg[2]) - exit.at[2] * 12;
         // The thrust line: through the thrust point, rising forward at the tilt. How far above the centre of gravity it passes, and how far below the exit's middle.
         const rad = pitch / DEG, passes = ((x - cg[0]) * Math.sin(rad) + (z - cg[2]) * Math.cos(rad)) / 12;
-        say(`${k ? 'right' : 'left'} engine: the exit's middle is [${exit.at.map((feet) => feet.toFixed(3)).join(', ')}] ft forward, right and down, its opening ${(2 * exit.radius).toFixed(2)} ft across`);
+        say(`${model.engines === 2 ? `${k ? 'right' : 'left'} engine` : `engine ${k + 1} of ${model.engines}, from the left`}: the exit's middle is [${exit.at.map((feet) => feet.toFixed(3)).join(', ')}] ft forward, right and down, its opening ${(2 * exit.radius).toFixed(2)} ft across`);
         say(`  the thrust point is ${behind.toFixed(2)} in behind it and ${right.toFixed(2)} in right of it; within 1 in`);
         say(`  in height the thrust point is ${below.toFixed(2)} in below it (the thrust line passes ${(below * Math.cos(rad)).toFixed(2)} in from the exit's middle): the line is tilted ${pitch} degrees and passes ${passes.toFixed(3)} ft above the centre of gravity; ${model.thrust.whose ?? 'CR-2144\'s'} is ${tilt.value} and ${aboveCg.value}`);
         assert.ok(Math.abs(behind) <= 1, 'fore and aft');
@@ -321,7 +321,11 @@ export function checkModel(model) {
         assert.equal(pitch, tilt.value, 'the thrust line\'s tilt');
         assert.ok(Math.abs(passes - aboveCg.value) < 0.005, 'the thrust line passes above the centre of gravity by CR-2144\'s figure');
       });
-      assert.ok(Math.abs(exits[0].at[0] - exits[1].at[0]) < 0.01 && Math.abs(exits[0].at[1] + exits[1].at[1]) < 0.01 && Math.abs(exits[0].at[2] - exits[1].at[2]) < 0.01, 'the two exits are side by side, the same either side of the centreline');
+      // From the left: each exit and the one as far out on the other side are a pair (the F-4C's two; the KC-135R's outboard two and its inboard two).
+      for (let k = 0; k < exits.length / 2; k++) {
+        const left = exits[k].at, right = exits[exits.length - 1 - k].at;
+        assert.ok(Math.abs(left[0] - right[0]) < 0.01 && Math.abs(left[1] + right[1]) < 0.01 && Math.abs(left[2] - right[2]) < 0.01, 'the exits are side by side in pairs, the same either side of the centreline');
+      }
     });
   }
 

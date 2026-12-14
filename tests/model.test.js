@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { C172P } from '../src/sim/aircraft/c172p.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 import { F4C_MODEL, checkModel } from './model-checks.js';
@@ -97,9 +98,13 @@ const MODELS = [
   // 41.53 m long and 39.88 m in span (the USAF fact sheet's 136 ft 3 in and 130 ft 10 in) within 2%. The degrees are
   // the model chat's, from drawings (docs/models.md, the KC-135R's own section). Its spoilers both roll it and slow it,
   // so each wing's are a motion of their own and there is no `speedbrake` (the owner's choice, 14 December 2026). Its
-  // airplane's file is pull request 4's: until then the checks against it wait.
+  // airplane's file is pull request 4's (aircraft/kc135r/): its wheels are this model's, and its four thrust points
+  // are this model's four exits fore and aft and sideways. In height they are the file's own number: a foot and
+  // a quarter below the centre of gravity, two fifths of the 3.03 ft the model's exits hang below it on average, set by flying
+  // so that power pitches the nose "a little" (docs/milestones/6.md, pull request 4, "As built").
   {
-    file: 'models/kc135r.glb', aircraft: null, kind: 'built',
+    file: 'models/kc135r.glb', aircraft: KC135R, kind: 'built',
+    thrust: { tilt: { value: 0 }, aboveCg: { value: -1.25 }, whose: 'the file\'s own number (docs/milestones/6.md, pull request 4)', line: 'the KC-135R\'s four thrust points are within 1 in of the model\'s engine exits fore and aft and sideways; in height the thrust is along the body\'s axis a foot and a quarter below the centre of gravity, and how far that is above the model\'s exits is reported' },
     real: { name: 'a KC-135R\'s', lengthM: (136 * 12 + 3) * IN, spanM: (130 * 12 + 10) * IN, lengthWithin: 0.02, spanWithin: 0.02 },
     textures: ['KC135R_skin', 'KC135R_skin_orm'], keys: 25, pixels: 2048,
     motions: {
