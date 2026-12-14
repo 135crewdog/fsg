@@ -53,6 +53,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { F4C } from '../src/sim/aircraft/f4c.js';
+import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 import { DEAD_IN_THE_AIR, DT, Flight, PARKED } from '../src/sim/game.js';
 import { sourceFrom } from '../src/sim/ground.js';
@@ -138,7 +139,7 @@ test('brakes: the Brakes button is one command of the shared control run\'s, whi
   assert.match(live, /<fcs_function name="simple\/brakes-asked">\s*<function>\s*<product> <property> fcs\/brakes-cmd-norm <\/property> <property> simple\/brakes-hold <\/property> <property> simple\/brakes-eased <\/property> <\/product>\s*<\/function>\s*<output> fcs\/left-brake-cmd-norm <\/output>\s*<output> fcs\/right-brake-cmd-norm <\/output>/, 'both wheel brakes: the button, by the hold, by how much of it they have now');
   assert.equal(DEAD_IN_THE_AIR, 'brake');
   assert.equal(PARKED.brake, true, 'on at the start');
-  for (const aircraft of [P51D, F4C]) {
+  for (const aircraft of [P51D, F4C, KC135R]) {
     assert.deepEqual(aircraft.controls.brake, { to: [BUTTON] }, `${aircraft.model}: the button drives the control run's command, not JSBSim's two`);
     const flight = Flight.start(await module(aircraft), aircraft), hold = declared(aircraft, HOLD);
     assert.deepEqual([HOLD, TAIL, NONE, ALL].map((name) => flight.get(name)), [HOLD, TAIL, NONE, ALL].map((name) => declared(aircraft, name)), 'read back in JSBSim: the file\'s numbers');
@@ -152,6 +153,7 @@ test('brakes: the Brakes button is one command of the shared control run\'s, whi
   }
   assert.deepEqual([HOLD, TAIL, NONE, ALL].map((name) => declared(F4C, name)), [1, 0, 0, 0], 'the F-4C: all of JSBSim\'s brake, and nothing to ease');
   assert.deepEqual([HOLD, TAIL, NONE, ALL].map((name) => declared(P51D, name)), [0.45, 0.1, 2, 8], 'the P-51D: under half of it, easing as the tail comes up');
+  assert.deepEqual([HOLD, TAIL, NONE, ALL].map((name) => declared(KC135R, name)), [1, 0, 0, 0], 'the KC-135R, a nosewheel airplane: the F-4C\'s (milestone 6, pull request 5)');
   // The P-51D's easing, read off JSBSim with the airplane standing: the tailwheel's leg is pressed in further than the number, so all of the hold.
   const standing = Flight.start(await module(P51D), P51D);
   assert.ok(standing.get('gear/unit[0]/compression-ft') > declared(P51D, TAIL) && standing.get('attitude/theta-deg') > declared(P51D, ALL));
@@ -296,7 +298,7 @@ test('brakes, F-4C: "Its circuit tapes the same to the last digit as after PR 4.
  * much of their hold the brakes had.
  */
 function hop(m, aircraft, button) {
-  const flight = Flight.start(m, aircraft), at = flight.inputNames.indexOf(BUTTON), rows = [], nose = aircraft === P51D ? 9 : 8;
+  const flight = Flight.start(m, aircraft), at = flight.inputNames.indexOf(BUTTON), rows = [], nose = aircraft === P51D ? 9 : aircraft === KC135R ? 6 : 8;   // the KC-135R's tail is on the runway at 9.6 degrees
   let off = null, touched = null;
   const hold = (r, deg) => P.clamp(0.08 * (deg - r.pitch) - 0.03 * r.pitchRate, -1, 1);
   for (let k = 0; k < Math.round(150 / DT); k++) {
@@ -317,8 +319,28 @@ function hop(m, aircraft, button) {
   return { rows, air: rows.filter((r) => r.inTheAir), after: rows.filter((r) => r.landed), touchdown: rows.find((r) => r.landed), groundKt };
 }
 
+// ---- the KC-135R (milestone 6, pull request 5) ----
+
+test('brakes, KC-135R: on the F-4C\'s numbers it stops straight on all of JSBSim\'s brake, with nothing but wheels touching and the nose never below -3°, whatever the tilt; how far it takes is reported beside the F-4C\'s (its line is the landing\'s, tests/kc135r-ground.test.js)', async () => {
+  const m = await module(KC135R);
+  for (const [name, stick] of [['the phone level', 0], ['full forward tilt held', -1], ['full back tilt held', 1]]) {
+    const s = stop(m, KC135R, 150, { stick: () => stick });
+    report.line(`brakes, KC-135R, flaps 20, ${name}: ${tell(s, false)}`);
+    assert.ok(Math.abs(s.from.kt - 150) < 1 && s.from.onWheels, 'from 150 knots, on its wheels');
+    assert.ok(s.stopped, 'it stops');
+    assert.ok(s.heading <= 1, `heading within 1 degree (${s.heading})`);
+    assert.ok(s.lowestNose >= -3, `the nose never below -3 degrees (${s.lowestNose})`);
+    assert.deepEqual(s.touched, [], 'nothing but wheels');
+    assert.ok(s.mostBrake === 1 && least(s.braking, (r) => r.brake) === 1, 'all of JSBSim\'s brake, all the way');
+  }
+  const hundred = stop(m, KC135R, 100), f4c = stop(await module(F4C), F4C, 150), tanker = stop(m, KC135R, 150);
+  say(`${tell(hundred, false)}`);
+  say(`reported, from 150 kt with the phone level: the KC-135R ${f0(tanker.ft)} ft, the F-4C ${f0(f4c.ft)} ft: on the same brake the tanker stops ${tanker.ft < f4c.ft ? 'SHORTER than' : 'longer than'} the fighter. No public figure for its stopping distance was found; how hard its brakes hold is the owner's phone's to judge`);
+  assert.ok(hundred.stopped && hundred.touched.length === 0);
+});
+
 test('brakes: "Both: in the air the brake command reads 0 whatever the button ... on touchdown the brakes are as they were left."', async () => {
-  for (const aircraft of [P51D, F4C]) {
+  for (const aircraft of [P51D, F4C, KC135R]) {   // "Both" when the line was written; the KC-135R since milestone 6
     const m = await module(aircraft), hold = declared(aircraft, HOLD), on = hop(m, aircraft, true), left = hop(m, aircraft, false);
     for (const h of [on, left]) assert.ok(h.air.length > 5 / DT && h.touchdown, `${aircraft.model}: it flew, and came down again`);
     // In the air, the button on at every step: the flight still has it on, and nothing reaches JSBSim.

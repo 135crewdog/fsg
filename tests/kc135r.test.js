@@ -279,13 +279,13 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null }));
-  // The points of its airframe that reach the ground first (the pods, the tail, the wingtips) are pull request 5's: until then, its three legs.
-  assert.deepEqual(contacts.map((c) => c.name), ['NOSE_WHEEL', 'LEFT_MAIN_WHEELS', 'RIGHT_MAIN_WHEELS'], 'the file\'s contact points, in order');
-  assert.deepEqual(A.contacts, ['nose wheel', 'left main wheels', 'right main wheels'], 'and the settings\' names for them');
-  assert.deepEqual(contacts.map((c) => c.steer !== 0), [true, false, false], 'the nosewheel is first, and the only wheel that steers');
+  // Its three legs, then the points of its airframe that reach the ground first (pull request 5; tests/kc135r-ground.test.js holds them against the model).
+  assert.deepEqual(contacts.slice(0, 3).map((c) => c.name), ['NOSE_WHEEL', 'LEFT_MAIN_WHEELS', 'RIGHT_MAIN_WHEELS'], 'the file\'s wheels, in order');
+  assert.deepEqual(A.contacts.slice(0, 3), ['nose wheel', 'left main wheels', 'right main wheels'], 'and the settings\' names for them');
+  assert.deepEqual(contacts.map((c) => c.steer !== 0), [true, ...contacts.slice(1).map(() => false)], 'the nosewheel is first, and the only wheel that steers');
   assert.ok(contacts[0].steer > 0, 'a nosewheel\'s way');
-  assert.deepEqual(contacts.map((c) => c.brake), ['NONE', 'LEFT', 'RIGHT'], 'brakes on the main wheels only');
-  assert.ok(contacts.every((c) => c.type === 'BOGEY'));
+  assert.deepEqual(contacts.slice(0, 3).map((c) => c.brake), ['NONE', 'LEFT', 'RIGHT'], 'brakes on the main wheels only');
+  assert.deepEqual(contacts.map((c) => c.type), ['BOGEY', 'BOGEY', 'BOGEY', ...contacts.slice(3).map(() => 'STRUCTURE')]);
   // The copilot, as the F-4C's and the P-51D's.
   assert.deepEqual(assistWrites(A.assists), assistWrites(F4C.assists));
   assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
@@ -325,7 +325,7 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
   assert.equal(A.n1, 'fcs/n1-percent');
   // Flown headless until pull request 6 puts it in the app's list with its model.
   assert.ok(!LIST.some(({ aircraft }) => aircraft === A) && A.glb === undefined, 'not yet in the app\'s list');
-  report.line(`kc135r: ${contacts.length} contact points, its three legs, the nosewheel first (it steers ${contacts[0].steer} degrees either way until pull request 5); the stall angle is ${f2(angle)} degrees, the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${A.buffet.onsetDeg} degrees; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
+  report.line(`kc135r: ${contacts.length} contact points, its three legs, the nosewheel first (it steers ${contacts[0].steer} degrees either way); the stall angle is ${f2(angle)} degrees, the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${A.buffet.onsetDeg} degrees; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   say(`the spoilers' picture, left and right wing, degrees up, parked: ${looks.join('; ')}`);
   flight.dispose();
 });
@@ -392,7 +392,7 @@ for (const variant of VARIANTS) {
     const at = flight.where(), pitch = flight.get('attitude/theta-deg'), standing = P.seen(flight);
     assert.ok(Math.abs(at.aboveGroundFt - A.standingFt) < 0.01, `its centre of gravity stands ${at.aboveGroundFt} ft up; the settings say ${A.standingFt}`);
     assert.ok(Math.abs(pitch - A.standingPitchDeg) < 0.05, `it stands ${pitch} degrees nose up; the settings say ${A.standingPitchDeg}`);
-    assert.deepEqual(standing.touching, A.contacts, 'on its three legs and nothing else');
+    assert.deepEqual(standing.touching, A.contacts.slice(0, 3), 'on its three legs and nothing else');
     assert.ok(Math.abs(pitch) <= STANDING_LEVEL_WITHIN.value, `level within 2 degrees (${pitch})`);
     assert.ok(!flight.startSets.some(([name]) => name === 'ic/theta-deg'), 'it stands level: its start has no angle');
     const lb = loads(flight), share = lb[0] / (lb[0] + lb[1] + lb[2]);
