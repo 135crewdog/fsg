@@ -54,7 +54,7 @@ test('kc135r in the app: third in the picker; its buttons are Gear, the flap roc
 });
 
 for (const variant of VARIANTS) {
-  test(`${variant}, kc135r in the app: parked level on its three legs at flaps 20; its N1 beside the state and no propeller's or engines' numbers, through the Worker, as the page gets them; on the detent the N1 reads 60 within 1%`, async () => {
+  test(`${variant}, kc135r in the app: parked level on its three legs at flaps 20; its N1 and its spoilers beside the state and no propeller's or engines' numbers, through the Worker, as the page gets them; on the detent the N1 reads 60 within 1%`, async () => {
     const inSrc = (path) => new URL(path, new URL('../src/', import.meta.url));
     const timer = madeUpTimer(), states = [];
     let handle;
@@ -76,7 +76,13 @@ for (const variant of VARIANTS) {
     assert.ok(Math.abs(started.state[at('position/h-agl-ft')] - KC135R.standingFt) < 0.05, `its centre of gravity ${started.state[at('position/h-agl-ft')].toFixed(3)} ft up (its settings: ${KC135R.standingFt})`);
     assert.equal(started.state[at('fcs/flap-pos-norm')], 0.4, 'the flaps at 20');
     assert.ok(started.n1 > 26 && started.n1 < 28, `parked, idle: N1 ${started.n1.toFixed(1)} beside the state`);
+    // Its spoilers are worked out by its own systems and are not in the state: they go beside it too, so the picture can move them.
+    assert.deepEqual(started.parts, { 'fcs/spoiler-left-pos-deg': 0, 'fcs/spoiler-right-pos-deg': 0 }, 'the spoilers beside the state, flush');
     const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true, flaps: 0.4 } }); timer.fire(); timer.run(ms); return states.at(-1); };
+    await client.request({ type: 'controls', controls: { speedbrake: true } });
+    timer.fire(); timer.run(2000);
+    assert.deepEqual(states.at(-1).parts, { 'fcs/spoiler-left-pos-deg': 60, 'fcs/spoiler-right-pos-deg': 60 }, 'Boards out: both wings\' spoilers 60 degrees up, beside the state');
+    await client.request({ type: 'controls', controls: { speedbrake: false } });
     const detent = await after(KC135R.detent, 15000);
     assert.ok(detent.ended === null && detent.engines === null && detent.propellerRpm === null, 'still no engines\' or propeller\'s numbers');
     assert.ok(Math.abs(detent.n1 - 60) < 0.6, `on the detent, the spool settled: N1 ${detent.n1.toFixed(2)}, 60 within 1%`);

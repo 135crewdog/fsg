@@ -101,7 +101,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
     place = start.start;
     parkedY = place.groundFt * FT;
     read = shownReader(start.stateNames);
-    surfaces = surfaceReader(aircraft.surfaces, start.stateNames);
+    surfaces = surfaceReader(aircraft.surfaces, start.stateNames, Object.keys(start.parts ?? {}));
     names = start.stateNames;
     instruments = instrumentReader(names, aircraft.standingFt, steerpoint);
     vsi.set(instruments(start.state).climb);
@@ -109,7 +109,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
     at = { time: index('simulation/sim-time-sec'), lat: index('position/lat-geod-rad'), lon: index('position/long-gc-rad'), height: index('position/h-sl-ft'), agl: index('position/h-agl-ft'),
       heading: index('attitude/psi-rad'), pitch: index('attitude/theta-rad'), roll: index('attitude/phi-rad'), down: index('velocities/v-down-fps'), knots: index('velocities/vc-kts'), alpha: index('aero/alpha-rad'), flaps: index('fcs/flap-pos-norm'), vn: index('velocities/v-north-fps'), ve: index('velocities/v-east-fps'),
       wheels: start.stateNames.map((name, i) => (/^gear\/unit\[\d+\]\/WOW$/.test(name) ? i : -1)).filter((i) => i >= 0) };
-    newest = { state: start.state, propellerRpm: start.propellerRpm, engines: start.engines ?? null, n1: start.n1 ?? null, ended: null, totalSteps: 0 };
+    newest = { state: start.state, propellerRpm: start.propellerRpm, engines: start.engines ?? null, n1: start.n1 ?? null, parts: start.parts ?? null, ended: null, totalSteps: 0 };
     between.reset();
     between.push(start.state[at.time], start.state);
     between.hold(true);
@@ -172,7 +172,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
       airplane.quaternion.set(...shown.pose.quaternion);
       // Its moving parts, its propeller and its plumes are the newest state's: they are not blended. The plumes
       // show what each engine's afterburner gives, from JSBSim, not the throttle (as in Wings).
-      drawnParts = surfaces(newest.state);
+      drawnParts = surfaces(newest.state, newest.parts);
       airplane.set(drawnParts);
       airplane.propeller(newest.propellerRpm ?? 0, flying ? elapsed : 0);
       airplane.burner(newest.engines?.afterburner, flying ? elapsed : 0);
@@ -333,7 +333,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
           // The ground under the airplane in the newest state: JSBSim's own, and the page's at the same place (null until decoded).
           groundFt: { jsbsim: s[at.height] - s[at.agl], page: pageFt === null || pageFt === undefined ? null : pageFt / FT }, waitedSeconds: run.waited, headingDeg: s[at.heading] / DEG, knots: s[at.knots],
           groundKt: Math.hypot(s[at.vn], s[at.ve]) / KT, wheelsDown: at.wheels.filter((i) => s[i] === 1).length, propellerRpm: newest.propellerRpm,
-          engines: newest.engines, n1: newest.n1 ?? null, surfaces: surfaces(s), ended: newest.ended,
+          engines: newest.engines, n1: newest.n1 ?? null, surfaces: surfaces(s, newest.parts), ended: newest.ended,
           states: run.states, missing: run.missing, outOfOrder: run.outOfOrder, steps: run.steps, seconds: run.seconds, stepsPerSecond: run.seconds > 0 ? run.steps / run.seconds : 0, droppedSeconds: run.dropped,
           fps: run.fps, leastFps: Number.isFinite(run.leastFps) ? run.leastFps : 0, behindMs: run.behindNow, behindWithinMs: run.behindCount ? within : 0, behindMostMs: run.behindMost,
           look: { yaw: look.yaw, pitch: look.pitch },

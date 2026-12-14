@@ -11,6 +11,10 @@
 // ailerons only go down, one each way, so what rolls it is the left aileron less the right: one number for
 // the model's `aileron` motion, which moves both ailerons and both spoilers (docs/models.md).
 //
+// Milestone 6, pull request 6: a number that drives a motion and is not in the state (the KC-135R's spoilers, worked
+// out by its own systems: the state's list is the same for every aircraft) goes beside it, as a propeller's speed
+// does (src/sim/flight-run.js, `parts`), and is read from there.
+//
 // No DOM and no Three.js.
 const clamp = (x) => Math.max(0, Math.min(1, x));
 
@@ -23,14 +27,17 @@ export function motionAt(value, [at0, atHalf, at1]) {
 /**
  * Returns a function that reads the motions from a state: { flaps, elevator, aileron, rudder, ... }, those the
  * aircraft's settings name. `surfaces` is the settings' (src/sim/aircraft/): for each motion `from`, the
- * number that drives it, or with `minus` that number less another; `stateNames` is the flight's.
+ * number that drives it, or with `minus` that number less another; `stateNames` is the flight's, and `beside` the
+ * names of the numbers that go beside the state (src/sim/flight-run.js, partsBeside). The function returned takes the state and those numbers
+ * by name: read(state, parts).
  */
-export function surfaceReader(surfaces, stateNames) {
+export function surfaceReader(surfaces, stateNames, beside = []) {
   const where = (name) => {
     const index = stateNames.indexOf(name);
-    if (index < 0) throw new Error(`${name} is not in the state`);
-    return index;
+    if (index >= 0) return (state) => state[index];
+    if (beside.includes(name)) return (state, parts) => parts?.[name] ?? 0;
+    throw new Error(`${name} is not in the state`);
   };
-  const read = Object.entries(surfaces).map(([motion, { from, minus, at }]) => [motion, where(from), minus === undefined ? -1 : where(minus), at]);
-  return (state) => Object.fromEntries(read.map(([motion, index, less, at]) => [motion, motionAt(less < 0 ? state[index] : state[index] - state[less], at)]));
+  const read = Object.entries(surfaces).map(([motion, { from, minus, at }]) => [motion, where(from), minus === undefined ? null : where(minus), at]);
+  return (state, parts = null) => Object.fromEntries(read.map(([motion, value, less, at]) => [motion, motionAt(less === null ? value(state, parts) : value(state, parts) - less(state, parts), at)]));
 }

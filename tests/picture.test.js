@@ -17,6 +17,9 @@ import { JUMP, TRAIL, createBetween } from '../src/render/between.js';
 import { angles, attitude, blend, poseReader, toPicture, turned } from '../src/render/frames.js';
 import { motionAt, surfaceReader } from '../src/render/surfaces.js';
 import { STATE } from '../src/sim/game.js';
+import { partsBeside } from '../src/sim/flight-run.js';
+import { F4C } from '../src/sim/aircraft/f4c.js';
+import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { feed } from './phone-feed.js';
 import { FT, toLatLon } from '../src/sim/world.js';
 
@@ -190,6 +193,12 @@ test('a surface at a share of its travel in JSBSim is drawn at that share of the
   const read = surfaceReader({ flaps: { from: 'b', at: [0, 0.5, 1] }, rudder: { from: 'a', at: [16, 0, -16] } }, ['a', 'b']);
   assert.deepEqual(read([8, 1]), { flaps: 1, rudder: 0.25 });
   assert.throws(() => surfaceReader({ flaps: { from: 'c', at: [0, 0.5, 1] } }, ['a', 'b']), /c is not in the state/);
+  // Milestone 6, pull request 6: a number not in the state goes beside it (the KC-135R's spoilers), and is read from there.
+  const beside = surfaceReader({ spoiler: { from: 'c', at: [0, 30, 60] }, rudder: { from: 'a', at: [16, 0, -16] } }, ['a', 'b'], ['c']);
+  assert.deepEqual(beside([8, 1], { c: 45 }), { spoiler: 0.75, rudder: 0.25 });
+  assert.deepEqual(partsBeside({ spoiler: { from: 'c', at: [0, 30, 60] }, aileron: { from: 'a', minus: 'd', at: [-1, 0, 1] }, flaps: { from: 'b', at: [0, 0.5, 1] } }, ['a', 'b']), ['c', 'd']);
+  assert.deepEqual(partsBeside(F4C.surfaces, STATE.map(([name]) => name)), [], 'the F-4C\'s parts are all in the state');
+  assert.deepEqual(partsBeside(KC135R.surfaces, STATE.map(([name]) => name)), ['fcs/spoiler-left-pos-deg', 'fcs/spoiler-right-pos-deg'], 'the KC-135R\'s spoilers go beside it');
 });
 
 test('a pose\'s heading, pitch and bank read back from its quaternion as they went in (issue #68)', () => {
