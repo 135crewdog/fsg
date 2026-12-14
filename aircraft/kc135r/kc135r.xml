@@ -1,0 +1,633 @@
+<?xml version="1.0"?>
+<!--
+  The KC-135R Stratotanker, for JSBSim v1.3.3: the fleet's third airplane, its first big one and its first with
+  four engines. FSG's own aircraft file: new in FSG, milestone 6 (docs/milestones/6.md, section 3 and pull request 4).
+
+  What it is. A file of numbers on the shared simple physics (aircraft/simple/aero.xml, which says what each number
+  means and where each rule came from) and the shared control run (aircraft/simple/controls.xml), as the F-4C
+  (aircraft/f4c/f4c.xml) and the P-51D (aircraft/p51d/p51d.xml) are. A game airplane: headline numbers, set so
+  that it feels like a tanker on a tilting phone and right beside the other two. Here are its size, its mass, its
+  wheels, its four engines and its own systems (flaps, gear, speedbrakes, the N1 the game shows, the spoilers'
+  picture); the block "The numbers" is everything about how it flies.
+
+  The data rule (CLAUDE.md, "The KC-135's data rule"). The owner is a serving KC-135 pilot. No official KC-135
+  document is used here: not quoted, not remembered. Every number below comes from a public source, named beside
+  it, or is the owner's setting for the game, or is set by flying a line of the plan. Numbers that War Wagon
+  already holds are re-keyed from its docs/kc135-data.md, which logs each one's public source; nothing is copied
+  from another sim's files.
+
+  Where each number comes from. Every number below names one of these. tests/checkride/kc135r-book.js has each
+  public figure with where it was read.
+    War Wagon 135crewdog/warwagon, docs/kc135-data.md, commit bb46391: the owner's KC-135 data, each number with
+              its public source and how it was read. The sources behind the numbers used here:
+                NASA TM 73,250 (Hedstrom and Whitcomb, 1977): a 0.035-scale NKC-135 in the tunnel at Mach 0.28
+                AFFDL-TR-77-23 (Ishimitsu and Zanton, Boeing, 1977; approved for public release): the full-scale
+                  geometry, the trimmed lift and drag with flaps, the drag rise
+                NASA CP-2211 (Lux, 1982): lift and drag measured in flight on NASA's KC-135A
+                Crenshaw, AFIT GAE/MC/76D-5 (1976): flight-test stability figures and the inertias
+    EASA      Type-certificate data sheet E.066, CFM56-2 and -3 series, issue 02 (17 March 2023): the engine's
+              take-off thrust, and no thrust reverser. Read on 14 December 2026.
+    OpenAP    Sun, Hoekstra and Ellerbroek, "OpenAP: An Open-Source Aircraft Performance Model for Air
+              Transportation Studies and Simulations", Aerospace 2020, 7, 104 (CC BY 4.0), section 5.2: Bartel and
+              Young's thrust rule for a fan, as printed. Read on 14 December 2026.
+    Wikipedia "Boeing KC-135 Stratotanker", the section "Specifications (KC-135R)".
+    14 CFR    The United States' rules for transport airplanes and their engines: 25.337 (the manoeuvring load
+              factors) and 33.73 (an engine's response). Read on 14 December 2026.
+    The model models/kc135r.glb, the owner's own (models/CREDITS.md): its wheels and its engines' exits, measured
+              from it (models/measure.mjs; docs/milestones/6.md, pull request 2).
+    Wings     135crewdog/wings, src/sim/card.js, commit 6d689b7: the rules its card works an airplane's numbers
+              out by, which the F-4C's file used first.
+    The owner his answers of 14 December 2026 (docs/milestones/6.md): the weight, the flap settings, the speeds
+              the phone level holds, the rotation speed. They are his settings for the game; nothing else is
+              worked out from them.
+    set so that ...  a number chosen so that a line of the plan is met; the test named flies it
+              (tests/kc135r.test.js). These are Claude Code's engineering choices.
+
+  Axes. JSBSim's structural frame, in inches: x aft, y to the right, z up. Its origin is the centre of gravity as
+  loaded, as the F-4C's and the P-51D's are, where the model's origin is (docs/models.md), so the model's places
+  are written as measured.
+-->
+<fdm_config name="KC-135R Stratotanker" version="2.0" release="ALPHA"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+
+ <fileheader>
+  <author> FSG (135crewdog/fsg), written by Claude Code </author>
+  <filecreationdate> 2026-12-14 </filecreationdate>
+  <version> milestone 6, pull request 4 </version>
+  <description> Boeing KC-135R Stratotanker on FSG's simple physics: a file of numbers. </description>
+ </fileheader>
+
+ <!--
+  The wing: 2,433 sq ft and 130.83 ft across, a mean chord of 241.9 in, 20.16 ft (War Wagon, section 10.1:
+  AFFDL-TR-77-23, table 1; Wikipedia: "Wingspan: 130 ft 10 in", "Wing area: 2,433 sq ft"). The air's forces act at
+  the centre of gravity: the simple physics gives its turning moments directly, so nothing here has a lever arm.
+ -->
+ <metrics>
+  <wingarea unit="FT2"> 2433 </wingarea>
+  <wingspan unit="FT"> 130.83 </wingspan>
+  <chord unit="FT"> 20.16 </chord>
+  <location name="AERORP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+  <location name="VRP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </metrics>
+
+ <!--
+  185,000 lb, for good (the owner, 14 December 2026: "about 125,000 basic weight and 60,000 fuel weight"; Wikipedia
+  has an operating empty weight of 124,000 lb). 125,000 lb here and 60,000 lb of fuel in the one tank, which the
+  game freezes.
+
+  The inertias are War Wagon's at 240,000 lb (section 10.3: Crenshaw's flight-test figures for the KC-135A, with
+  the R's heavier engines added; estimates, labelled there), 2.76, 4.11 and 6.74 million slug-ft2, scaled by the
+  weight. The small cross term is left out: the airplane's own axes.
+ -->
+ <mass_balance>
+  <ixx unit="SLUG*FT2"> 2130000 </ixx>
+  <iyy unit="SLUG*FT2"> 3170000 </iyy>
+  <izz unit="SLUG*FT2"> 5200000 </izz>
+  <emptywt unit="LBS"> 125000 </emptywt>
+  <location name="CG" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </mass_balance>
+
+ <!--
+  The wheels: the model's (docs/milestones/6.md, pull request 2). Three legs, as JSBSim's own 737 and B747 have
+  theirs: one contact point for each leg, at the middle of its tyres (the nose leg's pair; each main leg's truck of
+  four). The nosewheel is first because it is the steered wheel: the game reads the steering angle as
+  fcs/steer-pos-deg, which is the first wheel's (aircraft/simple/controls.xml). From the centre of gravity: the
+  nosewheel 41.83 ft ahead; the main trucks 3.94 ft behind and 11.04 ft out; the tyres 9.84 ft below as the model
+  draws them, with the airplane's weight on them. The legs here are longer by as much as JSBSim presses each in as
+  it stands (10.3 in at the nose, 9.6 in at the mains), so the tyres JSBSim stands it on are the ones drawn (tests/model.test.js: within an
+  inch), and it stands level.
+
+  Springs and damping. Reasoned: each leg gives about ten inches under the airplane standing (17,100 lb on the
+  nose leg, idling against its brakes, and 83,700 lb on each main), damped at about half of critical. Tyres on a paved runway: the F-4C's
+  friction. The nosewheel's steering angle, the brakes and the points of the airframe that reach the ground first
+  are pull request 5's; until then the nosewheel has the F-4C's 70 degrees.
+ -->
+ <ground_reactions>
+  <contact type="BOGEY" name="NOSE_WHEEL">
+   <location unit="IN">
+    <x> -501.96 </x>
+    <y> 0 </y>
+    <z> -128.36 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3000 </damping_coeff>
+   <max_steer unit="DEG"> 70 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="LEFT_MAIN_WHEELS">
+   <location unit="IN">
+    <x> 47.28 </x>
+    <y> -132.48 </y>
+    <z> -127.65 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 105000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 16000 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> LEFT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="RIGHT_MAIN_WHEELS">
+   <location unit="IN">
+    <x> 47.28 </x>
+    <y> 132.48 </y>
+    <z> -127.65 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 105000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 16000 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> RIGHT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+ </ground_reactions>
+
+ <!--
+  Four F108s in pods under the wing (Engines/F108.xml), numbered from the left as a crew numbers them. Sideways
+  and fore and aft each engine's thrust acts at the model's fan nozzle: the outboard pair 8.73 ft behind the
+  centre of gravity and 45.41 ft out, the inboard pair 6.19 ft ahead and 26.25 ft out. JSBSim works out the
+  turning from where each acts.
+
+  In height the thrust acts a foot and a quarter (15 in) below the centre of gravity, all four alike, along the
+  body's axis: the airplane's own number, so that power pitches the nose, a little (the owner, 14 December 2026:
+  "power up, nose up; power off, nose down"). The model's nozzles are 1.75 ft below it outboard and 4.31 ft
+  inboard, 3.03 ft on average: this is two fifths of that. Wings tried a real thrust line and dropped it: it
+  "pitched the nose up hard with every throttle change" (its CLAUDE.md).
+
+  Set by flying it (docs/milestones/6.md, pull request 4, "As built": throwaway flights with the thrust at the
+  centre of gravity's height and 6, 12, 15, 18, 21, 24, 27, 30 and 36 in below it). The thrust's push on the nose
+  is the same at every speed and the tail's grows with speed, so power is felt most when slow. Three things
+  chose the number:
+   - It can be felt. The tilt has a dead zone of 2 degrees. With half a foot, holding 149 knots with gear and
+     flaps 50 takes 1.5 degrees more forward tilt in a climb at full power than in a descent at idle: nothing a
+     hand notices. With a foot and a quarter, 3.4 degrees, and 2.2 at 180 knots at flaps 20.
+   - Power alone does not stall it, with room to spare. A go-around from a final at 149 knots, full power and the
+     phone left level for a minute and a half: the wing reaches 10.0 degrees, short of the buffet at 11.7 and of
+     the stall at 13.4. A takeoff at full power with the phone never touched flies off at 211 knots and zooms:
+     11.5 degrees. With a foot and a half the same two reached 11.4 and 13.1, a third of a degree from the
+     stall; with two feet the go-around stalls after half a minute.
+   - The climbout. A low thrust line holds the nose up for as long as the power is on, so at full power the phone
+     level holds a slower speed than the 180 knots it holds in level flight at flaps 20: 174 from 7,000 ft and
+     171 from 2,000, where there is more thrust, beside the owner's "a normal four-engine climbout is flown
+     around 170" (178 with half a foot and 164 with two feet, from 7,000 ft). At idle it holds 185.
+  At 250 knots clean, where the tail is strong, idle to full power puts the nose 0.8 degrees higher after 5 s and
+  costs 0.8 degrees of forward tilt: the plan's line asked for 1 to 4 and 1 to 3 there, and the mirror, which
+  takes the thrust 27 in down, where a go-around left alone stalls. It is not met, on record in the plan
+  (tests/kc135r.test.js, "Power"). The F-4C's and the P-51D's thrust stays at the centre of gravity's height.
+
+  One tank at the centre of gravity holds the fuel that makes up the weight; the game freezes it.
+ -->
+ <propulsion>
+  <engine file="F108">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> 104.76 </x>
+     <y> -544.92 </y>
+     <z> -15 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 0 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <engine file="F108">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> -74.28 </x>
+     <y> -315 </y>
+     <z> -15 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 0 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <engine file="F108">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> -74.28 </x>
+     <y> 315 </y>
+     <z> -15 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 0 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <engine file="F108">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> 104.76 </x>
+     <y> 544.92 </y>
+     <z> -15 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 0 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <tank type="FUEL">
+   <location unit="IN">
+    <x> 0 </x>
+    <y> 0 </y>
+    <z> 0 </z>
+   </location>
+   <capacity unit="LBS"> 200000 </capacity>
+   <contents unit="LBS"> 60000 </contents>
+  </tank>
+ </propulsion>
+
+ <!--
+  THE NUMBERS: how it flies. aircraft/simple/aero.xml says what each one does.
+ -->
+ <system name="numbers">
+  <!-- == Lift == -->
+  <!--
+   Stall speed clean, knots: the plan's 143. The most lift a clean wing makes is 1.10: the tunnel's 1.08 at 15
+   degrees (War Wagon, section 6.2: NASA TM 73,250, a 0.035-scale model) with a little more for the full-size
+   wing, which the same section finds the full-size airplane has over the tunnel's model. At 185,000 lb that is
+   143 knots. Reasoned: no public clean stall speed was found. If the owner's flying says the stall is in the
+   wrong place beside his approach speeds, a feel round moves it (the plan, section 3).
+  -->
+  <property value="143"> simple/stall-clean-kt </property>
+  <!--
+   Stall speed with gear and flaps 50, knots: the plan's 118: a most lift of 1.61, the tunnel's 1.40 trimmed
+   at flaps 50 (War Wagon, section 6.3: AFFDL-TR-77-23, figure 79) with the 0.15 to 0.2 the same section works
+   out for the full-size wing. The flaps' lift goes in a straight line with their travel (aircraft/simple/aero.xml),
+   which puts the stall at flaps 30 at 126 knots: the public figure there is 107 knots at 130,000 lb (War Wagon,
+   section 8.8, quoted in Crenshaw's thesis), which is 128 at 185,000 lb. The owner's approach speed at flaps 50,
+   149 knots, is 1.26 times this.
+  -->
+  <property value="118"> simple/stall-landing-kt </property>
+  <!--
+   Lift for each radian of angle of attack: 0.082 a degree, the tunnel's slope with the flaps up, at 30 and at
+   50 alike (War Wagon, section 6.2), and the flight test's 0.0825 in the cruise (section 8.3: Crenshaw, table 3).
+   With the stall speed it puts the stall at 13.4 degrees of angle of attack; the tunnel's clean wing peaks at 15.
+  -->
+  <property value="4.70"> simple/lift-slope </property>
+  <!--
+   The lift falls away over 6 degrees past the stall angle: the F-4C's, the middle of Wings' card (10 to 2).
+   The tunnel's curve is flat-topped (1.39 at 12 degrees and 1.28 at 18 with flaps 30: War Wagon, section 6.1).
+   Reasoned; the owner's stall on his phone is its test.
+  -->
+  <property value="6"> simple/stall-width-deg </property>
+  <!-- Fully stalled it still makes a flat plate's lift: Wings (card.js, plateLift). -->
+  <property value="0.85"> simple/mush-lift </property>
+
+  <!-- == Drag == -->
+  <!--
+   Its own drag and the drag that comes with lift: the line through NASA's drag measured in flight on its
+   KC-135A at Mach 0.75, 0.0233 at a lift of 0.40 and 0.0279 at 0.50 (War Wagon, section 9.4: NASA CP-2211,
+   Lux, figure 6). It makes the best glide 18 to 1. Crenshaw's flight-test cruise point is on it (0.024 at a
+   lift of 0.426: section 8.3).
+  -->
+  <property value="0.0151"> simple/drag-clean </property>
+  <property value="0.0511"> simple/drag-in-a-pull </property>
+  <!--
+   Above the drag rise, which the shared physics starts at Mach 0.85 for every airplane and runs to 1.05: set so
+   that half way up it, at Mach 0.95, the drag is up by the tunnel's 0.051 (War Wagon, section 9.1:
+   AFFDL-TR-77-23, figure 43, at a lift of 0.3: 0.0192 at Mach 0.50 and 0.0701 at 0.95). The real rise starts
+   earlier, near Mach 0.80; the plan uses 0.85 as it is unless the top speed line cannot be met, and it is met
+   (tests/kc135r.test.js: Mach 0.88 at 30,000 ft, 520 knots true). Flown with 0.06 and 0.2 as well (throwaway
+   flights): Mach 0.895 and 0.874. The drag that comes with lift, above the rise: three times as much, as the
+   F-4C's and the P-51D's are of their own.
+  -->
+  <property value="0.117"> simple/drag-supersonic </property>
+  <property value="0.153"> simple/drag-in-a-pull-supersonic </property>
+  <!-- The gear: the tunnel's 0.015 (War Wagon, section 6.2: 0.01 to 0.02 at flaps 30, half that at flaps 50). -->
+  <property value="0.015"> simple/drag-gear </property>
+  <!--
+   Flaps 50: what the tunnel's trimmed drag at flaps 50 has over the clean line above at the same lift, 0.092
+   to 0.104 at lifts of 0.82 to 1.12 (War Wagon, section 6.3: AFFDL-TR-77-23, figure 78). The flaps' drag goes
+   in a straight line with their travel (aircraft/simple/aero.xml), which gives flaps 30 more than the tunnel
+   does there (0.058 against about 0.035).
+  -->
+  <property value="0.096"> simple/drag-flaps </property>
+  <!--
+   The speedbrakes: the spoilers, both wings', in or out. No public figure was found: set by feel (the plan,
+   section 3; Reasoned). Out, it slows from 300 to 250 knots at idle in level flight in 17 s, where clean it
+   takes 34 (tests/kc135r.test.js prints it). The owner's phone is its test.
+  -->
+  <property value="0.025"> simple/drag-boards </property>
+  <!-- A sideslip's drag, for each radian of it: the F-4C's (JSBSim's c172p has 0.17, its F4N 0.19). -->
+  <property value="0.19"> simple/drag-in-a-slip </property>
+  <!-- The speedbrakes do not pitch it: no public figure; the owner's phone is its test. -->
+  <property value="0"> simple/boards-pitch </property>
+
+  <!-- == Pitch == -->
+  <!--
+   Its flaps pitch the nose down, a little (the plan, section 3: "nose down a little"; the tunnel: flaps 50 move
+   the pitching moment 0.14 nose down, War Wagon, section 6.2). On Simple Trim the trim takes it out; on Advanced
+   Trim the pilot feels it. The largest that full back tilt still stalls it with at flaps 50 on Wings' 1.2
+   (below): the flaps' push is still there with the elevator on its stop. Flown (throwaway flights,
+   docs/milestones/6.md, pull request 4): with -0.025 full back tilt held with gear and flaps 50 holds the wing
+   at 14.7 to 18.4 degrees, stalled; with -0.03 it only just stalled (14.0 to 14.3 of 13.4) and with -0.04 it
+   did not (12.9), both flown with the tail a little stronger (0.145). JSBSim's own P-51D has -0.025.
+  -->
+  <property value="-0.025"> simple/flaps-pitch </property>
+  <!--
+   Phone level holds 275 knots, clean (the owner, 14 December 2026: "Maybe 275?"). Set by flying it to the tenth
+   of a knot, as the F-4C's and the P-51D's are: the engines' thrust, a foot and a quarter below the centre of
+   gravity, holds the nose up a little, so the number is 5 knots more than the speed held in level flight. It
+   is the speed the phone level holds with no thrust at all.
+  -->
+  <property value="280"> simple/trim-speed-kt </property>
+  <!--
+   Phone level with the flaps down (the owner, 14 December 2026): 180 knots at flaps 20 and at flaps 30
+   ("Downwind is usually flown around 180"), 158 at flaps 40 and 149 at flaps 50, their approach speeds. Each
+   is set by flying it, with the power the flight takes: at flaps 20 and at flaps 30, level flight at 180 knots
+   with the gear up, to the tenth of a knot. Flaps 40 and 50 are flown both level and down final, and power
+   moves what the phone level holds, so each is set between the two: with the gear down the phone level holds
+   159 and 150 knots down a 3 degree final and 157 and 148 in level flight, where it takes more power
+   (tests/kc135r.test.js, "Simple Trim").
+  -->
+  <property value="186.1"> simple/trim-speed-flaps-20-kt </property>
+  <property value="187.4"> simple/trim-speed-flaps-30-kt </property>
+  <property value="164.5"> simple/trim-speed-flaps-40-kt </property>
+  <property value="156"> simple/trim-speed-flaps-50-kt </property>
+  <!--
+   Which trim speed belongs to which flap setting (docs/milestones/6.md, pull request 3): where the flaps are at
+   each of its five settings (Up, 20, 30, 40 and 50 of their 50 degrees) and the trim speed there, the five
+   numbers above; on straight lines between as the flaps travel, so between 20 and 30 it does not move. The
+   shared physics reads this (aircraft/simple/aero.xml, "The flap settings"). type="post": worked out when the
+   airplane's systems have had their turn each step, so after the flaps have moved, and before the physics,
+   whose turn is next, reads it.
+  -->
+  <function name="simple/trim-speed-flaps-kt" type="post">
+   <interpolate1d>
+    <property> fcs/flap-pos-norm </property>
+    <value> 0 </value>   <property> simple/trim-speed-kt </property>
+    <value> 0.4 </value> <property> simple/trim-speed-flaps-20-kt </property>
+    <value> 0.6 </value> <property> simple/trim-speed-flaps-30-kt </property>
+    <value> 0.8 </value> <property> simple/trim-speed-flaps-40-kt </property>
+    <value> 1 </value>   <property> simple/trim-speed-flaps-50-kt </property>
+   </interpolate1d>
+  </function>
+  <!--
+   The copilot's trim on Advanced Trim (src/sim/assists.js reads his numbers, once, at the start of a flight).
+   Takeoff trim: the trim Simple Trim holds at flaps 20, the setting every flight starts with. It has no number
+   of its own: he reads the flaps 20 trim speed above (the settings name it: src/sim/aircraft/kc135r.js).
+
+   The slowest trim speeds: by himself he never trims nose-up to slower. The approach speed for the flaps, the
+   owner's (14 December 2026, confirmed in pull request 4's chat): 187 knots clean (his approach speed with the
+   flaps up, "basically min speed"), 158 with flaps 20, 30 or 40, and 149 at flaps 50.
+  -->
+  <property value="187"> copilot/slowest-trim-kt </property>
+  <property value="158"> copilot/slowest-trim-flaps-20-kt </property>
+  <property value="158"> copilot/slowest-trim-flaps-30-kt </property>
+  <property value="158"> copilot/slowest-trim-flaps-40-kt </property>
+  <property value="149"> copilot/slowest-trim-flaps-50-kt </property>
+  <!--
+   Full back tilt above corner speed (226 knots: 143 times the square root of 2.5): 2.5 g, a transport's: "the
+   positive limit maneuvering load factor n ... may not be less than 2.5" (14 CFR 25.337(b)). The tunnel's most
+   lift and the weight are the only KC-135 figures in it.
+  -->
+  <property value="2.5"> simple/g-limit </property>
+  <!-- Full forward tilt when fast: 1 g the other way: "The negative limit maneuvering load factor may not be less than -1.0" (14 CFR 25.337(c)). -->
+  <property value="1"> simple/g-limit-push </property>
+  <!-- Full back tilt when slow holds 1.2 times the stall angle: Wings' and the F-4C's. The flap pitch above is set to it. -->
+  <property value="1.2"> simple/full-back-over-stall </property>
+  <!--
+   The tail's power, elevator at full travel nose up. Set by the owner's rotation speed (14 December 2026:
+   "Rotation at about 137 knots"): at flaps 20 and full power, full back tilt held from 80 knots lifts the
+   nosewheel at 136 knots, and it flies off at 158 after 3,320 ft with the nose 8.6 degrees up and the wing at
+   8.5 of 13.4 (throwaway flights; the line is pull request 5's, on its wheels). The thrust below the centre of
+   gravity helps lift the nose: flown with it a foot and a half down, the nosewheel leaves at 132 knots with
+   0.145, at 136 with 0.135, at 140 with 0.125 and at 144 with 0.115. A quarter of the P-51D's and under the
+   F-4C's.
+  -->
+  <property value="0.14"> simple/tail-power </property>
+  <!--
+   The elevator's travel as the game has it: 20 degrees up and 15 down, the model's (docs/models.md, the
+   KC-135R: from drawings; no public figure was found, and War Wagon has 20 either way as an estimate, section
+   11.1). Forward tilt has the share of the back tilt's power that the travel down is of the travel up
+   (aircraft/simple/controls.xml): three quarters.
+  -->
+  <property value="20"> simple/elevator-up-deg </property>
+  <property value="15"> simple/elevator-down-deg </property>
+  <!--
+   Pitch damping, on the pitch rate: the flight test's -14.65 in the cruise (War Wagon, section 8.3: Crenshaw,
+   table 3). On the angle of attack changing: the flight test has -6.57; -16 here, set so that full back tilt
+   at 280 knots and full power, where the thrust below the centre of gravity pulls with it, does not go past
+   the line on its way to 2.5 g (tests/kc135r.test.js: 2.72 g at the most, 2.46 held; flown with the thrust a
+   foot and a half down, -12 gave 2.77 and -16 gave 2.74) and still stalls it at 180 knots within the 4 s of
+   the pull (after 2.8 s; with -20, later still). At idle the same pull is 2.58 g at the most and 2.34 held. A
+   step of the stick settles with no overshoot.
+  -->
+  <property value="-14.65"> simple/pitch-damping </property>
+  <property value="-16"> simple/pitch-damping-alpha </property>
+
+  <!-- == Roll == -->
+  <!--
+   Full tilt rolls it 30 degrees a second at 250 knots (the plan, section 3: War Wagon's band, 25 to 45 a
+   second, tuned by the owner on his phone there). The number is 34 because a roll in this airplane makes a
+   degree of sideslip, and with this much dihedral (below) the slip takes an eighth of the roll: with 30 it
+   rolled 26.2 degrees a second, with 34 it rolls 29.9 (tests/kc135r.test.js).
+  -->
+  <property value="34"> simple/roll-rate-dps </property>
+  <property value="250"> simple/roll-rate-at-kt </property>
+  <!-- Each aileron's travel, for the picture: 20 degrees, the model's (docs/models.md; War Wagon, section 11.1, has the same as an estimate). -->
+  <property value="20"> simple/aileron-deg </property>
+  <!-- The wing's roll damping: the flight test's -0.345 in the cruise (War Wagon, section 8.3: Crenshaw, table 3). -->
+  <property value="-0.345"> simple/roll-damping </property>
+  <!-- A stalled wing keeps a quarter of its ailerons' power, as the F-4C's and the P-51D's do. -->
+  <property value="0.25"> simple/stalled-aileron </property>
+  <!-- A sideslip rolls it away from the slip: the flight test's -0.0035 a degree in the cruise, a swept wing's (War Wagon, section 8.3). Two and a half times the P-51D's. -->
+  <property value="-0.2"> simple/dihedral </property>
+
+  <!-- == Yaw == -->
+  <!--
+   The fin's and body's sideways push, the fin's swing into a sideslip, and its damping: the flight test's in
+   the cruise, -0.0133 and 0.0028 a degree and -0.194 (War Wagon, section 8.3: Crenshaw, table 3). The copilot's
+   rudder stands in for the yaw damper, as on every analog airplane. Flown beside the fleet's own (Wings'
+   card: throwaway flights): rolled to 30 degrees of bank with full tilt and let go, these slip 1.1 degrees at
+   250 knots and 2.1 at 149 with gear and flaps 50, and the fleet's twice as much.
+  -->
+  <property value="-0.76"> simple/side-force </property>
+  <property value="0.16"> simple/yaw-stiffness </property>
+  <property value="-0.194"> simple/yaw-damping </property>
+  <!--
+   The rudder: the tunnel's 0.0015 a degree in yaw (War Wagon, section 7.2: NASA TM 73,250, figure 13) over the
+   model's 25 degrees of travel (docs/models.md). Full rudder then holds about 12 degrees of sideslip, more than
+   a real one is let have when fast (War Wagon, section 11.1): pull request 5 and the owner's phone are its test.
+  -->
+  <property value="0.0375"> simple/rudder-power </property>
+  <property value="25"> simple/rudder-deg </property>
+  <!-- Full aileron swings the nose the wrong way a little: of the size Wings' card gives the F-4C and the P-51D (0.0023). Flown with none, the roll's slip changes little. -->
+  <property value="0.002"> simple/adverse-yaw </property>
+
+  <!-- == On the ground == -->
+  <!--
+   The steering and the brakes are pull request 5's (docs/milestones/6.md): until it flies them these are the
+   F-4C's, a nosewheel airplane's: the steered wheel down to half of the pedals at 28 knots, all of JSBSim's
+   brake, and no easing. No reversers: the engine's type certificate lists none for it (EASA).
+  -->
+  <property value="28"> simple/steer-fade-kt </property>
+  <property value="1"> simple/brakes-hold </property>
+  <property value="0"> simple/brakes-ease-tail-ft </property>
+  <property value="0"> simple/brakes-ease-none-deg </property>
+  <property value="0"> simple/brakes-ease-all-deg </property>
+ </system>
+
+ <!--
+  The airplane's own systems: the flaps, the gear, the speedbrakes and the N1 the game shows. The shared control
+  run (below) reads the flaps' and the gear's positions; these make them.
+ -->
+ <flight_control name="KC-135R systems">
+
+  <!--
+   The flaps: Up, 20, 30, 40 and 50 of their 50 degrees (0, 0.4, 0.6, 0.8 and 1: the game's five settings,
+   src/sim/aircraft/kc135r.js). All the way in 10 s, so ten degrees in 2: a little slower than the F-4C's and
+   the P-51D's 8. Reasoned: no public figure was found; the owner's phone is its test.
+  -->
+  <channel name="Flaps">
+   <actuator name="fcs/flap-actuator">
+    <input> fcs/flap-cmd-norm </input>
+    <rate_limit> 0.1 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/flap-pos-norm </output>
+   </actuator>
+  </channel>
+
+  <!-- The speedbrakes: the spoilers of both wings, in or out in a second (the game's Boards button). Their drag is a number of the simple physics (simple/drag-boards); their picture is below ("Spoilers"). -->
+  <channel name="Speedbrakes">
+   <actuator name="fcs/speedbrake-actuator">
+    <input> fcs/speedbrake-cmd-norm </input>
+    <rate_limit> 1 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/speedbrake-pos-norm </output>
+   </actuator>
+  </channel>
+
+  <!-- The gear: up or down in 6 s (the F-4C's 4, the P-51D's 8). Reasoned: no public figure was found. -->
+  <channel name="Landing gear">
+   <kinematic name="fcs/gear-control">
+    <input> gear/gear-cmd-norm </input>
+    <traverse>
+     <setting>
+      <position> 0 </position>
+      <time> 0 </time>
+     </setting>
+     <setting>
+      <position> 1 </position>
+      <time> 6 </time>
+     </setting>
+    </traverse>
+    <output> gear/gear-pos-norm </output>
+   </kinematic>
+  </channel>
+
+  <!--
+   The power the game shows: the fan's speed, N1, per cent. A cue, not data, by War Wagon's stated rule
+   (docs/kc135-data.md, section 12): N1 goes as the square root of the thrust's share, 102% at all of it (EASA:
+   the most N1, 5,280 rpm, is 102%). JSBSim's turbine gives the idle thrust plus the rest by the square of how
+   far the spool is from idle to full (its N2, 60 to 100: Engines/F108.xml), and the idle thrust standing still
+   is 7% of the whole, so the share is 0.07 plus 0.93 of that square: 27% at idle, 102% at full throttle, and
+   60%, the owner's detent (pull request 6), with the throttle at 54%. Read from the first engine: all four are
+   on the one throttle.
+  -->
+  <channel name="N1">
+   <fcs_function name="fcs/n1-percent">
+    <function>
+     <product>
+      <value> 102 </value>
+      <pow>
+       <sum>
+        <value> 0.07 </value>
+        <product>
+         <value> 0.93 </value>
+         <pow>
+          <quotient> <difference> <property> propulsion/engine[0]/n2 </property> <value> 60 </value> </difference> <value> 40 </value> </quotient>
+          <value> 2 </value>
+         </pow>
+        </product>
+       </sum>
+       <value> 0.5 </value>
+      </pow>
+     </product>
+    </function>
+   </fcs_function>
+  </channel>
+
+ </flight_control>
+
+ <!-- The shared control run: stick to elevator, ailerons and rudder, through one curve against speed; the pilot's rudder; the steering on the ground. -->
+ <system file="../simple/controls"/>
+
+ <!--
+  The spoilers' picture (docs/models.md, the KC-135R: each wing's are a motion of their own, `spoiler_left` and
+  `spoiler_right`, 0 flush to 60 degrees up). As speedbrakes both wings' come up, all 60 degrees; in a roll the
+  spoilers of the wing going down come up with its aileron, as much as 40 degrees at full aileron, and the other
+  wing's go down by as much if they are up. The picture only: the roll is the simple physics' one roll power
+  (simple/roll-rate-dps), as Wings flies an airplane that rolls with spoilers (its CLAUDE.md: "is flown the same
+  way"), and the drag is simple/drag-boards. The 40 degrees is Reasoned: no public figure was found. After the
+  shared control run, whose aileron it reads.
+ -->
+ <system name="KC-135R spoilers">
+  <channel name="Spoilers">
+   <fcs_function name="fcs/spoiler-left-pos-deg">
+    <function>
+     <max> <value> 0 </value> <min> <value> 60 </value>
+      <difference>
+       <product> <value> 60 </value> <property> fcs/speedbrake-pos-norm </property> </product>
+       <product> <value> 40 </value> <quotient> <property> fcs/left-aileron-pos-deg </property> <property> simple/aileron-deg </property> </quotient> </product>
+      </difference>
+     </min> </max>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/spoiler-right-pos-deg">
+    <function>
+     <max> <value> 0 </value> <min> <value> 60 </value>
+      <sum>
+       <product> <value> 60 </value> <property> fcs/speedbrake-pos-norm </property> </product>
+       <product> <value> 40 </value> <quotient> <property> fcs/left-aileron-pos-deg </property> <property> simple/aileron-deg </property> </quotient> </product>
+      </sum>
+     </min> </max>
+    </function>
+   </fcs_function>
+  </channel>
+ </system>
+
+ <!-- The shared simple physics. -->
+ <aerodynamics file="../simple/aero.xml"/>
+
+</fdm_config>

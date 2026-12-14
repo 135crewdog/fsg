@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!--
+  The KC-135R's thruster, for JSBSim v1.3.3: none. Each engine's thrust is used as the engine gives it, at the
+  place and in the direction the aircraft file says (aircraft/kc135r/kc135r.xml). FSG's own file, new in
+  milestone 6 (docs/milestones/6.md, pull request 4); the F-4C's, the P-51D's and JSBSim's own
+  engine/direct.xml say the same thing in the same one element.
+-->
+<direct name="Direct">
+</direct>

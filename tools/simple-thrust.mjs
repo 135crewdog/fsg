@@ -1,13 +1,13 @@
 // How a simple airplane's engine's thrust changes with speed and height: the tables of its engine file
-// between the two "THRUST TABLES" marks (three for a jet with an afterburner, two for a propeller), worked out
-// here and nowhere by hand. New in FSG, milestone 3
+// between the two "THRUST TABLES" marks (three for a jet with an afterburner, two for a propeller or a fan), worked
+// out here and nowhere by hand. New in FSG, milestone 3
 // re-planned (docs/milestones/3-replan.md, pull request 3), after the NASA F-4C's tools/f4c-thrust.mjs (in
 // archive/f4c-nasa/ since version 0.0.28), which does the same for that airplane from NASA's drag.
 //
 //   node tools/simple-thrust.mjs            print the tables
 //   node tools/simple-thrust.mjs --write    write them into the engine files
-// tests/f4c.test.js and tests/p51d.test.js work them out again and hold each engine file to them, character for
-// character.
+// tests/f4c.test.js, tests/p51d.test.js and tests/kc135r.test.js work them out again and hold each engine file to
+// them, character for character.
 //
 // The plan (docs/milestones/3-replan.md, section 1): "Thrust is JSBSim's turbine and `direct` thruster for
 // every airplane, jet or propeller: a table shaped like that engine's thrust, times the throttle." And for the
@@ -41,6 +41,31 @@
 // The tables need the true airspeed of a Mach number: the standard atmosphere's speed of sound at that height.
 // A propeller's thrust changes fastest at low speed, so its rows are closer there than a jet's.
 //
+// The rule for a fan (milestone 6, docs/milestones/6.md, section 2, "A fan engine's thrust", and pull request 4): a
+// high-bypass fan loses thrust steadily with speed, where Wings' turbojet sags a little and recovers. It is Bartel
+// and Young's ("Simplified Thrust and Fuel Consumption Models for Modern Two-Shaft Turbofan Engines", Journal of
+// Aircraft, 2008), as printed in the OpenAP paper (Sun, Hoekstra and Ellerbroek, "OpenAP: An Open-Source Aircraft
+// Performance Model for Air Transportation Studies and Simulations", Aerospace 2020, 7, 104, CC BY 4.0:
+// https://www.mdpi.com/2226-4310/7/8/104, section 5.2, equations 17 to 23 and 29; Verified: read from its PDF on 14
+// December 2026), and put together as War Wagon flies it (135crewdog/warwagon, src/sim/engine.js, maxThrust and
+// idleThrust, commit bb46391, the owner's own tanker; its docs/flight-model.md, section 6, says why):
+//   take-off      the share of the static thrust by Mach number, the air's pressure and the bypass ratio (the
+//                 paper's 17 to 21), up to 10,000 ft
+//   en route      a share of the thrust in the cruise, by the pressure over the cruise's and the Mach number over
+//                 the cruise's (22 and 23), from 30,000 ft up; never a Mach number under 0.2, which the equation
+//                 was not made for (War Wagon's floor)
+//   between       a straight line in the air's pressure from the one at 10,000 ft to the other at 30,000 ft. The
+//                 paper's own two climb segments (24 to 28) take a climb rate and a ratio of calibrated airspeeds,
+//                 which a trajectory tool has and an engine table has not
+//   in the cruise a fifth of the static thrust and 890 N (29): no rated cruise thrust is public for this engine
+//   idle          a small share of the static thrust at that height, less the drag of the air the idling engine
+//                 swallows (its flow, slug/s at sea level, thinner with the air's density, times the true airspeed):
+//                 so at speed an idling fan holds the airplane back a little, as a big fan does. War Wagon's rule,
+//                 and its two numbers, each an estimate labelled there; the owner flew it without the drag first
+//                 and found it "far too slippery". JSBSim's turbine adds up a negative idle thrust as it is
+//                 (FGTurbine.cpp, Run, v1.3.3: read)
+// The table's density height is the height the pressure is taken at: a standard day, always.
+//
 // How it goes into JSBSim's turbine (src/models/propulsion/FGTurbine.cpp, Run, v1.3.3): its three tables are
 // fractions, by Mach number and density height. Idle thrust is the MIL rating times the idle table. Thrust at
 // MIL is that plus (the rating less the idle thrust) times the MIL table; so the MIL table here is written as
@@ -59,6 +84,13 @@ export function densityRatio(heightFt) {
   return (216.65 / T0) ** (5.25588 - 1) * Math.exp((-9.80665 * (h - 11000)) / (287.053 * 216.65));
 }
 
+/** The standard atmosphere's pressure over its sea-level pressure at a height, ft (the same two layers). */
+export function pressureRatio(heightFt) {
+  const h = heightFt * 0.3048, T0 = 288.15;
+  if (h <= 11000) return ((T0 - 0.0065 * h) / T0) ** 5.25588;
+  return (216.65 / T0) ** 5.25588 * Math.exp((-9.80665 * (h - 11000)) / (287.053 * 216.65));
+}
+
 /** The standard atmosphere's speed of sound at a height, ft/s (1,116.45 at sea level; even above 36,089 ft). */
 export function speedOfSoundFps(heightFt) {
   const h = heightFt * 0.3048, T = h <= 11000 ? 288.15 - 0.0065 * h : 216.65;
@@ -75,6 +107,40 @@ export const propeller = ({ horsepower, efficiency, staticLb, fullToFt, idle }) 
   const standing = power ** (2 / 3) * sigma ** (1 / 3), speed = Math.max(mach, 0) * speedOfSoundFps(heightFt);
   const mil = speed > 0 ? Math.min(standing, (efficiency * horsepower * 550 * power) / (speed * staticLb)) : standing;
   return { idle: idle * mil, mil };
+};
+
+/**
+ * The fan's rule: the fraction of the static thrust at a Mach number and a height, at full power and at idle.
+ * `staticLb` each engine's thrust standing still at sea level and `bypass` its bypass ratio; `cruise` where the
+ * en-route equation's reference is (its thrust, lb, Mach number and height); `takeoffToFt` and `enRouteFromFt` the
+ * heights the two equations are used to and from; `idle` the share of the static thrust at idle and `idleFlow` the
+ * idling engine's air, slug/s at sea level.
+ */
+export const fan = ({ staticLb, bypass, cruise, takeoffToFt, enRouteFromFt, idle, idleFlow }) => {
+  // OpenAP's equations 17 to 21: the take-off thrust over the static thrust, by the pressure ratio and the Mach number.
+  const takeoff = (delta, mach) => {
+    const g0 = 0.0606 * bypass + 0.6337;
+    const a = -0.4327 * delta ** 2 + 1.3855 * delta + 0.0472;
+    const z = 0.9106 * delta ** 3 - 1.7736 * delta ** 2 + 1.8697 * delta;
+    const x = 0.1377 * delta ** 3 - 0.4374 * delta ** 2 + 1.3003 * delta;
+    return a - (0.377 * (1 + bypass)) / Math.sqrt((1 + 0.82 * bypass) * g0) * z * mach + (0.23 + 0.19 * Math.sqrt(bypass)) * x * mach ** 2;
+  };
+  // Equations 22 and 23: the en-route thrust over the cruise thrust, by the pressure over the cruise's and the Mach number over the cruise's.
+  const enRoute = (delta, mach) => {
+    const m = Math.max(mach, 0.2) / cruise.mach;
+    return (cruise.lb / staticLb) * ((-0.4204 * m + 1.0824) * Math.log(delta / pressureRatio(cruise.ft)) + m ** -0.11);
+  };
+  const low = pressureRatio(takeoffToFt), high = pressureRatio(enRouteFromFt);
+  const full = (mach, heightFt) => {
+    const delta = pressureRatio(heightFt), m = Math.max(mach, 0);
+    if (heightFt <= takeoffToFt) return takeoff(delta, m);
+    if (heightFt >= enRouteFromFt) return enRoute(delta, m);
+    return takeoff(low, m) + (enRoute(high, m) - takeoff(low, m)) * (low - delta) / (low - high);
+  };
+  return (mach, heightFt) => ({
+    idle: idle * full(0, heightFt) - (idleFlow * densityRatio(heightFt) * Math.max(mach, 0) * speedOfSoundFps(heightFt)) / staticLb,
+    mil: full(mach, heightFt),
+  });
 };
 
 /** Wings' rule: the fractions of the two ratings at a Mach number and a height. */
@@ -97,13 +163,26 @@ export const PROPELLER_MACHS = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0
  */
 export const MERLIN = { horsepower: 1720, efficiency: 0.8, staticLb: 4500, fullToFt: 19300, idle: 0.03 };
 
+/** A fan's rows: every tenth of a Mach number to 1. A tanker goes no faster. */
+export const FAN_MACHS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+
+/**
+ * The KC-135R's F108 (aircraft/kc135r/Engines/F108.xml has where each number came from): 22,000 lb standing still
+ * and a bypass ratio of 6.0; the cruise thrust OpenAP's rule gives, 4,600 lb, at Mach 0.78 and 35,000 ft; the
+ * take-off equation to 10,000 ft and the en-route one from 30,000; 7% of the static thrust at idle, less the drag
+ * of 5.1 slug/s of air.
+ */
+export const F108 = { staticLb: 22000, bypass: 6.0, cruise: { lb: 4600, mach: 0.78, ft: 35000 }, takeoffToFt: 10000, enRouteFromFt: 30000, idle: 0.07, idleFlow: 5.1 };
+
 /**
  * Every simple airplane's engine: its file, its rule, and what its tables are fractions of. A jet's are the
- * three (`says.afterburner`); a propeller's the two, on its own rows (`machs`), written to two decimals.
+ * three (`says.afterburner`); a propeller's the two, on its own rows (`machs`), written to two decimals; a fan's
+ * the two, on its own rows, with its own words for its idle (`says.idleIs`).
  */
 export const ENGINES = {
   'aircraft/f4c/Engines/J79.xml': { rule: wingsJet, says: { mil: '10,900 lb', afterburner: '17,000 lb' } },
   'aircraft/p51d/Engines/Merlin.xml': { rule: propeller(MERLIN), machs: PROPELLER_MACHS, says: { full: '4,500 lb', idle: '3%' } },
+  'aircraft/kc135r/Engines/F108.xml': { rule: fan(F108), machs: FAN_MACHS, says: { full: '22,000 lb', idleIs: '7% of the rule\'s static thrust at that height, less the drag of the air the idling engine swallows' } },
 };
 
 /** Four decimals, as JSBSim's own tables are written. */
@@ -128,7 +207,7 @@ export function asXml(tables, says) {
     MilThrust: `MIL thrust: the rule's fraction of ${says.mil}, written as JSBSim adds it to the idle thrust (tools/simple-thrust.mjs)`,
     AugThrust: `full afterburner thrust, a fraction of ${says.afterburner}`,
   } : {
-    IdleThrust: `idle thrust, a fraction of the static thrust (${says.full}): ${says.idle} of the rule's thrust at full power`,
+    IdleThrust: `idle thrust, a fraction of the static thrust (${says.full}): ${says.idleIs ?? `${says.idle} of the rule's thrust at full power`}`,
     MilThrust: `thrust at full power: the rule's fraction of ${says.full}, written as JSBSim adds it to the idle thrust (tools/simple-thrust.mjs)`,
   };
   // A jet's rows are written to one decimal, as they always were; rows closer than that to two.
