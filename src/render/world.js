@@ -9,6 +9,11 @@
 // from a pale horizon to blue overhead, a mid-afternoon sun, and soft
 // fair-weather cumulus painted on the dome, infinitely far, so nothing is
 // ever flown through. The runways' paint is after 135crewdog/wings-v1.
+//
+// Not Wings': the light from the sky and the ground is an environment, not a HemisphereLight (#136; milestone
+// 6's feel round 1). A full metal has no diffuse colour, so a HemisphereLight, which lights only that, left
+// the KC-135R's silver black. The proven way (three.js's own examples, <model-viewer>, Blender's world
+// lighting) is an environment map through PMREMGenerator, which lights paint and is mirrored by metal.
 
 import * as THREE from 'three';
 import { createTerrain, NOISE_GLSL } from './terrain.js';
@@ -45,6 +50,38 @@ const skyFragment = `
     }
     gl_FragColor = vec4(sky, 1.0);
   }`;
+
+// The light from all round, as an environment: the same two colours at the same strength as the HemisphereLight
+// it replaces (white from above, the ground's green from below, 2.4), so paint is lit as it was. A
+// HemisphereLight's light on a surface is its colour times its strength over pi; an environment's is its colour
+// times scene.environmentIntensity.
+const SKY_LIGHT = 0xffffff, GROUND_LIGHT = 0x8a9a70, AMBIENT = 2.4;
+function lightAllRound(scene, renderer) {
+  const round = new THREE.Scene();
+  round.add(new THREE.Mesh(
+    new THREE.SphereGeometry(10, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      uniforms: { above: { value: new THREE.Color(SKY_LIGHT) }, below: { value: new THREE.Color(GROUND_LIGHT) } },
+      vertexShader: 'varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 above, below; varying vec3 dir; void main() { gl_FragColor = vec4(dir.y > 0.0 ? above : below, 1.0); }',
+    }),
+  ));
+  // Made on the graphics card, so made again if the phone takes the card's memory away and gives it back
+  // (as the terrain's layers are, src/render/terrain.js): three.js does not remake it, and with no
+  // HemisphereLight the airplane would be lit by the sun alone.
+  let made = null;
+  const make = () => {
+    made?.dispose();
+    const maker = new THREE.PMREMGenerator(renderer);
+    made = maker.fromScene(round, 0, 1, 100);
+    maker.dispose();
+    scene.environment = made.texture;
+  };
+  scene.environmentIntensity = AMBIENT / Math.PI;
+  make();
+  renderer.domElement.addEventListener('webglcontextrestored', make);
+}
 
 function canvas(width, height) {
   const c = document.createElement('canvas');
@@ -125,7 +162,7 @@ function runwayMesh(renderer, way) {
 export function createWorld(scene, renderer) {
   scene.background = new THREE.Color(HORIZON);
   scene.fog = new THREE.Fog(HORIZON, HAZE / 5, HAZE);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a9a70, 2.4));
+  lightAllRound(scene, renderer);
   const sun = new THREE.DirectionalLight(0xffffff, 2.4);
   sun.position.copy(SUN);
   scene.add(sun);

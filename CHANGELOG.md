@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.57
+
+- Metal shines: the KC-135R's silver and bronze parts, which were drawn black, and the F-4C's metal panels now reflect the sky and the ground.
+
 ## 0.0.56
 
 - The KC-135R Stratotanker joins the fleet, third in the airplane picker after the F-4C and the P-51D: the owner's own model, four engines, one weight (185,000 lb). It starts on the numbers at flaps 20, with Gear, the flap rocker (Up, 20, 30, 40, 50), Boards and Brakes, and the rudder slider.
