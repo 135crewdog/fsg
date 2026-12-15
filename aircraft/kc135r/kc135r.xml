@@ -62,11 +62,19 @@
   The wing: 2,433 sq ft and 130.83 ft across, a mean chord of 241.9 in, 20.16 ft (War Wagon, section 10.1:
   AFFDL-TR-77-23, table 1; Wikipedia: "Wingspan: 130 ft 10 in", "Wing area: 2,433 sq ft"). The air's forces act at
   the centre of gravity: the simple physics gives its turning moments directly, so nothing here has a lever arm.
+  The wing's incidence, 2.71 degrees, is how far below the flight path the fuselage is when the clean wing makes
+  no lift (aircraft/simple/aero.xml, "Lift"; milestone 6, feel round 1): the tunnel's zero-lift angle of the whole
+  airplane, tail at 0, is -2.71 degrees of the fuselage's angle of attack (War Wagon, section 2.1: NASA TM 73,250,
+  figure 8(a); the wing itself is set at 2 degrees, section 1, and its camber is the rest). A check on it: the
+  one public flight-test trim point, about 240,000 lb at 21,000 ft and 622 ft/s with the nose 2.5 degrees up
+  (War Wagon, section 13, G5), is about 2.6 degrees here. With it the nose is 3 to 4 degrees above the flight path
+  on final at 149 knots with gear and flaps 50, the owner's figure (15 December 2026), where to 0.0.57 it was 6.
  -->
  <metrics>
   <wingarea unit="FT2"> 2433 </wingarea>
   <wingspan unit="FT"> 130.83 </wingspan>
   <chord unit="FT"> 20.16 </chord>
+  <wing_incidence unit="DEG"> 2.71 </wing_incidence>
   <location name="AERORP" unit="IN">
    <x> 0 </x>
    <y> 0 </y>
@@ -674,14 +682,17 @@
   <!-- == On the ground == -->
   <!--
    The steering and the brakes (milestone 6, pull request 5; tests/kc135r-ground.test.js, tests/brakes.test.js):
-   a nosewheel airplane's, the F-4C's numbers. The steered wheel is down to half of the pedals at 28 knots. The
-   brakes hold with all of JSBSim's brake, and there is nothing to ease: it stops straight with the nose never
-   more than 2.2 degrees down, from 150 knots in 1,840 ft and from a landing off a 149 knot final in about
-   1,600 ft. No public figure for its stopping distance was found: how hard they hold is the owner's phone's to
-   judge. No reversers: the engine's type certificate lists none for it (EASA).
+   a nosewheel airplane's. The steered wheel is down to half of the pedals at 28 knots, the F-4C's number. There
+   is nothing to ease the brakes for: it stops straight with the nose never more than 2.2 degrees down.
+   How hard the brakes hold is its own (feel round 1, the owner, 15 December 2026: a stop of about 1,500 ft from
+   a landing was "Too short"; asked how long, "4,000-5,000"): 0.27 of JSBSim's brake, set by flying it, which
+   stops a landing off a 149 knot final in about 4,400 ft (0.25: 4,650; 0.3: 4,100; 0.4: 3,350; all of it, to
+   0.0.57: 1,500 to 1,650). No public figure for its stopping distance was found. One strength at every speed,
+   so they are gentle when slow too: a taxi stop from 20 knots takes 260 ft, and parked they hold it at idle
+   and on the detent but not at full power. No reversers: the engine's type certificate lists none for it (EASA).
   -->
   <property value="28"> simple/steer-fade-kt </property>
-  <property value="1"> simple/brakes-hold </property>
+  <property value="0.27"> simple/brakes-hold </property>
   <property value="0"> simple/brakes-ease-tail-ft </property>
   <property value="0"> simple/brakes-ease-none-deg </property>
   <property value="0"> simple/brakes-ease-all-deg </property>

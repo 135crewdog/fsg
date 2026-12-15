@@ -171,6 +171,13 @@ const RIGGINGS_TRIM = 'simple/rigging-trim';
  * may be nothing, and a test may set it at the start, after the copilot is made.
  */
 const FLAPS_PITCH = 'simple/flaps-pitch';
+/**
+ * How far the wing is set nose-up on the fuselage, rad: JSBSim's own wing incidence, the airplane's own number in
+ * its file's metrics, nothing for the F-4C and the P-51D (milestone 6, docs/milestones/6.md, feel round 1). The
+ * shared physics works on the wing's angle (aircraft/simple/aero.xml, "Lift"; simple/wing-angle-rad), which is
+ * the state's angle of attack, the fuselage's, plus this.
+ */
+const WING_SET = 'metrics/iw-rad';
 
 /** The least, the most and the mean of the last `n` values given: a sliding window, kept in order as it goes (two queues of where the candidates are). */
 export class Lately {
@@ -265,7 +272,7 @@ class CopilotTrim {
   #s; #n; #read; #dt;
   /** The numbers that need the weight: worked out at the first step, from the state (the weight never changes: fuel freeze). */
   #r = null;
-  #takeoff; #slowest;
+  #takeoff; #slowest; #set;
   /**
    * Steps in a row in the air within the bank, the button not held; and over the wait: the pitch, the throttle,
    * the side of level the tilt is (1 back, -1 forward, 0 inside its dead zone), the g, where the elevator is as
@@ -287,6 +294,8 @@ class CopilotTrim {
     for (const [key, name] of Object.entries(RIGGING)) if (key !== 'gearing') n[key] = numberOf(name);
     this.#takeoff = { knots: numberOf(settings.takeoff.knots), flaps: settings.takeoff.flaps };
     this.#slowest = settings.slowest.map(([flaps, name]) => [flaps, numberOf(name)]);
+    this.#set = numberOf(WING_SET);
+    if (!Number.isFinite(this.#set)) throw new Error(`the copilot's trim: ${WING_SET} reads ${this.#set}`);
     // Where the flaps are at each setting: from up (0) to fully down (1), each further down than the one before, and the takeoff setting one of them.
     const ats = this.#slowest.map(([flaps]) => flaps);
     if (ats[0] !== 0 || ats.at(-1) !== 1 || ats.some((at, i) => i > 0 && !(at > ats[i - 1])) || !ats.includes(this.#takeoff.flaps)) {
@@ -385,7 +394,7 @@ class CopilotTrim {
     }
     const flaps = state[s.flaps], g = state[s.g], slowestKt = this.#slowestAt(flaps);
     // The slowest trim speed: the trim that holds it, and whether the airplane is slower (the wing at more angle than level flight there has).
-    const slowestTrim = this.#trimFor(r, slowestKt, flaps), slow = state[s.alpha] > this.#angleAt(r, slowestKt, flaps);
+    const slowestTrim = this.#trimFor(r, slowestKt, flaps), slow = state[s.alpha] + this.#set > this.#angleAt(r, slowestKt, flaps);
 
     // The Trim button. At the press, in the air, he takes the elevator where it is: at any bank and g, and
     // nose-up slower than the slowest trim speed too (the owner, 8 December 2026, after flying 0.0.45). The
@@ -402,12 +411,13 @@ class CopilotTrim {
     }
 
     // What the wait is judged by: the nose and the throttle (still), the tilt's side and the g (as a whole), and
-    // what the tilt held is holding: where the elevator is as a trim, the wing's angle, the lift that holds the
-    // airplane up (the g, less the bank's share) and the lift a straight path takes (the cosine of the path's angle).
+    // what the tilt held is holding: where the elevator is as a trim, the wing's angle (the fuselage's, which finds
+    // the path, plus the wing's setting on it), the lift that holds the airplane up (the g, less the bank's share)
+    // and the lift a straight path takes (the cosine of the path's angle).
     const alpha = state[s.alpha], pitch = state[s.pitch], bank = state[s.bank];
     const sinPath = Math.sin(pitch) * Math.cos(alpha) - Math.cos(pitch) * Math.cos(bank) * Math.sin(alpha);
     this.#pitch.push(pitch); this.#throttle.push(controls.throttle); this.#sides.push(Math.sign(stick)); this.#g.push(g);
-    this.#there.push(this.#thereNow(state)); this.#alpha.push(alpha); this.#up.push(g * Math.cos(bank)); this.#straight.push(Math.sqrt(Math.max(0, 1 - sinPath * sinPath)));
+    this.#there.push(this.#thereNow(state)); this.#alpha.push(alpha + this.#set); this.#up.push(g * Math.cos(bank)); this.#straight.push(Math.sqrt(Math.max(0, 1 - sinPath * sinPath)));
     // The bank is judged at every step, and so is the button; the rest over the wait as a whole.
     if (!this.has && Math.abs(bank) <= TRIM.mostBankRad) this.#steady++;
     else this.#steady = 0;

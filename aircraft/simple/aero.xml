@@ -20,6 +20,24 @@
                stall speed says, and the stall angle stays where it was (aero.js, liftCurve). Simpler than
                Wings: one wing, not two halves, so no wing drops by itself and nothing autorotates; and
                stalled air attaches again the moment the angle comes back.
+               The wing's angle, not the fuselage's (milestone 6, docs/milestones/6.md, feel round 1; the
+               owner, 15 December 2026: in the KC-135R the nose stood too many degrees above the flight
+               path). A real wing is set nose-up on its fuselage and is cambered, so it lifts with the
+               fuselage level. JSBSim has that as its own number, the wing's incidence in an airplane's
+               metrics (metrics/iw-rad), which its own airplanes give (its 787: 2 degrees; most carry the
+               lift it stands for as a lift at no angle in their lift table, its c172p's 0.25). This file's
+               lift is a straight line from nothing, so here it is the angle: the wing's angle is the angle
+               of attack plus the incidence ("The wing's angle", below), and every rule here that reads the
+               wing's angle reads that: the lift, the stall, the stalled drag and the nose's stiffness. So an
+               airplane's incidence is how far below the flight path its fuselage is when its clean wing
+               makes no lift, taken as a whole: the wing's setting and its camber together. In the air it
+               moves the fuselage and little else: an airplane flies the same flight with any incidence,
+               the nose that much lower (the thrust points along the fuselage, so a hair less of it holds
+               the airplane up). On its wheels the fuselage is held level, so the wing lifts that much
+               sooner. Nothing for the F-4C and the P-51D: their wing's angle is the fuselage's, as
+               it was to 0.0.57. JSBSim's own angle for it (aero/alpha-wing-rad) is not read: JSBSim works
+               it out after functions like these have run, so they would fly on the angle of a step ago
+               (v1.3.3, FGAerodynamics.cpp, read; flown, the F-4C's circuit came out four steps shorter).
     Drag       The airplane's own drag, more of it through Mach 1 (Wings' drag rise, Mach 0.85 to 1.05),
                plus the drag that comes with lift, as lift squared, plus the gear's, the flaps' and the
                speedbrakes'. Stalled: a flat plate's drag. Simpler than Wings: above the drag rise the two
@@ -255,6 +273,11 @@
   <product> <property> simple/stall-clean-kt </property> <pow> <property> simple/g-limit </property> <value> 0.5 </value> </pow> </product>
  </function>
 
+ <!-- The wing's angle: the angle of attack, which is the fuselage's, plus how far the wing is set nose-up on it (the airplane's own incidence, in its metrics). -->
+ <function name="simple/wing-angle-rad">
+  <sum> <property> aero/alpha-rad </property> <property> metrics/iw-rad </property> </sum>
+ </function>
+
  <!-- How stalled the wing is: 0 up to the stall angle, 1 from stall-width-deg beyond it, a smooth step between (Wings' smoothstep), nose up or down alike. -->
  <function name="simple/stall-x">
   <max>
@@ -262,7 +285,7 @@
    <min>
     <value> 1 </value>
     <quotient>
-     <difference> <abs> <property> aero/alpha-rad </property> </abs> <property> simple/stall-angle-rad </property> </difference>
+     <difference> <abs> <property> simple/wing-angle-rad </property> </abs> <property> simple/stall-angle-rad </property> </difference>
      <product> <property> simple/stall-width-deg </property> <value> 0.0174533 </value> </product>
     </quotient>
    </min>
@@ -280,13 +303,13 @@
    <product> <value> -1 </value> <property> simple/lift-max </property> </product>
    <min>
     <sum> <property> simple/lift-max </property> <property> simple/lift-flaps </property> </sum>
-    <sum> <product> <property> simple/lift-slope </property> <property> aero/alpha-rad </property> </product> <property> simple/lift-flaps </property> </sum>
+    <sum> <product> <property> simple/lift-slope </property> <property> simple/wing-angle-rad </property> </product> <property> simple/lift-flaps </property> </sum>
    </min>
   </max>
  </function>
  <!-- Stalled: a flat plate's lift, most at 45 degrees, none at 90. -->
  <function name="simple/lift-stalled">
-  <product> <property> simple/mush-lift </property> <sin> <product> <value> 2 </value> <property> aero/alpha-rad </property> </product> </sin> </product>
+  <product> <property> simple/mush-lift </property> <sin> <product> <value> 2 </value> <property> simple/wing-angle-rad </property> </product> </sin> </product>
  </function>
  <!-- In a sideslip the wing keeps the cosine of the slip, squared, of its lift: only the air's speed square to the wing makes lift (Jones, NACA Report 863). -->
  <function name="simple/lift-in-a-slip">
@@ -341,7 +364,7 @@
    <property> simple/drag-own </property>
    <property> simple/drag-slip </property>
    <product> <difference> <value> 1 </value> <property> simple/stalled </property> </difference> <property> simple/drag-per-lift2 </property> <property> simple/lift-flying </property> <property> simple/lift-flying </property> </product>
-   <product> <property> simple/stalled </property> <value> 2 </value> <property> simple/mush-lift </property> <sin> <property> aero/alpha-rad </property> </sin> <sin> <property> aero/alpha-rad </property> </sin> </product>
+   <product> <property> simple/stalled </property> <value> 2 </value> <property> simple/mush-lift </property> <sin> <property> simple/wing-angle-rad </property> </sin> <sin> <property> simple/wing-angle-rad </property> </sin> </product>
   </sum>
  </function>
 
@@ -371,7 +394,7 @@
  </function>
  <function name="simple/pitch">
   <sum>
-   <product> <property> simple/nose-stiffness </property> <difference> <sin> <property> aero/alpha-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference> </product>
+   <product> <property> simple/nose-stiffness </property> <difference> <sin> <property> simple/wing-angle-rad </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference> </product>
    <product> <property> simple/pitch-damping </property> <property> velocities/q-aero-rad_sec </property> <property> simple/c2v </property> </product>
    <product> <property> simple/pitch-damping-alpha </property> <property> aero/alphadot-rad_sec </property> <property> simple/c2v </property> </product>
    <property> simple/tail </property>

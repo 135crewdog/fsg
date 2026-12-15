@@ -57,7 +57,7 @@ export function fly(flight, seconds, pilot = () => null) {
 export const inTheAir = (module, aircraft, heightFt, knots, options = {}) => Flight.start(module, aircraft, { airborne: { heightFt, knots }, terrain: SEA, ...options });
 
 /** The file's stall angle, degrees, read back from JSBSim. */
-export const stallAngle = (flight) => flight.get('simple/stall-angle-rad') * DEG;
+export const stallAngle = (flight) => (flight.get('simple/stall-angle-rad') - flight.get('metrics/iw-rad')) * DEG;
 
 // ---- hands ----
 

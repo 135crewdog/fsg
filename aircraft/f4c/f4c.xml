@@ -37,11 +37,14 @@
   The wing: 530 sq ft, 38.67 ft across, a mean chord of 16.04 ft (the NASA F-4C's: NASA CR-2144,
   table IV-2; Wings' card has 530 and 38.4). The air's forces act at the centre of gravity: the simple
   physics gives its turning moments directly, so nothing here has a lever arm.
+  The wing's incidence is nothing: its wing's angle is the fuselage's, as it has flown since its first flight
+  (aircraft/simple/aero.xml, "Lift"; milestone 6, feel round 1).
  -->
  <metrics>
   <wingarea unit="FT2"> 530 </wingarea>
   <wingspan unit="FT"> 38.67 </wingspan>
   <chord unit="FT"> 16.04 </chord>
+  <wing_incidence unit="DEG"> 0 </wing_incidence>
   <location name="AERORP" unit="IN">
    <x> 0 </x>
    <y> 0 </y>

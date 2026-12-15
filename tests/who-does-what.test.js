@@ -220,9 +220,12 @@ test('the KC-135R\'s numbers in the table are its files\'', () => {
   has(`half at ${declared('simple/steer-fade-kt')} knots`, 'simple/steer-fade-kt');
   assert.equal(KC135R.assists.groundFeet.steadies, 0);
   has('While the pilot steers he steadies nothing (kc135r.js)', 'KC135R.assists.groundFeet.steadies');
-  // The brakes: all of JSBSim's brake, and nothing to ease.
+  // The brakes: its own share of JSBSim's brake, and nothing to ease. (To 0.0.57 all of it, and the table said "The whole (1)"; since
+  // 0.0.58, milestone 6's feel round 1, less than the whole, the owner's 4,000 to 5,000 ft stop from a landing.)
   assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
-  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs, and nothing to ease`, 'simple/brakes-hold and the three that ease it');
+  assert.ok(declared('simple/brakes-hold') < 1, 'less than the whole');
+  has(`Less than the whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs`, 'simple/brakes-hold');
+  has('and nothing to ease (kc135r.xml, controls.xml)', 'the three that ease it');
   // The engines: four, their static thrust and their spool; the detent and the HUD's N1.
   const f108 = read('aircraft/kc135r/Engines/F108.xml');
   assert.equal(KC135R.controls.throttle.to.length, 4, 'one throttle, four engines');
