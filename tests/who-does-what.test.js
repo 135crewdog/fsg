@@ -87,7 +87,7 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
   // The brakes: how much of JSBSim's brake they hold with, and nothing to ease (milestone 5, pull request 5).
   assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
   // Since 0.0.59 (milestone 6, feel round 1, part D; #120) they build as it slows, by the owner's rule: the share of the hold they have at the speed they went on at.
-  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels standing still, half (${declared('simple/brakes-start')}) of it at the speed the Brakes went on at`, 'simple/brakes-hold and the share that builds');
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels standing still, ${declared('simple/brakes-start')} of it at the speed the Brakes went on at`, 'simple/brakes-hold and the share that builds');
   has('and nothing to ease (f4c.xml, controls.xml)', 'the three that ease it');
   // The limits the game reports.
   has(`${F4C.limits.g} g, ${F4C.limits.knots} knots (f4c.js)`, 'F4C.limits');
@@ -228,7 +228,7 @@ test('the KC-135R\'s numbers in the table are its files\'', () => {
   // 6's feel round 1, 0.27 of it at every speed, the owner's 4,000 to 5,000 ft stop from a landing, which he let go with his own rule.)
   assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
   // Since 0.0.59 (part D; #120) they build as it slows, by the owner's rule and his number.
-  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs standing still, half (${declared('simple/brakes-start')}) of it at the speed the Brakes went on at`, 'simple/brakes-hold and the share that builds');
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs standing still, ${declared('simple/brakes-start')} of it at the speed the Brakes went on at`, 'simple/brakes-hold and the share that builds');
   has('and nothing to ease (kc135r.xml, controls.xml)', 'the three that ease it');
   // The engines: four, their static thrust and their spool; the detent and the HUD's N1.
   const f108 = read('aircraft/kc135r/Engines/F108.xml');

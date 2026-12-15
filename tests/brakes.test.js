@@ -219,12 +219,13 @@ test('brakes: the Brakes button is one command of the shared control run\'s, whi
     assert.deepEqual(JSBSIMS.map((name) => flight.get(name)), [0, 0], 'the button off: off');
     flight.dispose();
   }
-  assert.deepEqual(NUMBERS.map((name) => declared(F4C, name)), [1, 0.5, 0, 0, 0], 'the F-4C: all of JSBSim\'s brake at a standstill, half of it at the speed they went on at, and nothing to ease');
+  assert.deepEqual(NUMBERS.map((name) => declared(F4C, name)), [1, 0.45, 0, 0, 0], 'the F-4C: all of JSBSim\'s brake at a standstill, 0.45 of it at the speed they went on at, and nothing to ease');
   assert.deepEqual(NUMBERS.map((name) => declared(P51D, name)), [0.45, 1, 0.1, 2, 8], 'the P-51D: under half of it, the same at every speed, easing as the tail comes up');
-  assert.deepEqual(NUMBERS.map((name) => declared(KC135R, name)), [1, 0.5, 0, 0, 0], 'the KC-135R: all of JSBSim\'s brake at a standstill, half of it at the speed they went on at, and nothing to ease (0.27 of JSBSim\'s brake at every speed in 0.0.58; all of it to 0.0.57)');
-  // The P-51D's rule is given 1: all of its hold at any speed. The other two: a straight line from a half at the speed they went on at to all of it standing still.
+  assert.deepEqual(NUMBERS.map((name) => declared(KC135R, name)), [1, 0.45, 0, 0, 0], 'the KC-135R: all of JSBSim\'s brake at a standstill, 0.45 of it at the speed they went on at, and nothing to ease (0.27 of JSBSim\'s brake at every speed in 0.0.58; all of it to 0.0.57)');
+  // The P-51D's rule is given 1: all of its hold at any speed. The other two: a straight line from 0.45 at the speed they went on at (the owner: "Make them all 0.45": the P-51D's own 0.45 of JSBSim's brake) to all of it standing still.
+  assert.deepEqual([F4C, KC135R, P51D].map((aircraft) => declared(aircraft, HOLD) * declared(aircraft, START)), [0.45, 0.45, 0.45], 'every airplane\'s brakes start at 0.45 of JSBSim\'s brake');
   assert.deepEqual([[0, 100], [60, 100], [100, 100], [10, 10]].map(([kt, from]) => builtAt(P51D, kt, from)), [1, 1, 1, 1]);
-  for (const aircraft of [F4C, KC135R]) assert.deepEqual([[0, 136], [34, 136], [68, 136], [136, 136], [5, 10], [20, 20]].map(([kt, from]) => builtAt(aircraft, kt, from)), [1, 0.875, 0.75, 0.5, 0.75, 0.5]);
+  for (const aircraft of [F4C, KC135R]) assert.deepEqual([[0, 136], [34, 136], [68, 136], [136, 136], [5, 10], [20, 20]].map(([kt, from]) => Math.round(builtAt(aircraft, kt, from) * 1e9) / 1e9), [1, 0.8625, 0.725, 0.45, 0.725, 0.45]);
   // The speed they went on at: the wheels' speed with them off, what it was with them on, a faster speed if there is one, and never less than 10 knots.
   assert.deepEqual([fromAt(50, 200, 0), fromAt(200, 150, 1), fromAt(200, 250, 1), fromAt(200, 5, 0), fromAt(SLOWEST_PRESS_FPS, 0.01, 1)], [200, 200, 250, SLOWEST_PRESS_FPS, SLOWEST_PRESS_FPS]);
   // The P-51D's easing, read off JSBSim with the airplane standing: the tailwheel's leg is pressed in further than the number, so all of the hold.
