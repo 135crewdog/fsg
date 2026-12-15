@@ -54,7 +54,7 @@ const skyFragment = `
 // The light from all round, as an environment: the same two colours at the same strength as the HemisphereLight
 // it replaces (white from above, the ground's green from below, 2.4), so paint is lit as it was. A
 // HemisphereLight's light on a surface is its colour times its strength over pi; an environment's is its colour
-// times scene.environmentIntensity. Built once.
+// times scene.environmentIntensity.
 const SKY_LIGHT = 0xffffff, GROUND_LIGHT = 0x8a9a70, AMBIENT = 2.4;
 function lightAllRound(scene, renderer) {
   const round = new THREE.Scene();
@@ -67,12 +67,20 @@ function lightAllRound(scene, renderer) {
       fragmentShader: 'uniform vec3 above, below; varying vec3 dir; void main() { gl_FragColor = vec4(dir.y > 0.0 ? above : below, 1.0); }',
     }),
   ));
-  const maker = new THREE.PMREMGenerator(renderer);
-  scene.environment = maker.fromScene(round, 0, 1, 100).texture;
+  // Made on the graphics card, so made again if the phone takes the card's memory away and gives it back
+  // (as the terrain's layers are, src/render/terrain.js): three.js does not remake it, and with no
+  // HemisphereLight the airplane would be lit by the sun alone.
+  let made = null;
+  const make = () => {
+    made?.dispose();
+    const maker = new THREE.PMREMGenerator(renderer);
+    made = maker.fromScene(round, 0, 1, 100);
+    maker.dispose();
+    scene.environment = made.texture;
+  };
   scene.environmentIntensity = AMBIENT / Math.PI;
-  maker.dispose();
-  round.children[0].geometry.dispose();
-  round.children[0].material.dispose();
+  make();
+  renderer.domElement.addEventListener('webglcontextrestored', make);
 }
 
 function canvas(width, height) {
