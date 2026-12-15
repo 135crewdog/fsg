@@ -684,15 +684,25 @@
    The steering and the brakes (milestone 6, pull request 5; tests/kc135r-ground.test.js, tests/brakes.test.js):
    a nosewheel airplane's. The steered wheel is down to half of the pedals at 28 knots, the F-4C's number. There
    is nothing to ease the brakes for: it stops straight with the nose never more than 2.2 degrees down.
-   How hard the brakes hold is its own (feel round 1, the owner, 15 December 2026: a stop of about 1,500 ft from
-   a landing was "Too short"; asked how long, "4,000-5,000"): 0.27 of JSBSim's brake, set by flying it, which
-   stops a landing off a 149 knot final in about 4,400 ft (0.25: 4,650; 0.3: 4,100; 0.4: 3,350; all of it, to
-   0.0.57: 1,500 to 1,650). No public figure for its stopping distance was found. One strength at every speed,
-   so they are gentle when slow too: a taxi stop from 20 knots takes 260 ft, and parked they hold it at idle
-   and on the detent but not at full power. No reversers: the engine's type certificate lists none for it (EASA).
+   Its brakes build as it slows (feel round 1, the owner, 15 December 2026; #120). A stop of about 1,500 ft from
+   a landing, on all of JSBSim's brake at every speed, was "Too short"; asked how long, "4,000-5,000". In 0.0.58
+   that was one strength at every speed, 0.27 of JSBSim's brake (a 4,400 ft landing stop), which was gentle when
+   slow too: a taxi stop from 20 knots took 6 s, and parked they did not hold it at full power. Part D's first
+   build, never merged, met his three figures (that landing stop, a taxi stop in 3 to 4 s, held still at full
+   power) with a hold of 0.85 and 0.3 of it at 20 knots and faster, which left all of the build to the last 20
+   knots; he did not want that, and gave the rule the shared control run has now: his starting share at the
+   speed the Brakes went on at, "at 0 knots, JSBSim applies a brake action of 1. The plane sits still." Under it
+   a longer landing stop is a slower taxi stop (from 0.1: 3,576 ft and 4.3 s; from 0.2: 3,137 ft and 3.3 s), and
+   he let the distances go: "What if we start at 0.5?" So: all of JSBSim's brake at a standstill (it holds at
+   full power with 0.72 of it), 0.45 of that at the speed they went on at (his last word: "Make them all
+   0.45", the P-51D's share of JSBSim's brake; flown here, the landing stops in 2,423 ft and a taxi stop takes 2.4 s). By throwaway flights the landing off
+   a 149 knot final stops in 2,320 ft and a taxi stop from 20 knots takes 2.3 s (from 0.7: 1,990 ft and 2.0 s).
+   No public figure for its stopping distance was found. No reversers: the engine's type certificate lists none
+   for it (EASA).
   -->
   <property value="28"> simple/steer-fade-kt </property>
-  <property value="0.27"> simple/brakes-hold </property>
+  <property value="1"> simple/brakes-hold </property>
+  <property value="0.45"> simple/brakes-start </property>
   <property value="0"> simple/brakes-ease-tail-ft </property>
   <property value="0"> simple/brakes-ease-none-deg </property>
   <property value="0"> simple/brakes-ease-all-deg </property>

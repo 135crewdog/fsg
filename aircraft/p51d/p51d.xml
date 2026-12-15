@@ -533,8 +533,14 @@
    tailwheel's load is for a hillside, where the nose's angle says nothing of the tail's height: flown at 0.05,
    0.1 and 0.2 ft, it holds parked down a 12 degree slope with each, and from 60 knots down a 5 degree slope
    it stops in 901, 1,136 and 1,572 ft (by the angle alone: 1,636 ft, and down 8 degrees it rolls away).
+
+   They are the same at every speed: the rule that builds the other airplanes' brakes as they slow (milestone
+   6, feel round 1, part D; #120) is given a starting share of 1 here, all of them from the press, at the
+   owner's word (15 December 2026: the P-51D "left exactly as it is", and "The 0.5 plan for all planes except
+   the Mustang"). Its brakes build already, as its tail comes down.
   -->
   <property value="0.45"> simple/brakes-hold </property>
+  <property value="1"> simple/brakes-start </property>
   <property value="0.1"> simple/brakes-ease-tail-ft </property>
   <property value="2"> simple/brakes-ease-none-deg </property>
   <property value="8"> simple/brakes-ease-all-deg </property>

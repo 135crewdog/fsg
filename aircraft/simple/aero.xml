@@ -130,7 +130,8 @@
       simple/adverse-yaw           how much full aileron swings the nose the wrong way
     On the ground (read by the shared control run alone: the steered wheel's share of the pedals, and the brakes)
       simple/steer-fade-kt         the ground speed at which the steered wheel is down to half of the pedals, knots
-      simple/brakes-hold           how hard the brakes hold: the share of JSBSim's full brake the Brakes button gives, 0 to 1
+      simple/brakes-hold           how hard the brakes hold: the share of JSBSim's full brake the Brakes button gives standing still, 0 to 1
+      simple/brakes-start          the brakes build as the airplane slows: the share of that hold they have at the speed they went on at, 0 to 1; all of it at a standstill, a straight line between (1: the same at every speed)
       simple/brakes-ease-tail-ft   a taildragger's brakes ease as its tail comes up: all of them with the steered wheel's leg pressed in this far, ft (nothing: they never ease)
       simple/brakes-ease-none-deg  with the tailwheel off the ground: no brakes with the nose this many degrees up or lower ...
       simple/brakes-ease-all-deg   ... and all of them with it this many degrees up or higher

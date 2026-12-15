@@ -86,7 +86,9 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
   has(`full rudder holds ${Math.round((declared('simple/rudder-power') / declared('simple/yaw-stiffness')) * (180 / Math.PI))}° of slip`, 'simple/rudder-power over simple/yaw-stiffness');
   // The brakes: how much of JSBSim's brake they hold with, and nothing to ease (milestone 5, pull request 5).
   assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
-  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels, and nothing to ease`, 'simple/brakes-hold and the three that ease it');
+  // Since 0.0.59 (milestone 6, feel round 1, part D; #120) they build as it slows, by the owner's rule: the share of the hold they have at the speed they went on at.
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels standing still, ${declared('simple/brakes-start')} of it at the speed the Brakes went on at`, 'simple/brakes-hold and the share that builds');
+  has('and nothing to ease (f4c.xml, controls.xml)', 'the three that ease it');
   // The limits the game reports.
   has(`${F4C.limits.g} g, ${F4C.limits.knots} knots (f4c.js)`, 'F4C.limits');
 });
@@ -140,6 +142,8 @@ test('the P-51D\'s numbers in the table are its files\'', () => {
   has(`${P51D.assists.groundFeet.steadies} of the pedals for each degree a second (p51d.js)`, 'P51D.assists.groundFeet.steadies');
   // The brakes: how much of JSBSim's brake they hold with, and how they ease.
   has(`(${declared('simple/brakes-hold')}) of JSBSim's brake`, 'simple/brakes-hold');
+  assert.equal(declared('simple/brakes-start'), 1, 'the same at every speed');
+  has(`The same at every speed, all of that from the press (a starting share of ${declared('simple/brakes-start')}): its brakes build already, as its tail comes down`, 'simple/brakes-start');
   has(`pressed in ${declared('simple/brakes-ease-tail-ft')} ft or the nose is ${declared('simple/brakes-ease-all-deg')}° up or more, none with the tailwheel off the runway and the nose ${declared('simple/brakes-ease-none-deg')}° up or lower`, 'the three that ease them');
   // The engine: its static thrust, and the propeller's shown speed at idle and at full power.
   const merlin = read('aircraft/p51d/Engines/Merlin.xml');
@@ -220,11 +224,11 @@ test('the KC-135R\'s numbers in the table are its files\'', () => {
   has(`half at ${declared('simple/steer-fade-kt')} knots`, 'simple/steer-fade-kt');
   assert.equal(KC135R.assists.groundFeet.steadies, 0);
   has('While the pilot steers he steadies nothing (kc135r.js)', 'KC135R.assists.groundFeet.steadies');
-  // The brakes: its own share of JSBSim's brake, and nothing to ease. (To 0.0.57 all of it, and the table said "The whole (1)"; since
-  // 0.0.58, milestone 6's feel round 1, less than the whole, the owner's 4,000 to 5,000 ft stop from a landing.)
+  // The brakes: all of JSBSim's brake standing still, and nothing to ease. (To 0.0.57 all of it at every speed; in 0.0.58, milestone
+  // 6's feel round 1, 0.27 of it at every speed, the owner's 4,000 to 5,000 ft stop from a landing, which he let go with his own rule.)
   assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
-  assert.ok(declared('simple/brakes-hold') < 1, 'less than the whole');
-  has(`Less than the whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs`, 'simple/brakes-hold');
+  // Since 0.0.59 (part D; #120) they build as it slows, by the owner's rule and his number.
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs standing still, ${declared('simple/brakes-start')} of it at the speed the Brakes went on at`, 'simple/brakes-hold and the share that builds');
   has('and nothing to ease (kc135r.xml, controls.xml)', 'the three that ease it');
   // The engines: four, their static thrust and their spool; the detent and the HUD's N1.
   const f108 = read('aircraft/kc135r/Engines/F108.xml');
