@@ -12,8 +12,10 @@ import * as P from './simple-pilot.js';
 const DEG = 180 / Math.PI, KT = 1.6878;
 const turn = (to, from) => ((to - from + 540) % 360) - 180;
 const most = (rows, f) => Math.max(...rows.map(f));
-/** JSBSim's own brake (both wheels' are the same), and how much of its hold the airplane's brakes have at its speed. */
-const BRAKE = 'fcs/left-brake-cmd-norm', BUILT = 'simple/brakes-built';
+/** JSBSim's own brake (both wheels' are the same); the Brakes button's command; how much of its hold the airplane's brakes have for the speed; and the speed they went on at, ft/s. */
+const BRAKE = 'fcs/left-brake-cmd-norm', BUTTON = 'fcs/brakes-cmd-norm', BUILT = 'simple/brakes-built', FROM = 'simple/brakes-from-fps';
+/** What the brakes did at a step, read after it. */
+const braked = (flight) => ({ jsbsimsBrake: flight.get(BRAKE), command: flight.get(BUTTON), built: flight.get(BUILT), fromFps: flight.get(FROM) });
 
 /** What a step's row adds to what the pilot sees: the heading off the start's, the swing, the ground speed, where it is from the start (feet), and what touches. */
 export function watch(flight, from, heading0) {
@@ -28,8 +30,9 @@ export function watch(flight, from, heading0) {
  * flight had it and the speed with the throttle, which settles on a 3 degree path; with the wheels `flareFt` up,
  * idle, and the nose held `flareDeg` above where level flight had it until a wheel touches; from the step after:
  * idle, the Brakes button as `brake` says, the phone level, the slider untouched, until it has stood still 3 s.
- * Returns the final's steady part, the touchdown, the stop, the rows on the runway (each with JSBSim's brake and
- * the brakes' share at that speed, after its step) and the touches reported.
+ * Returns every row, the final's steady part, the touchdown, the stop, the rows on the runway (each with JSBSim's
+ * brake, the button's command, the brakes' share for the speed and the speed they went on at, after its step)
+ * and the touches reported.
  */
 export function landing(m, aircraft, { knots, aboveFt = 600, flareFt = 50, flareDeg = 2, brake = true, sets = [], fieldFt = 0, seconds = 240 } = {}) {
   const options = { controls: { gear: true, flaps: 1 }, crashOverride: false, sets, ...(fieldFt ? { terrain: flatSource(fieldFt) } : null) };
@@ -55,14 +58,14 @@ export function landing(m, aircraft, { knots, aboveFt = 600, flareFt = 50, flare
     const events = flight.rules.takeEvents();
     touches.push(...events.filter((e) => e.type === 'touch')); touchdowns.push(...events.filter((e) => e.type === 'touchdown'));
     if (flight.ended) break;
-    Object.assign(r, { jsbsimsBrake: flight.get(BRAKE), built: flight.get(BUILT) });
+    Object.assign(r, braked(flight));
     rows.push(r);
   }
   const ended = flight.ended;
   flight.dispose();
   const final = rows.filter((r) => r.final && r.t > rows[0].t + 10), onRunway = rows.filter((r) => r.landed);
   const braking = stopped ? onRunway.filter((r) => r.t <= stopped.t) : onRunway;
-  return { final, down, stopped, onRunway, braking, touches, touchdowns, ended, ft: stopped ? Math.hypot(stopped.north - down.north, stopped.east - down.east) : null, seconds: stopped ? stopped.t - down.t : null,
+  return { rows, final, down, stopped, onRunway, braking, touches, touchdowns, ended, ft: stopped ? Math.hypot(stopped.north - down.north, stopped.east - down.east) : null, seconds: stopped ? stopped.t - down.t : null,
     heading: down ? most(onRunway, (r) => Math.abs(r.off - down.off)) : null, ...(stopped ? gentleThenFirm(braking) : null) };
 }
 
@@ -78,8 +81,8 @@ export function gentleThenFirm(braking) {
 /**
  * A taxi stop: from the numbers, an unhurried throttle brings it to a taxi two or three knots under `knots` and holds
  * it there `holdSeconds` (the engines settled, as on a taxi), then lets it come up to `knots`; there, idle and the
- * Brakes button on together, the phone level and the slider untouched, until it has stood still 3 s. Returns the
- * row the brakes went on at, the taxi's rows before it, the rows of the stop and the stop.
+ * Brakes button on together, the phone level and the slider untouched, until it has stood still 3 s. Returns every
+ * row, the row the brakes went on at, the taxi's rows before it, the rows of the stop and the stop.
  */
 export function taxiStop(m, aircraft, { knots = 20, holdSeconds = 10, sets = [] } = {}) {
   const flight = Flight.start(m, aircraft, { sets }), from = flight.where(), heading0 = P.seen(flight).heading, rows = [];
@@ -97,12 +100,12 @@ export function taxiStop(m, aircraft, { knots = 20, holdSeconds = 10, sets = [] 
     flight.fly({ throttle, brake: Boolean(on), pitch: 0, roll: 0, rudder: 0 });
     assert.equal(flight.step(1), 0, 'JSBSim stepped');
     assert.equal(flight.ended, null, 'the flight goes on');
-    Object.assign(r, { throttle, jsbsimsBrake: flight.get(BRAKE), built: flight.get(BUILT), braked: Boolean(on) });
+    Object.assign(r, { throttle, ...braked(flight), braked: Boolean(on) });
     rows.push(r);
   }
   flight.dispose();
   const taxi = rows.filter((r) => !r.braked && reached !== null && r.t >= reached), braking = rows.filter((r) => r.braked && (!stopped || r.t <= stopped.t)), after = rows.filter((r) => r.braked);
-  return { on, stopped, taxi, braking, ft: stopped ? Math.hypot(stopped.north - on.north, stopped.east - on.east) : null, seconds: stopped ? stopped.t - on.t : null,
+  return { rows, on, stopped, taxi, braking, ft: stopped ? Math.hypot(stopped.north - on.north, stopped.east - on.east) : null, seconds: stopped ? stopped.t - on.t : null,
     heading: on ? most(after, (r) => Math.abs(r.off - on.off)) : null, lowestNose: on ? Math.min(...after.map((r) => r.pitch)) : null,
     touched: [...new Set(after.flatMap((r) => r.touching.filter((name) => !/wheel/.test(name))))], ...(stopped ? gentleThenFirm(braking) : null) };
 }

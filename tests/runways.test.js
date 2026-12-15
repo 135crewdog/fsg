@@ -37,8 +37,11 @@
 //   listed, and those that did not fit before."
 //                     Read as: the landing of tests/checkride/landing.js (the F-4C's 150 knot final with gear and
 //                     full flaps, the Brakes on at the touch) over flat ground at the runway's height, which is
-//                     what a level runway is. "The brakes of 0.0.58": the same flight started with the two
-//                     numbers of part D as nothing (a start's `sets`), all of JSBSim's brake at every speed.
+//                     what a level runway is. "The brakes of 0.0.58": the same flight started with part D's
+//                     starting share as 1 (a start's `sets`), all of JSBSim's brake at every speed.
+// Part D's second build (the owner's own rule, the same day, and his "What if I stop caring about 'realistic'
+// ground roll distances? What if we start at 0.5?") keeps the report as line E9: the first build's stop of about
+// 3,000 ft no longer fitted six runways (on record in the plan); this one is of about 2,100 ft.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { F4C } from '../src/sim/aircraft/f4c.js';
@@ -197,12 +200,12 @@ test('KC-135R, reported, no pass or fail (milestone 6, pull request 5): "The sam
   for (const o of all) assert.equal(o.stepsOutside, 0, `${o.name}: no step outside its patch`);
 });
 
-test('F-4C, reported, no pass or fail (milestone 6, feel round 1, D9): "the runways the F-4C\'s longer stop no longer fits": its landing at each of the 27 runways\' own heights, with the brakes of 0.0.58 and with these, the stop beside the runway\'s length', () => {
+test('F-4C, reported, no pass or fail (milestone 6, feel round 1, D9 and E9): "the runways the F-4C\'s longer stop no longer fits": its landing at each of the 27 runways\' own heights, with the brakes of 0.0.58 and with these, the stop beside the runway\'s length', () => {
   const IN = 1000, ways = [...new Map(ends.map((end) => [end.way, end])).values()].toSorted((a, b) => a.at.runway.lengthFt - b.at.runway.lengthFt);
   assert.equal(ways.length, 27, 'each runway once');
   const rows = ways.map((end) => {
     const { lengthFt, ident, farIdent } = end.at.runway, heightFt = end.at.heightFt;
-    const now = landing(module, F4C, { knots: 150, fieldFt: heightFt }), was = landing(module, F4C, { knots: 150, fieldFt: heightFt, sets: [['simple/brakes-fast', 1], ['simple/brakes-fast-kt', 0]] });
+    const now = landing(module, F4C, { knots: 150, fieldFt: heightFt }), was = landing(module, F4C, { knots: 150, fieldFt: heightFt, sets: [['simple/brakes-start', 1]] });
     for (const l of [now, was]) assert.ok(l.ended === null && l.stopped && l.down.touching.every((name) => /main wheel/.test(name)), `${end.name}: it lands on its main wheels and stops`);
     return { name: `${fieldName(end.way)} ${ident}/${farIdent}`, lengthFt, heightFt, touchKt: now.down.groundKt, nowFt: now.ft, wasFt: was.ft, fits: IN + now.ft <= lengthFt, fitted: IN + was.ft <= lengthFt };
   });

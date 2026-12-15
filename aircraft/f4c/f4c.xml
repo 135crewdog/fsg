@@ -496,16 +496,17 @@
    presses the nose down onto a wheel that is there to take it. With nothing to ease, the two angles are not read.
 
    They build as it slows (milestone 6, feel round 1, part D, docs/milestones/6.md; the owner's idea, #120, and
-   his figure of 15 December 2026: a landing stop of "about 3,000 ft", gentle at first and firm at the end): a
-   quarter of them at 120 knots over the ground and faster, all of them standing still, a straight line between.
-   Set by flying the landing off its 150 knot final, which touches at 136 knots: 0.25 at 120 knots stops it in
-   3,048 ft (0.2 at 140: 2,828; 0.3 at 140: 2,492; 0.2 at 100: 3,856; 0.3 at 100: 3,113; the same brakes at every
-   speed, to 0.0.58: 1,447). To 0.0.58, with all of JSBSim's brake at every speed, it stopped from 150 knots on
-   the runway in 2,015 ft and from 100 in 947; tests/brakes.test.js reports both today.
+   his rule and his number of 15 December 2026): half of them at the speed the Brakes went on at, all of them at
+   a standstill, a straight line between. The landing off its 150 knot final, which touches at 136 knots: by
+   throwaway flights 2,066 ft from a half, 1,753 from 0.7, 2,728 from a quarter and 2,929 from a fifth (the same
+   brakes at every speed, to 0.0.58: 1,447). His first figure, a landing stop of "about 3,000 ft", he let go
+   ("What if I stop caring about 'realistic' ground roll distances? What if we start at 0.5?"); the first build
+   of part D met it by the ground speed alone (a quarter at 120 knots and faster: 3,048 ft) and was never merged.
+   To 0.0.58, with all of JSBSim's brake at every speed, it stopped from 150 knots on the runway in 2,015 ft and
+   from 100 in 947; tests/brakes.test.js reports both today.
   -->
   <property value="1"> simple/brakes-hold </property>
-  <property value="0.25"> simple/brakes-fast </property>
-  <property value="120"> simple/brakes-fast-kt </property>
+  <property value="0.5"> simple/brakes-start </property>
   <property value="0"> simple/brakes-ease-tail-ft </property>
   <property value="0"> simple/brakes-ease-none-deg </property>
   <property value="0"> simple/brakes-ease-all-deg </property>

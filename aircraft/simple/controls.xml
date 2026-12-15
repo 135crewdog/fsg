@@ -139,13 +139,20 @@
     They build as the airplane slows, on an airplane whose file says so (milestone 6, feel round 1, part D,
               docs/milestones/6.md; the owner's idea, #120, 10 December 2026: "Progressively and steadily
               adding braking action as the aircraft slows", and 15 December: "This is how real pilots in the
-              real world apply brakes"). All of the hold standing still; less in a straight line as the
-              wheels' speed over the ground rises; simple/brakes-fast of it at simple/brakes-fast-kt and
-              faster. Early in a landing roll the wing still carries weight and the air does much of the
-              slowing, and a pilot's toes come in as the speed falls (the FAA's Airplane Flying Handbook,
-              chapter 9). By the speed, not by time: the button is tapped, not held, and a taxi stop must be
-              firm. An airplane whose simple/brakes-fast-kt is nothing has the same brakes at every speed:
-              the P-51D, whose brakes build already as its tail comes down.
+              real world apply brakes"). The rule is his (15 December 2026): "The variable unique to each
+              plane is the starting percentage of JSBSim brake applied the moment the button is pressed",
+              "as the jet slows the brakes are applied harder", and "at 0 knots, JSBSim applies a brake
+              action of 1. The plane sits still." So: simple/brakes-start of the hold at the speed over the
+              ground the Brakes went on at, all of the hold at a standstill, a straight line between by the
+              wheels' speed. Three things of the rule are this file's own. A press slower than 10 knots
+              counts as a press at 10: a parked airplane has no speed to measure from, and so has all of its
+              brakes. With the Brakes on and the airplane speeding up against them, the speed they count
+              from rises with it, so they are at the starting share at that speed and build from there. And
+              left on in the air, where the game sends this command as 0, they go on at the touch, at the
+              touchdown's speed. An airplane whose simple/brakes-start is 1 has the same brakes at every
+              speed: the P-51D, whose brakes build already as its tail comes down. (The first build of part
+              D, never merged, went by the ground speed alone, with two numbers; and a build by the clock
+              was flown: it cannot tell a taxi stop from a landing. Both are in the plan.)
     In the air   the button does nothing, and that is the game's rule, not this file's (src/sim/game.js: with no
               wheel on the ground the Brakes button drives nothing, so this command reads 0 there).
   What it replaces: from milestone 3 (docs/milestones/3-replan.md, pull request 4; the owner, 28 November
@@ -551,34 +558,44 @@
    </clipto>
   </fcs_function>
   <!--
-   How much of its hold the airplane's brakes have at this speed, 0 to 1: all of it, unless the airplane's file
-   says where they are gentle (simple/brakes-fast-kt more than nothing). Then all of it standing still, less in a
-   straight line as the wheels' speed over the ground rises, down to simple/brakes-fast of it at
-   simple/brakes-fast-kt and faster. (The ground speed is the one JSBSim worked out a step ago: a 120th of a second.)
+   The speed over the ground the Brakes went on at, ft/s. With them off it follows the wheels' speed; with them on
+   it keeps what it had (this function's own answer of a step ago), or the wheels' speed if that is faster. Never
+   less than 10 knots (16.878 ft/s). (The ground speed is the one JSBSim worked out a step ago: a 120th of a second.)
+  -->
+  <fcs_function name="simple/brakes-from-fps">
+   <function>
+    <max>
+     <value> 16.878 </value>
+     <property> velocities/vg-fps </property>
+     <ifthen>
+      <gt> <property> fcs/brakes-cmd-norm </property> <value> 0 </value> </gt>
+      <property> simple/brakes-from-fps </property>
+      <value> 0 </value>
+     </ifthen>
+    </max>
+   </function>
+  </fcs_function>
+  <!--
+   How much of its hold the airplane's brakes have now, 0 to 1, for the speed: simple/brakes-start of it at the
+   speed they went on at, all of it at a standstill, a straight line between. (With a starting share of 1 this is
+   1 and nothing else: 1 plus nothing times a number.)
   -->
   <fcs_function name="simple/brakes-built">
    <function>
-    <ifthen>
-     <gt> <property> simple/brakes-fast-kt </property> <value> 0 </value> </gt>
-     <difference>
-      <value> 1 </value>
-      <product>
-       <difference> <value> 1 </value> <property> simple/brakes-fast </property> </difference>
-       <min>
-        <value> 1 </value>
-        <quotient> <property> velocities/vg-fps </property> <product> <property> simple/brakes-fast-kt </property> <value> 1.6878 </value> </product> </quotient>
-       </min>
-      </product>
-     </difference>
-     <value> 1 </value>
-    </ifthen>
+    <sum>
+     <property> simple/brakes-start </property>
+     <product>
+      <difference> <value> 1 </value> <property> simple/brakes-start </property> </difference>
+      <difference> <value> 1 </value> <quotient> <property> velocities/vg-fps </property> <property> simple/brakes-from-fps </property> </quotient> </difference>
+     </product>
+    </sum>
    </function>
    <clipto>
     <min> 0 </min>
     <max> 1 </max>
    </clipto>
   </fcs_function>
-  <!-- Both wheel brakes, 0 to 1 of JSBSim's full brake: the button, by how hard this airplane's brakes hold, by how much of that they have with the tail where it is, by how much of it they have at this speed. -->
+  <!-- Both wheel brakes, 0 to 1 of JSBSim's full brake: the button, by how hard this airplane's brakes hold, by how much of that they have with the tail where it is, by how much of it they have for the speed, against the speed they went on at. -->
   <fcs_function name="simple/brakes-asked">
    <function>
     <product> <property> fcs/brakes-cmd-norm </property> <property> simple/brakes-hold </property> <property> simple/brakes-eased </property> <property> simple/brakes-built </property> </product>
