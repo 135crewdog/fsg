@@ -109,8 +109,8 @@ test('wing set: "the F-4C\'s circuit on each trim and a recorded takeoff of each
 // ---- the KC-135R's nose above its flight path, beside a twin with no incidence ----
 
 const A = KC135R, FLAPS_20 = 0.4;
-/** The twin: the tanker's file with no incidence, and its settings' two angles the wing's own again (the airplane of 0.0.57 in the air). */
-const TWIN = { ...A, trimsToDeg: A.trimsToDeg + WING_SET.value, buffet: { onsetDeg: A.buffet.onsetDeg + WING_SET.value, fullDeg: A.buffet.fullDeg + WING_SET.value } };
+/** The twin: the tanker's file with no incidence, and its settings to match: JSBSim's trim stops at the wing's own stall angle, and the buffet's band has no setting (the airplane of 0.0.57 in the air). */
+const TWIN = { ...A, trimsToDeg: A.trimsToDeg + WING_SET.value, buffet: { ...A.buffet, setDeg: 0 } };
 const modules = {};
 const moduleOf = (aircraft) => (modules[aircraft === A ? 'now' : 'twin'] ??= (async () => {
   const m = await moduleWith(A, 'weh');

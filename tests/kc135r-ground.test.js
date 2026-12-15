@@ -88,6 +88,8 @@ import * as P from './checkride/simple-pilot.js';
 
 const A = KC135R;
 const DEG = 180 / Math.PI, KT = 1.6878, FLAPS_20 = 0.4;
+/** The stall in the fuselage's angle of attack, degrees, which the state has: the wing's stall angle less how far the wing is set nose-up on the fuselage. */
+const STALL_DEG = A.buffet.fullDeg - A.buffet.setDeg;
 const show = (digits) => (x) => (x === null || x === undefined ? 'never' : x.toFixed(digits));
 const f0 = show(0), f1 = show(1), f2 = show(2);
 const least = (rows, f) => Math.min(...rows.map(f)), most = (rows, f) => Math.max(...rows.map(f)), mean = (rows, f) => rows.reduce((sum, r) => sum + f(r), 0) / rows.length;
@@ -184,14 +186,14 @@ test('kc135r ground: "Takeoff at flaps 20, full power, the slider untouched: ful
   const rollFt = Math.hypot(liftoff.north, liftoff.east), heading = most(onRoll, (r) => Math.abs(r.off)), tail = Math.min(noseUpFor(point('tail underside')), noseUpFor(point('boom')));
   const climb = (from, to) => { const w = flying.filter((r) => r.t >= liftoff.t + from && r.t < liftoff.t + to); return `${f1(mean(w, (r) => r.kt))} kt (${f0(least(w, (r) => r.kt))} to ${f0(most(w, (r) => r.kt))})`; };
   assert.ok(flying.at(-1).t >= liftoff.t + 188, 'flown three minutes on');
-  report.line(`kc135r ground: the takeoff, flaps 20, full power, full back tilt from 80 kt, the slider never touched: the nosewheel lifts at ${f1(nose.kt)} kt (${ROTATION.value} within 10), it flies off at ${f1(liftoff.kt)} kt after ${f0(rollFt)} ft and ${f1(liftoff.t - rows[0].t)} s with the nose ${f1(liftoff.pitch)} degrees up and the wing at ${f1(liftoff.alpha)} of ${f1(A.buffet.fullDeg)} degrees (under 3,500 ft); the heading within ${f2(heading)} degrees on the roll (1); touched besides the wheels: ${touched(rows).join(', ') || 'nothing'}`);
+  report.line(`kc135r ground: the takeoff, flaps 20, full power, full back tilt from 80 kt, the slider never touched: the nosewheel lifts at ${f1(nose.kt)} kt (${ROTATION.value} within 10), it flies off at ${f1(liftoff.kt)} kt after ${f0(rollFt)} ft and ${f1(liftoff.t - rows[0].t)} s with the nose ${f1(liftoff.pitch)} degrees up and the wing at ${f1(liftoff.alpha)} of ${f1(STALL_DEG)} degrees (under 3,500 ft); the heading within ${f2(heading)} degrees on the roll (1); touched besides the wheels: ${touched(rows).join(', ') || 'nothing'}`);
   say(`the nose with a wheel still on the runway: ${f1(most(rows.filter((r) => r.onWheels), (r) => r.pitch))} degrees up at the most; the tail's underside is on the runway at ${f1(tail)}`);
   say(`reported, once it flies the phone level, full power: the mean speed over the 84 s from 20 s after liftoff ${climb(20, 104)}, and over the next 84 s ${climb(104, 188)}, beside the owner's ${CLIMBOUT.value} (${CLIMBOUT.where}); the nose ${f0(most(flying, (r) => r.pitch))} degrees up at the most, the wing never past ${f1(most(flying, (r) => r.alpha))} degrees; ${f0(flying.at(-1).ft)} ft up three minutes after liftoff`);
   assert.ok(Math.abs(nose.kt - ROTATION.value) <= 10, `the nosewheel lifts at ${nose.kt} kt`);
   assert.ok(rollFt < 3500, `airborne in ${rollFt} ft`);
   assert.ok(heading <= 1, `the heading within 1 degree (${heading})`);
   assert.deepEqual(touched(rows), [], 'nothing but wheels touches, the tail included');
-  assert.ok(most(flying, (r) => r.alpha) < A.buffet.fullDeg, 'and it does not stall in the climb');
+  assert.ok(most(flying, (r) => r.alpha) < STALL_DEG, 'and it does not stall in the climb');
 });
 
 // ---- the landing ----

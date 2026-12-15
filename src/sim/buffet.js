@@ -21,12 +21,17 @@ const clamp01 = (x) => Math.max(0, Math.min(1, x));
  *   fullDeg       where it is full: the stall angle
  *   flapsOnsetDeg where it begins with the flaps at `flapsAt` or further down; between up and there, in proportion
  *   flapsAt       the flap position from which the flapped band holds
- * Rising in a straight line from the onset to full, and full beyond it, as Wings' did.
+ *   setDeg        how far the wing is set nose-up on the fuselage (the aircraft file's wing incidence; none, nothing)
+ * Rising in a straight line from the onset to full, and full beyond it, as Wings' did. The band's angles are the
+ * wing's, nose up or down alike, as the stall is (aircraft/simple/aero.xml); the angle of attack given is the
+ * state's, the fuselage's, so the wing's setting is added to it before its size is taken (milestone 6, feel round
+ * 1: taken off the band instead, a wing set 2.71 degrees up shook at 10.7 degrees nose-down, 5 short of its stall
+ * there; Codex found it, #153).
  */
 export function buffetOf(band, alphaDeg, knots, flaps = 0) {
   if (!band || !(knots > 0)) return 0;
   const share = band.flapsAt ? clamp01(flaps / band.flapsAt) : 0;
   const onset = band.onsetDeg + share * ((band.flapsOnsetDeg ?? band.onsetDeg) - band.onsetDeg);
-  const rise = clamp01((Math.abs(alphaDeg) - onset) / (band.fullDeg - onset));
+  const rise = clamp01((Math.abs(alphaDeg + (band.setDeg ?? 0)) - onset) / (band.fullDeg - onset));
   return rise * Math.min(1, (knots / BUFFET_FULL_KT) ** 2);
 }
