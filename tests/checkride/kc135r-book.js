@@ -81,6 +81,15 @@ export const ZERO_G_ARC = { value: [20, 25], unit: 's of zero g, from 350 kt in 
 // ---- what its numbers are from ----
 
 export const LIFT_SLOPE = { value: 0.082, unit: 'lift coefficient a degree', source: WAR_WAGON, where: 'section 6.2: NASA TM 73,250, flaps up (0.083 at flaps 30, 0.079 at 50); section 8.3: 0.0825 in flight, the cruise' };
+/**
+ * How far the wing is set nose-up on the fuselage, as the simple physics has it: the angle the fuselage is below
+ * the air's path when the clean wing makes no lift (the wing's own 2 degrees of incidence, and its camber's
+ * share). The tunnel's, the whole model with its tail at 0 degrees; with the tail 6 degrees trailing edge up it
+ * read 1.92, and with no tail 3.1 (section 6.2). The one public trim point in flight agrees: about 240,000 lb at
+ * 21,000 ft and 622 ft/s with the nose 2.5 degrees up (section 13, G5) is a lift coefficient of 0.42, 5.1 degrees
+ * of this file's lift slope, so 2.6 degrees of it are the wing's setting. Milestone 6, feel round 1.
+ */
+export const WING_SET = { value: 2.71, unit: 'degrees', source: WAR_WAGON, where: 'section 2.1: NASA TM 73,250, figure 8(a), data page 28, the zero-lift angle of the basic configuration, tail at 0 (section 1: the wing\'s incidence, 2 degrees)' };
 /** NASA's drag measured in flight on its KC-135A at Mach 0.75, at two lifts: the file's polar is the line through them. */
 export const DRAG_IN_FLIGHT = { value: [[0.40, 0.0233], [0.50, 0.0279]], unit: 'lift coefficient and drag coefficient, Mach 0.75', source: WAR_WAGON, where: 'section 9.4: NASA CP-2211 (Lux, 1982), figure 6' };
 export const DRAG_RISE = { value: [0.0192, 0.0701], unit: 'drag coefficient at a lift of 0.3: Mach 0.50, Mach 0.95', source: WAR_WAGON, where: 'section 9.1: AFFDL-TR-77-23, figure 43' };

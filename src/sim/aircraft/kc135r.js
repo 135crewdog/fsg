@@ -38,14 +38,15 @@ export const KC135R = {
   standingPitchDeg: 0,
   /**
    * For a flight started in the air, which only the tests do (the game starts every flight parked): the angle of
-   * attack, degrees, at which JSBSim's own trim stops looking for level flight. Its stall angle. Left alone,
+   * attack, degrees, at which JSBSim's own trim stops looking for level flight. Its stall angle, the fuselage's
+   * (the wing's 13.39 less the 2.71 it is set at: aircraft/kc135r/kc135r.xml, the wing's incidence). Left alone,
    * JSBSim looks from 5 degrees below to 20 above and gives up unless the far end holds the weight ("wdot doesn't
    * appear to be trimmable": v1.3.3, FGTrimAxis.cpp and FGTrim.cpp, read); at 20 degrees this wing is fully
    * stalled, so no start slower than 198 knots clean was found. The F-4C's and the P-51D's wings still fly there,
    * and their settings do not ask. It changes nothing in a flight: JSBSim reads it for its trim and for a stall
    * warning number the game does not use.
    */
-  trimsToDeg: 13.39,
+  trimsToDeg: 10.68,
   /**
    * Which JSBSim command each of the game's controls drives (f4c.js has the nine). The one throttle works all four
    * engines. The flaps and the speedbrakes (the spoilers, both wings') drive the aircraft file's own systems. The
@@ -105,14 +106,16 @@ export const KC135R = {
     },
   },
   /**
-   * The buffet the chase camera shakes with near the stall (src/sim/buffet.js), by the angle of attack:
-   *   fullDeg    13.4: its stall angle (the aircraft file's stall speed and lift slope; tests/kc135r.test.js reads
-   *              it back from JSBSim)
-   *   onsetDeg   11.7: the angle of attack in level flight 7% above its 143 knot stall, 13.4 over 1.07 squared.
+   * The buffet the chase camera shakes with near the stall (src/sim/buffet.js), by the angle of attack, which is
+   * the fuselage's: the wing's less the 2.71 degrees it is set at (the aircraft file's metrics; since 0.0.58).
+   *   fullDeg    10.7: its stall angle, the wing's 13.4 (the aircraft file's stall speed and lift slope;
+   *              tests/kc135r.test.js reads it back from JSBSim) less the 2.71
+   *   onsetDeg   9.0: the angle of attack in level flight 7% above its 143 knot stall: the wing's 13.4 over 1.07
+   *              squared, 11.7, less the 2.71.
    *              A transport's stall warning begins some knots above its stall; the 7% is this file's own
    *              (Reasoned: no source read for it; the owner's phone is its test in pull request 6).
    */
-  buffet: { onsetDeg: 11.7, fullDeg: 13.4 },
+  buffet: { onsetDeg: 9.0, fullDeg: 10.7 },
   /**
    * A name for each wheel and airframe contact point, in the aircraft file's order (tests/kc135r.test.js checks it
    * against the file). The nosewheel is first: it is the steered wheel. The points of its airframe are the owner's

@@ -183,7 +183,7 @@ import { PILOT, leanFor, pitchStickHeld, throughTheTilt, tiltForPitchStick, wand
 
 const A = KC135R;
 const { WEIGHT, STATIC_THRUST, MOST_N1, IDLE_THRUST, SPOOL_UP, STALL_CLEAN, STALL_FLAPS_30, STALL_LANDING, PUBLIC_STALL_FLAPS_30, TOP_SPEED, CRUISE_SPEED, CLIMB, CEILING,
-  G_LIMIT, G_LIMIT_PUSH, G_MOST, ROLL_RATE, ZERO_G_ARC, TRIM_SPEEDS, APPROACH_SPEEDS, ROTATION, CLIMBOUT, DETENT, STANDING_LEVEL_WITHIN, WITHIN } = BOOK;
+  G_LIMIT, G_LIMIT_PUSH, G_MOST, ROLL_RATE, ZERO_G_ARC, TRIM_SPEEDS, APPROACH_SPEEDS, ROTATION, CLIMBOUT, DETENT, STANDING_LEVEL_WITHIN, WITHIN, WING_SET } = BOOK;
 const DEG = 180 / Math.PI, MPH = 0.868976;
 const cite = (ref) => `${Array.isArray(ref.value) ? `[${ref.value.join(', ')}]` : ref.value} ${ref.unit} (${ref.source}, ${ref.where})`;
 const within = (x, ref, share = WITHIN.value) => Math.abs(x / ref - 1) <= share;
@@ -304,9 +304,11 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
   assert.equal(flight.get('fcs/pitch-trim-cmd-norm'), 0);
   assert.equal(flight.get('fcs/flap-pos-norm'), 0.4, 'parked at flaps 20');
   // The buffet band is this airplane's own stall: full at the angle the file's numbers give, and beginning 7% above the stall speed.
-  const angle = flight.get('simple/stall-angle-rad') * DEG, corner = flight.get('simple/corner-speed-kt');
+  // Both in the fuselage's angle of attack, which the game's state and its HUD have: the wing's, less how far the wing is set nose-up on it.
+  const set = flight.get('metrics/iw-rad') * DEG, angle = flight.get('simple/stall-angle-rad') * DEG - set, corner = flight.get('simple/corner-speed-kt');
+  assert.ok(Math.abs(set - WING_SET.value) < 1e-9, `the wing is set ${set} degrees nose-up on the fuselage`);
   assert.ok(Math.abs(A.buffet.fullDeg - angle) < 0.05, `the buffet is full at the stall angle, ${angle}`);
-  assert.ok(Math.abs(A.buffet.onsetDeg - angle / 1.07 ** 2) < 0.05, 'and begins 7% above the stall speed');
+  assert.ok(Math.abs(A.buffet.onsetDeg - ((angle + set) / 1.07 ** 2 - set)) < 0.05, 'and begins 7% above the stall speed');
   assert.ok(Math.abs(A.trimsToDeg - angle) < 0.01, 'where JSBSim\'s own trim stops looking is the stall angle');
   assert.ok(Math.abs(corner - STALL_CLEAN.value * Math.sqrt(G_LIMIT.value)) < 0.01);
   assert.deepEqual(A.limits, { g: G_LIMIT.value }, 'the g limit, reported; no speed limit: its source did not open');
@@ -431,7 +433,7 @@ test('kc135r: it loads in native JSBSim from its listed files: the shared physic
     assert.ok(Math.abs(number(A.n1) - n1At(0)) < 1, `the N1 at idle (${number(A.n1)})`);
     assert.deepEqual([0, 1, 2].map((k) => number(`gear/unit[${k}]/WOW`)), [1, 1, 1], 'on its wheels');
     assert.ok(Math.abs(number('attitude/theta-deg')) < 1, 'level, as it stands');
-    assert.ok(Math.abs(number('simple/stall-angle-rad') * DEG - A.buffet.fullDeg) < 0.05 && number('simple/pitch-gearing') === 1, 'the shared physics and control run are loaded');
+    assert.ok(Math.abs((number('simple/stall-angle-rad') - number('metrics/iw-rad')) * DEG - A.buffet.fullDeg) < 0.05 && number('simple/pitch-gearing') === 1, 'the shared physics and control run are loaded');
   }
 });
 
@@ -959,7 +961,7 @@ test('kc135r: a two-minute tape replays in native JSBSim by milestone 1\'s lines
 
 test('kc135r: every book number names its source and where in it; the climbout the owner flies is beside the takeoff trim', () => {
   const entries = Object.entries(BOOK);
-  assert.equal(entries.length, 41);
+  assert.equal(entries.length, 42);
   for (const [name, ref] of entries) {
     assert.deepEqual(Object.keys(ref).sort(), ['source', 'unit', 'value', 'where'], `${name} is a value, a unit, a source and where`);
     assert.ok([ref.value].flat(2).every((x) => typeof x === 'number' && Number.isFinite(x)), `${name}: a number`);

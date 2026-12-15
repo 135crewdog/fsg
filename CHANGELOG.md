@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.58
+
+- The KC-135R's nose sits nearer its flight path: about 3 degrees above it on final at 149 knots with gear and flaps 50, where it was about 6, and less everywhere else too. Its wing is set nose-up on its fuselage, as the real one is. It lifts off a few knots sooner.
+- The KC-135R's brakes are gentler: a landing with the Brakes on at the touch stops in about 4,400 ft, where it took 1,500. They hold it parked at idle and on the detent, not at full power.
+
 ## 0.0.57
 
 - Metal shines: the KC-135R's silver and bronze parts, which were drawn black, and the F-4C's metal panels now reflect the sky and the ground.

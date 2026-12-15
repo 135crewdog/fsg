@@ -53,11 +53,11 @@ import { F4C } from '../src/sim/aircraft/f4c.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 import { buttonsFor, controlsFrom, flapLever, flapSetting, flapSettings } from '../src/input/pilot.js';
 import { DT, Flight, PARKED, commandsFor, parkedFor } from '../src/sim/game.js';
-import { bitEqual } from '../jsbsim/tests/lib/compare.js';
 import { Report } from '../jsbsim/tests/lib/harness.js';
 import { VARIANTS, loadVariant } from '../jsbsim/tests/lib/node.js';
 import { flyCircuit } from './checkride/circuit.js';
 import { bytesOf, flapSettingsOf, moduleWith, mount } from './checkride/files.js';
+import { sameFlight, worksTheTrim } from './checkride/same-flight.js';
 import * as P from './checkride/simple-pilot.js';
 
 /** A made-up airplane with the flight manual's F-4C flap switch (Up, 1/2, Full), taking off on half flaps. It is not in the app yet. */
@@ -422,46 +422,6 @@ function filesBefore(file) {
   assert.ok(!own.replace(/<!--[^]*?-->/g, '').includes('trim-speed-flaps-kt'), 'the scratch copy has nothing of the function');
   return { aero: aero.replace(TRIM_SPEED_NOW, TRIM_SPEED_BEFORE.trim()), own };
 }
-const inputsOf = (tape) => ({ columns: tape.ins, rows: tape.steps, data: tape.inputs });
-/** Two tapes are the same flight: the same start, the same inputs and the same state at every step, bit for bit. */
-function sameFlight(was, now, what) {
-  assert.deepEqual(was.ins, now.ins, `${what}: the same inputs' names`);
-  assert.deepEqual(was.sets, now.sets, `${what}: the same start`);
-  assert.equal(was.steps, now.steps, `${what}: the same length`);
-  assert.ok(bitEqual(inputsOf(was), inputsOf(now)).equal, `${what}: the same inputs at every step, bit for bit`);
-  assert.ok(bitEqual(was.states, now.states).equal, `${what}: the same flight, bit for bit (${bitEqual(was.states, now.states).reason})`);
-}
-/**
- * A recorded flight that works the trim every way: a takeoff at full throttle from the takeoff setting, the gear
- * up at 22 s; then the flaps to every setting and back, 5 s at each; the throttle in and out every 3.5 s (full,
- * and a dry setting); the nose held 8 degrees up, then 2 down, 20 s each; the Trim button held 2 s in every 17,
- * the speedbrakes 5 s in every 50, the gear down again at 100 s, and the Advanced trim switch changed at 100 s.
- * Returns the tape and what was seen: steps with the flaps between two settings, and with the F-4C's afterburner
- * trim risen while they were.
- */
-function worksTheTrim(module, aircraft, copilotTrim) {
-  const flight = Flight.start(module, aircraft, { record: true, copilotTrim });
-  const ats = aircraft.flaps.settings.map((s) => s.at), order = [1, 1, 0, 0, 2, 2, 1, 0, 1, 2, 0, 0], dry = (aircraft.mil ?? 0.6) * 0.9;
-  const seen = { between: 0, risen: 0, speeds: new Set(), switched: null };
-  for (let k = 0; k < Math.round(150 / DT); k++) {
-    const t = k * DT, r = P.seen(flight);
-    if (k === Math.round(100 / DT)) seen.switched = flight.switchTrim(!copilotTrim);
-    flight.fly({
-      brake: false, throttle: t < 30 || Math.floor(t / 3.5) % 3 !== 1 ? 1 : dry, gear: t < 22 || t > 100, flaps: ats[t < 22 ? aircraft.flaps.takeoff : order[Math.floor(t / 5) % order.length]],
-      roll: r.onWheels ? 0 : P.wingsLevel(r), pitch: r.onWheels ? (r.kt > 80 ? 1 : 0) : P.clamp(0.08 * ((t % 40 < 20 ? 8 : -2) - r.pitch) - 0.03 * r.pitchRate, -1, 1),
-      trim: t % 17 > 15, speedbrake: t % 50 > 45,
-    });
-    assert.equal(flight.step(1), 0, `JSBSim stopped: ${flight.fdm.lastError()}`);
-    const flaps = flight.get('fcs/flap-pos-norm'), between = !ats.includes(flaps);
-    seen.speeds.add(flight.get('simple/trim-speed-now-kt'));
-    if (between) seen.between++;
-    if (between && aircraft.mil && flaps < 0.5 && flight.get('fcs/afterburner-trim-rise-kt') > 0) seen.risen++;
-  }
-  const tape = flight.tape();
-  flight.dispose();
-  return { tape, seen };
-}
-
 test('flap settings: "The F-4C\'s and the P-51D\'s circuits and trim tests tape the same to the last digit, on Simple Trim and Advanced Trim."', async () => {
   for (const variant of VARIANTS) for (const { aircraft, file } of SIMPLE) {
     const { aero, own } = filesBefore(file);

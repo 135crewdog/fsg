@@ -53,11 +53,14 @@
   Handbook: "Wing span ... 37 feet"; Loftin has 233 sq ft and NACA RM L6J25 240), a mean chord of 6.6 ft
   (JSBSim; the XP-51's same wing measured 79.6 in, NACA WR L-566). The air's forces act at the centre of
   gravity: the simple physics gives its turning moments directly, so nothing here has a lever arm.
+  The wing's incidence is nothing: its wing's angle is the fuselage's, as it has flown since its first flight
+  (aircraft/simple/aero.xml, "Lift"; milestone 6, feel round 1).
  -->
  <metrics>
   <wingarea unit="FT2"> 235 </wingarea>
   <wingspan unit="FT"> 37.0 </wingspan>
   <chord unit="FT"> 6.6 </chord>
+  <wing_incidence unit="DEG"> 0 </wing_incidence>
   <location name="AERORP" unit="IN">
    <x> 0 </x>
    <y> 0 </y>

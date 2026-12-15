@@ -276,7 +276,9 @@ export class Flight {
         ...(flight.assists ? flight.assists.startSets : []),   // the trim is there from before the first step
         ...(flight.controls.gear ? [] : aircraft.controls.gear.to.map(() => ['gear/gear-pos-norm', 0])),   // gear up means already up
         // Where JSBSim's own trim stops looking for level flight, on an airplane whose settings say (`trimsToDeg`: kc135r.js).
-        ...(airborne && aircraft.trimsToDeg ? [['aero/alpha-max-rad', aircraft.trimsToDeg / DEG]] : []),
+        // The other end is JSBSim's own 5 degrees below nothing, which it drops for nothing itself once the far end is set
+        // (v1.3.3, FGTrimAxis.cpp, read): a wing set nose-up on its fuselage flies level, fast, with the nose below the path.
+        ...(airborne && aircraft.trimsToDeg ? [['aero/alpha-max-rad', aircraft.trimsToDeg / DEG], ['aero/alpha-min-rad', -5 / DEG]] : []),
         ...sets,
       ];
       for (const [name, value] of flight.startSets) fdm.setByName(name, value);
