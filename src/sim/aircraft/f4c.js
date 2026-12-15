@@ -65,7 +65,8 @@ export const F4C = {
    *
    * The Brakes button drives one command of the shared control run's, which works both of JSBSim's wheel brakes
    * from it by the airplane's own numbers (milestone 5, docs/milestones/5.md, pull request 5; to 0.0.50 it drove
-   * JSBSim's two itself). The F-4C's numbers: all of JSBSim's brake, and nothing to ease.
+   * JSBSim's two itself). The F-4C's numbers: all of JSBSim's brake standing still, a quarter of it at 120 knots and
+   * faster (since 0.0.59: brakes that build as it slows, milestone 6's feel round 1, #120), and nothing to ease.
    */
   controls: {
     pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 },   // JSBSim: positive is nose down

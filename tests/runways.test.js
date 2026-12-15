@@ -26,6 +26,19 @@
 //                     slider in the tilt's place, at the same figures: the slip is 15% of the slider, and the
 //                     centreline pilot steers with it. The line as milestone 4 wrote it, with the tilt, was met
 //                     from 0.0.31 to 0.0.41 and is replaced by that decision.
+//
+// Milestone 6, feel round 1, part D (docs/milestones/6.md; idea #120, brakes that build as the airplane slows; the
+// owner, 15 December 2026: the F-4C's landing stop "about 3,000 ft", and "report which runways the F-4C's longer
+// stop no longer fits"). Its line, D9, written in the plan before anything was built or flown:
+//   "Reported, the runways the F-4C's longer stop no longer fits. The landing of D7 flown at each of the 27
+//   runways' own heights (every runway is level; higher, it touches faster over the ground), with the brakes of
+//   0.0.58 and with these: the stop beside the runway's length. A stop "fits" if a touchdown 1,000 ft in from the
+//   end leaves it stopped on the runway. The runways that fitted with 0.0.58's brakes and no longer do are
+//   listed, and those that did not fit before."
+//                     Read as: the landing of tests/checkride/landing.js (the F-4C's 150 knot final with gear and
+//                     full flaps, the Brakes on at the touch) over flat ground at the runway's height, which is
+//                     what a level runway is. "The brakes of 0.0.58": the same flight started with the two
+//                     numbers of part D as nothing (a start's `sets`), all of JSBSim's brake at every speed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { F4C } from '../src/sim/aircraft/f4c.js';
@@ -34,6 +47,7 @@ import { DT, Flight } from '../src/sim/game.js';
 import { heightAt } from '../src/sim/ground.js';
 import { FT, earthHeadingDeg, randomEnd, runwayEnds, runwayStart } from '../src/sim/world.js';
 import { moduleWith } from './checkride/files.js';
+import { landing } from './checkride/landing.js';
 import { clamp, seen, stallAngle } from './checkride/simple-pilot.js';
 import { flyOver, hawaii, index } from './tiles.js';
 
@@ -181,6 +195,25 @@ test('KC-135R, reported, no pass or fail (milestone 6, pull request 5): "The sam
   console.log(`  of those it leaves, past the runway's end before its wheels are 50 ft up (${tight.length}): ${tight.map((o) => `${o.name} (${o.at50 ? feet(o.at50.leftFt) : 'never'})`).join(', ') || 'none'}`);
   console.log(`  something besides its wheels touches at ${scraped.length}: ${scraped.map((o) => `${o.name} (${o.touched.join(', ')})`).join('; ') || 'none'}`);
   for (const o of all) assert.equal(o.stepsOutside, 0, `${o.name}: no step outside its patch`);
+});
+
+test('F-4C, reported, no pass or fail (milestone 6, feel round 1, D9): "the runways the F-4C\'s longer stop no longer fits": its landing at each of the 27 runways\' own heights, with the brakes of 0.0.58 and with these, the stop beside the runway\'s length', () => {
+  const IN = 1000, ways = [...new Map(ends.map((end) => [end.way, end])).values()].toSorted((a, b) => a.at.runway.lengthFt - b.at.runway.lengthFt);
+  assert.equal(ways.length, 27, 'each runway once');
+  const rows = ways.map((end) => {
+    const { lengthFt, ident, farIdent } = end.at.runway, heightFt = end.at.heightFt;
+    const now = landing(module, F4C, { knots: 150, fieldFt: heightFt }), was = landing(module, F4C, { knots: 150, fieldFt: heightFt, sets: [['simple/brakes-fast', 1], ['simple/brakes-fast-kt', 0]] });
+    for (const l of [now, was]) assert.ok(l.ended === null && l.stopped && l.down.touching.every((name) => /main wheel/.test(name)), `${end.name}: it lands on its main wheels and stops`);
+    return { name: `${fieldName(end.way)} ${ident}/${farIdent}`, lengthFt, heightFt, touchKt: now.down.groundKt, nowFt: now.ft, wasFt: was.ft, fits: IN + now.ft <= lengthFt, fitted: IN + was.ft <= lengthFt };
+  });
+  const cell = (x, width) => x.toString().padStart(width), left = (r, ft) => feet(r.lengthFt - IN - ft);
+  console.log(`\n  the F-4C's landing off its 150 knot final, gear and full flaps, the Brakes on at the touch, at each runway's height:\n  ${'runway'.padEnd(34)} ${cell('length', 7)} ${cell('height', 7)} ${cell('touch', 6)} ${cell('0.0.58', 7)} ${cell('left', 7)} ${cell('now', 7)} ${cell('left', 7)}\n${rows.map((r) => `  ${r.name.padEnd(34)} ${cell(feet(r.lengthFt), 7)} ${cell(feet(r.heightFt), 7)} ${cell(r.touchKt.toFixed(0), 6)} ${cell(feet(r.wasFt), 7)} ${cell(left(r, r.wasFt), 7)} ${cell(feet(r.nowFt), 7)} ${cell(left(r, r.nowFt), 7)}${r.fits ? '' : r.fitted ? '  no longer fits' : '  did not fit before'}`).join('\n')}\n  feet and knots. touch: its speed over the ground at the touch; 0.0.58 and now: the stop from the touch, on all of JSBSim's brake at every speed and on brakes that build as it slows; left: the runway left beyond the stop after a touchdown ${feet(IN)} ft in (negative: off the end).`);
+  const list = (some) => some.map((r) => `${r.name} (${feet(r.lengthFt)} ft${r.heightFt > 1000 ? `, ${feet(r.heightFt)} ft up` : ''}: a ${feet(r.nowFt)} ft stop)`).join('; ') || 'none';
+  console.log(`  the stop: ${feet(Math.min(...rows.map((r) => r.nowFt)))} to ${feet(Math.max(...rows.map((r) => r.nowFt)))} ft (0.0.58: ${feet(Math.min(...rows.map((r) => r.wasFt)))} to ${feet(Math.max(...rows.map((r) => r.wasFt)))})`);
+  console.log(`  it fitted with the brakes of 0.0.58 and no longer fits (${rows.filter((r) => r.fitted && !r.fits).length}): ${list(rows.filter((r) => r.fitted && !r.fits))}`);
+  console.log(`  of those, the stop is longer than the whole runway at: ${rows.filter((r) => r.nowFt > r.lengthFt).map((r) => `${r.name} (by ${feet(r.nowFt - r.lengthFt)} ft)`).join(', ') || 'none'}`);
+  console.log(`  it did not fit before (${rows.filter((r) => !r.fitted).length}): ${list(rows.filter((r) => !r.fitted))}`);
+  console.log(`  it fits (${rows.filter((r) => r.fits).length}), the tightest: ${rows.filter((r) => r.fits).slice(0, 3).map((r) => `${r.name} (${left(r, r.nowFt)} ft left)`).join(', ')}`);
 });
 
 test('"tilt holds the centreline", with the slider in the tilt\'s place: at Princeville, a little right slider from 30 to 45 knots pushes the jet more than 1 m off the centreline; steered back, its main wheels never leave the 60 ft runway', async () => {

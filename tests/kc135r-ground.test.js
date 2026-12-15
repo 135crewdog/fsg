@@ -39,6 +39,11 @@
 //                     before anything was flown for it: "stopped in 4,000 to 5,000 ft". Read as before:
 //                     over the ground, from where it first touched to the first moment the ground
 //                     speed is under half a knot.
+//                     Part D (#120, brakes that build as the airplane slows; his answer of 15 December: the
+//                     landing stop "stays 4,000 to 5,000 ft") keeps the line as written and adds, written in
+//                     the plan before anything was built: "Gentle at first and firm at the end: JSBSim's brake
+//                     at the touch is less than half of what it is at the stop, and it slows fewer knots a
+//                     second over the first 2 s on the brakes than over the last 2 s."
 //   "straight within 2°"   the furthest the nose is from its heading at the touch, at every step from then
 //                     until it has stood still for 3 s.
 //   "The slider full for 3 s at 100 knots"   on the takeoff roll, the phone level, full throttle: the slider
@@ -84,6 +89,7 @@ import { contactPoints } from '../models/measure.mjs';
 import { readGlb } from '../models/glb.mjs';
 import { CLIMBOUT, ROTATION } from './checkride/kc135r-book.js';
 import { bytesOf, moduleWith } from './checkride/files.js';
+import { landing as flyLanding, watch } from './checkride/landing.js';
 import * as P from './checkride/simple-pilot.js';
 
 const A = KC135R;
@@ -108,12 +114,6 @@ const say = (line) => report.line(`  ${line}`);
 let loaded = null;
 const module = () => (loaded ??= moduleWith(A, 'weh'));
 
-/** What a step's row adds to what the pilot sees: the heading off the start's, the swing, the ground speed, where it is from the start (feet), and what touches. */
-function watch(flight, from, heading0) {
-  const r = P.seen(flight), at = flight.where();
-  return Object.assign(r, { off: turn(r.heading, heading0), swing: flight.value('velocities/r-rad_sec') * DEG, groundKt: flight.value('velocities/vg-fps') / KT, north: (at.north - from.north) / FT, east: (at.east - from.east) / FT,
-    noseDown: r.touching.includes('nose wheel'), wheels: r.touching.filter((name) => /wheel/.test(name)).length });
-}
 /**
  * A flight from the numbers, brakes off, flaps 20, full throttle: before every step `pilot(r)` sees it and gives
  * the controls it moves (the rest are left neutral), or false to stop. Each row is what the pilot saw before the
@@ -168,7 +168,7 @@ test('kc135r ground: the file\'s wheels and airframe points are the owner\'s mod
   for (const reads of ['nose', 'belly (forward)', 'belly (aft)', 'tail underside', 'boom', 'top of the fin', 'top of the fuselage']) assert.equal(point(reads).at[1], 0, `${reads} is on the centreline`);
   const pods = bankFor(point('right inboard pod')), outer = bankFor(point('right outboard pod')), tip = bankFor(point('right wingtip')), tail = Math.min(noseUpFor(point('tail underside')), noseUpFor(point('boom')));
   assert.ok(pods < outer && outer < tip, 'banked on its wheels: an inboard pod, then an outboard pod, then the wingtip');
-  assert.deepEqual(['simple/steer-fade-kt', 'simple/brakes-hold', 'simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [28, 0.27, 0, 0, 0], 'the F-4C\'s steering fade, its own hold (the owner\'s 4,000 to 5,000 ft stop), nothing to ease');
+  assert.deepEqual(['simple/steer-fade-kt', 'simple/brakes-hold', 'simple/brakes-fast', 'simple/brakes-fast-kt', 'simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [28, 0.85, 0.3, 20, 0, 0, 0], 'the F-4C\'s steering fade; its own brakes (a hold that keeps it still at full power, and 0.3 of it at 20 knots and faster, for the owner\'s 4,000 to 5,000 ft stop); nothing to ease');
   assert.equal(A.assists.groundFeet.steadies, F4C.assists.groundFeet.steadies, 'a nosewheel airplane: the copilot steadies nothing while the pilot steers');
   report.line(`kc135r ground: ${POINTS.length} contact points, three legs and ${POINTS.length - 3} points of the airframe, the model's. Standing on its main wheels the file's points give: an inboard pod on the runway at ${f1(pods)} degrees of bank, an outboard pod at ${f1(outer)}, a wingtip at ${f1(tip)}; the tail's underside at ${f1(tail)} degrees nose up`);
 });
@@ -198,50 +198,21 @@ test('kc135r ground: "Takeoff at flaps 20, full power, the slider untouched: ful
 
 // ---- the landing ----
 
-/**
- * A landing off a final at `knots` with gear and flaps 50, crash override off: the pilot of this file's header.
- * Returns the final's steady part, the touchdown, the stop, the rows on the runway and the touches reported.
- */
-function landing(m, { knots = 149, heightFt = 600, flareFt = 50, brake = true, sets = [] } = {}) {
-  const flight = P.inTheAir(m, A, heightFt, knots, { controls: { gear: true, flaps: 1 }, crashOverride: false, sets }), from = flight.where(), heading0 = P.seen(flight).heading;
-  const level = P.seen(flight).pitch, rows = [], touches = [], touchdowns = [];
-  let trim = flight.trimmed.pitch, power = flight.trimmed.throttle, down = null, stopped = null, still = 0;
-  for (let k = 0; k < Math.round(240 / DT); k++) {
-    const r = watch(flight, from, heading0), wheelsUp = r.agl - A.standingFt;
-    if (down === null && r.onWheels) down = r;
-    if (down && stopped === null && r.groundKt < 0.5) stopped = r;
-    if (stopped && (still += 1) > 3 / DT) break;
-    const hold = (deg) => P.clamp(trim + 0.08 * (deg - r.pitch) - 0.03 * r.pitchRate, -1, 1);
-    let c;
-    if (down) c = { throttle: 0, brake, pitch: 0, roll: 0 };
-    else if (wheelsUp > flareFt) {
-      power = P.clamp(power + 0.006 * DT * (knots - r.kt), 0, 1);
-      trim = P.clamp(trim + 0.03 * DT * (level - 3 - r.pitch), -1, 1);
-      c = { throttle: P.clamp(power + 0.03 * (knots - r.kt), 0, 1), brake: false, pitch: hold(level - 3), roll: P.wingsLevel(r) };
-    } else c = { throttle: 0, brake: false, pitch: hold(level + 2), roll: P.wingsLevel(r) };
-    Object.assign(r, { final: !down && wheelsUp > flareFt, landed: Boolean(down) });
-    flight.fly({ gear: true, flaps: 1, rudder: 0, ...c });
-    assert.equal(flight.step(1), 0, 'JSBSim stepped');
-    const events = flight.rules.takeEvents();
-    touches.push(...events.filter((e) => e.type === 'touch')); touchdowns.push(...events.filter((e) => e.type === 'touchdown'));
-    if (flight.ended) break;
-    rows.push(r);
-  }
-  const ended = flight.ended;
-  flight.dispose();
-  const final = rows.filter((r) => r.final && r.t > rows[0].t + 10), onRunway = rows.filter((r) => r.landed);
-  return { final, down, stopped, onRunway, touches, touchdowns, ended, ft: stopped ? Math.hypot(stopped.north - down.north, stopped.east - down.east) : null, heading: down ? most(onRunway, (r) => Math.abs(r.off - down.off)) : null };
-}
+// The landing's pilot is this file's header's, and since feel round 1's part D it is in tests/checkride/landing.js,
+// step for step as it was written here, where the F-4C's landing and the runways' report fly it too.
+const landing = (m, options) => flyLanding(m, A, { knots: 149, ...options });
 
-test('kc135r ground: "A landing from a 149 knot final, gear and flaps 50, brakes on at touchdown: stopped in under 4,000 ft" (replaced at the owner\'s word, feel round 1: "stopped in 4,000 to 5,000 ft"), "straight within 2°, nothing but wheels touching."', async () => {
+test('kc135r ground: "A landing from a 149 knot final, gear and flaps 50, brakes on at touchdown: stopped in under 4,000 ft" (replaced at the owner\'s word, feel round 1: "stopped in 4,000 to 5,000 ft"), "straight within 2°, nothing but wheels touching." D4: "Gentle at first and firm at the end"', async () => {
   const l = await landing(await module());
   assert.equal(l.ended, null, 'the flight goes on: crash override off, and no hard impact');
   const fpm = mean(l.final, (r) => r.fpm), kt = mean(l.final, (r) => r.kt), slope = Math.atan2(-fpm / 60, kt * KT) * DEG;
-  report.line(`kc135r ground: the landing: on final ${f1(kt)} kt (${f1(least(l.final, (r) => r.kt))} to ${f1(most(l.final, (r) => r.kt))}), ${f0(-fpm)} ft/min down, about ${f1(slope)} degrees, for ${f0(l.final.length * DT)} s; it touches at ${f1(l.down.kt)} kt, ${l.down.touching.join(' and ')} first, sinking ${f0(l.touchdowns[0]?.sinkFpm)} ft/min (${f1(l.touchdowns[0]?.g)} g), the nose ${f1(l.down.pitch)} degrees up, banked ${f2(Math.abs(l.down.bank))}; brakes on at the touch: stopped in ${f0(l.ft)} ft and ${f1(l.stopped.t - l.down.t)} s (4,000 to 5,000 ft), the heading within ${f2(l.heading)} degrees (2), the nose never below ${f1(least(l.onRunway, (r) => r.pitch))}; touched besides the wheels: ${touched(l.onRunway).join(', ') || 'nothing'}`);
+  report.line(`kc135r ground: the landing: on final ${f1(kt)} kt (${f1(least(l.final, (r) => r.kt))} to ${f1(most(l.final, (r) => r.kt))}), ${f0(-fpm)} ft/min down, about ${f1(slope)} degrees, for ${f0(l.final.length * DT)} s; it touches at ${f1(l.down.kt)} kt, ${l.down.touching.join(' and ')} first, sinking ${f0(l.touchdowns[0]?.sinkFpm)} ft/min (${f1(l.touchdowns[0]?.g)} g), the nose ${f1(l.down.pitch)} degrees up, banked ${f2(Math.abs(l.down.bank))}; brakes on at the touch: stopped in ${f0(l.ft)} ft and ${f1(l.stopped.t - l.down.t)} s (4,000 to 5,000 ft; 4,417 ft on one strength at every speed, in 0.0.58), JSBSim's brake ${f2(l.brakeAtFirst)} at the touch and ${f2(l.brakeAtLast)} at the stop, slowing ${f1(l.slowsAtFirst)} kt a second over the first 2 s and ${f1(l.slowsAtLast)} over the last 2 s, the heading within ${f2(l.heading)} degrees (2), the nose never below ${f1(least(l.onRunway, (r) => r.pitch))}; touched besides the wheels: ${touched(l.onRunway).join(', ') || 'nothing'}`);
   assert.ok(Math.abs(kt - 149) < 2 && least(l.final, (r) => r.kt) > 146 && most(l.final, (r) => r.kt) < 152, `a 149 knot final (${kt})`);
   assert.ok(slope > 2.5 && slope < 3.5, `down about 3 degrees (${slope})`);
   assert.ok(l.down.touching.every((name) => /main wheels/.test(name)), 'it touches on its main wheels');
   assert.ok(l.stopped && l.ft >= 4000 && l.ft <= 5000, `stopped in ${l.ft} ft (4,000 to 5,000)`);
+  assert.ok(l.brakeAtFirst < l.brakeAtLast / 2, `gentle at first: JSBSim's brake at the touch (${l.brakeAtFirst}) is less than half of what it is at the stop (${l.brakeAtLast})`);
+  assert.ok(l.slowsAtFirst < l.slowsAtLast, `and firm at the end: it slows fewer knots a second over the first 2 s (${l.slowsAtFirst}) than over the last 2 s (${l.slowsAtLast})`);
   assert.ok(l.heading <= 2, `straight within 2 degrees (${l.heading})`);
   assert.deepEqual(touched(l.onRunway), [], 'nothing but wheels touching');
   assert.ok(l.touches.every((e) => !e.hard && /wheel/.test(e.point)), 'and no touch is a hard one');

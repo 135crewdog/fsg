@@ -2,6 +2,13 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.59
+
+- Brakes come in gently when fast and build as the airplane slows, as a pilot's feet do.
+- The F-4C: a landing with the Brakes on at the touch stops in about 3,000 ft, where it took about 1,500: gentle at first, firm at the end. Six runways are now too short for that stop after a touchdown 1,000 ft in: Kapalua, Molokai 17/35, Princeville, Upolu, Hana and Bradshaw.
+- The KC-135R: a landing still stops in about 4,500 ft. A taxi stop from 20 knots takes about 3.5 seconds, where it took 6, and parked at full power the brakes hold it still.
+- The P-51D's brakes are as they were.
+
 ## 0.0.58
 
 - The KC-135R's nose sits nearer its flight path: about 3 degrees above it on final at 149 knots with gear and flaps 50, where it was about 6, and less everywhere else too. Its wing is set nose-up on its fuselage, as the real one is. It lifts off a few knots sooner.

@@ -121,8 +121,8 @@
               says "The BrakeFCoeff formula assumes that an anti-skid system is used" (FGLGear.cpp, v1.3.3).
               Its wheels never lock.
     How hard  they hold is the airplane's own number (aero.xml: simple/brakes-hold), the share of JSBSim's full
-              brake the button gives: all of it on the F-4C, under half on a taildragger, whose main wheels
-              are ahead of its centre of gravity, so that braking pitches it onto its nose.
+              brake the button gives standing still: all of it on the F-4C, under half on a taildragger, whose
+              main wheels are ahead of its centre of gravity, so that braking pitches it onto its nose.
     They ease as the tail comes up, on an airplane whose file says where, what a pilot's toes do ("Tailwheel
               aircraft are more subject to 'nose-over' accidents due to incorrect application of brakes",
               Wikipedia, "Conventional landing gear"). All of the hold while the steered wheel, the first in
@@ -136,6 +136,16 @@
               down an 8 degree slope with the brakes on; by the load alone a stop from 100 knots with the tail
               up takes 3,500 ft). An airplane whose simple/brakes-ease-tail-ft is nothing has nothing to
               ease: the F-4C, on its nosewheel.
+    They build as the airplane slows, on an airplane whose file says so (milestone 6, feel round 1, part D,
+              docs/milestones/6.md; the owner's idea, #120, 10 December 2026: "Progressively and steadily
+              adding braking action as the aircraft slows", and 15 December: "This is how real pilots in the
+              real world apply brakes"). All of the hold standing still; less in a straight line as the
+              wheels' speed over the ground rises; simple/brakes-fast of it at simple/brakes-fast-kt and
+              faster. Early in a landing roll the wing still carries weight and the air does much of the
+              slowing, and a pilot's toes come in as the speed falls (the FAA's Airplane Flying Handbook,
+              chapter 9). By the speed, not by time: the button is tapped, not held, and a taxi stop must be
+              firm. An airplane whose simple/brakes-fast-kt is nothing has the same brakes at every speed:
+              the P-51D, whose brakes build already as its tail comes down.
     In the air   the button does nothing, and that is the game's rule, not this file's (src/sim/game.js: with no
               wheel on the ground the Brakes button drives nothing, so this command reads 0 there).
   What it replaces: from milestone 3 (docs/milestones/3-replan.md, pull request 4; the owner, 28 November
@@ -540,10 +550,38 @@
     <max> 1 </max>
    </clipto>
   </fcs_function>
-  <!-- Both wheel brakes, 0 to 1 of JSBSim's full brake: the button, by how hard this airplane's brakes hold, by how much of that they have now. -->
+  <!--
+   How much of its hold the airplane's brakes have at this speed, 0 to 1: all of it, unless the airplane's file
+   says where they are gentle (simple/brakes-fast-kt more than nothing). Then all of it standing still, less in a
+   straight line as the wheels' speed over the ground rises, down to simple/brakes-fast of it at
+   simple/brakes-fast-kt and faster. (The ground speed is the one JSBSim worked out a step ago: a 120th of a second.)
+  -->
+  <fcs_function name="simple/brakes-built">
+   <function>
+    <ifthen>
+     <gt> <property> simple/brakes-fast-kt </property> <value> 0 </value> </gt>
+     <difference>
+      <value> 1 </value>
+      <product>
+       <difference> <value> 1 </value> <property> simple/brakes-fast </property> </difference>
+       <min>
+        <value> 1 </value>
+        <quotient> <property> velocities/vg-fps </property> <product> <property> simple/brakes-fast-kt </property> <value> 1.6878 </value> </product> </quotient>
+       </min>
+      </product>
+     </difference>
+     <value> 1 </value>
+    </ifthen>
+   </function>
+   <clipto>
+    <min> 0 </min>
+    <max> 1 </max>
+   </clipto>
+  </fcs_function>
+  <!-- Both wheel brakes, 0 to 1 of JSBSim's full brake: the button, by how hard this airplane's brakes hold, by how much of that they have with the tail where it is, by how much of it they have at this speed. -->
   <fcs_function name="simple/brakes-asked">
    <function>
-    <product> <property> fcs/brakes-cmd-norm </property> <property> simple/brakes-hold </property> <property> simple/brakes-eased </property> </product>
+    <product> <property> fcs/brakes-cmd-norm </property> <property> simple/brakes-hold </property> <property> simple/brakes-eased </property> <property> simple/brakes-built </property> </product>
    </function>
    <output> fcs/left-brake-cmd-norm </output>
    <output> fcs/right-brake-cmd-norm </output>

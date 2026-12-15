@@ -86,7 +86,9 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
   has(`full rudder holds ${Math.round((declared('simple/rudder-power') / declared('simple/yaw-stiffness')) * (180 / Math.PI))}° of slip`, 'simple/rudder-power over simple/yaw-stiffness');
   // The brakes: how much of JSBSim's brake they hold with, and nothing to ease (milestone 5, pull request 5).
   assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
-  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels, and nothing to ease`, 'simple/brakes-hold and the three that ease it');
+  // Since 0.0.59 (milestone 6, feel round 1, part D; #120) they build as it slows: the share of the hold they have when fast, and from what speed.
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels standing still, a quarter (${declared('simple/brakes-fast')}) of it at ${declared('simple/brakes-fast-kt')} knots and faster`, 'simple/brakes-hold and the two that build it');
+  has('and nothing to ease (f4c.xml, controls.xml)', 'the three that ease it');
   // The limits the game reports.
   has(`${F4C.limits.g} g, ${F4C.limits.knots} knots (f4c.js)`, 'F4C.limits');
 });
@@ -140,6 +142,8 @@ test('the P-51D\'s numbers in the table are its files\'', () => {
   has(`${P51D.assists.groundFeet.steadies} of the pedals for each degree a second (p51d.js)`, 'P51D.assists.groundFeet.steadies');
   // The brakes: how much of JSBSim's brake they hold with, and how they ease.
   has(`(${declared('simple/brakes-hold')}) of JSBSim's brake`, 'simple/brakes-hold');
+  assert.deepEqual(['simple/brakes-fast', 'simple/brakes-fast-kt'].map(declared), [1, 0], 'the same at every speed');
+  has('The same at every speed: its brakes build already, as its tail comes down', 'simple/brakes-fast and simple/brakes-fast-kt');
   has(`pressed in ${declared('simple/brakes-ease-tail-ft')} ft or the nose is ${declared('simple/brakes-ease-all-deg')}° up or more, none with the tailwheel off the runway and the nose ${declared('simple/brakes-ease-none-deg')}° up or lower`, 'the three that ease them');
   // The engine: its static thrust, and the propeller's shown speed at idle and at full power.
   const merlin = read('aircraft/p51d/Engines/Merlin.xml');
@@ -224,7 +228,8 @@ test('the KC-135R\'s numbers in the table are its files\'', () => {
   // 0.0.58, milestone 6's feel round 1, less than the whole, the owner's 4,000 to 5,000 ft stop from a landing.)
   assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
   assert.ok(declared('simple/brakes-hold') < 1, 'less than the whole');
-  has(`Less than the whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs`, 'simple/brakes-hold');
+  // Since 0.0.59 (part D; #120) they build as it slows, by the owner's three figures.
+  has(`Less than the whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main legs standing still, ${declared('simple/brakes-fast')} of that at ${declared('simple/brakes-fast-kt')} knots and faster`, 'simple/brakes-hold and the two that build it');
   has('and nothing to ease (kc135r.xml, controls.xml)', 'the three that ease it');
   // The engines: four, their static thrust and their spool; the detent and the HUD's N1.
   const f108 = read('aircraft/kc135r/Engines/F108.xml');
