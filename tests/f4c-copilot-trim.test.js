@@ -266,7 +266,7 @@ test('f4c copilot\'s trim: a ninth control, the Trim button, and a start option,
   // speed itself, and his settings say where the flaps are there.
   assert.equal(A.assists.copilotTrim.takeoff.knots, 'simple/trim-speed-half-flaps-kt', 'takeoff trim is the trim Simple Trim holds on 1/2 flaps');
   assert.equal(A.assists.copilotTrim.takeoff.flaps, parkedFor(A).flaps, 'at the flaps the flight starts with');
-  assert.deepEqual(SLOWEST.map(([, knots]) => knots), [175, 155, 150], 'the slowest trim speeds: 175 knots clean, 155 at 1/2, 150 at Full');
+  assert.deepEqual(SLOWEST.map(([, knots]) => knots), [174, 156.7, 150], 'the slowest trim speeds: 174 knots clean, 156.7 at 1/2, 150 at Full (175, 155 and 150 to 0.0.62; restated at the owner\'s word, #161: docs/milestones/6.5.md, pull request 4)');
   // Read back in JSBSim: off, both numbers read nothing and are not the game's to write; on, the switch is set from the start.
   const m = await module();
   const off = Flight.start(m, A), on = Flight.start(m, A, { copilotTrim: true });
@@ -989,7 +989,7 @@ test('f4c copilot\'s trim, reported (no pass or fail; docs/milestones/4.5.md, pu
     let lastUp = null;
     for (let i = 1; i < rows.length; i++) if (rows[i].trim > rows[i - 1].trim) lastUp = rows[i];
     const at = rows.at(-1);
-    say(`slowed a knot a second at idle, descending, clean, from 230 kt: he last trims nose-up at ${f1(lastUp.kt)} kt, and the slowest his trim would hold is ${f1(least(rows, (r) => r.says.knots))} kt (the card: 175); at the stall, ${f1(at.kt)} kt, the back tilt held is ${f2(at.tilt)} degrees`);
+    say(`slowed a knot a second at idle, descending, clean, from 230 kt: he last trims nose-up at ${f1(lastUp.kt)} kt, and the slowest his trim would hold is ${f1(least(rows, (r) => r.says.knots))} kt (the card: ${SLOWEST[0][1]}); at the stall, ${f1(at.kt)} kt, the back tilt held is ${f2(at.tilt)} degrees`);
   }
   for (const [name, gear, flaps, fromKt, planned] of [['1/2 flaps', false, 0.5, 250, '15.6 degrees of back tilt at 131 kt'], ['gear and full flaps', true, 1, 220, 'it slows about 4 kt a second and he hardly trims: 21 degrees of back tilt at the stall; Simple Trim 17']]) {
     const his = heldStall(m, { gear, flaps, fromKt }), simple = heldStall(m, { copilotTrim: false, gear, flaps, fromKt });
@@ -1000,8 +1000,8 @@ test('f4c copilot\'s trim, reported (no pass or fail; docs/milestones/4.5.md, pu
 // Last, so that it has seen every flight above.
 // Reworded by feel round 1 (the owner, 8 December 2026): "unless the pilot's own flaps put it there" became "unless
 // the pilot's own flaps or his Trim button put it there", and "he never" became "by himself he never".
-test('f4c copilot\'s trim: "The slowest trim speed. At no step of any flight in the test file would the phone level hold less than 175 knots clean, 155 at 1/2 or 150 at Full (on straight lines between as the flaps travel), unless the pilot\'s own flaps or his Trim button put it there: by himself he never trims nose-up to slower, and never nose-up while the airplane is slower."', () => {
-  say(`over ${WATCH.steps} steps flown on Advanced Trim, his trim moved nose-up in the air at ${WATCH.noseUp} and nose-down at ${WATCH.noseDown}; at every nose-up step the wing was asked for no more lift than level flight at the slowest trim speed takes, and the speed the phone level would hold was never below it: the slowest he trimmed to, clean ${f1(WATCH.slowestHeld[0])} kt (175), at Full ${f1(WATCH.slowestHeld[1])} kt (150); the least margin ${f2(WATCH.margin)} kt`);
+test('f4c copilot\'s trim: "The slowest trim speed. At no step of any flight in the test file would the phone level hold less than 174 knots clean, 156.7 at 1/2 or 150 at Full (on straight lines between as the flaps travel), unless the pilot\'s own flaps or his Trim button put it there: by himself he never trims nose-up to slower, and never nose-up while the airplane is slower."', () => {
+  say(`over ${WATCH.steps} steps flown on Advanced Trim, his trim moved nose-up in the air at ${WATCH.noseUp} and nose-down at ${WATCH.noseDown}; at every nose-up step the wing was asked for no more lift than level flight at the slowest trim speed takes, and the speed the phone level would hold was never below it: the slowest he trimmed to, clean ${f1(WATCH.slowestHeld[0])} kt (${SLOWEST[0][1]}), at Full ${f1(WATCH.slowestHeld[1])} kt (${SLOWEST[2][1]}); the least margin ${f2(WATCH.margin)} kt`);
   assert.ok(WATCH.noseUp > 1000 && WATCH.noseDown > 1000, 'he trimmed both ways, and every step was watched (the assertions are in `fly`)');
   assert.ok(WATCH.margin >= -1e-6);
 });

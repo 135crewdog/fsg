@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.63
+
+- On Advanced trim, the speeds the copilot will not trim nose-up below by himself are precise again, 1.2 times the stall, no longer rounded to whole fives. The F-4C: 174 knots clean, 156.7 at 1/2 flaps, 150 at Full (they were 175, 155 and 150). The P-51D: 105.6 clean, 100.9 at 1/2, 98.4 at Full (105, 100 and 100). The KC-135R's are unchanged. Simple trim flies exactly as it did.
+
 ## 0.0.62
 
 - The paint looks as it did before metal shone. The airplanes now mirror the sky you see, blue overhead with its clouds, where they mirrored a plain white sky, which washed the paint out on all three. The metal still shines: the KC-135R's silver and bronze now show the blue sky in them.

@@ -44,7 +44,7 @@
 //   "level at 300 knots from the clean setting"   at 2,000 ft, by the level pilot's hands through the tilt, on
 //                     Advanced Trim: the tilt held is under 4 degrees at some moment within 15 s, and at 15 s.
 //                     The same by each of the model pilot's wandering hands is printed.
-//   "by himself he never trims nose-up below 105 knots clean or 100 with flaps"   judged as the F-4C's is
+//   "by himself he never trims nose-up below 105.6 knots clean, 100.9 at 1/2 or 98.4 at Full"   judged as the F-4C's is
 //                     (tests/f4c-copilot-trim.test.js, "the slowest trim speed"), at every step of every
 //                     flight this file flies on Advanced Trim: where his trim moved nose-up by itself, the
 //                     wing was asked for no more lift than level flight at that speed takes, and the speed the
@@ -494,7 +494,7 @@ function fly(flight, seconds, pilot = () => null) {
 /** The level pilot's hands through the tilt, from the stick the flight was trimmed with. */
 const levelHands = (flight, heightFt) => { const level = P.levelPilot(heightFt, wantedFor(flight.trimmed.pitch)); return (r) => throughTheTilt(level(r)); };
 
-test('p51d: "Advanced Trim: level at 300 knots from the clean setting, the forward tilt is under 4° within 15 s; by himself he never trims nose-up below 105 knots clean or 100 with flaps."', async () => {
+test('p51d: "Advanced Trim: level at 300 knots from the clean setting, the forward tilt is under 4° within 15 s; by himself he never trims nose-up below 105.6 knots clean, 100.9 at 1/2 or 98.4 at Full."', async () => {
   const m = await module(), heightFt = 2000, knots = 300;
   const flight = P.inTheAir(m, A, heightFt, knots, { copilotTrim: true }), power = flight.trimmed.throttle, held = tiltForPitchStick(flight.trimmed.pitch), hands = levelHands(flight, heightFt);
   assert.ok(flight.copilotTrim && flight.trim !== null, 'the flight flies Advanced Trim');
@@ -565,7 +565,7 @@ test('p51d: "Flaps, Advanced Trim, level at 140 knots, 1/2 to Full with the phon
   assert.ok(tilt >= 2 && tilt <= 5, `holding height takes ${tilt} degrees of back tilt`);
 });
 
-test('p51d: "by himself he never trims nose-up below 105 knots clean or 100 with flaps": over every flight this file flew on Advanced Trim', () => {
+test('p51d: "by himself he never trims nose-up below 105.6 knots clean, 100.9 at 1/2 or 98.4 at Full": over every flight this file flew on Advanced Trim', () => {
   say(`over ${WATCH.steps} steps flown on Advanced Trim, his trim moved nose-up by itself at ${WATCH.noseUp} and nose-down at ${WATCH.noseDown}; at every nose-up step the wing was asked for no more lift than level flight at the slowest trim speed takes, and the speed the phone level would hold was never below it: the slowest he trimmed to, clean ${f1(WATCH.slowestHeld[0])} kt (${SLOWEST[0][1]}), at 1/2 ${f1(WATCH.slowestHeld[0.5])} (${SLOWEST[1][1]}), at Full ${f1(WATCH.slowestHeld[1])} (${SLOWEST[2][1]}); the slowest airspeed at such a step ${f1(WATCH.slowestFlown[0])}, ${f1(WATCH.slowestFlown[0.5])} and ${f1(WATCH.slowestFlown[1])} kt`);
   assert.ok(WATCH.noseUp > 100 && WATCH.noseDown > 100, 'he trimmed both ways');
   for (const [flaps, knots] of SLOWEST) assert.ok(WATCH.slowestHeld[flaps] >= knots, `never below ${knots} kt at flaps ${flaps}`);
@@ -679,7 +679,7 @@ test('p51d: every book number names its source and where in it', () => {
     assert.ok([ref.value].flat().every((x) => typeof x === 'number' && Number.isFinite(x)), `${name}: a number`);
     assert.ok(typeof ref.unit === 'string' && ref.unit.trim().length > 0, `${name}: its unit`);
     for (const key of ['source', 'where']) assert.ok(typeof ref[key] === 'string' && ref[key].trim().length > 5, `${name}: its ${key}`);
-    assert.match(ref.source, /^(T\.O\. 1F-51D-1 \(20 January 1954\)|NASA SP-468 \(Loftin, 1985\)|NACA Report 868 \(1947\)|NACA RM L6J25 \(1946\)|Wikipedia, "North American P-51 Mustang" \(read 10 December 2026\)|docs\/milestones\/5\.md)$/, `${name}: a source we have read`);
+    assert.match(ref.source, /^(T\.O\. 1F-51D-1 \(20 January 1954\)|NASA SP-468 \(Loftin, 1985\)|NACA Report 868 \(1947\)|NACA RM L6J25 \(1946\)|Wikipedia, "North American P-51 Mustang" \(read 10 December 2026\)|docs\/milestones\/5\.md|docs\/milestones\/6\.5\.md)$/, `${name}: a source we have read`);
   }
   console.log(`  ${entries.length} book numbers, each with its source and where`);
 });
