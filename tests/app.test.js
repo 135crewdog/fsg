@@ -105,12 +105,14 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   // choice (fsg.aircraft) from the one list, and its picker is filled from that list; the Worker's list is that
   // list. (From milestone 3's pull request 8 until then the app flew the F-4C alone: "const AIRCRAFT = F4C".)
   const main = code(read('src/main.js'));
-  assert.match(main, /^import \{ LIST, aircraftFor \} from '\.\/sim\/aircraft\/list\.js';$/m, 'the page takes its airplanes from the list');
+  assert.match(main, /^import \{ LIST, RANDOM, aircraftOf \} from '\.\/sim\/aircraft\/list\.js';$/m, 'the page takes its airplanes from the list');
   assert.deepEqual([...main.matchAll(/from '\.\/sim\/aircraft\/([^']+)'/g)].map((m) => m[1]), ['list.js'], 'and from nowhere else');
-  assert.match(main, /const AIRCRAFT_KEY = 'fsg\.aircraft';/);
-  assert.match(main, /try \{ savedAircraft = localStorage\.getItem\(AIRCRAFT_KEY\); \} catch/);
-  assert.match(main, /const AIRCRAFT = aircraftFor\(savedAircraft\);/, 'the saved choice, or the first in the list');
-  assert.match(main, /for \(const \{ aircraft, name \} of LIST\) picker\.add\(new Option\(name, aircraft\.model\)\);/, 'the picker shows the list');
+  assert.match(main, /const AIRCRAFT_KEY = 'fsg\.aircraft';\nconst FLOWN_KEY = 'fsg\.aircraftFlown';/);
+  assert.match(main, /try \{ savedAircraft = localStorage\.getItem\(AIRCRAFT_KEY\); flownBefore = localStorage\.getItem\(FLOWN_KEY\); \} catch/);
+  // Since 0.0.61 (milestone 6.5, pull request 2; #139): Random draws one of the list (src/sim/aircraft/list.js, aircraftOf), never the one flown before.
+  assert.match(main, /const AIRCRAFT = aircraftOf\(savedAircraft, flownBefore\);/, 'the saved choice, the one Random draws, or the first in the list');
+  assert.match(main, /try \{ localStorage\.setItem\(FLOWN_KEY, AIRCRAFT\.model\); \} catch/, 'what this visit flies is kept, for the next draw');
+  assert.match(main, /for \(const \{ aircraft, name \} of LIST\) picker\.add\(new Option\(name, aircraft\.model\)\);\npicker\.add\(new Option\(RANDOM\.name, RANDOM\.model\)\);/, 'the picker shows the list, and Random last');
   assert.match(code(read('src/sim/flight-run.js')), /^import \{ BY_MODEL \} from "\.\/aircraft\/list\.js";$/m);
   assert.equal(AIRCRAFT, BY_MODEL, 'the Worker\'s list is the list');
   assert.deepEqual(Object.keys(AIRCRAFT), LIST.map(({ aircraft }) => aircraft.model));

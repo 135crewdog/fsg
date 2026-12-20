@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.61
+
+- "Random" in the airplane picker, after the three airplanes. Pick it and the app opens with an airplane drawn at random, never the one you just flew. It stays on Random: each time the app starts fresh it draws again. Restart and Resume keep the airplane you have. Pick an airplane by name to end it.
+
 ## 0.0.60
 
 - The HUD's power line reads each engine's own gauge, with its name and a per cent: the KC-135R "N1 60%", the F-4C and the P-51D "RPM 100%". The F-4C still reads "AB" with its afterburner lit. The words IDLE and MIL are gone: at idle the F-4C reads "RPM 53%" and the P-51D "RPM 22%".
