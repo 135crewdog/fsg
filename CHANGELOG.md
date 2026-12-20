@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.62
+
+- The paint looks as it did before metal shone. The airplanes now mirror the sky you see, blue overhead with its clouds, where they mirrored a plain white sky, which washed the paint out on all three. The metal still shines: the KC-135R's silver and bronze now show the blue sky in them.
+
 ## 0.0.61
 
 - "Random" in the airplane picker, after the three airplanes. Pick it and the app opens with an airplane drawn at random, never the one you just flew. It stays on Random: each time the app starts fresh it draws again. Restart and Resume keep the airplane you have. Pick an airplane by name to end it.

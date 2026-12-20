@@ -14,12 +14,20 @@
 // 6's feel round 1). A full metal has no diffuse colour, so a HemisphereLight, which lights only that, left
 // the KC-135R's silver black. The proven way (three.js's own examples, <model-viewer>, Blender's world
 // lighting) is an environment map through PMREMGenerator, which lights paint and is mirrored by metal.
+//
+// What the airplane mirrors is the sky as drawn (#158; milestone 6.5, pull request 3): the environment above is
+// Wings' fill light, a white dome as bright as the sun so that shaded sides can be seen, and mirrored it washed
+// the paint out. Game engines take an object's light from all round and its reflections from separate places;
+// three.js takes both from one environment, so the airplane's materials mirror the drawn sky and keep 0.0.56's
+// fill for their own colour, by one line of three.js's shader (`lightAirplane`, below; docs/milestones/6.5.md).
 
 import * as THREE from 'three';
 import { createTerrain, NOISE_GLSL } from './terrain.js';
 
 const HORIZON = 0xb9c7d6, ZENITH = 0x3f78c8;          // Rage's
 const SUN = new THREE.Vector3(-3, 6, 4).normalize();  // the way to the sun: high in the south-west (x east, y up, z south)
+const SUN_STRENGTH = 2.4;                               // the sun's light on a surface square to it
+const ASPHALT = '#4a4d51';                             // the runways' paint (runwayTexture)
 const HAZE = 80000;                                    // m (43 nm): the haze has hidden everything by here; it starts a fifth of the way out
 /** How far the camera need see, metres: the haze has hidden everything by here. */
 export const FAR = HAZE;
@@ -30,8 +38,14 @@ const skyFragment = `
   ${NOISE_GLSL}
   // four octaves of noise: the cloud field
   float fbm(vec2 p) { return 0.5 * noise(p) + 0.25 * noise(p * 2.03 + 7.1) + 0.125 * noise(p * 4.11 + 3.7) + 0.0625 * noise(p * 8.07 + 1.3); }
+  #ifdef MIRROR
+    uniform vec3 ground;
+  #endif
   void main() {
     vec3 d = normalize(dir);
+    #ifdef MIRROR
+      if (d.y < 0.0) { gl_FragColor = vec4(ground, 1.0); return; }
+    #endif
     float t = clamp(d.y * 2.2, 0.0, 1.0); t = t * t * (3.0 - 2.0 * t);
     vec3 sky = mix(horizon, zenith, t);
     // the sun: a disc, and a glow that also brightens the sky round it
@@ -48,6 +62,10 @@ const skyFragment = `
       colour += vec3(0.08, 0.06, 0.03) * s * s;                     // warmer toward the sun
       sky = mix(sky, colour, cover * smoothstep(0.015, 0.10, d.y)); // fading into the haze at the horizon
     }
+    #ifdef MIRROR
+      // As light, not as a screen colour: what the airplane mirrors is the sky as it is drawn.
+      sky = mix(sky / 12.92, pow((sky + 0.055) / 1.055, vec3(2.4)), step(0.04045, sky));
+    #endif
     gl_FragColor = vec4(sky, 1.0);
   }`;
 
@@ -83,6 +101,42 @@ function lightAllRound(scene, renderer) {
   renderer.domElement.addEventListener('webglcontextrestored', make);
 }
 
+// The sky the airplane mirrors: the drawn sky, without its sun, whose glint is the sun's own light; below the
+// horizon, a runway as the game lights it (its paint in the sun and the fill). Made on the graphics card, so made
+// again when the phone gives the card back, and each airplane material told of the new one.
+const skyUniforms = () => ({ horizon: { value: new THREE.Color(HORIZON).convertLinearToSRGB() }, zenith: { value: new THREE.Color(ZENITH) }, sun: { value: SUN } });
+function mirroredSky(renderer) {
+  const round = new THREE.Scene();
+  const lit = (SUN_STRENGTH * SUN.y + AMBIENT) / Math.PI;   // a level surface's light, over its colour
+  round.add(new THREE.Mesh(
+    new THREE.SphereGeometry(10, 64, 32),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, defines: { MIRROR: '' },
+      uniforms: { ...skyUniforms(), sun: { value: new THREE.Vector3(0, -1, 0) }, ground: { value: new THREE.Color(ASPHALT).multiplyScalar(lit) } },
+      vertexShader: 'varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: skyFragment,
+    }),
+  ));
+  const out = { texture: null, materials: new Set() };
+  const make = () => {
+    out.texture?.dispose();
+    const maker = new THREE.PMREMGenerator(renderer);
+    out.texture = maker.fromScene(round, 0, 1, 100).texture;
+    maker.dispose();
+    for (const material of out.materials) material.envMap = out.texture;
+  };
+  make();
+  renderer.domElement.addEventListener('webglcontextrestored', make);
+  return out;
+}
+
+// The one line of three.js's shader (r187, lights_fragment_maps) that lights a surface from its environment, and
+// what an airplane's material has in its place: 0.0.56's HemisphereLight, worked out as three.js works one out
+// (white above, the ground's green below, at AMBIENT; getHemisphereLightIrradiance).
+export const ENVIRONMENT_LIGHT = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
+export const AIRPLANE_LIGHT = 'irradiance += mix( fillBelow, fillAbove, 0.5 * inverseTransformDirection( geometryNormal, viewMatrix ).y + 0.5 );';
+const airplaneChunk = () => THREE.ShaderChunk.lights_fragment_maps.replace(ENVIRONMENT_LIGHT, AIRPLANE_LIGHT);
+
 function canvas(width, height) {
   const c = document.createElement('canvas');
   c.width = width; c.height = height;
@@ -94,7 +148,7 @@ function canvas(width, height) {
 function runwayTexture(renderer, runway) {
   const across = 256, along = 4096, [c, g] = canvas(across, along);
   const px = across / runway.width, py = along / runway.length;   // pixels per metre each way
-  g.fillStyle = '#4a4d51';
+  g.fillStyle = ASPHALT;
   g.fillRect(0, 0, across, along);
   g.fillStyle = '#e8e8e2';
   const edge = 1 * px;
@@ -163,7 +217,7 @@ export function createWorld(scene, renderer) {
   scene.background = new THREE.Color(HORIZON);
   scene.fog = new THREE.Fog(HORIZON, HAZE / 5, HAZE);
   lightAllRound(scene, renderer);
-  const sun = new THREE.DirectionalLight(0xffffff, 2.4);
+  const sun = new THREE.DirectionalLight(0xffffff, SUN_STRENGTH);
   sun.position.copy(SUN);
   scene.add(sun);
 
@@ -173,7 +227,7 @@ export function createWorld(scene, renderer) {
       side: THREE.BackSide, depthWrite: false, fog: false,
       // The horizon in screen colours, as the haze on the ground is (src/render/terrain.js), so the
       // two meet with no line: the sky low down and the farthest ground are one colour.
-      uniforms: { horizon: { value: new THREE.Color(HORIZON).convertLinearToSRGB() }, zenith: { value: new THREE.Color(ZENITH) }, sun: { value: SUN } },
+      uniforms: skyUniforms(),
       vertexShader: 'varying vec3 dir; void main() { dir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: skyFragment,
     }),
@@ -181,8 +235,32 @@ export function createWorld(scene, renderer) {
   sky.renderOrder = -4;
   scene.add(sky);
 
+  const mirror = mirroredSky(renderer);
+  const fillAbove = new THREE.Color(SKY_LIGHT).multiplyScalar(AMBIENT), fillBelow = new THREE.Color(GROUND_LIGHT).multiplyScalar(AMBIENT);
+  const chunk = airplaneChunk();
+
   let terrain = null;
   return {
+    /**
+     * Lights an airplane's model (src/render/aircraft.js's, once loaded): each of its materials mirrors the drawn
+     * sky and takes the fill for its own colour. The world's own surfaces keep the light from all round.
+     */
+    lightAirplane(root) {
+      root.traverse((part) => {
+        const material = part.material;
+        if (!material?.isMeshStandardMaterial || mirror.materials.has(material)) return;
+        material.envMap = mirror.texture;
+        material.envMapIntensity = 1;
+        material.onBeforeCompile = (shader) => {
+          shader.uniforms.fillAbove = { value: fillAbove };
+          shader.uniforms.fillBelow = { value: fillBelow };
+          shader.fragmentShader = 'uniform vec3 fillAbove, fillBelow;\n' + shader.fragmentShader.replace('#include <lights_fragment_maps>', chunk);
+        };
+        material.customProgramCacheKey = () => 'fsg-airplane-light';
+        material.needsUpdate = true;
+        mirror.materials.add(material);
+      });
+    },
     /** Lays Hawaii and its runways under the sky, once. */
     land(hawaii) {
       if (terrain) return;
