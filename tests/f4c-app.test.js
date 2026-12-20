@@ -1,4 +1,5 @@
-// The F-4C in the app, headless: both engines' thrust and their afterburners go out beside the state, through the
+// The F-4C in the app, headless: both engines' thrust and their afterburners, and since milestone 6.5's pull request 1 its
+// engine's gauge, go out beside the state, through the
 // Worker, as the page gets them. New here in version 0.0.28: the test is the NASA F-4C's from milestone 3, pull request 8
 // (docs/milestones/3.md, PR 8; it stays with that airplane in archive/f4c-nasa/tests/f4c-app.test.js), flown here on the
 // F-4C, word for word, since it is about the app: the Worker's list, the page's files and what goes beside the state.
@@ -18,6 +19,7 @@ import { flightRun } from '../src/sim/flight-run.js';
 import { WorkerClient, createHandler } from '../src/sim/worker-handler.js';
 import { VARIANTS } from '../jsbsim/tests/lib/node.js';
 import { madeUpTimer } from './made-up-timer.js';
+import { powerText } from '../src/hud.js';
 
 for (const variant of VARIANTS) {
   test(`${variant}, f4c in the app: both engines' thrust and their afterburners go beside the state, through the Worker, as the page gets them`, async () => {
@@ -40,7 +42,16 @@ for (const variant of VARIANTS) {
     assert.deepEqual(started.engines.afterburner, [0, 0], 'no afterburner at idle');
     const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true } }); timer.fire(); timer.run(ms); return states.at(-1); };
     // 6 s in full afterburner: since issue #63 it comes in over about 0.6 s, as Wings' does, and is all the way in, exactly, about 5.5 s on (it was 3 s when it came in at once).
+    // Its engine's gauge beside the state (milestone 6.5, pull request 1, #137), as the HUD writes it: "RPM 53%" at idle, on its way half a second
+    // into full throttle (the afterburner not lit: it waits for 97%), "RPM 100%" settled at MIL, and "AB 100%" in full afterburner. No IDLE or MIL.
+    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], F4C.jet === true, { label: F4C.gauge.label, percent: s.gauge });
+    assert.deepEqual(F4C.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2' });
+    assert.equal(hud(started), 'RPM 53%', `parked, idle: ${started.gauge}`);
+    const soon = await after(1, 500);
+    assert.ok(soon.gauge > 54 && soon.gauge < 99 && /^RPM \d+%$/.test(hud(soon)), `half a second after full throttle: ${hud(soon)} (${soon.gauge.toFixed(1)}), on its way`);
     const mil = await after(F4C.mil, 8000), full = await after(1, 6000);
+    assert.equal(hud(mil), 'RPM 100%', `at MIL, settled: ${mil.gauge}`);
+    assert.equal(hud(full), 'AB 100%', 'full afterburner');
     for (const s of [mil, full]) {
       assert.ok(s.ended === null && s.engines.thrust[0] === s.state[at('propulsion/engine[0]/thrust-lbs')], 'the first engine\'s is the state\'s own');
       assert.ok(Math.abs(s.engines.thrust[1] / s.engines.thrust[0] - 1) < 1e-9, 'the one throttle works both engines');
@@ -48,6 +59,7 @@ for (const variant of VARIANTS) {
     assert.deepEqual(mil.engines.afterburner, [0, 0], 'at MIL, none');
     assert.deepEqual(full.engines.afterburner, [1, 1], 'full afterburner: both lit, all the way');
     assert.ok(full.state[at('fcs/throttle-pos-norm')] === 2, 'the HUD\'s power, the engine\'s lever: 2, AB 100%');
+    console.log(`  ${variant}: the HUD ${hud(started)} at idle, ${hud(soon)} half a second into full throttle, ${hud(mil)} at MIL, ${hud(full)}`);
     console.log(`  ${variant}: thrust beside the state, both engines: MIL ${mil.engines.thrust.map((lb) => lb.toFixed(0)).join(' + ')} lb, full afterburner ${full.engines.thrust.map((lb) => lb.toFixed(0)).join(' + ')} lb`);
     await client.request({ type: 'end' });
   });

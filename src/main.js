@@ -286,7 +286,9 @@ function showDev() {
       `heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
         (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
         (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`) +   // a jet: both engines' thrust
-        (s.n1 === null ? '' : `, N1 ${s.n1.toFixed(1)}`) +   // a fan airplane's N1, as JSBSim's spool has it
+        // The engine's gauge to a tenth (milestone 6.5, pull request 1), where this line has no other power number: the
+        // KC-135R's N1. The F-4C's and the P-51D's would take it past the 59 characters the smallest iPhone has room for.
+        (s.gauge === null || s.propellerRpm !== null || s.engines !== null ? '' : `, ${AIRCRAFT.gauge.label} ${s.gauge.toFixed(1)}`) +
         // On a flight that flies Advanced Trim (pull request 12): the speed the phone level would hold.
         (copilot.flying ? `   level holds ${Number.isFinite(copilot.said?.knots) ? `${copilot.said.knots.toFixed(0)} kt` : '-'}` : ''),
       `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,

@@ -104,6 +104,14 @@ export const F4C = {
   /** A jet: the HUD shows its power as a jet's (src/hud.js). */
   jet: true,
   /**
+   * The power the game shows: the engine's own gauge, a tachometer, per cent of the J79's own speed (milestone 6.5,
+   * pull request 1, issue #137: every airplane reads its engine's own gauge, a label and a per cent, the owner, 19
+   * December 2026). It is JSBSim's spool of the left engine (Engines/J79.xml: 53% at idle, 100% at MIL), so the
+   * spool-up shows. It goes beside every state (src/sim/flight-run.js) and the HUD writes "RPM 53%", and with any
+   * afterburner lit "AB nn%" as before (src/hud.js).
+   */
+  gauge: { label: 'RPM', from: 'propulsion/engine[0]/n2' },
+  /**
    * The copilot (src/sim/assists.js). On a simple airplane he has the feet and the trim (the owner, 28
    * November 2026: "The copilot helps only with what the pilot has no control for").
    *   trim   Held at zero: the copilot does no trimming. The trim speed is the airplane's rigging, a number in

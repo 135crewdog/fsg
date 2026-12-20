@@ -204,7 +204,7 @@ const n1At = (throttle) => MOST_N1.value * Math.sqrt(IDLE_THRUST.value + (1 - ID
 /** All of the stick, as tilt: the tilt's full angle less its dead zone, degrees. */
 const STICK_DEG = MAPPING.pitchFull - MAPPING.pitchDeadband;
 /** The flap settings, by name, and the stall flights' starts. */
-const FLAPS = Object.fromEntries(A.flaps.settings.map((s) => [s.reads, s.at]));
+const FLAPS = Object.fromEntries(A.flaps.settings.map((s) => [s.reads.replace('°', ''), s.at]));   // by the setting's number: the rocker reads "20°" since 0.0.60
 
 const report = new Report('checkride-kc135r');
 test.after(() => report.save());
@@ -252,7 +252,7 @@ test('kc135r: "`F108.xml` is the tool\'s output" and "`J79.xml` and `Merlin.xml`
   assert.ok(rule(0.2, 0).idle > 0 && rule(0.4, 0).idle < 0, `idle at Mach 0.2 and 0.4 at sea level: ${f4(rule(0.2, 0).idle)}, ${f4(rule(0.4, 0).idle)}`);
 
   const flight = Flight.start(await module(), A, { sets: [['forces/hold-down', 1]] });
-  const thrust = (n) => flight.get(`propulsion/engine[${n}]/thrust-lbs`), all = () => [0, 1, 2, 3].map(thrust), n1 = () => flight.get(A.n1), seen = [];
+  const thrust = (n) => flight.get(`propulsion/engine[${n}]/thrust-lbs`), all = () => [0, 1, 2, 3].map(thrust), n1 = () => flight.get(A.gauge.from), seen = [];
   for (const [what, throttle, lb, percent] of [['idle', 0, idle * staticLb, n1At(0)], ['full throttle', 1, staticLb, MOST_N1.value]]) {
     flight.fly({ throttle });
     run(flight, 20);
@@ -300,9 +300,9 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
   assert.deepEqual(A.stepping, F4C.stepping, 'stepped as the F-4C is');
   // Its five flap settings are the file's, and every flight starts at flaps 20.
   const flaps = flapSettingsOf(file);
-  assert.deepEqual(A.flaps.settings.map((s) => [s.at, s.reads]), [[0, 'Up'], [0.4, '20'], [0.6, '30'], [0.8, '40'], [1, '50']]);
+  assert.deepEqual(A.flaps.settings.map((s) => [s.at, s.reads]), [[0, 'Up'], [0.4, '20°'], [0.6, '30°'], [0.8, '40°'], [1, '50°']], 'the rocker reads degrees (milestone 6.5, pull request 1)');
   assert.deepEqual(flaps.map((s) => s.at), A.flaps.settings.map((s) => s.at), 'at the settings the file\'s function has');
-  assert.equal(A.flaps.settings[A.flaps.takeoff].reads, '20');
+  assert.equal(A.flaps.settings[A.flaps.takeoff].reads, '20°');
   run(flight, 1);
   assert.equal(flight.get('fcs/pitch-trim-cmd-norm'), 0);
   assert.equal(flight.get('fcs/flap-pos-norm'), 0.4, 'parked at flaps 20');
@@ -331,7 +331,7 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
     now.forEach((deg, k) => assert.ok(Math.abs(deg - wanted[k]) < 0.5, `with ${what} the ${k ? 'right' : 'left'} wing's spoilers are ${deg} degrees up; ${wanted[k]}`));
   }
   assert.deepEqual([A.surfaces.spoiler_left.from, A.surfaces.spoiler_right.from], ['fcs/spoiler-left-pos-deg', 'fcs/spoiler-right-pos-deg']);
-  assert.equal(A.n1, 'fcs/n1-percent');
+  assert.deepEqual(A.gauge, { label: 'N1', from: 'fcs/n1-percent' });
   // Flown headless until pull request 6 puts it in the app's list with its model.
   // To pull request 5 "not yet in the app's list"; since 0.0.56 (pull request 6) third in it, wearing the owner's model.
   assert.ok(LIST.at(-1).aircraft === A && A.glb === './models/kc135r.glb', 'in the app\'s list, third, wearing its model');
@@ -426,7 +426,7 @@ test('kc135r: it loads in native JSBSim from its listed files: the shared physic
   const scenarios = cases.map(([, files], i) => ({
     name: `simple-kc135r-files-${i}`, root: rootWith(A, `simple-kc135r-files-${i}`, files), dt: DT, model: A.model,
     sets: [['ic/h-agl-ft', A.standingFt], ['propulsion/set-running', -1], ['propulsion/fuel_freeze', 1]],
-    outs: ['inertia/weight-lbs', 'inertia/cg-x-in', 'inertia/cg-z-in', 'propulsion/engine[0]/thrust-lbs', 'propulsion/engine[3]/thrust-lbs', 'simple/stall-angle-rad', 'metrics/iw-rad', 'simple/pitch-gearing', 'attitude/theta-deg', A.n1], outGear: true, steps: 120,
+    outs: ['inertia/weight-lbs', 'inertia/cg-x-in', 'inertia/cg-z-in', 'propulsion/engine[0]/thrust-lbs', 'propulsion/engine[3]/thrust-lbs', 'simple/stall-angle-rad', 'metrics/iw-rad', 'simple/pitch-gearing', 'attitude/theta-deg', A.gauge.from], outGear: true, steps: 120,
   }));
   const runs = runNative(scenarios, 'simple-kc135r-files');
   for (const [i, { meta, trace }] of runs.entries()) {
@@ -437,7 +437,7 @@ test('kc135r: it loads in native JSBSim from its listed files: the shared physic
     assert.equal(number('inertia/weight-lbs'), WEIGHT.value, 'the weight reads back');
     assert.ok(Math.abs(number('inertia/cg-x-in')) <= 0.1 && Math.abs(number('inertia/cg-z-in')) <= 0.1, 'the centre of gravity reads back');
     assert.ok(number('propulsion/engine[0]/thrust-lbs') > 500 && number('propulsion/engine[3]/thrust-lbs') > 500, 'the engines idling, the first and the fourth');
-    assert.ok(Math.abs(number(A.n1) - n1At(0)) < 1, `the N1 at idle (${number(A.n1)})`);
+    assert.ok(Math.abs(number(A.gauge.from) - n1At(0)) < 1, `the N1 at idle (${number(A.gauge.from)})`);
     assert.deepEqual([0, 1, 2].map((k) => number(`gear/unit[${k}]/WOW`)), [1, 1, 1], 'on its wheels');
     assert.ok(Math.abs(number('attitude/theta-deg')) < 1, 'level, as it stands');
     assert.ok(Math.abs(number('simple/stall-angle-rad') * DEG - A.buffet.fullDeg) < 0.05 && Math.abs(number('metrics/iw-rad') * DEG - A.buffet.setDeg) < 1e-9 && number('simple/pitch-gearing') === 1, 'the shared physics and control run are loaded');
@@ -549,7 +549,7 @@ test('kc135r: "Energy: a full-back level turn through 180° from 250 knots ends 
     const flight = P.inTheAir(m, A, 5000, 250), hold = P.levelPilot(5000, flight.trimmed.pitch);
     let power = flight.trimmed.throttle;
     const rows = P.fly(flight, 90, (r) => { power = P.clamp(power + 0.006 * DT * (250 - r.kt), 0, 1); return { throttle: P.clamp(power + 0.03 * (250 - r.kt), 0, 1), pitch: hold(r), roll: P.bankTo(r, bank) }; });
-    const last = rows.filter((r) => r.t >= rows.at(-1).t - 20), n1 = flight.get(A.n1), throttle = flight.controls.throttle;
+    const last = rows.filter((r) => r.t >= rows.at(-1).t - 20), n1 = flight.get(A.gauge.from), throttle = flight.controls.throttle;
     flight.dispose();
     say(`${bank === 45 ? 'the 45 degree banked turn' : `reported, banked ${bank} degrees`} at 250 kt and 5,000 ft, 90 s: ${span(last, (r) => r.kt)} kt over the last 20 s at ${f2(mean(last, (r) => r.g))} g, banked ${f1(mean(last, (r) => r.bank))} degrees, the throttle at ${f0(throttle * 100)}% (${f1(n1)}% N1; level flight takes ${f0(cruise * 100)}%); height ${span(rows, (r) => r.ft, f0)} ft`);
     if (bank !== 45) continue;
@@ -705,7 +705,7 @@ test('kc135r: "Advanced Trim: level at 320 knots from the clean setting, the for
 });
 
 test('kc135r: "he never trims nose-up slower than the approach speed for the flaps": over every flight this file flew on Advanced Trim', () => {
-  say(`over ${WATCH.steps} steps flown on Advanced Trim, his trim moved nose-up by itself at ${WATCH.noseUp} and nose-down at ${WATCH.noseDown}; at every nose-up step the wing was asked for no more lift than level flight at the approach speed takes, and the speed the phone level would hold was never below it: the slowest he trimmed to, ${SLOWEST.map(([flaps, knots]) => `${f1(WATCH.slowestHeld[flaps])} kt at flaps ${A.flaps.settings.find((s) => s.at === flaps).reads} (${knots})`).join(', ')}`);
+  say(`over ${WATCH.steps} steps flown on Advanced Trim, his trim moved nose-up by itself at ${WATCH.noseUp} and nose-down at ${WATCH.noseDown}; at every nose-up step the wing was asked for no more lift than level flight at the approach speed takes, and the speed the phone level would hold was never below it: the slowest he trimmed to, ${SLOWEST.map(([flaps, knots]) => `${f1(WATCH.slowestHeld[flaps])} kt at flaps ${A.flaps.settings.find((s) => s.at === flaps).reads.replace('°', '')} (${knots})`).join(', ')}`);
   assert.ok(WATCH.noseUp > 100 && WATCH.noseDown > 100, 'he trimmed both ways');
   for (const [flaps, knots] of SLOWEST) assert.ok(WATCH.slowestHeld[flaps] >= knots, `never below ${knots} kt at flaps ${flaps}`);
 });
@@ -719,7 +719,7 @@ test('kc135r, reported for the detent, no pass or fail: "at each flap setting\'s
     const f = P.inTheAir(m, A, 2000, knots, { controls: { flaps, gear } }), level = f.trimmed.throttle, nose = P.seen(f).pitch;
     f.dispose();
     const down = P.onFinal(m, A, { knots, flaps, gear });
-    const held = P.inTheAir(m, A, 3000, knots, { controls: { flaps, gear } }), rows = P.fly(held, 120, () => ({ throttle: at60, pitch: 0, roll: 0 })), last = rows.filter((r) => r.t >= rows.at(-1).t - 30), reads = held.get(A.n1);
+    const held = P.inTheAir(m, A, 3000, knots, { controls: { flaps, gear } }), rows = P.fly(held, 120, () => ({ throttle: at60, pitch: 0, roll: 0 })), last = rows.filter((r) => r.t >= rows.at(-1).t - 30), reads = held.get(A.gauge.from);
     held.dispose();
     say(`flaps ${name}, gear ${gear ? 'down' : 'up'}, ${knots} kt: level flight takes ${f1(n1At(level))}% N1 (the nose ${f1(nose)} degrees up); a 3 degree descent ${f1(n1At(down.throttle))}% N1 (${f0(down.fpm)} ft/min, the nose ${f1(down.nose)} up). On the detent (${f1(reads)}% N1) with the phone level: ${span(last, (r) => r.kt)} kt, ${f0(mean(last, (r) => r.fpm))} ft/min`);
     assert.ok(Math.abs(reads - DETENT.value) < 0.5, `the throttle at ${at60} reads ${reads}% N1`);
@@ -735,8 +735,8 @@ function powerChange(m, { atKt, fromKt, before, after, heightFt = 5000, watch = 
   const flight = P.inTheAir(m, A, heightFt, fromKt, { controls }), level = P.levelPilot(heightFt, flight.trimmed.pitch), up = fromKt < atKt;
   let stick = flight.trimmed.pitch;
   P.fly(flight, 120, (r) => { if (up ? r.kt >= atKt : r.kt <= atKt) return false; stick = level(r); return { ...controls, throttle: before, pitch: stick, roll: P.wingsLevel(r) }; });
-  const at = P.seen(flight), n1 = flight.get(A.n1);
-  const rows = P.fly(flight, watch, (r) => ({ ...controls, throttle: after, pitch: stick, roll: P.wingsLevel(r) })), end = rows.at(-1), n1After = flight.get(A.n1);
+  const at = P.seen(flight), n1 = flight.get(A.gauge.from);
+  const rows = P.fly(flight, watch, (r) => ({ ...controls, throttle: after, pitch: stick, roll: P.wingsLevel(r) })), end = rows.at(-1), n1After = flight.get(A.gauge.from);
   flight.dispose();
   return { at, stick, n1, n1After, end, nose: end.pitch - at.pitch, climbed: end.ft - at.ft, g: [least(rows, (r) => r.g), most(rows, (r) => r.g)] };
 }

@@ -1,5 +1,5 @@
 // After 135crewdog/wings, src/hud.js, commit 6d689b7 (Wings 0.0.62). Changed for FSG in four places, all
-// marked "FSG": the power's text for an airplane with no MIL or afterburner, the readings it is drawn from
+// marked "FSG": the power's text for an airplane with no MIL or afterburner, or with a gauge of its own, the readings it is drawn from
 // come from a JSBSim state (src/instruments.js), the bank pointer, and the air data below a slow taxi (issue
 // #77, version 0.0.34): angle of attack and the flight path marker. The steerpoint is Wings', fed since
 // milestone 4, pull request 7 (src/instruments.js, steerpointOf), and drawn as Wings draws it. The bank
@@ -188,13 +188,20 @@ export function vsiText(fpm) {
  * engine's own state (0 idle, 1 MIL, 2 full afterburner), not the throttle's
  * position, so the spool-up shows.
  *
- * FSG: `n1`, for an airplane whose power is shown as its fan's speed (the
- * KC-135R: milestone 6, pull request 6), is that, per cent, and is written as
- * War Wagon's HUD writes it (135crewdog/warwagon, src/hud/hud.js, commit
- * bb46391): "N1 60". It is JSBSim's spool, so the spool-up shows there too.
+ * FSG: `gauge`, for an airplane whose settings name its engine's own gauge (every airplane of the fleet:
+ * milestone 6.5, pull request 1, issue #137), is { label, percent }: the gauge's name and its reading, per
+ * cent, from the engine itself, so the spool-up shows. It is written as a label, a whole number and a per cent
+ * sign, the owner's two ideas in one (19 December 2026: "A percentage because casual users get that", and "A
+ * label like N1 or RPM which says 'a percentage of what?'"): the KC-135R's fan "N1 60%", after War Wagon's HUD
+ * (135crewdog/warwagon, src/hud/hud.js, commit bb46391), the F-4C's and the P-51D's "RPM 100%". With any
+ * afterburner lit it is "AB nn%" as before, how much of the afterburner is lit. The words IDLE and MIL are
+ * only for an airplane with no gauge (the headless test aircraft).
  */
-export function powerText(power, jet = true, n1 = null) {
-  if (Number.isFinite(n1)) return `N1 ${Math.round(n1)}`;
+export function powerText(power, jet = true, gauge = null) {
+  if (gauge && Number.isFinite(gauge.percent)) {
+    if (jet && power > 1.005) return `AB ${Math.round((power - 1) * 100)}%`;
+    return `${gauge.label} ${Math.round(gauge.percent)}%`;
+  }
   // FSG: an airplane with no MIL power and no afterburner (the Cessna) reads its throttle in percent to the top.
   if (!jet) return power < 0.005 ? 'IDLE' : `${Math.round(Math.min(1, power) * 100)}%`;
   if (power > 1.005) return `AB ${Math.round((power - 1) * 100)}%`;
@@ -298,7 +305,7 @@ export function createHud(canvas, safe) {
   /**
    * reading: { airspeed, altitude (text), knots (the airspeed as a number: FSG), heading, pitch, roll (deg), g,
    * alpha (deg), mach, vsi (ft/min), power (0..2), jet (false for an airplane with no MIL or afterburner: FSG),
-   * n1 (per cent, for an airplane whose power is shown as its fan's speed, or null: FSG),
+   * gauge ({ label, percent }: the engine's own gauge, for an airplane whose settings name one, or null: FSG),
    * velocity, nose, up (unit north, east, down), and
    * steer, the steerpoint: { dir (unit north, east, down to it), bearing
    * (deg true), range (nm), name } };
@@ -496,7 +503,7 @@ export function createHud(canvas, safe) {
     text(`${reading.g.toFixed(1)} G`, sx, rows[0], 'left', 14);
     text(alphaText(reading.alpha, airData), sx, rows[1], 'left', 14);
     text(`M ${reading.mach.toFixed(2)}`, sx, rows[2], 'left', 14);
-    text(powerText(reading.power, reading.jet !== false, reading.n1), sx, rows[3], 'left', 14);
+    text(powerText(reading.power, reading.jet !== false, reading.gauge), sx, rows[3], 'left', 14);
   }
 
   function clear() {

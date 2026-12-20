@@ -70,6 +70,10 @@ test('the F-4C\'s numbers in the table are its files\'', () => {
   const mil = Number(xml.match(/<property value="([^"]+)"> fcs\/mil-throttle-norm <\/property>/)[1]);
   assert.equal(mil, F4C.mil);
   has(`MIL at ${Math.round(mil * 100)}%`, 'fcs/mil-throttle-norm');
+  // The HUD's power: the engines' own gauge, their speed (milestone 6.5, pull request 1).
+  const idleN2 = Number(read('aircraft/f4c/Engines/J79.xml').match(/<idlen2>\s*([\d.]+)\s*<\/idlen2>/)[1]);
+  assert.deepEqual(F4C.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2' });
+  has(`"RPM ${idleN2}%" at idle to "RPM 100%" at MIL`, 'J79.xml, idlen2; f4c.js, the gauge');
   // The two stall speeds.
   has(`stall ${declared('simple/stall-clean-kt')} knots clean, ${declared('simple/stall-landing-kt')} with gear and full flaps`, 'the stall speeds');
   // Corner speed: the clean stall speed times the square root of the g limit.
@@ -109,7 +113,8 @@ test('the P-51D\'s numbers in the table are its files\'', () => {
   has(`${Math.round(declared('simple/trim-speed-half-flaps-kt'))} knots at 1/2 and ${Math.round(declared('simple/trim-speed-landing-kt'))} at Full`, 'the flap trim speeds');
   assert.ok(!/fcs\/afterburner/.test(xml) && P51D.mil === undefined && P51D.jet === undefined, 'no afterburner, no MIL: not a jet');
   has('No afterburner, so no afterburner trim', 'no afterburner');
-  has('no MIL or afterburner, and the HUD reads the power in percent', 'p51d.js: not a jet');
+  has('no MIL or afterburner, and the HUD reads the power as its engine\'s own gauge, the tachometer, per cent: "RPM 22%" at idle to "RPM 100%"', 'p51d.js: not a jet; its gauge (milestone 6.5, pull request 1)');
+  assert.equal(P51D.gauge.label, 'RPM');
   // Advanced Trim: takeoff trim at 1/2 flaps, and the slowest trim speeds.
   // (To 0.0.55 a number of its own in the file, held here to the half-flap trim speed; since milestone 6, pull request 3, the copilot reads that speed itself.)
   assert.deepEqual(P51D.assists.copilotTrim.takeoff, { knots: 'simple/trim-speed-half-flaps-kt', flaps: 0.5 }, 'takeoff trim is Simple Trim\'s at 1/2');
@@ -205,9 +210,9 @@ test('the KC-135R\'s numbers in the table are its files\'', () => {
   has(`rudder goes where it is asked, ${declared('simple/rudder-deg')}° each way`, 'simple/rudder-deg');
   has(`full rudder holds ${Math.round((declared('simple/rudder-power') / declared('simple/yaw-stiffness')) * (180 / Math.PI))}° of slip`, 'simple/rudder-power over simple/yaw-stiffness');
   // The flaps: the settings, their time and their pitch.
-  assert.deepEqual(KC135R.flaps.settings.map(({ reads }) => reads), ['Up', '20', '30', '40', '50']);
-  assert.equal(KC135R.flaps.settings[KC135R.flaps.takeoff].reads, '20');
-  has('A rocker: Up, 20, 30, 40, 50; every flight starts at 20', 'kc135r.js, flaps');
+  assert.deepEqual(KC135R.flaps.settings.map(({ reads }) => reads), ['Up', '20°', '30°', '40°', '50°']);
+  assert.equal(KC135R.flaps.settings[KC135R.flaps.takeoff].reads, '20°');
+  has('A rocker: Up, 20°, 30°, 40°, 50°; every flight starts at 20°', 'kc135r.js, flaps');
   assert.equal(Number(xml.match(/<channel name="Flaps">[^]*?<rate_limit> ([\d.]+) <\/rate_limit>/)[1]), 1 / 10, 'the flaps travel in 10 s');
   has('10 s from Up to 50, either way', 'the flaps\' rate');
   has(`its flap pitch is ${declared('simple/flaps-pitch')}`, 'simple/flaps-pitch');
@@ -239,7 +244,8 @@ test('the KC-135R\'s numbers in the table are its files\'', () => {
   has(`Idle to 95% of full power in ${((Math.sqrt(0.95) * (100 - idleN2)) / spool).toFixed(2)} s`, 'N2SpoolUp and idlen2');
   has('a detent at 60% N1, felt and not seen', 'kc135r.js, detent');
   assert.ok(Math.abs(102 * Math.sqrt(0.07 + 0.93 * KC135R.detent ** 2) - 60) < 1e-9, 'the detent is 60% N1 by the file\'s rule');
-  has('"N1 60"', 'hud.js, the power as N1');
+  assert.equal(KC135R.gauge.label, 'N1');
+  has('the fan\'s speed, per cent: "N1 60%"', 'kc135r.js, the gauge; hud.js, the power as N1, per cent');
   // The stall: its angle, its speeds, corner speed and full back tilt's share of the stall angle; the limits.
   const weight = Number(xml.match(/<emptywt unit="LBS"> (\d+) </)[1]) + Number(xml.match(/<contents unit="LBS"> (\d+) </)[1]);
   const wing = Number(xml.match(/<wingarea unit="FT2"> ([\d.]+) </)[1]);

@@ -5,7 +5,7 @@
 //
 // Flown headless in the air (tests/kc135r.test.js) since pull request 4 and on its wheels (tests/kc135r-ground.test.js)
 // since pull request 5. In the app's list (src/sim/aircraft/list.js), third, since version 0.0.56 (pull request 6),
-// wearing the owner's model (models/kc135r.glb), with its throttle's detent at 60% N1 and the HUD's power as N1
+// wearing the owner's model (models/kc135r.glb), with its throttle's detent at 60% N1 and the HUD's power as N1, per cent
 // (tests/kc135r-app.test.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
@@ -80,9 +80,11 @@ export const KC135R = {
    * Its flap settings, from up to fully down: Up, 20, 30, 40 and 50, the real handle's five (the owner, 14
    * December 2026), each where the flaps are of their 50 degrees. Every flight starts at 20, the setting of its
    * takeoff and its takeoff trim ("Flaps 20 for takeoff and flaps 50 for landing are the standards we can plan to").
+   * The rocker reads them as angles, "20°" and so on, as the Cessna's does (milestone 6.5, pull request 1, issue
+   * #138); the F-4C's and the P-51D's Up, 1/2 and Full are not angles and stay words.
    */
   flaps: {
-    settings: [{ at: 0, reads: 'Up' }, { at: 0.4, reads: '20' }, { at: 0.6, reads: '30' }, { at: 0.8, reads: '40' }, { at: 1, reads: '50' }],
+    settings: [{ at: 0, reads: 'Up' }, { at: 0.4, reads: '20°' }, { at: 0.6, reads: '30°' }, { at: 0.8, reads: '40°' }, { at: 1, reads: '50°' }],
     takeoff: 1,
   },
   /**
@@ -150,10 +152,11 @@ export const KC135R = {
     spoiler_right: { from: 'fcs/spoiler-right-pos-deg', at: [0, 30, 60] },
   },
   /**
-   * The power the game shows, as the fan's speed, N1, per cent: a JSBSim number the airplane's own system works
-   * out from the engines' spool (aircraft/kc135r/kc135r.xml, "N1"), so the spool's lag shows. It goes beside every
-   * state, as a propeller's speed does (src/sim/flight-run.js), and the HUD writes it as War Wagon's does, "N1 60"
+   * The power the game shows: the engine's own gauge, the fan's speed, N1, per cent (milestone 6.5, pull request 1,
+   * issue #137; every airplane names its own, f4c.js). A JSBSim number the airplane's own system works out from the
+   * engines' spool (aircraft/kc135r/kc135r.xml, "N1"), so the spool's lag shows. It goes beside every state, as a
+   * propeller's speed does (src/sim/flight-run.js), and the HUD writes it as a label and a per cent, "N1 60%"
    * (src/hud.js). The throttle's detent (`detent`, above) is where it reads 60.
    */
-  n1: 'fcs/n1-percent',
+  gauge: { label: 'N1', from: 'fcs/n1-percent' },
 };

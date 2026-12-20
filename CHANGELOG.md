@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.60
+
+- The HUD's power line reads each engine's own gauge, with its name and a per cent: the KC-135R "N1 60%", the F-4C and the P-51D "RPM 100%". The F-4C still reads "AB" with its afterburner lit. The words IDLE and MIL are gone: at idle the F-4C reads "RPM 53%" and the P-51D "RPM 22%".
+- The KC-135R's flap rocker reads its settings in degrees: Up, 20°, 30°, 40°, 50°.
+
 ## 0.0.59
 
 - Brakes come in gently and build as the airplane slows, as a pilot's feet do: on the F-4C and the KC-135R they start at a little under half at the speed you press them and are all on at a stop. Let go and press again, and they start there again.
