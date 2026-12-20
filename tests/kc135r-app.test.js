@@ -51,9 +51,9 @@ test('kc135r in the app: third in the picker; its buttons are Gear, the flap roc
   assert.ok(KC135R.mil === undefined && KC135R.jet !== true && !KC135R.plumes && !KC135R.engines && !KC135R.propellerRpm, 'no MIL, no afterburner, no plumes, no propeller');
   assert.ok(KC135R.detent > 0 && KC135R.detent < 1, 'a detent on the throttle');
   assert.ok(F4C.detent === undefined && P51D.detent === undefined && F4C.gauge.label === 'RPM' && P51D.gauge.label === 'RPM', 'the F-4C\'s throttle keeps its MIL detent and the P-51D\'s stays plain; both show RPM');
-  assert.deepEqual(KC135R.gauge, { label: 'N1', from: 'fcs/n1-percent' });
+  assert.deepEqual(KC135R.gauge, { label: 'N1', from: 'fcs/n1-percent', idle: 27 }, 'its idle reading, and no MIL reading: it has no MIL setting');
   // Milestone 6's "the HUD writes 'N1 60'" is now "N1 60%" (milestone 6.5, pull request 1, at the owner's word).
-  assert.equal(powerText(KC135R.detent, KC135R.jet === true, { label: KC135R.gauge.label, percent: 60 }), 'N1 60%', 'the HUD writes the power as N1, per cent');
+  assert.equal(powerText(KC135R.detent, KC135R.jet === true, { ...KC135R.gauge, percent: 60 }), 'N1 60%', 'the HUD writes the power as N1, per cent');
 });
 
 for (const variant of VARIANTS) {
@@ -78,8 +78,11 @@ for (const variant of VARIANTS) {
     assert.ok(Math.abs(pitchDeg - KC135R.standingPitchDeg) < 0.1, `standing level: ${pitchDeg.toFixed(2)} degrees`);
     assert.ok(Math.abs(started.state[at('position/h-agl-ft')] - KC135R.standingFt) < 0.05, `its centre of gravity ${started.state[at('position/h-agl-ft')].toFixed(3)} ft up (its settings: ${KC135R.standingFt})`);
     assert.equal(started.state[at('fcs/flap-pos-norm')], 0.4, 'the flaps at 20');
-    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], KC135R.jet === true, { label: KC135R.gauge.label, percent: s.gauge });
-    assert.ok(started.gauge > 26 && started.gauge < 28 && hud(started) === 'N1 27%', `parked, idle: N1 ${started.gauge.toFixed(1)} beside the state, ${hud(started)}`);
+    // As the HUD writes it (milestone 6.5, pull request 6, #166): IDLE at idle, where pull request 1 had "N1 27%", restated at the owner's word.
+    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], KC135R.jet === true, { ...KC135R.gauge, percent: s.gauge });
+    assert.deepEqual(KC135R.gauge, { label: 'N1', from: 'fcs/n1-percent', idle: 27 });
+    const idleN1 = 102 * Math.sqrt(0.07);   // the file's N1 rule at the spool's idle, 60%
+    assert.ok(Math.abs(started.gauge - idleN1) < 1e-9 && hud(started) === 'IDLE', `parked, idle: N1 ${started.gauge.toFixed(3)} beside the state, ${hud(started)}`);
     // Its spoilers are worked out by its own systems and are not in the state: they go beside it too, so the picture can move them.
     assert.deepEqual(started.parts, { 'fcs/spoiler-left-pos-deg': 0, 'fcs/spoiler-right-pos-deg': 0 }, 'the spoilers beside the state, flush');
     const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true, flaps: 0.4 } }); timer.fire(); timer.run(ms); return states.at(-1); };
@@ -100,6 +103,23 @@ for (const variant of VARIANTS) {
     // Milestone 6.5, pull request 1: from idle, settled, to full throttle, half a second on it reads between its idle and its full figure.
     const idle = await after(0, 30000), fromIdle = await after(1, 500);
     assert.ok(Math.abs(idle.gauge - started.gauge) < 0.1 && fromIdle.gauge > idle.gauge + 1 && fromIdle.gauge < 101, `idle again (N1 ${idle.gauge.toFixed(1)}), then half a second into full throttle: ${hud(fromIdle)}`);
+    assert.ok(hud(idle) === 'IDLE' && /^N1 \d+%$/.test(hud(fromIdle)), `the HUD: ${hud(idle)} at idle, ${hud(fromIdle)} half a second into full throttle`);
+    // Pull request 6 (#166): spooling down from full power and up again, the HUD at every state the Worker sends. Down: the per cent, falling, until the engine
+    // is settled at idle, then IDLE and nothing else. Up: the per cent, rising, "N1 60%" on the way through the detent's N1, and "N1 102%" settled, as it has no
+    // MIL setting (the owner, 20 December 2026); never IDLE on the way, never MIL, AB or RPM.
+    await after(1, 15000);
+    const spool = async (throttle, ms) => { const from = states.length; await after(throttle, ms); return states.slice(from).map((s) => ({ percent: s.gauge, says: hud(s) })); };
+    const reads = (run) => run.map(({ says }) => says).filter((says, k, all) => k === 0 || says !== all[k - 1]);
+    const brief = (all) => `${all.slice(0, 2).join(', ')} ... ${all.slice(-3).join(', ')} (${all.length} readings)`;
+    const down = await spool(0, 30000), up = await spool(1, 30000);
+    const downAt = down.findIndex(({ percent }) => Math.abs(percent - idleN1) < 1e-9), upAt = up.findIndex(({ percent }) => percent === up.at(-1).percent);
+    assert.ok(downAt > 10 && down.slice(downAt).every(({ says }) => says === 'IDLE'), `settled at idle (${downAt} states down), it reads IDLE from there`);
+    assert.ok(down.slice(0, downAt).every(({ percent, says }) => percent > idleN1 && (says === 'IDLE' ? percent - KC135R.gauge.idle < 0.05 : says === `N1 ${Math.round(percent)}%`)), 'spooling down: the per cent, IDLE only in its last twentieth of a per cent');
+    assert.ok(down.slice(1, downAt).every(({ percent }, k) => percent < down[k].percent), 'falling all the way');
+    assert.ok(upAt > 10 && Math.abs(up.at(-1).percent - 102) < 0.5 && up.slice(upAt).every(({ says }) => says === 'N1 102%') && up.every(({ percent, says }) => says === (percent < KC135R.gauge.idle + 0.05 ? 'IDLE' : `N1 ${Math.round(percent)}%`)), `spooling up: IDLE only while still within a twentieth of a per cent of idle, then the per cent all the way, "N1 102%" settled (${upAt} states up)`);
+    const downReads = reads(down), upReads = reads(up);
+    assert.ok(downReads.at(-1) === 'IDLE' && downReads.at(-2) === 'N1 27%' && upReads.includes('N1 60%') && upReads.at(-1) === 'N1 102%' && ![...downReads, ...upReads].some((says) => /^(MIL|AB|RPM)/.test(says)), `down: ${brief(downReads)}; up: ${brief(upReads)}`);
+    console.log(`  ${variant}: the HUD ${hud(started)} at idle (N1 ${started.gauge.toFixed(3)}); full power to idle ${brief(downReads)}; idle to full ${brief(upReads)}`);
     console.log(`  ${variant}: parked ${pitchDeg.toFixed(2)} degrees on three legs at flaps 20; N1 ${started.gauge.toFixed(1)} at idle, ${detent.gauge.toFixed(2)} on the detent (the throttle at ${(KC135R.detent * 100).toFixed(1)}%), ${soon.gauge.toFixed(1)} half a second into full throttle, ${full.gauge.toFixed(1)} settled; from idle, ${fromIdle.gauge.toFixed(1)} half a second into full throttle`);
     await client.request({ type: 'end' });
   });

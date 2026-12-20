@@ -144,7 +144,9 @@ export const P51D = {
    * The power the game shows: the engine's own gauge, its tachometer, per cent of the Merlin's 3,000 rpm (milestone
    * 6.5, pull request 1, issue #137; f4c.js). It is JSBSim's spool (Engines/Merlin.xml: 22% at idle, the handbook's
    * 650 to 700 rpm, and 100% at full power), so the spool-up shows. It goes beside every state (src/sim/flight-run.js)
-   * and the HUD writes "RPM 22%" (src/hud.js).
+   * and the HUD writes "RPM 100%" (src/hud.js). At its idle reading (`idle`, Merlin.xml's idlen2; tests/who-does-
+   * what.test.js holds it to the file) it writes IDLE once the spool is there (milestone 6.5, pull request 6, issue
+   * #166). It has no MIL setting, so its full power stays "RPM 100%" (the owner, 20 December 2026).
    */
-  gauge: { label: 'RPM', from: 'propulsion/engine[0]/n2' },
+  gauge: { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: 22 },
 };

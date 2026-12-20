@@ -42,15 +42,16 @@ for (const variant of VARIANTS) {
     assert.deepEqual(started.engines.afterburner, [0, 0], 'no afterburner at idle');
     const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true } }); timer.fire(); timer.run(ms); return states.at(-1); };
     // 6 s in full afterburner: since issue #63 it comes in over about 0.6 s, as Wings' does, and is all the way in, exactly, about 5.5 s on (it was 3 s when it came in at once).
-    // Its engine's gauge beside the state (milestone 6.5, pull request 1, #137), as the HUD writes it: "RPM 53%" at idle, on its way half a second
-    // into full throttle (the afterburner not lit: it waits for 97%), "RPM 100%" settled at MIL, and "AB 100%" in full afterburner. No IDLE or MIL.
-    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], F4C.jet === true, { label: F4C.gauge.label, percent: s.gauge });
-    assert.deepEqual(F4C.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2' });
-    assert.equal(hud(started), 'RPM 53%', `parked, idle: ${started.gauge}`);
+    // Its engine's gauge beside the state (milestone 6.5, pull request 1, #137), as the HUD writes it (pull request 6, #166): IDLE at idle, on its way
+    // half a second into full throttle "RPM nn%" (the afterburner not lit: it waits for 97%), MIL settled at MIL, and "AB 100%" in full afterburner.
+    // Pull request 1's "RPM 53%" at idle and "RPM 100%" at MIL, restated at the owner's word.
+    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], F4C.jet === true, { ...F4C.gauge, percent: s.gauge });
+    assert.deepEqual(F4C.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: 53, mil: 100 });
+    assert.ok(started.gauge === F4C.gauge.idle && hud(started) === 'IDLE', `parked, idle: RPM ${started.gauge}, ${hud(started)}`);
     const soon = await after(1, 500);
     assert.ok(soon.gauge > 54 && soon.gauge < 99 && /^RPM \d+%$/.test(hud(soon)), `half a second after full throttle: ${hud(soon)} (${soon.gauge.toFixed(1)}), on its way`);
     const mil = await after(F4C.mil, 8000), full = await after(1, 6000);
-    assert.equal(hud(mil), 'RPM 100%', `at MIL, settled: ${mil.gauge}`);
+    assert.ok(mil.gauge === F4C.gauge.mil && hud(mil) === 'MIL', `at MIL, settled: RPM ${mil.gauge}, ${hud(mil)}`);
     assert.equal(hud(full), 'AB 100%', 'full afterburner');
     for (const s of [mil, full]) {
       assert.ok(s.ended === null && s.engines.thrust[0] === s.state[at('propulsion/engine[0]/thrust-lbs')], 'the first engine\'s is the state\'s own');
@@ -59,7 +60,23 @@ for (const variant of VARIANTS) {
     assert.deepEqual(mil.engines.afterburner, [0, 0], 'at MIL, none');
     assert.deepEqual(full.engines.afterburner, [1, 1], 'full afterburner: both lit, all the way');
     assert.ok(full.state[at('fcs/throttle-pos-norm')] === 2, 'the HUD\'s power, the engine\'s lever: 2, AB 100%');
-    console.log(`  ${variant}: the HUD ${hud(started)} at idle, ${hud(soon)} half a second into full throttle, ${hud(mil)} at MIL, ${hud(full)}`);
+    // Pull request 6 (#166): spooling down from MIL and up again, the HUD at every state the Worker sends. Down: the per cent, falling, until the engine is
+    // settled at idle, then IDLE and nothing else; never MIL or AB. Up from idle to MIL: the per cent, rising, then MIL once settled, and nothing after it.
+    const spool = async (throttle, ms) => { const from = states.length; await after(throttle, ms); return states.slice(from).map((s) => ({ percent: s.gauge, says: hud(s) })); };
+    const reads = (run) => run.map(({ says }) => says).filter((says, k, all) => k === 0 || says !== all[k - 1]);
+    const brief = (all) => `${all.slice(0, 2).join(', ')} ... ${all.slice(-3).join(', ')} (${all.length} readings)`;
+    const settled = (run, at) => run.findIndex(({ percent }) => percent === at);
+    const back = reads(await spool(F4C.mil, 8000));
+    assert.ok(back[0].startsWith('AB ') && back.at(-1) === 'MIL' && back.slice(0, -1).every((says) => says.startsWith('AB ')), `full afterburner back to MIL: ${back.join(', ')}`);
+    const down = await spool(0, 20000), up = await spool(F4C.mil, 20000);
+    const downAt = settled(down, F4C.gauge.idle), upAt = settled(up, F4C.gauge.mil);
+    assert.ok(downAt > 10 && down.slice(downAt).every(({ says }) => says === 'IDLE'), `settled at idle (${downAt} states down), it reads IDLE from there`);
+    assert.ok(down.slice(0, downAt).every(({ percent, says }) => percent > F4C.gauge.idle && (says === 'IDLE' ? percent - F4C.gauge.idle < 0.05 : says === `RPM ${Math.round(percent)}%`)), 'spooling down: the per cent, IDLE only in the last twentieth of a per cent');
+    assert.ok(down.slice(1, downAt).every(({ percent }, k) => percent < down[k].percent), 'falling all the way');
+    assert.ok(upAt > 10 && up.slice(upAt).every(({ says }) => says === 'MIL') && up.slice(0, upAt).every(({ percent, says }) => says === 'MIL' ? F4C.gauge.mil - percent < 0.05 : says === `RPM ${Math.round(percent)}%`), `spooling up: the per cent, then MIL settled (${upAt} states up)`);
+    const downReads = reads(down), upReads = reads(up);
+    assert.ok(downReads.at(-1) === 'IDLE' && downReads.at(-2) === 'RPM 53%' && upReads.at(-1) === 'MIL' && upReads.at(-2) === 'RPM 100%', `down: ${downReads.join(', ')}; up: ${upReads.join(', ')}`);
+    console.log(`  ${variant}: the HUD ${hud(started)} at idle, ${hud(soon)} half a second into full throttle, ${hud(mil)} at MIL, ${hud(full)}; back from full afterburner ${back[0]} to ${back.at(-1)}; MIL to idle ${brief(downReads)}; idle to MIL ${brief(upReads)}`);
     console.log(`  ${variant}: thrust beside the state, both engines: MIL ${mil.engines.thrust.map((lb) => lb.toFixed(0)).join(' + ')} lb, full afterburner ${full.engines.thrust.map((lb) => lb.toFixed(0)).join(' + ')} lb`);
     await client.request({ type: 'end' });
   });
