@@ -331,7 +331,7 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
     now.forEach((deg, k) => assert.ok(Math.abs(deg - wanted[k]) < 0.5, `with ${what} the ${k ? 'right' : 'left'} wing's spoilers are ${deg} degrees up; ${wanted[k]}`));
   }
   assert.deepEqual([A.surfaces.spoiler_left.from, A.surfaces.spoiler_right.from], ['fcs/spoiler-left-pos-deg', 'fcs/spoiler-right-pos-deg']);
-  assert.deepEqual(A.gauge, { label: 'N1', from: 'fcs/n1-percent' });
+  assert.deepEqual(A.gauge, { label: 'N1', from: 'fcs/n1-percent', idle: 27 });   // its idle reading, where the HUD writes IDLE (milestone 6.5, pull request 6)
   // Flown headless until pull request 6 puts it in the app's list with its model.
   // To pull request 5 "not yet in the app's list"; since 0.0.56 (pull request 6) third in it, wearing the owner's model.
   assert.ok(LIST.at(-1).aircraft === A && A.glb === './models/kc135r.glb', 'in the app\'s list, third, wearing its model');

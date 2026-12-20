@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.64
+
+- The HUD's power line reads IDLE once the engine has spooled all the way down to idle, on all three airplanes; on the way down it still counts the per cent. The F-4C reads MIL at full dry power, where it read "RPM 100%", and "AB" with its afterburner lit as before. The P-51D and the KC-135R have no MIL, so at full power they still read "RPM 100%" and "N1 102%".
+
 ## 0.0.63
 
 - On Advanced trim, the speeds the copilot will not trim nose-up below by himself are precise again, 1.2 times the stall, no longer rounded to whole fives. The F-4C: 174 knots clean, 156.7 at 1/2 flaps, 150 at Full (they were 175, 155 and 150). The P-51D: 105.6 clean, 100.9 at 1/2, 98.4 at Full (105, 100 and 100). The KC-135R's are unchanged. Simple trim flies exactly as it did.

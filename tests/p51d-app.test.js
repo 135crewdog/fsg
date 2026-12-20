@@ -25,9 +25,10 @@ test('p51d in the app: its buttons are Gear, the flap rocker and Brakes, with th
   assert.ok(P51D.controls.rudder.to.length > 0 && P51D.assists.copilotTrim, 'the rudder slider, and Advanced Trim with its Trim button');
   assert.equal(P51D.mil, undefined, 'no MIL on the throttle');
   assert.ok(P51D.jet !== true && !P51D.plumes && !P51D.engines, 'not a jet: no plumes and no engines\' numbers');
-  // Milestone 6.5, pull request 1 (#137): its engine's own gauge, the tachometer, per cent; milestone 5's "the HUD reads IDLE and 100%" is now "RPM 22%" and "RPM 100%".
-  assert.deepEqual(P51D.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2' }, 'the HUD reads the engine\'s RPM');
-  assert.deepEqual([[0, 22], [1, 100], [1, 99.6]].map(([power, percent]) => powerText(power, P51D.jet === true, { label: P51D.gauge.label, percent })), ['RPM 22%', 'RPM 100%', 'RPM 100%'], 'never IDLE, MIL or AB');
+  // Milestone 6.5, pull request 1 (#137): its engine's own gauge, the tachometer, per cent; milestone 5's "the HUD reads IDLE and 100%" was "RPM 22%" and "RPM 100%".
+  // Pull request 6 (#166): IDLE at idle again, and "RPM 100%" at full power, as it has no MIL setting (the owner, 20 December 2026). Never MIL or AB.
+  assert.deepEqual(P51D.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: 22 }, 'the HUD reads the engine\'s RPM');
+  assert.deepEqual([[0, 22], [0, 22.3], [1, 100], [1, 99.6]].map(([power, percent]) => powerText(power, P51D.jet === true, { ...P51D.gauge, percent })), ['IDLE', 'RPM 22%', 'RPM 100%', 'RPM 100%'], 'IDLE at idle, never MIL or AB');
 });
 
 for (const variant of VARIANTS) {
@@ -54,9 +55,10 @@ for (const variant of VARIANTS) {
     assert.equal(started.state[at('fcs/flap-pos-norm')], 0.5, 'the flaps at 1/2');
     assert.ok(started.propellerRpm > 250 && started.propellerRpm < 400, `parked, idle: the propeller at ${started.propellerRpm.toFixed(0)} rpm`);
     const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true, flaps: 0.5 } }); timer.fire(); timer.run(ms); return states.at(-1); };
-    // Its engine's gauge beside the state (milestone 6.5, pull request 1), as the HUD writes it: "RPM 22%" at idle, on its way half a second into full throttle, "RPM 100%" settled.
-    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], P51D.jet === true, { label: P51D.gauge.label, percent: s.gauge });
-    assert.equal(hud(started), 'RPM 22%', `parked, idle: ${started.gauge}`);
+    // Its engine's gauge beside the state (milestone 6.5, pull request 1), as the HUD writes it (pull request 6, #166): IDLE at idle, on its way half a second
+    // into full throttle "RPM nn%", "RPM 100%" settled. Pull request 1's "RPM 22%" at idle, restated at the owner's word.
+    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], P51D.jet === true, { ...P51D.gauge, percent: s.gauge });
+    assert.ok(started.gauge === P51D.gauge.idle && hud(started) === 'IDLE', `parked, idle: RPM ${started.gauge}, ${hud(started)}`);
     const soon = await after(1, 500);
     assert.ok(soon.gauge > 23 && soon.gauge < 99, `half a second after full throttle: RPM ${soon.gauge.toFixed(1)}, on its way`);
     const full = await after(1, 9500);
@@ -64,7 +66,20 @@ for (const variant of VARIANTS) {
     assert.ok(full.ended === null && full.engines === null, 'still no engines\' numbers');
     assert.ok(full.propellerRpm > 1400 && full.propellerRpm < 1450, `full power: the propeller at ${full.propellerRpm.toFixed(0)} rpm`);
     assert.ok(Math.abs(full.state[at('fcs/throttle-pos-norm')] - 1) < 1e-9, 'the HUD\'s power, the throttle\'s own: 1, 100%');
-    console.log(`  ${variant}: parked ${pitchDeg.toFixed(2)} degrees nose up on three wheels; the propeller ${started.propellerRpm.toFixed(0)} rpm at idle, ${full.propellerRpm.toFixed(0)} at full power; the HUD ${hud(started)} at idle, RPM ${soon.gauge.toFixed(1)}% half a second into full throttle, ${hud(full)} settled`);
+    // Pull request 6 (#166): spooling down from full power and up again, the HUD at every state the Worker sends. Down: the per cent, falling, until the engine
+    // is settled at idle, then IDLE and nothing else. Up: the per cent, rising, and "RPM 100%" settled; never IDLE on the way, never MIL or AB.
+    const spool = async (throttle, ms) => { const from = states.length; await after(throttle, ms); return states.slice(from).map((s) => ({ percent: s.gauge, says: hud(s) })); };
+    const reads = (run) => run.map(({ says }) => says).filter((says, k, all) => k === 0 || says !== all[k - 1]);
+    const brief = (all) => `${all.slice(0, 2).join(', ')} ... ${all.slice(-3).join(', ')} (${all.length} readings)`;
+    const down = await spool(0, 20000), up = await spool(1, 20000);
+    const downAt = down.findIndex(({ percent }) => percent === P51D.gauge.idle), upAt = up.findIndex(({ percent }) => percent === 100);
+    assert.ok(downAt > 10 && down.slice(downAt).every(({ says }) => says === 'IDLE'), `settled at idle (${downAt} states down), it reads IDLE from there`);
+    assert.ok(down.slice(0, downAt).every(({ percent, says }) => percent > P51D.gauge.idle && (says === 'IDLE' ? percent - P51D.gauge.idle < 0.05 : says === `RPM ${Math.round(percent)}%`)), 'spooling down: the per cent, IDLE only in the last twentieth of a per cent');
+    assert.ok(down.slice(1, downAt).every(({ percent }, k) => percent < down[k].percent), 'falling all the way');
+    assert.ok(upAt > 10 && up.slice(upAt).every(({ says }) => says === 'RPM 100%') && up.every(({ percent, says }) => says === `RPM ${Math.round(percent)}%`), `spooling up: the per cent all the way, "RPM 100%" settled (${upAt} states up)`);
+    const downReads = reads(down), upReads = reads(up);
+    assert.ok(downReads.at(-1) === 'IDLE' && downReads.at(-2) === 'RPM 22%' && upReads[0] === 'RPM 22%' && upReads.at(-1) === 'RPM 100%' && ![...downReads, ...upReads].some((says) => /^(MIL|AB)/.test(says)), `down: ${brief(downReads)}; up: ${brief(upReads)}`);
+    console.log(`  ${variant}: parked ${pitchDeg.toFixed(2)} degrees nose up on three wheels; the propeller ${started.propellerRpm.toFixed(0)} rpm at idle, ${full.propellerRpm.toFixed(0)} at full power; the HUD ${hud(started)} at idle, RPM ${soon.gauge.toFixed(1)}% half a second into full throttle, ${hud(full)} settled; full power to idle ${brief(downReads)}; idle to full ${brief(upReads)}`);
     await client.request({ type: 'end' });
   });
 }

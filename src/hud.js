@@ -183,7 +183,7 @@ export function vsiText(fpm) {
 }
 
 /**
- * The engine's power, as the HUD writes it: IDLE, a percentage of MIL in dry
+ * The engine's power, as the HUD writes it (an airplane with no gauge of its own): IDLE, a percentage of MIL in dry
  * power, MIL, or AB with how much of the afterburner is lit. `power` is the
  * engine's own state (0 idle, 1 MIL, 2 full afterburner), not the throttle's
  * position, so the spool-up shows.
@@ -194,12 +194,23 @@ export function vsiText(fpm) {
  * sign, the owner's two ideas in one (19 December 2026: "A percentage because casual users get that", and "A
  * label like N1 or RPM which says 'a percentage of what?'"): the KC-135R's fan "N1 60%", after War Wagon's HUD
  * (135crewdog/warwagon, src/hud/hud.js, commit bb46391), the F-4C's and the P-51D's "RPM 100%". With any
- * afterburner lit it is "AB nn%" as before, how much of the afterburner is lit. The words IDLE and MIL are
- * only for an airplane with no gauge (the headless test aircraft).
+ * afterburner lit it is "AB nn%" as before, how much of the afterburner is lit.
+ *
+ * And IDLE and MIL in words (milestone 6.5, pull request 6, issue #166; the owner, 20 December 2026: "instead of
+ * 'RPM 100%' replace that with 'MIL.' For all aircraft, we should consider replacing the lowest setting with
+ * 'IDLE' instead of the % readout"). The gauge names its own reading at idle (`idle`) and, on an airplane with a
+ * MIL setting, at MIL (`mil`: the F-4C's alone; "If they don't have a MIL setting, then they just read the
+ * appropriate % setting"). The word shows once the engine is there, within a twentieth of a per cent, so on the
+ * way down the per cent counts down to idle and then reads IDLE ("IDLE shows when the engine actually spools down
+ * to IDLE"), and on the way up to MIL it reads RPM 99%, RPM 100%, then MIL. A spool closes on its target at a
+ * steady rate and stops on it (JSBSim's turbine), so the twentieth is the last few milliseconds of the spool.
  */
+const THERE = 0.05;
 export function powerText(power, jet = true, gauge = null) {
   if (gauge && Number.isFinite(gauge.percent)) {
     if (jet && power > 1.005) return `AB ${Math.round((power - 1) * 100)}%`;
+    if (Number.isFinite(gauge.idle) && gauge.percent < gauge.idle + THERE) return 'IDLE';
+    if (Number.isFinite(gauge.mil) && Math.abs(gauge.percent - gauge.mil) < THERE) return 'MIL';
     return `${gauge.label} ${Math.round(gauge.percent)}%`;
   }
   // FSG: an airplane with no MIL power and no afterburner (the Cessna) reads its throttle in percent to the top.

@@ -210,8 +210,9 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
       reading = instruments(shown.hud);
       reading.vsi = vsi.toward(reading.climb, flying ? elapsed : 0);
       reading.jet = aircraft.jet === true;
-      // The engine's own gauge (milestone 6.5, pull request 1; the KC-135R's N1 since milestone 6): its label and the newest reading, per cent, from JSBSim's spool.
-      reading.gauge = aircraft.gauge && Number.isFinite(newest.gauge) ? { label: aircraft.gauge.label, percent: newest.gauge } : null;
+      // The engine's own gauge (milestone 6.5, pull request 1; the KC-135R's N1 since milestone 6): its label and the newest reading, per cent, from JSBSim's spool;
+      // and its readings at idle and MIL, where the HUD writes the words (pull request 6, #166).
+      reading.gauge = aircraft.gauge && Number.isFinite(newest.gauge) ? { label: aircraft.gauge.label, idle: aircraft.gauge.idle, mil: aircraft.gauge.mil, percent: newest.gauge } : null;
       onReadout?.(reading, project, { looking: look.active, yaw: look.yaw, pitch: look.pitch, focal: focalLength(chase.camera.fov, canvas.clientHeight) });
     }
     frames++;

@@ -818,7 +818,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(idle.width === 14 && Math.abs(idle.knob - idle.bottom) <= 1 && idle.knobHeight > idle.width && idle.stripes && !idle.burner && idle.colour !== ORANGE,
     'the throttle: a 14 px groove, the knob over its end at idle and white, and the caution stripes of an airplane with an afterburner', `groove ${idle.width} px wide; the knob's middle ${Math.abs(idle.knob - idle.bottom).toFixed(1)} px from its foot, ${idle.colour}; stripes ${idle.stripes}`);
   const parkedNow = await now();
-  check(parked(parkedNow) && parkedNow.hudSays.includes('RPM 53%'), 'on the numbers: gear down, flaps at 1/2, boards in, brakes on, engines at idle, and the HUD reads its engines\' RPM, "RPM 53%" (milestone 6.5, pull request 1: to 0.0.59 IDLE)', `${where(parkedNow)}; the HUD writes ${parkedNow.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(', ')}`);
+  check(parked(parkedNow) && parkedNow.hudSays.includes('IDLE'), 'on the numbers: gear down, flaps at 1/2, boards in, brakes on, engines at idle, and the HUD reads IDLE, its engines settled at idle (milestone 6.5, pull request 6: from 0.0.60 to 0.0.63 "RPM 53%")', `${where(parkedNow)}; the HUD writes ${parkedNow.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(', ')}`);
   await shot('f4c-start.png');
 
   // A takeoff: Brakes off and the throttle slid to the top. Until version 0.0.28 it was the plan's PR 8 line, flown on the NASA
@@ -947,11 +947,11 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       await c.mouse.down();
       await c.mouse.up();
       await c.waitForTimeout(400);
-      await until(() => window.fsg.picture.engines.afterburner.every((x) => x === 0), null, 7000);
+      await until(() => window.fsg.picture.engines.afterburner.every((x) => x === 0) && window.hudSays.includes('MIL'), null, 7000);
       const at = { ...(await groove()), ...(await now()) };
       got.push({ place, throttle: at.pilot.throttle, burner: at.burner, colour: at.colour, hud: at.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(' '), knobAt: 1 - (at.knob - at.rail.top) / at.rail.height });
     }
-    check(got.every((p) => p.throttle === 0.8 && !p.burner && p.colour !== ORANGE && p.hud === 'RPM 100%'), 'a finger anywhere in the detent band gives exactly MIL: the knob white, on the mark, and the HUD reads its engines at MIL, "RPM 100%" (milestone 6.5, pull request 1: to 0.0.59 MIL)',
+    check(got.every((p) => p.throttle === 0.8 && !p.burner && p.colour !== ORANGE && p.hud === 'MIL'), 'a finger anywhere in the detent band gives exactly MIL: the knob white, on the mark, and the HUD reads MIL, its engines settled at MIL (milestone 6.5, pull request 6: from 0.0.60 to 0.0.63 "RPM 100%")',
       got.map((p) => `at ${p.place} of the way up: throttle ${p.throttle}, knob at ${p.knobAt.toFixed(3)}, ${p.colour}, the HUD "${p.hud}"`).join('; '));
   }
   // Gear down and flaps Full in the air, at MIL: the model's gear and flaps follow JSBSim's.
@@ -1539,7 +1539,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // The HUD's power line in the last whole frame (a label, a whole number and a per cent sign: milestone 6.5, pull request 1), and
   // what it overlaps: any other text the HUD draws, and any control shown on the page (an iPhone 16's screen, 852 by 393).
   const powerLine = () => k.evaluate(() => {
-    const power = window.hudBoxes.filter((b) => /^(N1|RPM|AB) \d+%$/.test(b.words));
+    const power = window.hudBoxes.filter((b) => /^((N1|RPM|AB) \d+%|IDLE|MIL)$/.test(b.words));   // IDLE and MIL since pull request 6
     const meets = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const controls = [...document.querySelectorAll('#toggles button, #flap-lever, #pause, #throttle, #rudder, #trim')].filter((el) => el.getClientRects().length > 0 && el.checkVisibility())
       .map((el) => ({ id: el.id || el.textContent, ...el.getBoundingClientRect().toJSON() }));
@@ -1646,9 +1646,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const p51dLine = await powerLine();
   const fullOn = await k.waitForFunction(() => window.fsg.pilot.throttle === 1 && window.fsg.picture.propellerRpm > 1400 && window.hudSays.includes('RPM 100%'), null, { timeout: 20000 }).then(() => true, () => false);
   const full = await flown(), p51dFull = await powerLine();
-  // Milestone 5's "the HUD reads IDLE and 100%", restated at the owner's word (milestone 6.5, pull request 1): "RPM 22%" and "RPM 100%".
-  check(p.hudSays.includes('RPM 22%') && fullOn && !full.hudSays.some((w) => /^(MIL|AB|IDLE)/.test(w)) && idleTurn[0] !== idleTurn[1] && p.propellerRpm > 250 && p.propellerRpm < 400,
-    'its HUD reads its engine\'s RPM, "RPM 22%" parked and "RPM 100%" at full throttle, never IDLE, MIL or AB; its propeller turns, about 300 rpm at idle and 1,400 or more at full power',
+  // Milestone 5's "the HUD reads IDLE and 100%", restated at the owner's word (milestone 6.5, pull request 1): "RPM 22%" and "RPM 100%"; and again (pull request 6, #166): IDLE and "RPM 100%".
+  check(p.hudSays.includes('IDLE') && fullOn && !full.hudSays.some((w) => /^(MIL|AB|IDLE)/.test(w)) && idleTurn[0] !== idleTurn[1] && p.propellerRpm > 250 && p.propellerRpm < 400,
+    'its HUD reads IDLE parked, its engine settled at idle, and its RPM at full throttle, "RPM 100%", never MIL or AB; its propeller turns, about 300 rpm at idle and 1,400 or more at full power',
     `parked the HUD writes ${p.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(', ')}, at full throttle ${full.hudSays.filter((w) => /IDLE|MIL|AB|%/.test(w)).join(', ')}; the propeller ${p.propellerRpm.toFixed(0)} rpm, then ${full.propellerRpm.toFixed(0)}`);
   check(clearOf(p51dLine) && clearOf(p51dFull), 'the P-51D\'s power line overlaps no other HUD text and no control, parked and at full throttle', `${told(p51dLine)}; ${told(p51dFull)}`);
   await k.evaluate(() => { for (const el of document.querySelectorAll('#dev')) el.style.visibility = 'hidden'; });
@@ -1746,8 +1746,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const onDetent = await k.waitForFunction(() => Math.abs(window.fsg.picture.gauge - 60) < 0.05 && window.hudSays.includes('N1 60%'), null, { timeout: 30000 }).then(() => true, () => false);
   const d = await flown(), kcLine = await powerLine();
   // Milestone 6's "the HUD writes 'N1 60'", restated at the owner's word (milestone 6.5, pull request 1): "N1 60%".
-  check(onDetent && Math.abs(d.gauge - 60) < 0.6 && d.pilot.throttle === KC135R_DETENT && t.hudSays.includes('N1 27%') && !d.hudSays.some((w) => /^(MIL|AB|IDLE|RPM)/.test(w)),
-    'on the detent the HUD reads 60% N1 within 1% ("N1 60%"), from the engines: parked at idle it read "N1 27%"; never MIL, AB, IDLE or RPM',
+  // Parked, "N1 27%" from 0.0.60 to 0.0.63, IDLE since (pull request 6, #166).
+  check(onDetent && Math.abs(d.gauge - 60) < 0.6 && d.pilot.throttle === KC135R_DETENT && t.hudSays.includes('IDLE') && !d.hudSays.some((w) => /^(MIL|AB|IDLE|RPM)/.test(w)),
+    'on the detent the HUD reads 60% N1 within 1% ("N1 60%"), from the engines: parked at idle it read IDLE; on the detent never MIL, AB, IDLE or RPM',
     `parked the HUD writes ${t.hudSays.filter((w) => /N1|IDLE|MIL|AB|%/.test(w)).join(', ')}; on the detent ${d.hudSays.filter((w) => /N1|IDLE|MIL|AB|%/.test(w)).join(', ')}, N1 ${d.gauge?.toFixed(2)}`);
   check(clearOf(kcLine) && kcLine.words === 'N1 60%', 'the KC-135R\'s power line overlaps no other HUD text and no control', told(kcLine));
   // In the air: brakes off and full power; full back tilt from 130 knots until every wheel is off, then the phone
@@ -1804,8 +1805,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const atMark = await thumbF4(0.72), past = await thumbF4(0.9);
   await thumbF4(0);
   const f4Line = await powerLine();
-  check(atMark.throttle === 0.8 && !atMark.burner && past.throttle > 0.8 && past.burner && f4.hudSays.includes('RPM 53%'),
-    'the F-4C\'s throttle as it was: a thumb on the mark is exactly MIL, past the band the knob turns to the afterburner\'s colour; parked, its HUD reads "RPM 53%"', `${atMark.throttle} at the mark, ${past.throttle.toFixed(3)} past it${past.burner ? ', burner' : ''}; parked the HUD writes ${f4.hudSays.filter((w) => /N1|RPM|IDLE|MIL|AB|%/.test(w)).join(', ')}`);
+  check(atMark.throttle === 0.8 && !atMark.burner && past.throttle > 0.8 && past.burner && f4.hudSays.includes('IDLE'),
+    'the F-4C\'s throttle as it was: a thumb on the mark is exactly MIL, past the band the knob turns to the afterburner\'s colour; parked, its HUD reads IDLE (0.0.60 to 0.0.63: "RPM 53%")', `${atMark.throttle} at the mark, ${past.throttle.toFixed(3)} past it${past.burner ? ', burner' : ''}; parked the HUD writes ${f4.hudSays.filter((w) => /N1|RPM|IDLE|MIL|AB|%/.test(w)).join(', ')}`);
   check(clearOf(f4Line), 'the F-4C\'s power line overlaps no other HUD text and no control', told(f4Line));
   check(f4.aircraft === 'f4c' && parked(f4) && f4.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && f4.stripes && f4.plumes.length === 2 && f4.propellerRpm === null,
     'pick the F-4C again: on the numbers with Gear, the flap rocker, Boards and Brakes, the throttle\'s caution stripes and its two plumes, and no propeller', `${where(f4)}; ${f4.buttons.join(', ')}`);

@@ -156,7 +156,10 @@ export const KC135R = {
    * issue #137; every airplane names its own, f4c.js). A JSBSim number the airplane's own system works out from the
    * engines' spool (aircraft/kc135r/kc135r.xml, "N1"), so the spool's lag shows. It goes beside every state, as a
    * propeller's speed does (src/sim/flight-run.js), and the HUD writes it as a label and a per cent, "N1 60%"
-   * (src/hud.js). The throttle's detent (`detent`, above) is where it reads 60.
+   * (src/hud.js). The throttle's detent (`detent`, above) is where it reads 60. At its idle reading (`idle`,
+   * F108.xml's idlen1; the file's N1 rule gives 26.99 at the spool's idle, and tests/who-does-what.test.js holds the
+   * two) it writes IDLE once the spool is there (milestone 6.5, pull request 6, issue #166). It has no MIL setting,
+   * so its full power stays "N1 102%" (the owner, 20 December 2026).
    */
-  gauge: { label: 'N1', from: 'fcs/n1-percent' },
+  gauge: { label: 'N1', from: 'fcs/n1-percent', idle: 27 },
 };
