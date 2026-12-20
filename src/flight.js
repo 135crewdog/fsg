@@ -237,6 +237,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   for (const type of ['resize', 'orientationchange']) window.addEventListener(type, wake);
   attachLook(canvas, look, () => flying);
   const ready = airplane.ready.then(() => {
+    world.lightAirplane(airplane);   // it mirrors the drawn sky (milestone 6.5, pull request 3; #158)
     // Its size, how high it stands and whether it stands nose up: the camera's floor (milestone 5, feel round 2 and closeout).
     chase.frame(airplane.size, (aircraft.standingFt ?? 0) * 0.3048, aircraft.startsNoseUp === true);
     silhouette = airplane.silhouette(renderer);
