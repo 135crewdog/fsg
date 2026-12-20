@@ -1,0 +1,130 @@
+# Speed cards
+
+Every airplane's speeds in one public place, a speed card for each (the owner, 19 December 2026, #161: "I'd definitely like to keep other important speeds for each airplane in a public place. Vrotate, Vapproach, etc."). New in milestone 6.5 (`docs/milestones/6.5.md`, pull request 5).
+
+**Precise by default.** Every number is written as its file has it, not rounded (the owner, the same day: "If you don't have a clear determination or guidance, err on the side of precision. If we just draft all the 'cards' with precise numbers, I can direct them the way I want them as we go"). He says, number by number, which a pilot flies by and how each is written.
+
+**How to read a card.** Each row is one number: what it is, its value, where it lives, and where it came from.
+- **Where it lives** is a file and the number's name in it: an aircraft file (`aircraft/`), an airplane's settings (`src/sim/aircraft/`) or a checkride book (`tests/checkride/`). A test (`tests/speeds.test.js`) reads each file and fails if the card's number is not exactly the file's. Change a number in a file and its card changes in the same pull request.
+- **Worked out** is a number the shared physics works out from the file's own (corner speed): written to a tenth of a knot, and the test works it out too.
+- **Flown** is a number a test flies and reports: the version it was flown on and the test that flies it. Fly the test again for today's figure. The test checks the test file is there.
+- **Not in a file** is the owner's word, with its date. The airplane's file holds the number that makes the airplane fly it.
+- A blank value is not known yet, and is listed at the foot of the page.
+
+**Simple Trim and the file's numbers.** The phone held level holds the owner's speed for each flap setting. The file's number beside it is a little different, because the thrust, along the nose, carries a little of the weight: each is set by flying it so that the airplane holds the owner's speed.
+
+**Advanced Trim.** The copilot starts every flight in takeoff trim, Simple Trim's at the takeoff flap setting. By himself he never trims nose-up to slower than the slowest trim for the flaps, which is the approach speed for that setting.
+
+Speeds are in knots, calibrated unless a row says true; g is the load factor.
+
+## F-4C Phantom II
+
+| What | Value | Where it lives | Where it came from |
+|---|---|---|---|
+| Simple Trim, clean: the owner's speed | 350 kt | `tests/checkride/f4c-book.js` `WINGS_NEUTRAL_SPEED.value` | 135crewdog/wings, commit 6d689b7: Wings' card (`neutral_speed_kt`), the owner's figure |
+| Simple Trim, clean: the file's number | 350 kt | `aircraft/f4c/f4c.xml` `simple/trim-speed-kt` | The owner's speed, as it is |
+| Simple Trim, 1/2 flaps: the owner's speed | 200 kt | Not in a file | The owner, 28 November 2026: "1/2: about 200" |
+| Simple Trim, 1/2 flaps: the file's number | 203.3 kt | `aircraft/f4c/f4c.xml` `simple/trim-speed-half-flaps-kt` | Set by flying it: level flight at 200 knots takes no tilt (`f4c.xml`) |
+| Simple Trim, gear and full flaps: the owner's speed | 150 kt | Not in a file | The owner, 28 November 2026: "Full: 150" |
+| Simple Trim, gear and full flaps: the file's number | 153.7 kt | `aircraft/f4c/f4c.xml` `simple/trim-speed-landing-kt` | Set by flying it: a 3° final at 150 knots takes no back tilt (`tests/f4c-feel.test.js`) |
+| Simple Trim, clean, any afterburner lit | 450 kt | `aircraft/f4c/f4c.xml` `fcs/afterburner-trim-speed-kt` | The owner, 7 and 8 December 2026 (#75, #103): "That's any AB" |
+| Advanced Trim, takeoff trim (1/2 flaps) | 203.3 kt | `aircraft/f4c/f4c.xml` `simple/trim-speed-half-flaps-kt` | Simple Trim's at the takeoff setting (the owner, 8 December 2026: "set trim for takeoff"); the settings name it (`f4c.js`, `assists.copilotTrim.takeoff`) |
+| Advanced Trim, slowest trim, clean: the approach speed | 174 kt | `aircraft/f4c/f4c.xml` `copilot/slowest-trim-kt` | 1.2 times the clean stall, 145 knots (the owner, 19 December 2026, #161: "Precision is good. Not whole numbers.") |
+| Advanced Trim, slowest trim, 1/2 flaps: the approach speed | 156.7 kt | `aircraft/f4c/f4c.xml` `copilot/slowest-trim-half-flaps-kt` | 1.2 times the 1/2 flap stall as flown, 130.62 knots (#161) |
+| Advanced Trim, slowest trim, full flaps: the approach speed | 150 kt | `aircraft/f4c/f4c.xml` `copilot/slowest-trim-landing-kt` | 1.2 times the landing stall, 125 knots (#161) |
+| Stall, clean | 145 kt | `aircraft/f4c/f4c.xml` `simple/stall-clean-kt` | Wings' card (`stall_clean_kt`) |
+| Stall, gear down and 1/2 flaps | 130.62 kt | flown, 0.0.63, `tests/approach-speeds.test.js` | Flown at idle, slowing a knot a second by the nose, at 6,000 ft, in both builds |
+| Stall, gear and full flaps | 125 kt | `aircraft/f4c/f4c.xml` `simple/stall-landing-kt` | Wings' card (`stall_landing_kt`); T.O. 1F-4C-1, figure 6-1: 122 to 126 at 38,000 lb |
+| Rotation: the owner's speed | 150 kt | `tests/checkride/f4c-book.js` `ROTATION_SPEED.value` | 135crewdog/wings, commit 6d689b7: the owner's figure, Wings' card (`rotate_kt`) |
+| Nosewheel lifts | 148.4 kt | flown, 0.0.63, `tests/f4c.test.js` | Flown: 1/2 flaps, full afterburner, full back tilt from 80 knots |
+| Liftoff | 177.9 kt | flown, 0.0.63, `tests/f4c.test.js` | Flown: the same takeoff, the nose then held 10° up; 1,765 ft of runway |
+| Corner speed | 422.7 kt | worked out, `aircraft/simple/aero.xml` `simple/corner-speed-kt` | The clean stall times the square root of the g limit |
+| G limit: full back tilt above corner speed | 8.5 g | `aircraft/f4c/f4c.xml` `simple/g-limit` | T.O. 1F-4C-1, figure 5-1: 8.5 g clean, subsonic, at 37,500 lb |
+| Push limit, negative: full forward tilt when fast | 3 g | `aircraft/f4c/f4c.xml` `simple/g-limit-push` | Wings (`card.js`, `gDown`: 0.35 of the g limit) |
+| Over-g reported above | 8.5 g | `src/sim/aircraft/f4c.js` `limits.g` | T.O. 1F-4C-1, figure 5-1 |
+| Limit speed, reported, sea level to 30,000 ft | 750 kt | `src/sim/aircraft/f4c.js` `limits.knots` | T.O. 1F-4C-1, figure 5-5, the engine airspeed limits |
+| Limit speed, reported, above 30,000 ft | 710 kt | `src/sim/aircraft/f4c.js` `limits.high.knots` | T.O. 1F-4C-1, figure 5-5 |
+| Gear limit speed, reported | 250 kt | `src/sim/aircraft/f4c.js` `limits.gear.knots` | T.O. 1F-4C-1, figure 5-6, "LANDING GEAR EXTENDED" |
+| Flap limit speed, reported | 250 kt | `src/sim/aircraft/f4c.js` `limits.flaps.knots` | T.O. 1F-4C-1, figure 5-6, "WING FLAPS FULLY OR PARTIALLY EXTENDED" |
+| Top speed at sea level, full afterburner | 765.5 kt | flown, 0.0.63, `tests/f4c.test.js` | Flown level at 500 ft over the sea, beside the flight manual's 750 knot limit |
+| Top speed at 40,000 ft, full afterburner | Mach 2.242 | flown, 0.0.63, `tests/f4c.test.js` | Flown level, beside Wings' Mach 2.2 |
+
+## P-51D Mustang
+
+| What | Value | Where it lives | Where it came from |
+|---|---|---|---|
+| Simple Trim, clean: the owner's speed | 220 kt | `tests/checkride/p51d-book.js` `TRIM_SPEEDS.value[0]` | docs/milestones/5.md: the owner, 9 December 2026 |
+| Simple Trim, clean: the file's number | 220 kt | `aircraft/p51d/p51d.xml` `simple/trim-speed-kt` | The owner's speed, as it is |
+| Simple Trim, 1/2 flaps: the owner's speed | 140 kt | `tests/checkride/p51d-book.js` `TRIM_SPEEDS.value[1]` | docs/milestones/5.md: the owner, 9 December 2026 |
+| Simple Trim, 1/2 flaps: the file's number | 141.0 kt | `aircraft/p51d/p51d.xml` `simple/trim-speed-half-flaps-kt` | Set by flying it: level flight at 140 knots takes no tilt (`tests/p51d.test.js`) |
+| Simple Trim, gear and full flaps: the owner's speed | 105 kt | `tests/checkride/p51d-book.js` `TRIM_SPEEDS.value[2]` | docs/milestones/5.md: the owner, 9 December 2026 |
+| Simple Trim, gear and full flaps: the file's number | 105.9 kt | `aircraft/p51d/p51d.xml` `simple/trim-speed-landing-kt` | Set by flying it: a 3° final at 105 knots takes no tilt (`tests/p51d.test.js`) |
+| Advanced Trim, takeoff trim (1/2 flaps) | 141.0 kt | `aircraft/p51d/p51d.xml` `simple/trim-speed-half-flaps-kt` | Simple Trim's at the takeoff setting; the settings name it (`p51d.js`, `assists.copilotTrim.takeoff`) |
+| Advanced Trim, slowest trim, clean: the approach speed | 105.6 kt | `aircraft/p51d/p51d.xml` `copilot/slowest-trim-kt` | 1.2 times the clean stall, 88 knots (the owner, 19 December 2026, #161) |
+| Advanced Trim, slowest trim, 1/2 flaps: the approach speed | 100.9 kt | `aircraft/p51d/p51d.xml` `copilot/slowest-trim-half-flaps-kt` | 1.2 times the 1/2 flap stall as flown, 84.11 knots (#161) |
+| Advanced Trim, slowest trim, full flaps: the approach speed | 98.4 kt | `aircraft/p51d/p51d.xml` `copilot/slowest-trim-landing-kt` | 1.2 times the landing stall, 82 knots (#161); the handbook's pattern is 120 mph, 104 knots, over the edge of the field |
+| Stall, clean | 88 kt | `aircraft/p51d/p51d.xml` `simple/stall-clean-kt` | The plan (`docs/milestones/5.md`); T.O. 1F-51D-1, figure 6-1: 101 mph (87.8 knots) at 9,000 lb, power off |
+| Stall, gear down and 1/2 flaps | 84.11 kt | flown, 0.0.63, `tests/approach-speeds.test.js` | Flown at idle, slowing a knot a second by the nose, at 12,000 ft, in both builds |
+| Stall, gear and full flaps | 82 kt | `aircraft/p51d/p51d.xml` `simple/stall-landing-kt` | The plan; T.O. 1F-51D-1, figure 6-1: 94 mph (81.7 knots) at 9,000 lb, gear down and flaps 45° |
+| Rotation: the owner's speed |  | — | Not known yet |
+| Tail comes up | 80.6 kt | flown, 0.0.63, `tests/p51d-ground.test.js` | Flown: 1/2 flaps, full throttle, the phone level |
+| Liftoff | 138.4 kt | flown, 0.0.63, `tests/p51d-ground.test.js` | Flown: the same takeoff, the phone never touched |
+| Corner speed | 248.9 kt | worked out, `aircraft/simple/aero.xml` `simple/corner-speed-kt` | The clean stall times the square root of the g limit |
+| G limit: full back tilt above corner speed | 8 g | `aircraft/p51d/p51d.xml` `simple/g-limit` | T.O. 1F-51D-1, section V: "a maximum positive load factor of 8 G", at 8,000 lb |
+| Push limit, negative: full forward tilt when fast | 4 g | `aircraft/p51d/p51d.xml` `simple/g-limit-push` | T.O. 1F-51D-1, section V: "a maximum negative load factor of 4 G" |
+| Over-g reported above | 8 g | `src/sim/aircraft/p51d.js` `limits.g` | T.O. 1F-51D-1, section V |
+| Limit speed, reported | 440 kt | `src/sim/aircraft/p51d.js` `limits.knots` | T.O. 1F-51D-1, section V: "the maximum permissible airspeed (505 mph) up to 9000 feet", 439 knots |
+| Gear limit speed |  | — | Not known yet |
+| Flap limit speed |  | — | Not known yet |
+| Top speed at sea level, full throttle | 318.7 kt | flown, 0.0.63, `tests/p51d.test.js` | Flown level at 500 ft over the sea |
+| Top speed at sea level: the plan's figure | 325 kt | `tests/checkride/p51d-book.js` `TOP_SPEED_LOW.value` | docs/milestones/5.md, section 3 (Reasoned: no source that opened gives one) |
+| Top speed at 25,000 ft, full throttle | 382.1 kt true | flown, 0.0.63, `tests/p51d.test.js` | Flown level |
+| Top speed at 25,000 ft: the plan's figure | 380 kt true | `tests/checkride/p51d-book.js` `TOP_SPEED_HIGH.value` | docs/milestones/5.md, section 3: Loftin, NASA SP-468, 437 mph at 25,000 ft |
+
+## KC-135R Stratotanker
+
+| What | Value | Where it lives | Where it came from |
+|---|---|---|---|
+| Simple Trim, clean: the owner's speed | 275 kt | `tests/checkride/kc135r-book.js` `TRIM_SPEEDS.value[0]` | docs/milestones/6.md: the owner, 14 December 2026: "Maybe 275?" |
+| Simple Trim, clean: the file's number | 280 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-kt` | Set by flying it: the speed the phone level holds with no thrust; level flight holds 275 (`kc135r.xml`) |
+| Simple Trim, flaps 20: the owner's speed | 180 kt | `tests/checkride/kc135r-book.js` `TRIM_SPEEDS.value[1]` | docs/milestones/6.md: the owner, 14 December 2026: "Downwind is usually flown around 180" |
+| Simple Trim, flaps 20: the file's number | 186.1 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-flaps-20-kt` | Set by flying it: level at 180 knots, the gear up (`tests/kc135r.test.js`) |
+| Simple Trim, flaps 30: the owner's speed | 180 kt | `tests/checkride/kc135r-book.js` `TRIM_SPEEDS.value[2]` | docs/milestones/6.md: the owner, 14 December 2026 |
+| Simple Trim, flaps 30: the file's number | 187.4 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-flaps-30-kt` | Set by flying it: level at 180 knots, the gear up (`tests/kc135r.test.js`) |
+| Simple Trim, flaps 40: the owner's speed | 158 kt | `tests/checkride/kc135r-book.js` `TRIM_SPEEDS.value[3]` | docs/milestones/6.md: the owner, 14 December 2026, its approach speed |
+| Simple Trim, flaps 40: the file's number | 164.5 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-flaps-40-kt` | Set by flying it, between level and down a 3° final, gear down (`tests/kc135r.test.js`) |
+| Simple Trim, gear and flaps 50: the owner's speed | 149 kt | `tests/checkride/kc135r-book.js` `TRIM_SPEEDS.value[4]` | docs/milestones/6.md: the owner, 14 December 2026, its approach speed |
+| Simple Trim, gear and flaps 50: the file's number | 156 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-flaps-50-kt` | Set by flying it, between level and down a 3° final (`tests/kc135r.test.js`) |
+| Advanced Trim, takeoff trim (flaps 20) | 186.1 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-flaps-20-kt` | Simple Trim's at the takeoff setting; the settings name it (`kc135r.js`, `assists.copilotTrim.takeoff`) |
+| Advanced Trim, slowest trim, clean: the approach speed | 187 kt | `aircraft/kc135r/kc135r.xml` `copilot/slowest-trim-kt` | The owner, 14 December 2026: his approach speed with the flaps up, "basically min speed" |
+| Advanced Trim, slowest trim, flaps 20: the approach speed | 158 kt | `aircraft/kc135r/kc135r.xml` `copilot/slowest-trim-flaps-20-kt` | The owner, 14 December 2026 |
+| Advanced Trim, slowest trim, flaps 30: the approach speed | 158 kt | `aircraft/kc135r/kc135r.xml` `copilot/slowest-trim-flaps-30-kt` | The owner, 14 December 2026 |
+| Advanced Trim, slowest trim, flaps 40: the approach speed | 158 kt | `aircraft/kc135r/kc135r.xml` `copilot/slowest-trim-flaps-40-kt` | The owner, 14 December 2026 |
+| Advanced Trim, slowest trim, flaps 50: the approach speed | 149 kt | `aircraft/kc135r/kc135r.xml` `copilot/slowest-trim-flaps-50-kt` | The owner, 14 December 2026 |
+| Stall, clean | 143 kt | `aircraft/kc135r/kc135r.xml` `simple/stall-clean-kt` | The plan (`docs/milestones/6.md`), from the tunnel's most lift (NASA TM 73,250, by War Wagon's data); Reasoned: no public clean stall speed was found |
+| Stall, gear and flaps 50 | 118 kt | `aircraft/kc135r/kc135r.xml` `simple/stall-landing-kt` | The plan, from the tunnel's most lift at flaps 50 (AFFDL-TR-77-23, figure 79, by War Wagon's data) |
+| Rotation: the owner's speed | 137 kt | `tests/checkride/kc135r-book.js` `ROTATION.value` | docs/milestones/6.md: the owner, 14 December 2026 |
+| Nosewheel lifts | 132.0 kt | flown, 0.0.63, `tests/kc135r-ground.test.js` | Flown: flaps 20, full power, full back tilt from 80 knots |
+| Liftoff | 153.0 kt | flown, 0.0.63, `tests/kc135r-ground.test.js` | Flown: the same takeoff; 3,076 ft of runway |
+| Climbout: the owner's speed | 170 kt | `tests/checkride/kc135r-book.js` `CLIMBOUT.value` | docs/milestones/6.md: the owner, 14 December 2026: "a normal four-engine climbout is flown around 170" |
+| Corner speed | 226.1 kt | worked out, `aircraft/simple/aero.xml` `simple/corner-speed-kt` | The clean stall times the square root of the g limit |
+| G limit: full back tilt above corner speed | 2.5 g | `aircraft/kc135r/kc135r.xml` `simple/g-limit` | 14 CFR 25.337(b), a transport's: "may not be less than 2.5" |
+| Push limit, negative: full forward tilt when fast | 1 g | `aircraft/kc135r/kc135r.xml` `simple/g-limit-push` | 14 CFR 25.337(c): "may not be less than -1.0" |
+| Over-g reported above | 2.5 g | `src/sim/aircraft/kc135r.js` `limits.g` | 14 CFR 25.337(b) |
+| Limit speed |  | — | Not known yet |
+| Gear limit speed |  | — | Not known yet |
+| Flap limit speed |  | — | Not known yet |
+| Top speed at 30,000 ft, full throttle | 519.6 kt true | flown, 0.0.63, `tests/kc135r.test.js` | Flown level, Mach 0.88 |
+| Top speed at 30,000 ft: the public figure | 504 kt | `tests/checkride/kc135r-book.js` `TOP_SPEED.value` | Wikipedia, "Boeing KC-135 Stratotanker" (read 14 December 2026): "Maximum speed: 504 kn", taken as true at 30,000 ft |
+| Top speed at sea level, full throttle | 572.1 kt | flown, 0.0.63, `tests/kc135r.test.js` | Flown level at 500 ft: the drag rise stops it, not the thrust; no public figure |
+
+## Not known yet
+
+Each blank above, and why. The owner fills them, or says to leave them.
+
+- P-51D, Rotation: the owner's speed: a taildragger lifts its tail and then flies off; the owner has given no rotation speed for it.
+- P-51D, Gear limit speed: not read from the handbook; the game reports only 8 g and 440 knots.
+- P-51D, Flap limit speed: not read from the handbook; the game reports only 8 g and 440 knots.
+- KC-135R, Limit speed: no public source opened from a cloud chat (the 707's type certificate), and no official KC-135 figure is used (`CLAUDE.md`, "The KC-135's data rule"). The game reports none.
+- KC-135R, Gear limit speed: no public source read.
+- KC-135R, Flap limit speed: no public source read.
