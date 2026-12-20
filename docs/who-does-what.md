@@ -2,6 +2,8 @@
 
 The fleet's guide: who flies each job, for every airplane now and to come, and each airplane's own column. The owner's design guidance (9 December 2026, from his spreadsheet's "Any Airplane" tab), which every airplane follows. New in milestone 4.5 (`docs/milestones/4.5.md`, pull request 2; issue #79). **A pull request that changes who does what changes this table.** A test (`tests/who-does-what.test.js`) fails if an airplane in the app's list has no column here, and holds the F-4C's, the P-51D's and the KC-135R's numbers to their files.
 
+Each airplane's speeds, each with the file it lives in and where it came from, are on its speed card: `docs/speeds.md` (since milestone 6.5, pull request 5; #161), held to the files by `tests/speeds.test.js`. This table keeps its own numbers, held by its own test.
+
 FSG is JSBSim for a phone, not an F-4C sim: the F-4C was the first airplane of the fleet. The first five columns are the same for every airplane. What makes one airplane different from another is its own file: its numbers, in `aircraft/<name>/`. The rules that turn those numbers into flying (the surfaces moving less with speed, the trim following the flaps) are written once, in `aircraft/simple/`, for the whole fleet. A new airplane gets a column of its own, to the right, holding only its own numbers.
 
 ## The words
