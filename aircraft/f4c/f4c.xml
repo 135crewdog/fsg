@@ -417,13 +417,16 @@
   -->
   <!--
    The slowest trim speeds: he never trims nose-up to a trim slower than these, nor while the airplane is slower.
-   The approach speed for the flaps, in whole fives (the owner, 8 December 2026): clean, at 1/2 and at Full, on
-   straight lines between as the flaps travel. Each is 1.2 times the stall there, as flown: 174, 156 and 150 knots
-   (the stall is 145 clean and 125 with full flaps, above). One speed of 150 for all three was flown and set aside:
+   The approach speed for the flaps (the owner, 8 December 2026): clean, at 1/2 and at Full, on straight lines
+   between as the flaps travel. Each is 1.2 times the stall there, to a tenth of a knot (the owner, 19 December
+   2026, #161: "Precision is good. Not whole numbers."; to 0.0.62 they were 175, 155 and 150). Clean and at Full
+   the stall is this file's own number, above: 145 and 125 knots. At 1/2 the file has none, so it is the stall as
+   flown there, 130.62 knots (idle, gear down, slowing a knot a second by the nose: tests/approach-speeds.test.js
+   flies it in both builds and holds this number to it). One speed of 150 for all three was flown and set aside:
    clean, he then trims to 3 degrees short of the stall (docs/milestones/4.5.md, section 6, "The planning flights").
   -->
-  <property value="175"> copilot/slowest-trim-kt </property>
-  <property value="155"> copilot/slowest-trim-half-flaps-kt </property>
+  <property value="174"> copilot/slowest-trim-kt </property>
+  <property value="156.7"> copilot/slowest-trim-half-flaps-kt </property>
   <property value="150"> copilot/slowest-trim-landing-kt </property>
   <!-- Full back tilt above corner speed (423 knots: 145 times the square root of 8.5): Wings' card (g_limit); T.O., figure 5-1: 8.5 g. -->
   <property value="8.5"> simple/g-limit </property>

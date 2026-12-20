@@ -85,8 +85,13 @@ export const STALL_WARNING = { value: [3, 4], unit: 'mph above the stall, power 
 
 /** Phone level holds these: clean, at 1/2, with gear and Full (the owner, 9 December 2026). */
 export const TRIM_SPEEDS = { value: [220, 140, 105], unit: 'kt: clean, flaps 1/2, gear and flaps Full', source: PLAN, where: '"The owner\'s answers", answer 2, and section 3, "Trim speeds"' };
-/** The copilot's slowest nose-up trim: the approach speeds, 1.2 times the stall. The handbook's pattern has 120 mph, 104 knots, over the edge of the field. */
-export const APPROACH_SPEEDS = { value: [105, 100, 100], unit: 'kt: clean, flaps 1/2, flaps Full', source: PLAN, where: 'section 3, "Approach speeds"' };
+/**
+ * The copilot's slowest nose-up trim: the approach speeds, 1.2 times the stall, to a tenth of a knot (the owner,
+ * 19 December 2026, #161: "Precision is good. Not whole numbers."; 105, 100 and 100 to 0.0.62). Clean and at Full
+ * the stall is the plan's, above (88 and 82); at 1/2 it is the stall as flown, 84.11 knots
+ * (tests/approach-speeds.test.js). The handbook's pattern has 120 mph, 104 knots, over the edge of the field.
+ */
+export const APPROACH_SPEEDS = { value: [105.6, 100.9, 98.4], unit: 'kt: clean, flaps 1/2, flaps Full', source: 'docs/milestones/6.5.md', where: 'pull request 4, "The approach speeds, precise"' };
 /**
  * Line 1: how it stands. Pull request 3's "nose 11° to 13° up" was JSBSim's bundled P-51D's stance (11.6°), which no
  * source that opened confirms; on the model's wheels (pull request 6) it stands 14.8° up and failed it. The owner,

@@ -414,13 +414,17 @@
    name it: src/sim/aircraft/p51d.js).
   -->
   <!--
-   The slowest trim speeds: by himself he never trims nose-up to slower. The approach speed for the flaps, in
-   whole fives: 1.2 times the stall, the F-4C's rule (the plan, section 3): 105 knots clean, 100 at 1/2 and at
-   Full. The handbook's pattern is close: "over the edge of the field at 120 mph", 104 knots (section II).
+   The slowest trim speeds: by himself he never trims nose-up to slower. The approach speed for the flaps: 1.2
+   times the stall, the F-4C's rule (the plan, section 3), to a tenth of a knot (the owner, 19 December 2026,
+   #161: "Precision is good. Not whole numbers."; to 0.0.62 they were 105, 100 and 100). Clean and at Full the
+   stall is this file's own number, above: 88 and 82 knots. At 1/2 the file has none, so it is the stall as flown
+   there, 84.11 knots (idle, gear down, slowing a knot a second by the nose: tests/approach-speeds.test.js flies
+   it in both builds and holds this number to it). The handbook's pattern is close: "over the edge of the field
+   at 120 mph", 104 knots (section II).
   -->
-  <property value="105"> copilot/slowest-trim-kt </property>
-  <property value="100"> copilot/slowest-trim-half-flaps-kt </property>
-  <property value="100"> copilot/slowest-trim-landing-kt </property>
+  <property value="105.6"> copilot/slowest-trim-kt </property>
+  <property value="100.9"> copilot/slowest-trim-half-flaps-kt </property>
+  <property value="98.4"> copilot/slowest-trim-landing-kt </property>
   <!--
    Full back tilt above corner speed (249 knots: 88 times the square root of 8): 8 g. The handbook: "The
    airplane is limited to a maximum positive load factor of 8 G and a maximum negative load factor of 4 G",
