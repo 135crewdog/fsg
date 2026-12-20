@@ -18,7 +18,7 @@ import { createTrimButton } from './ui/trim.js';
 import { parkedFor } from './sim/game.js';
 import { FT, homeEnd, randomEnd, runwayEnds, runwayStart } from './sim/world.js';
 import { readouts } from './readouts.js';
-import { LIST, aircraftFor } from './sim/aircraft/list.js';
+import { LIST, RANDOM, aircraftOf } from './sim/aircraft/list.js';
 
 const $ = (id) => document.getElementById(id);
 for (const el of document.querySelectorAll('.version')) el.textContent = APP_VERSION;
@@ -35,11 +35,16 @@ const show = (name) => {
 // name (milestone 3 re-planned, pull request 2): one of the picker's list (src/sim/aircraft/list.js), and the
 // first in it if nothing is saved or the saved one is no longer there. It is chosen once, as the page opens:
 // another pick reloads the page. (The F-4C alone from milestone 3's pull request 8; the Cessna, c172p, before it. Since
-// 0.0.52 the F-4C or the P-51D; since 0.0.56 the KC-135R too.)
+// 0.0.52 the F-4C or the P-51D; since 0.0.56 the KC-135R too.) Since 0.0.61 the choice may be Random (milestone 6.5,
+// pull request 2; #139): each fresh start draws an airplane from the list, never the one the visit before flew, which
+// is kept as fsg.aircraftFlown. Resume, Restart and Recenter keep the airplane drawn: only a fresh start draws again.
 const AIRCRAFT_KEY = 'fsg.aircraft';
-let savedAircraft = null;
-try { savedAircraft = localStorage.getItem(AIRCRAFT_KEY); } catch { /* storage may be blocked: the first in the list */ }
-const AIRCRAFT = aircraftFor(savedAircraft);
+const FLOWN_KEY = 'fsg.aircraftFlown';
+let savedAircraft = null, flownBefore = null;
+try { savedAircraft = localStorage.getItem(AIRCRAFT_KEY); flownBefore = localStorage.getItem(FLOWN_KEY); } catch { /* storage may be blocked: the first in the list */ }
+const AIRCRAFT = aircraftOf(savedAircraft, flownBefore);
+const CHOICE = savedAircraft === RANDOM.model ? RANDOM.model : AIRCRAFT.model;   // what the picker reads: Random, or the airplane
+try { localStorage.setItem(FLOWN_KEY, AIRCRAFT.model); } catch { /* storage may be blocked: the first in the list, every visit */ }
 let mode = 'start';   // start, flying, paused or crashed
 // The HUD (Wings', Rage's before it), or with it off just its airspeed and altitude. Altitude reads at the
 // wheels, and below 2,000 ft above the ground it is the radar altitude, with an R.
@@ -389,7 +394,8 @@ const nextStart = () => {
 };
 
 // The Airplane picker (milestone 3 re-planned, pull request 2; #44): the device's own picker, a <select>, filled
-// from the one list (since 0.0.52 the F-4C and the P-51D). A pick is kept as fsg.aircraft and reloads the app, to the start screen with that airplane
+// from the one list (since 0.0.52 the F-4C and the P-51D), and since 0.0.61 Random last. A pick is kept as fsg.aircraft and reloads the app, to the start screen with that airplane
+// (with Random, the one drawn)
 // parked on the numbers. It is live only once Fly is, and dead again while a fresh Worker starts: a reload while
 // JSBSim's fast build is still starting would leave its marker set (src/fdm.js, fsg.fdmStarting) and send the
 // next launch to the slow build.
@@ -400,11 +406,12 @@ const picker = $('aircraft');
 const pickerRow = picker.closest('.row');
 pickerRow.hidden = true;
 for (const { aircraft, name } of LIST) picker.add(new Option(name, aircraft.model));
-picker.value = AIRCRAFT.model;
+picker.add(new Option(RANDOM.name, RANDOM.model));   // last: a choice, not an airplane (#139). An option, not a row: the menu is no taller
+picker.value = CHOICE;
 let pictureReady = false;   // the airplane's model has loaded: with the game started, Fly is ready
 function pickerLive() { picker.disabled = !(game && pictureReady); }
 picker.addEventListener('change', () => {
-  if (picker.value === AIRCRAFT.model) return;
+  if (picker.value === CHOICE) return;   // a named airplane picked while Random flies it still ends Random: it is a different choice
   try { localStorage.setItem(AIRCRAFT_KEY, picker.value); } catch { /* storage may be blocked: the reload gives the first in the list */ }
   location.reload();
 });
@@ -451,7 +458,8 @@ window.fsg = Object.freeze({
   get copilotTrim() { return { on: copilot.on, flying: copilot.flying, said: copilot.said && { ...copilot.said } }; },   // the switch, and the flight's
   get touchdown() { return touchdown; },
   get hawaii() { return { ...hawaii }; },   // how much of Hawaii is on the device, and 8R's height as the Worker reads it
-  aircraft: AIRCRAFT.model,   // the airplane this visit flies: the picker's choice (fsg.aircraft), or the first in its list
+  aircraft: AIRCRAFT.model,   // the airplane this visit flies: the picker's choice (fsg.aircraft), the one Random drew, or the first in its list
+  choice: CHOICE,   // what the picker reads: the airplane's model, or random (#139)
 });
 
 // ---- flying, pausing, restarting (after Wings) ----

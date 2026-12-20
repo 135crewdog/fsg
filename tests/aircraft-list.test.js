@@ -16,9 +16,15 @@
 // model p51d. The F-4C is still the default.
 //
 // Version 0.0.56 (milestone 6, docs/milestones/6.md, pull request 6): three, the KC-135R third, model kc135r.
+//
+// Version 0.0.61 (milestone 6.5, docs/milestones/6.5.md, pull request 2; #139): the picker's last option is Random, a
+// choice kept as "random", and each fresh start draws an airplane of the list. The plan's line here: "The draw is
+// tested in Node with a made-up dice: over every roll, each other airplane is drawn equally often, the last one
+// never, and a list of one gives that one." And: "The Worker is asked for the drawn airplane by its own name, never
+// for 'random'. A saved name that is neither an airplane nor Random gives the F-4C, as now."
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BY_MODEL, LIST, aircraftFor } from '../src/sim/aircraft/list.js';
+import { BY_MODEL, LIST, RANDOM, aircraftFor, aircraftOf, draw } from '../src/sim/aircraft/list.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
@@ -44,4 +50,44 @@ test('nothing saved, or a saved name that is not in the list, gives the first in
     assert.equal(aircraftFor(saved), LIST[0].aircraft, String(saved));
   }
   assert.equal(LIST[0].aircraft, F4C);
+});
+
+// A made-up dice: every roll in turn, n of them evenly from 0 to just under 1.
+const everyRoll = (n) => Array.from({ length: n }, (_, k) => () => k / n);
+const counts = (drawn) => drawn.reduce((c, aircraft) => c.set(aircraft.model, (c.get(aircraft.model) ?? 0) + 1), new Map());
+
+test('Random: "over every roll, each other airplane is drawn equally often, the last one never, and a list of one gives that one"', () => {
+  const N = 600;
+  for (const { aircraft: last } of LIST) {
+    const c = counts(everyRoll(N).map((roll) => draw(last.model, roll)));
+    const others = LIST.filter(({ aircraft }) => aircraft !== last).map(({ aircraft }) => aircraft.model);
+    assert.equal(c.get(last.model), undefined, `${last.model} flown last: never drawn`);
+    assert.deepEqual([...c.keys()].sort(), [...others].sort(), `${last.model} flown last: every other airplane is drawn`);
+    for (const model of others) assert.equal(c.get(model), N / others.length, `${last.model} flown last: ${model} drawn ${c.get(model)} times of ${N}`);
+  }
+  // Nothing flown before, or a name not in the list (Random itself, or an airplane since taken out): every airplane, equally often.
+  for (const last of [null, undefined, 'random', 'f111']) {
+    const c = counts(everyRoll(N).map((roll) => draw(last, roll)));
+    assert.deepEqual(LIST.map(({ aircraft }) => c.get(aircraft.model)), LIST.map(() => N / LIST.length), `${last} flown last: each of the list alike`);
+  }
+  // The dice's ends: 0 and the largest number under 1 each give an airplane of the list, never the last.
+  for (const roll of [0, 1 - Number.EPSILON]) for (const { aircraft: last } of LIST) {
+    const got = draw(last.model, () => roll);
+    assert.ok(LIST.some(({ aircraft }) => aircraft === got) && got !== last, `roll ${roll}, ${last.model} last: ${got.model}`);
+  }
+  const one = [LIST[1]];
+  for (const last of [LIST[1].aircraft.model, LIST[0].aircraft.model, null]) for (const roll of everyRoll(10)) assert.equal(draw(last, roll, one), LIST[1].aircraft, 'a list of one gives that one, even if it was flown last');
+});
+
+test('Random: a choice, not an airplane. Saved, a fresh start draws, by its own name; a named airplane is itself; anything else gives the F-4C, as before', () => {
+  assert.deepEqual(RANDOM, { model: 'random', name: 'Random' });
+  assert.ok(Object.isFrozen(RANDOM));
+  assert.ok(!Object.hasOwn(BY_MODEL, RANDOM.model), 'the Worker knows no airplane called random: it is asked for the one drawn');
+  assert.equal(aircraftFor(RANDOM.model), LIST[0].aircraft, 'aircraftFor alone knows no Random');
+  for (const roll of everyRoll(30)) for (const last of [null, 'f4c', 'p51d', 'kc135r']) {
+    const got = aircraftOf(RANDOM.model, last, roll);
+    assert.ok(Object.values(BY_MODEL).includes(got) && got.model !== last, `Random, ${last} last: ${got.model}, by its own name`);
+  }
+  for (const { aircraft } of LIST) for (const last of [null, aircraft.model]) assert.equal(aircraftOf(aircraft.model, last, () => 0.5), aircraft, `a named airplane, ${aircraft.model}, is itself, whatever was flown last`);
+  for (const saved of [null, '', 'Random', 'RANDOM', 'f111', '__proto__', 42]) assert.equal(aircraftOf(saved, 'f4c', () => 0.99), LIST[0].aircraft, `${String(saved)}: the F-4C`);
 });

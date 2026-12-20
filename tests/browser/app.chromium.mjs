@@ -1493,7 +1493,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     on the throttle shows where it is; the F-4C's MIL detent and the P-51D's plain throttle are as they were; all of it
 //     and its wingtips are in the picture, parked and in the air; the app works offline with it picked.
 {
-  const NAMES = ['F-4C', 'P-51D', 'KC-135R'], MODELS = ['f4c', 'p51d', 'kc135r'];   // src/sim/aircraft/list.js
+  const NAMES = ['F-4C', 'P-51D', 'KC-135R', 'Random'], MODELS = ['f4c', 'p51d', 'kc135r', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
+  const AIRPLANES = MODELS.slice(0, -1), TAKEOFF_READS = { f4c: '1/2', p51d: '1/2', kc135r: '20°' };   // each airplane's rocker as a flight starts: which one is parked
   const P51D_STANDING_DEG = 14.79;   // src/sim/aircraft/p51d.js, standingPitchDeg: its nose up as it stands on its three wheels
   const KC135R_DETENT = Math.sqrt(((60 / 102) ** 2 - 0.07) / 0.93);   // src/sim/aircraft/kc135r.js, detent: the throttle at 60% N1
   const picking = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, permissions: MOTION });
@@ -1594,7 +1595,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const before = await row();
   check(before.shown && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === MODELS.join(' ') && before.reads === 'F-4C' && !before.disabled &&
     Math.abs(before.rowHeight - before.switchRowHeight) < 1 && before.font >= 16 && before.inCard && before.nameWidth <= before.room && before.card <= 12 + 348,
-    'Settings, before a flight: the Airplane row shows "F-4C", "P-51D" and "KC-135R", reading the F-4C; as tall as a switch\'s row, 16 px or more, inside the menu, the longest name with room; the menu with an update offered fits 348 points',
+    'Settings, before a flight: the Airplane row shows "F-4C", "P-51D", "KC-135R" and "Random", reading the F-4C; as tall as a switch\'s row, 16 px or more, inside the menu, the longest name with room; the menu with an update offered fits 348 points',
     `${before.names.join(', ')}; the row ${before.rowHeight.toFixed(1)} px tall (a switch's ${before.switchRowHeight.toFixed(1)}), ${before.font} px; the longer name ${before.nameWidth.toFixed(0)} px in ${before.room.toFixed(0)}; the menu ends ${Math.round(before.card)} px down`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
@@ -1808,11 +1809,53 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(clearOf(f4Line), 'the F-4C\'s power line overlaps no other HUD text and no control', told(f4Line));
   check(f4.aircraft === 'f4c' && parked(f4) && f4.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && f4.stripes && f4.plumes.length === 2 && f4.propellerRpm === null,
     'pick the F-4C again: on the numbers with Gear, the flap rocker, Boards and Brakes, the throttle\'s caution stripes and its two plumes, and no propeller', `${where(f4)}; ${f4.buttons.join(', ')}`);
+  // Random (milestone 6.5, pull request 2; #139). The plan's lines: picking Random saves the choice as Random and reloads the app
+  // with an airplane drawn from the list, never the one the last visit flew; after the reload, and on later visits, the picker
+  // reads Random and the airplane parked behind the start screen is the one drawn; a fresh start draws again; Resume, Restart
+  // and Recenter keep the airplane; picking a named airplane ends it; the Worker is asked for the drawn airplane by its own
+  // name; the pause menu is no taller.
+  const visit = () => k.evaluate(() => ({ aircraft: window.fsg.aircraft, choice: window.fsg.choice, saved: localStorage.getItem('fsg.aircraft'), flown: localStorage.getItem('fsg.aircraftFlown'),
+    value: document.getElementById('aircraft').value, reads: document.getElementById('aircraft').selectedOptions[0].text, rocker: document.getElementById('flaps-reads').textContent, same: window.sameVisit === true }));
+  const drawnOk = (v, last) => AIRPLANES.includes(v.aircraft) && v.aircraft !== last && v.choice === 'random' && v.saved === 'random' && v.flown === v.aircraft && v.value === 'random' && v.reads === 'Random';
+  const told2 = (v) => `flies ${v.aircraft} (the rocker reads "${v.rocker}"); the picker reads ${v.reads} (${v.value}); saved ${v.saved}, flown ${v.flown}`;
+  await k.click('#pause');
+  const randomMenu = await row();
+  const toRandom = k.waitForEvent('load');
+  await k.selectOption('#aircraft', 'random');
+  await toRandom;
+  const randomReady = await pick.ready(), first = await visit();
+  check(randomReady && drawnOk(first, 'f4c') && (await k.locator('#screen-start').isVisible()) && first.rocker === TAKEOFF_READS[first.aircraft],
+    'pick Random on the pause screen, flying the F-4C: kept as random, the app opens afresh on the start screen with another airplane drawn, parked, and the picker reads Random', told2(first));
+  check(Math.abs(randomMenu.card - paused.card) < 0.5 && randomMenu.names.join(' | ') === NAMES.join(' | '), 'the pause menu is no taller: Random is an option of the picker, not a row', `the menu ends ${randomMenu.card.toFixed(1)} px down with Random in the picker`);
+  check(await pick.fly(), 'Fly: the airplane drawn flies within 3 s');
+  await k.evaluate(() => { window.sameVisit = true; });
+  // Paused: Recenter (the pause screen stays), then Restart (a new flight); paused again, Resume.
+  for (const buttons of [['#pause', '#recenter', '#restart'], ['#pause', '#resume']]) {
+    for (const button of buttons) await k.click(button);
+    await k.waitForTimeout(1500);
+  }
+  const kept = await visit();
+  check(kept.same && kept.aircraft === first.aircraft && kept.choice === 'random', 'Recenter, Restart and Resume keep the airplane drawn: no reload, the same airplane', told2(kept));
+  await k.goto(base);
+  const redrawReady = await pick.ready(), redrawn = await visit();
+  check(redrawReady && drawnOk(redrawn, first.aircraft) && redrawn.rocker === TAKEOFF_READS[redrawn.aircraft],
+    'a fresh start with Random saved draws again, never the airplane the visit before flew, and parks it; the picker still reads Random', told2(redrawn));
+  const named = AIRPLANES.find((m) => m !== redrawn.aircraft);
+  await k.click('#settings');
+  const toNamed = k.waitForEvent('load');
+  await k.selectOption('#aircraft', named);
+  await toNamed;
+  const namedReady = await pick.ready(), ended = await visit();
+  await k.goto(base);
+  await pick.ready();
+  const stays = await visit();
+  check(namedReady && [ended, stays].every((v) => v.aircraft === named && v.saved === named && v.choice === named && v.value === named && v.rocker === TAKEOFF_READS[named]),
+    'picking a named airplane ends Random: kept as that airplane, and the next fresh start flies it again', `${told2(ended)}; then ${told2(stays)}`);
   check(pickErrs.length === 0, 'no page errors or console errors with the picker', pickErrs.join(' | '));
   await picking.close();
 
   // A saved name that is not in the list (an airplane since taken out, or made up): the first in the list.
-  for (const saved of ['f111', 'f4c-simple', 'c172p']) {
+  for (const saved of ['f111', 'f4c-simple', 'c172p', 'Random']) {   // 'Random' as the picker writes it, not its kept name 'random' (0.0.61)
     const madeUp = await browser.newContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
     const m = await madeUp.newPage();
     const madeErrs = [];
@@ -1824,6 +1867,21 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     const firstIs = await m.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('aircraft').value }));
     check(firstIs.aircraft === 'f4c' && firstIs.value === 'f4c' && (await on(m).fly()) && madeErrs.length === 0, `a saved name not in the list, "${saved}", gives the first in the list, the F-4C, and it flies`, `${firstIs.aircraft}; the picker reads ${firstIs.value}${madeErrs.length ? `; ${madeErrs.join(' | ')}` : ''}`);
     await madeUp.close();
+  }
+  // Storage blocked (milestone 6.5, pull request 2: "With storage blocked the app flies the F-4C, as now"), Random or no Random.
+  {
+    const blocked = await browser.newContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
+    const b = await blocked.newPage();
+    const blockedErrs = [];
+    b.on('pageerror', (error) => blockedErrs.push(String(error)));
+    b.on('console', (msg) => { if (msg.type() === 'error') blockedErrs.push(msg.text()); });
+    await b.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); });
+    await b.goto(base);
+    const blockedReady = await on(b).ready();
+    const blockedIs = await b.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('aircraft').value }));
+    check(blockedReady && blockedIs.aircraft === 'f4c' && blockedIs.value === 'f4c' && (await on(b).fly()) && blockedErrs.length === 0, 'with storage blocked, the first in the list, the F-4C, and it flies',
+      `${blockedIs.aircraft}; the picker reads ${blockedIs.value}${blockedErrs.length ? `; ${blockedErrs.join(' | ')}` : ''}`);
+    await blocked.close();
   }
 }
 
@@ -1997,11 +2055,12 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // since 0.0.52, with the P-51D in the list, it was hidden in flight all the same: Settings only, part 11. Overruled by
   // the owner, 11 December 2026, milestone 5's feel round 2: since 0.0.54 it is shown in flight too, and this line's
   // "its row not shown in flight" is replaced. The whole run of 0.0.54 failed here on the old wording, on record in
-  // docs/milestones/5.md.)
+  // docs/milestones/5.md. From 0.0.56 to 0.0.60 it failed again, still listing two airplanes where there were three:
+  // since 0.0.61 it lists the four options, Random last.)
   await s.click('#pause');
   const pausedPicker = await s.evaluate(() => { const picker = document.getElementById('aircraft'); return { mode: window.fsg.mode, reads: picker.selectedOptions[0].text, value: picker.value, shown: picker.checkVisibility(), names: [...picker.options].map((o) => o.text) }; });
-  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D',
-    'paused: the picker, its row shown in flight (since 0.0.54), reads "F-4C", the first of the list\'s two airplanes', pausedPicker.names.join(', '));
+  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D | KC-135R | Random',
+    'paused: the picker, its row shown in flight (since 0.0.54), reads "F-4C", the first of the list\'s airplanes, then Random (0.0.61)', pausedPicker.names.join(', '));
   await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the slider slid full right at 100 knots.
   if (shots) {
