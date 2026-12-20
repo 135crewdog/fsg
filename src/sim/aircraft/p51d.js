@@ -140,4 +140,11 @@ export const P51D = {
    * "Propeller"): a propeller on the simple physics has no speed of its own.
    */
   propellerRpm: 'fcs/propeller-rpm',
+  /**
+   * The power the game shows: the engine's own gauge, its tachometer, per cent of the Merlin's 3,000 rpm (milestone
+   * 6.5, pull request 1, issue #137; f4c.js). It is JSBSim's spool (Engines/Merlin.xml: 22% at idle, the handbook's
+   * 650 to 700 rpm, and 100% at full power), so the spool-up shows. It goes beside every state (src/sim/flight-run.js)
+   * and the HUD writes "RPM 22%" (src/hud.js).
+   */
+  gauge: { label: 'RPM', from: 'propulsion/engine[0]/n2' },
 };

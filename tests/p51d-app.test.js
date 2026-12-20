@@ -25,7 +25,9 @@ test('p51d in the app: its buttons are Gear, the flap rocker and Brakes, with th
   assert.ok(P51D.controls.rudder.to.length > 0 && P51D.assists.copilotTrim, 'the rudder slider, and Advanced Trim with its Trim button');
   assert.equal(P51D.mil, undefined, 'no MIL on the throttle');
   assert.ok(P51D.jet !== true && !P51D.plumes && !P51D.engines, 'not a jet: no plumes and no engines\' numbers');
-  assert.deepEqual([0, 0.5, 1].map((power) => powerText(power, P51D.jet === true)), ['IDLE', '50%', '100%'], 'the HUD reads its power in percent');
+  // Milestone 6.5, pull request 1 (#137): its engine's own gauge, the tachometer, per cent; milestone 5's "the HUD reads IDLE and 100%" is now "RPM 22%" and "RPM 100%".
+  assert.deepEqual(P51D.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2' }, 'the HUD reads the engine\'s RPM');
+  assert.deepEqual([[0, 22], [1, 100], [1, 99.6]].map(([power, percent]) => powerText(power, P51D.jet === true, { label: P51D.gauge.label, percent })), ['RPM 22%', 'RPM 100%', 'RPM 100%'], 'never IDLE, MIL or AB');
 });
 
 for (const variant of VARIANTS) {
@@ -52,11 +54,17 @@ for (const variant of VARIANTS) {
     assert.equal(started.state[at('fcs/flap-pos-norm')], 0.5, 'the flaps at 1/2');
     assert.ok(started.propellerRpm > 250 && started.propellerRpm < 400, `parked, idle: the propeller at ${started.propellerRpm.toFixed(0)} rpm`);
     const after = async (throttle, ms) => { await client.request({ type: 'controls', controls: { throttle, brake: true, flaps: 0.5 } }); timer.fire(); timer.run(ms); return states.at(-1); };
-    const full = await after(1, 10000);
+    // Its engine's gauge beside the state (milestone 6.5, pull request 1), as the HUD writes it: "RPM 22%" at idle, on its way half a second into full throttle, "RPM 100%" settled.
+    const hud = (s) => powerText(s.state[at('fcs/throttle-pos-norm')], P51D.jet === true, { label: P51D.gauge.label, percent: s.gauge });
+    assert.equal(hud(started), 'RPM 22%', `parked, idle: ${started.gauge}`);
+    const soon = await after(1, 500);
+    assert.ok(soon.gauge > 23 && soon.gauge < 99, `half a second after full throttle: RPM ${soon.gauge.toFixed(1)}, on its way`);
+    const full = await after(1, 9500);
+    assert.equal(hud(full), 'RPM 100%', `full power, settled: ${full.gauge}`);
     assert.ok(full.ended === null && full.engines === null, 'still no engines\' numbers');
     assert.ok(full.propellerRpm > 1400 && full.propellerRpm < 1450, `full power: the propeller at ${full.propellerRpm.toFixed(0)} rpm`);
     assert.ok(Math.abs(full.state[at('fcs/throttle-pos-norm')] - 1) < 1e-9, 'the HUD\'s power, the throttle\'s own: 1, 100%');
-    console.log(`  ${variant}: parked ${pitchDeg.toFixed(2)} degrees nose up on three wheels; the propeller ${started.propellerRpm.toFixed(0)} rpm at idle, ${full.propellerRpm.toFixed(0)} at full power`);
+    console.log(`  ${variant}: parked ${pitchDeg.toFixed(2)} degrees nose up on three wheels; the propeller ${started.propellerRpm.toFixed(0)} rpm at idle, ${full.propellerRpm.toFixed(0)} at full power; the HUD ${hud(started)} at idle, RPM ${soon.gauge.toFixed(1)}% half a second into full throttle, ${hud(full)} settled`);
     await client.request({ type: 'end' });
   });
 }

@@ -30,7 +30,7 @@ test('the HUD writes heading and the apex symbols as a fighter HUD does', () => 
   assert.equal(apexFor(-80), 'nadir');
 });
 
-test('power: a jet reads IDLE, percent, MIL and AB as in Wings; the Cessna reads percent of throttle to the top', () => {
+test('power: a jet with no gauge reads IDLE, percent, MIL and AB as in Wings; the Cessna reads percent of throttle to the top; an airplane with a gauge reads it, "N1 60%", "RPM 100%"', () => {
   assert.equal(powerText(0), 'IDLE');
   assert.equal(powerText(0.62), '62%');
   assert.equal(powerText(1), 'MIL');
@@ -40,11 +40,22 @@ test('power: a jet reads IDLE, percent, MIL and AB as in Wings; the Cessna reads
   assert.equal(powerText(0.62, false), '62%');
   assert.equal(powerText(1, false), '100%', 'no MIL on an airplane that has none');
   assert.notEqual(C172P.jet, true, 'the Cessna is not a jet');
-  // Milestone 6, pull request 6: an airplane whose power is shown as its fan's speed (the KC-135R) reads N1, as War Wagon's HUD writes it, whatever the throttle.
-  assert.equal(powerText(0.5, false, 60), 'N1 60');
-  assert.equal(powerText(0, false, 27.0), 'N1 27');
-  assert.equal(powerText(1, false, 101.6), 'N1 102');
-  assert.equal(powerText(0.62, false, null), '62%', 'with no N1, as before');
+  // Milestone 6.5, pull request 1 (#137): an airplane whose settings name its engine's own gauge reads the gauge, a label, a whole number and a per cent sign,
+  // whatever the throttle; with any afterburner lit a jet reads AB as before. The KC-135R's N1 (milestone 6's "N1 60", restated "N1 60%"), the F-4C's and the P-51D's RPM.
+  const n1 = (percent) => ({ label: 'N1', percent }), rpm = (percent) => ({ label: 'RPM', percent });
+  assert.equal(powerText(0.5, false, n1(60)), 'N1 60%');
+  assert.equal(powerText(0, false, n1(27.0)), 'N1 27%');
+  assert.equal(powerText(1, false, n1(101.6)), 'N1 102%');
+  assert.equal(powerText(0, true, rpm(53)), 'RPM 53%', 'the F-4C at idle: no IDLE');
+  assert.equal(powerText(1, true, rpm(99.97)), 'RPM 100%', 'the F-4C at MIL: no MIL');
+  assert.equal(powerText(1.004, true, rpm(100)), 'RPM 100%', 'not lit');
+  assert.equal(powerText(1.5, true, rpm(100)), 'AB 50%', 'with the afterburner lit, AB as before');
+  assert.equal(powerText(2, true, rpm(100)), 'AB 100%');
+  assert.equal(powerText(0, false, rpm(22)), 'RPM 22%', 'the P-51D at idle: no IDLE');
+  assert.equal(powerText(1, false, rpm(100)), 'RPM 100%');
+  assert.equal(powerText(1.5, false, rpm(100)), 'RPM 100%', 'no AB on an airplane that is not a jet');
+  assert.equal(powerText(0.62, false, null), '62%', 'with no gauge, as before');
+  assert.equal(powerText(0.62, true, { label: 'RPM', percent: null }), '62%', 'a gauge with no reading yet, as before');
 });
 
 test('the heading tape reads magnetic, War Wagon style', () => {
