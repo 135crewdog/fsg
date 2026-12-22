@@ -334,7 +334,7 @@ test('kc135r: the settings name its wheels, the nosewheel first and the only one
   assert.deepEqual(A.gauge, { label: 'N1', from: 'fcs/n1-percent', idle: 27 });   // its idle reading, where the HUD writes IDLE (milestone 6.5, pull request 6)
   // Flown headless until pull request 6 puts it in the app's list with its model.
   // To pull request 5 "not yet in the app's list"; since 0.0.56 (pull request 6) third in it, wearing the owner's model.
-  assert.ok(LIST.at(-1).aircraft === A && A.glb === './models/kc135r.glb', 'in the app\'s list, third, wearing its model');
+  assert.ok(LIST[2].aircraft === A && A.glb === './models/kc135r.glb', 'in the app\'s list, third, wearing its model');
   report.line(`kc135r: ${contacts.length} contact points, its three legs, the nosewheel first (it steers ${contacts[0].steer} degrees either way); the stall angle is ${f2(angle)} degrees, the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${f1(A.buffet.onsetDeg - A.buffet.setDeg)} degrees; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   say(`the spoilers' picture, left and right wing, degrees up, parked: ${looks.join('; ')}`);
   flight.dispose();

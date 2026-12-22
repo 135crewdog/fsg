@@ -11,7 +11,7 @@ import { FT, toWorld } from './sim/world.js';
 import { focalLength } from './hud.js';
 import { createVsi, instrumentReader, steerpointOf } from './instruments.js';
 import { attachLook, createLook } from './input/look.js';
-import { createAircraft } from './render/aircraft.js';
+import { PROPELLERS, createAircraft } from './render/aircraft.js';
 import { createBetween } from './render/between.js';
 import { CLEAR, createChaseCamera } from './render/camera.js';
 import { attitude, shownReader, toPicture } from './render/frames.js';
@@ -317,8 +317,10 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
         // The camera over the ground at its own place, metres: now, and the least since Fly (and frames where the page had not read it).
         const under = pageGround(chase.camera.position.x, chase.camera.position.z);
         out.cameraClearM = { now: under === null ? null : chase.camera.position.y - under, least: Number.isFinite(run.clearance) ? run.clearance : null, unread: run.clearanceUnread, line: CLEAR };
-        out.propellerTurn = airplane.getObjectByName('propeller')?.rotation.z ?? null;
-        out.discShown = airplane.getObjectByName('propeller_disc')?.visible ?? null;
+        // Each propeller the model has, as drawn: how far round it is, and whether its blur disc shows. One, a twin's two (the left first), or none.
+        const hubs = PROPELLERS.filter((name) => airplane.getObjectByName(name));
+        out.propellerTurns = hubs.map((name) => airplane.getObjectByName(name).rotation.z);
+        out.discsShown = hubs.map((name) => airplane.getObjectByName(`${name}_disc`)?.visible ?? null);
         out.model = airplane.shown();   // where the model's own motions stand, 0 to 1: its flaps, elevator, ailerons and rudder as drawn
         out.drawn = drawnParts;         // and where JSBSim had those parts in the state that frame was drawn from
         out.plumes = airplane.plumes.map((plume) => plume.shown());   // each engine's plume as drawn: lit or not, where it starts, how long

@@ -118,6 +118,48 @@ Speeds are in knots, calibrated unless a row says true; g is the load factor.
 | Top speed at 30,000 ft: the public figure | 504 kt | `tests/checkride/kc135r-book.js` `TOP_SPEED.value` | Wikipedia, "Boeing KC-135 Stratotanker" (read 14 December 2026): "Maximum speed: 504 kn", taken as true at 30,000 ft |
 | Top speed at sea level, full throttle | 572.1 kt | flown, 0.0.63, `tests/kc135r.test.js` | Flown level at 500 ft: the drag rise stops it, not the thrust; no public figure |
 
+## B-26B Marauder
+
+| What | Value | Where it lives | Where it came from |
+|---|---|---|---|
+| Simple Trim, clean: the owner's speed | 174 kt | `tests/checkride/b26b-book.js` `TRIM_SPEEDS.value[0]` | docs/milestones/7.md: the owner, 22 December 2026 |
+| Simple Trim, clean: the file's number | 174 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-kt` | That speed, as it is: its thrust acts at the centre of gravity's height, so power does not move it (`tests/b26b.test.js`) |
+| Simple Trim, flaps 10°: the owner's speed | 145 kt | `tests/checkride/b26b-book.js` `TRIM_SPEEDS.value[1]` | docs/milestones/7.md: the owner, 22 December 2026 |
+| Simple Trim, flaps 10°: the file's number | 145 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-flaps-10-kt` | That speed, as it is: its thrust acts at the centre of gravity's height, so power does not move it (`tests/b26b.test.js`) |
+| Simple Trim, flaps 20°: the owner's speed | 135 kt | `tests/checkride/b26b-book.js` `TRIM_SPEEDS.value[2]` | docs/milestones/7.md: the owner, 22 December 2026 |
+| Simple Trim, flaps 20°: the file's number | 135 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-flaps-20-kt` | That speed, as it is: its thrust acts at the centre of gravity's height, so power does not move it (`tests/b26b.test.js`) |
+| Simple Trim, flaps 30°: the plan's speed | 130 kt | `tests/checkride/b26b-book.js` `TRIM_SPEEDS.value[3]` | docs/milestones/7.md, section 1: 150 mph, the manual's speed as the flaps come down (p. 50), approved with the plan |
+| Simple Trim, flaps 30°: the file's number | 130 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-flaps-30-kt` | That speed, as it is: its thrust acts at the centre of gravity's height, so power does not move it (`tests/b26b.test.js`) |
+| Simple Trim, gear and flaps 40°: the owner's speed | 122 kt | `tests/checkride/b26b-book.js` `TRIM_SPEEDS.value[4]` | docs/milestones/7.md: the owner, 22 December 2026; Martin's own final is 135 to 145 mph |
+| Simple Trim, gear and flaps 40°: the file's number | 122 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-flaps-40-kt` | That speed, as it is: its thrust acts at the centre of gravity's height, so power does not move it (`tests/b26b.test.js`) |
+| Advanced Trim, takeoff trim (flaps 30°) | 130 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-flaps-30-kt` | Simple Trim's at the takeoff setting; the settings name it (`b26b.js`, `assists.copilotTrim.takeoff`) |
+| Advanced Trim, slowest trim, clean: the approach speed | 128.4 kt | `aircraft/b26b/b26b.xml` `copilot/slowest-trim-kt` | 1.2 times the clean stall, 107 knots (the fleet's rule, #161) |
+| Advanced Trim, slowest trim, flaps 10°: the approach speed | 121.9 kt | `aircraft/b26b/b26b.xml` `copilot/slowest-trim-flaps-10-kt` | 1.2 times the stall as flown there, 101.58 knots (the fleet's rule, #161) |
+| Advanced Trim, slowest trim, flaps 20°: the approach speed | 116.5 kt | `aircraft/b26b/b26b.xml` `copilot/slowest-trim-flaps-20-kt` | 1.2 times the stall as flown there, 97.08 knots (the fleet's rule, #161) |
+| Advanced Trim, slowest trim, flaps 30°: the approach speed | 111.8 kt | `aircraft/b26b/b26b.xml` `copilot/slowest-trim-flaps-30-kt` | 1.2 times the stall as flown there, 93.13 knots (the fleet's rule, #161) |
+| Advanced Trim, slowest trim, flaps 40°: the approach speed | 108.0 kt | `aircraft/b26b/b26b.xml` `copilot/slowest-trim-flaps-40-kt` | 1.2 times the landing stall, 90 knots (the fleet's rule, #161) |
+| Stall, clean | 107 kt | `aircraft/b26b/b26b.xml` `simple/stall-clean-kt` | AN 01-35EB-1 (1945), p. 50, power off: 119 mph at 30,000 lb and 127 at 34,000, so 123 mph at 32,100 lb |
+| Stall, gear down and flaps 10° | 101.58 kt | flown, 0.0.65, `tests/b26b.test.js` | Flown at idle, slowing a knot a second by the nose, at 8,000 ft |
+| Stall, gear down and flaps 20° | 97.08 kt | flown, 0.0.65, `tests/b26b.test.js` | Flown at idle, slowing a knot a second by the nose, at 8,000 ft |
+| Stall, gear down and flaps 30° | 93.13 kt | flown, 0.0.65, `tests/b26b.test.js` | Flown at idle, slowing a knot a second by the nose, at 8,000 ft |
+| Stall, gear and flaps 40° | 90 kt | `aircraft/b26b/b26b.xml` `simple/stall-landing-kt` | AN 01-35EB-1 (1945), p. 50, power off: 100 mph at 30,000 lb and 106 at 34,000, so 103 mph at 32,100 lb |
+| Rotation: the owner's speed | 78 kt | `tests/checkride/b26b-book.js` `ROTATION.value` | docs/milestones/7.md: the owner, 22 December 2026: the book's 90 mph |
+| Nosewheel lifts | 78.5 kt | flown, 0.0.65, `tests/b26b-ground.test.js` | Flown: flaps 30°, full power, full back tilt from 60 knots |
+| Liftoff | 103.3 kt | flown, 0.0.65, `tests/b26b-ground.test.js` | Flown: the same takeoff, the tilt eased to hold the nose 8° up; 1,519 ft of runway |
+| Liftoff: the manual's figure | 103 kt | `tests/checkride/b26b-book.js` `LIFTOFF.value` | AN 01-35EB-1 (1945), p. 53: 119 mph at 32,000 lb, the flaps at 30° |
+| Corner speed | 185.3 kt | worked out, `aircraft/simple/aero.xml` `simple/corner-speed-kt` | The clean stall times the square root of the g limit |
+| G limit: full back tilt above corner speed | 3 g | `aircraft/b26b/b26b.xml` `simple/g-limit` | An estimate (docs/milestones/7.md, section 3): the manual prohibits aerobatics and gives no figure |
+| Push limit, negative: full forward tilt when fast | 1 g | `aircraft/b26b/b26b.xml` `simple/g-limit-push` | An estimate, with the 3 g (docs/milestones/7.md, section 4) |
+| Over-g reported above | 3 g | `src/sim/aircraft/b26b.js` `limits.g` | The same estimate |
+| Limit speed, reported | 307 kt | `src/sim/aircraft/b26b.js` `limits.knots` | AN 01-35EB-1 (1945), p. 54: "353 mph IAS in a dive with gross weight up to 37,000 pounds" |
+| Gear limit speed, not reported | 143 kt | `tests/checkride/b26b-book.js` `GEAR_LIMIT.value` | AN 01-35EB-1 (1945), p. 54: "165 mph IAS while lowering landing gear" |
+| Flap limit speed, not reported | 161 kt | `tests/checkride/b26b-book.js` `FLAP_LIMIT.value` | AN 01-35EB-1 (1945), p. 54: "185 mph IAS with wing flaps extended" |
+| Top speed at 500 ft, full throttle | 238.9 kt | flown, 0.0.65, `tests/b26b.test.js` | Flown level |
+| Top speed at 5,000 ft, full throttle | 241.2 kt true | flown, 0.0.65, `tests/b26b.test.js` | Flown level |
+| Top speed at 5,000 ft: the book's figure | 241 kt true | `tests/checkride/b26b-book.js` `TOP_SPEED.value` | docs/milestones/7-data.md: 277.5 mph true at 31,000 lb, military power (AAF Eng-47-1675-A) |
+| Top speed at 16,000 ft, full throttle | 232.0 kt true | flown, 0.0.65, `tests/b26b.test.js` | Flown level: 11% low, as the engine here has no high blower |
+| Top speed at 16,000 ft: the book's figure | 261 kt true | `tests/checkride/b26b-book.js` `TOP_SPEED_HIGH.value` | docs/milestones/7-data.md: about 300 mph true, in high blower (AAF FS-M-19-1500-A) |
+
 ## Not known yet
 
 Each blank above, and why. The owner fills them, or says to leave them.

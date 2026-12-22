@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.65
+
+- The B-26B Marauder joins the fleet, fourth in the airplane picker: "Flak-Bait", the owner's own model, with two propellers that turn. It weighs 32,100 lb and starts on the numbers with its flaps at 30°, with Gear, the flap rocker (Up, 10°, 20°, 30°, 40°) and Brakes, and the rudder slider. It has no speedbrakes.
+- Its HUD reads IDLE at idle, then its engines' RPM, and "RPM 100%" at full power. With the phone level it holds 174 knots clean, and 145, 135, 130 and 122 as the flaps come down. Random can draw it too.
+
 ## 0.0.64
 
 - The HUD's power line reads IDLE once the engine has spooled all the way down to idle, on all three airplanes; on the way down it still counts the per cent. The F-4C reads MIL at full dry power, where it read "RPM 100%", and "AB" with its afterburner lit as before. The P-51D and the KC-135R have no MIL, so at full power they still read "RPM 100%" and "N1 102%".

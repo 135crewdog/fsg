@@ -2,7 +2,8 @@
 // airplane in the app, and the F-4C's numbers held to its files. New in FSG, milestone 4.5, pull request 2
 // (docs/milestones/4.5.md; issue #79); one table since the owner's guide of 9 December 2026. Since version 0.0.52
 // (milestone 5, docs/milestones/5.md, pull request 7) the P-51D's column too, held to its files the same way; and
-// since 0.0.56 (milestone 6, docs/milestones/6.md, pull request 6) the KC-135R's.
+// since 0.0.56 (milestone 6, docs/milestones/6.md, pull request 6) the KC-135R's; and since 0.0.65 (milestone 7,
+// docs/milestones/7.md, pull request 5) the B-26B's.
 // The page is read as text: a number in it that no longer matches the file it names fails here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,6 +14,7 @@ import { LIST } from '../src/sim/aircraft/list.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
+import { B26B } from '../src/sim/aircraft/b26b.js';
 import { MAPPING } from '../src/input/tilt.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -263,6 +265,81 @@ test('the KC-135R\'s numbers in the table are its files\'', () => {
   has(`Limits reported: ${KC135R.limits.g} g; no speed limit is reported (kc135r.js)`, 'KC135R.limits');
   // How it stands: the nosewheel first.
   assert.equal(KC135R.contacts[0], 'nose wheel');
+  // The tilt, the same for every airplane (src/input/tilt.js).
+  has(`a ${MAPPING.pitchDeadband}° dead zone, full at ${MAPPING.pitchFull}°`, 'the pitch tilt');
+  has(`a ${MAPPING.rollDeadband}° dead zone, full at ${MAPPING.rollFull}°`, 'the roll tilt');
+});
+
+test('the B-26B\'s numbers in the table are its files\'', () => {
+  const xml = read('aircraft/b26b/b26b.xml');
+  const text = (name) => {
+    const m = xml.match(new RegExp(`<property value="([^"]+)"> ${name} </property>`));
+    assert.ok(m, `b26b.xml declares ${name}`);
+    return m[1];
+  };
+  const declared = (name) => Number(text(name));
+  const b26 = columnFor(LIST.find(({ aircraft }) => aircraft === B26B).name);
+  assert.ok(b26, 'the B-26B has a column');
+  const has = (phrase, why) => assert.ok(b26.includes(phrase), `the B-26B's column says "${phrase}" (${why})`);
+
+  // Simple Trim: five trim speeds. No afterburner.
+  const trim = (f) => declared(`simple/trim-speed-flaps-${f}-kt`), slowest = (f) => text(`copilot/slowest-trim-flaps-${f}-kt`);
+  has(`${declared('simple/trim-speed-kt')} knots clean; the trim follows the flaps as they travel, taking out their nose-down pitch, ${trim(10)} knots at 10°, ${trim(20)} at 20°, ${trim(30)} at 30° and ${trim(40)} at 40°`, 'the five trim speeds');
+  assert.ok(!/fcs\/afterburner/.test(xml) && B26B.mil === undefined && B26B.jet === undefined && B26B.detent === undefined, 'no afterburner, no MIL, no detent: not a jet');
+  has('No afterburner, so no afterburner trim', 'no afterburner');
+  // Advanced Trim: takeoff trim at 30, and the slowest trim speeds.
+  assert.deepEqual(B26B.assists.copilotTrim.takeoff, { knots: 'simple/trim-speed-flaps-30-kt', flaps: 0.75 }, 'takeoff trim is Simple Trim\'s at 30');
+  has('takeoff trim is Simple Trim\'s at 30°', 'b26b.js, copilotTrim.takeoff');
+  has(`${text('copilot/slowest-trim-kt')} knots clean, ${slowest(10)} at 10°, ${slowest(20)} at 20°, ${slowest(30)} at 30° or ${slowest(40)} at 40°`, 'the copilot\'s slowest trim speeds');
+  // The g limits, the elevator's travel either way, and the wing's setting.
+  has(`holds ${declared('simple/g-limit')} g`, 'simple/g-limit');
+  has(`-${declared('simple/g-limit-push')} g`, 'simple/g-limit-push');
+  has(`all ${declared('simple/elevator-up-deg')}° of elevator`, 'simple/elevator-up-deg');
+  has(`full forward ${declared('simple/elevator-down-deg')}°`, 'simple/elevator-down-deg');
+  const set = Number(xml.match(/<wing_incidence unit="DEG"> ([\d.]+) </)[1]);
+  has(`Its wing is set ${set}° nose-up on its fuselage`, 'wing_incidence');
+  // The roll number and its speed; the ailerons' and the rudder's travel; full rudder's slip.
+  has(`${declared('simple/roll-rate-dps')}° a second at ${declared('simple/roll-rate-at-kt')} knots`, 'simple/roll-rate-dps and -at-kt');
+  has(`Ailerons ${declared('simple/aileron-deg')}° each way`, 'simple/aileron-deg');
+  has(`rudder goes where it is asked, ${declared('simple/rudder-deg')}° each way`, 'simple/rudder-deg');
+  has(`full rudder holds ${Math.round((declared('simple/rudder-power') / declared('simple/yaw-stiffness')) * (180 / Math.PI))}° of slip`, 'simple/rudder-power over simple/yaw-stiffness');
+  // The flaps: the settings, their time and their pitch. The gear's time. No speedbrakes.
+  assert.deepEqual(B26B.flaps.settings.map(({ reads }) => reads), ['Up', '10°', '20°', '30°', '40°']);
+  assert.equal(B26B.flaps.settings[B26B.flaps.takeoff].reads, '30°');
+  has('A rocker: Up, 10°, 20°, 30°, 40°; every flight starts at 30°', 'b26b.js, flaps');
+  assert.ok(Math.abs(Number(xml.match(/<channel name="Flaps">[^]*?<rate_limit> ([\d.]+) <\/rate_limit>/)[1]) - 1 / 12) < 1e-6, 'the flaps travel in 12 s');
+  has('12 s from Up to 40, either way', 'the flaps\' rate');
+  has(`its flap pitch is ${declared('simple/flaps-pitch')}`, 'simple/flaps-pitch');
+  has(`Gear ${Number(xml.match(/<position> 1 <\/position>\s*<time> ([\d.]+) <\/time>/)[1])} s`, 'the gear\'s time');
+  assert.deepEqual(B26B.controls.speedbrake.to, [], 'no speedbrakes');
+  has('No speedbrakes, so no Boards button', 'b26b.js, controls');
+  // On the ground: the nosewheel's travel and fade; the copilot steadies nothing; the brakes.
+  has(`the nosewheel, up to ${Number(xml.match(/<max_steer unit="DEG"> (-?[\d.]+) <\/max_steer>/)[1])}°, fading with speed: half at ${declared('simple/steer-fade-kt')} knots`, 'max_steer and simple/steer-fade-kt');
+  assert.equal(B26B.assists.groundFeet.steadies, 0);
+  has('While the pilot steers he steadies nothing (b26b.js)', 'B26B.assists.groundFeet.steadies');
+  assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels standing still, ${declared('simple/brakes-start')} of it at the speed the Brakes went on at, a straight line between, and nothing to ease`, 'the brakes');
+  // The engines: two, their static thrust, the gauge, and the propellers' shown speed.
+  const r2800 = read('aircraft/b26b/Engines/R2800.xml'), engine = (name) => Number(r2800.match(new RegExp(`<${name}>\\s*([\\d.]+)\\s*</${name}>`))[1]);
+  assert.equal(B26B.controls.throttle.to.length, 2, 'one throttle, two engines');
+  has(`Two R-2800s and their propellers: ${engine('milthrust').toLocaleString('en-US')} lb each standing still at sea level`, 'R2800.xml, milthrust');
+  assert.deepEqual(B26B.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: engine('idlen2') }, 'its idle reading is the engine file\'s; no MIL reading');
+  has(`from "RPM ${engine('idlen2')}%" to "RPM ${engine('maxn2')}%": IDLE once they are settled at idle, and "RPM 100%" at full power, as it has no MIL`, 'b26b.js, the gauge');
+  assert.match(xml, /<property> propulsion\/engine\[0\]\/n2 <\/property>\s*<value> 27 <\/value>\s*<value> 0\.5 <\/value>/, 'the propellers\' shown speed: the spool times 27 times a half');
+  const rpm = (n2) => Math.round(n2 * 27 * 0.5).toLocaleString('en-US');
+  has(`${rpm(engine('idlen2'))} rpm at idle to ${rpm(engine('maxn2'))} at full power`, 'the propellers\' shown speed');
+  // The stall: the wing's angle and the nose's, its speeds, corner speed and full back tilt's share of the stall angle; the limits.
+  const weight = Number(xml.match(/<emptywt unit="LBS"> (\d+) </)[1]) + Number(xml.match(/<contents unit="LBS"> (\d+) </)[1]);
+  const wing = Number(xml.match(/<wingarea unit="FT2"> ([\d.]+) </)[1]);
+  const stallDeg = (weight / (0.0033855 * declared('simple/stall-clean-kt') ** 2 * wing) / declared('simple/lift-slope')) * (180 / Math.PI);
+  has(`Lift straight to ${stallDeg.toFixed(1)}° of the wing's angle, the nose ${(stallDeg - set).toFixed(1)}° above the flight path, then a fall over ${declared('simple/stall-width-deg')}°`, 'the stall angle and simple/stall-width-deg');
+  has(`stall ${declared('simple/stall-clean-kt')} knots clean, ${declared('simple/stall-landing-kt')} with gear and flaps 40`, 'the stall speeds');
+  has(`corner speed (${Math.round(declared('simple/stall-clean-kt') * Math.sqrt(declared('simple/g-limit')))} knots)`, 'corner speed');
+  has(`full back holds ${declared('simple/full-back-over-stall')} times the stall angle`, 'simple/full-back-over-stall');
+  assert.deepEqual(Object.keys(B26B.limits), ['g', 'knots']);
+  has(`Limits reported: ${B26B.limits.g} g, an estimate, as the manual gives none, and ${B26B.limits.knots} knots (b26b.js)`, 'B26B.limits');
+  // How it stands: the nosewheel first.
+  assert.equal(B26B.contacts[0], 'nose wheel');
   // The tilt, the same for every airplane (src/input/tilt.js).
   has(`a ${MAPPING.pitchDeadband}° dead zone, full at ${MAPPING.pitchFull}°`, 'the pitch tilt');
   has(`a ${MAPPING.rollDeadband}° dead zone, full at ${MAPPING.rollFull}°`, 'the roll tilt');

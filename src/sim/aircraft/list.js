@@ -16,12 +16,15 @@
 //
 // Since version 0.0.56 it is three, the KC-135R third (milestone 6, docs/milestones/6.md, pull request 6).
 //
+// Since version 0.0.65 it is four, the B-26B fourth (milestone 7, docs/milestones/7.md, pull request 5).
+//
 // Since version 0.0.61 the picker has a last option, Random (milestone 6.5, docs/milestones/6.5.md, pull request 2;
 // issue #139: "Stay on random, I think", the owner, 19 December 2026). It is a choice, not an airplane: kept as
 // `random`, and each fresh start of the app draws one of the list (`draw`, below), never the one the visit before
 // flew, so picking it always changes something. The draw is made as racing and fighting games' Random slot makes it,
 // once at the start and shown as what was drawn (Reasoned, from memory; the plan, section 1). Its full version, a new
 // airplane for each flight, belongs to the screens rework (#122, with #160), which is the owner's to pick.
+import { B26B } from './b26b.js';
 import { F4C } from './f4c.js';
 import { KC135R } from './kc135r.js';
 import { P51D } from './p51d.js';
@@ -31,6 +34,7 @@ export const LIST = Object.freeze([
   Object.freeze({ aircraft: F4C, name: 'F-4C' }),
   Object.freeze({ aircraft: P51D, name: 'P-51D' }),
   Object.freeze({ aircraft: KC135R, name: 'KC-135R' }),
+  Object.freeze({ aircraft: B26B, name: 'B-26B' }),
 ]);
 
 /** The same airplanes by their model name, as the Worker is asked for them ("fly", { aircraft: model }). */
