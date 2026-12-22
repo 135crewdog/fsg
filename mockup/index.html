@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- The mockup of the one menu screen (milestone 7.1, pull request 1: docs/milestones/7.1.md, section 4), for the
+     owner to judge the layout on his phone. Apart from the app: the app does not link to it, sw.js does not list it,
+     it keeps nothing on the phone and nothing flies. It wears the app's own style.css and reads its map, sky, light
+     and models. It is taken out of the repo at the milestone's closeout. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>FSG mockup</title>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="FSG mockup">
+  <meta name="theme-color" content="#2f7fd6">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="icon" href="../icons/icon-32.png">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="./mockup.css">
+  <script type="importmap">{ "imports": { "three": "../vendor/three/build/three.module.js", "three/addons/": "../vendor/three/examples/jsm/" } }</script>
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <!-- the still of a flight: the picture, and the app's own pause button -->
+  <div id="controls" hidden>
+    <button id="pause" aria-label="Pause"><svg viewBox="0 0 14 16" aria-hidden="true"><rect x="1" y="1" width="4" height="14" rx="1.5"/><rect x="9" y="1" width="4" height="14" rx="1.5"/></svg></button>
+  </div>
+
+  <main id="menu" data-tab="map">
+    <div id="panel">
+      <section id="tab-map" class="map" role="tabpanel" aria-label="Map">
+        <canvas id="map"></canvas>
+        <button id="zoom" aria-label="Zoom in">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M12.8 12.8 18 18M5.5 8.5h6"/><path class="plus" d="M8.5 5.5v6"/></svg>
+        </button>
+        <h1 id="name">Flight Sim Game</h1>
+        <p id="photos" class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>
+      </section>
+
+      <section id="tab-airplane" role="tabpanel" aria-label="Airplane" hidden>
+        <p id="fps"></p>
+        <p id="question" hidden>?</p>
+        <div id="airplane">
+          <button id="before" aria-label="The airplane before"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg></button>
+          <div>
+            <h2 id="airplane-name"></h2>
+            <dl id="speeds"></dl>
+            <p id="line"></p>
+            <p id="credit" class="about"></p>
+          </div>
+          <button id="next" aria-label="The next airplane"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg></button>
+        </div>
+      </section>
+
+      <section id="tab-settings" role="tabpanel" aria-label="Settings" hidden>
+        <div id="switches">
+          <button role="switch" aria-checked="true">HUD<i></i></button>
+          <button role="switch" aria-checked="false">Random runway<i></i></button>
+          <button role="switch" aria-checked="true">Crash override<i></i></button>
+          <button role="switch" aria-checked="false">Advanced trim<i></i></button>
+          <button role="switch" aria-checked="false">Debug overlay<i></i></button>
+        </div>
+        <div id="about">
+          <button id="update" class="btn update" hidden>New version, tap to update</button>
+          <p class="about">FSG <span id="version"></span><br>JSBSim 1.3.3, LGPL 2.1</p>
+        </div>
+      </section>
+
+      <!-- the mockup's own, not the app's: a strip of links that puts the screen in each state -->
+      <button id="states" aria-expanded="false">Mockup</button>
+      <nav id="strip" hidden></nav>
+    </div>
+
+    <div id="column">
+      <div id="tabs" role="tablist">
+        <button role="tab" data-tab="map">Map</button>
+        <button role="tab" data-tab="airplane">Airplane</button>
+        <button role="tab" data-tab="settings">Settings<span id="dot" hidden></span></button>
+      </div>
+      <p id="status" role="status"><b id="status-title"></b> <span id="status-text"></span></p>
+      <button id="recenter" class="btn">Recenter</button>
+      <button id="resume" class="btn">Resume</button>
+      <button id="new-flight" class="btn">New flight</button>
+    </div>
+  </main>
+
+  <section id="rotate">
+    <h1>Rotate your device</h1>
+    <p>If it won't turn, turn off rotation lock.</p>
+  </section>
+
+  <script type="module" src="./mockup.js"></script>
+</body>
+</html>
