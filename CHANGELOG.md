@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.66
+
+- The throttle recovers from a lost touch. If the iPhone took a finger away without telling the game, the throttle went on waiting for it and answered no other. Now the newest finger on it always has it, on every airplane.
+
 ## 0.0.65
 
 - The B-26B Marauder joins the fleet, fourth in the airplane picker: "Flak-Bait", the owner's own model, with two propellers that turn. It weighs 32,100 lb and starts on the numbers with its flaps at 30°, with Gear, the flap rocker (Up, 10°, 20°, 30°, 40°) and Brakes, and the rudder slider. It has no speedbrakes.

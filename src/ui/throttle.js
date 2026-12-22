@@ -13,6 +13,12 @@
 // "It's just an invisible detent. You feel it, you don't see it"): no stripes, no mark, no change of colour. The
 // knob holds still while the thumb crosses the band, which is the feel: iPhone Safari gives a web app no vibration.
 // War Wagon's throttle has a detent of its own, at maximum continuous thrust (135crewdog/warwagon, CLAUDE.md).
+//
+// Version 0.0.66 (issue #184, a player's throttle dead in flight): it cannot be left waiting for a finger that is gone.
+// iOS can take a touch and never say it ended, neither pointerup nor pointercancel (WebKit bug 322561, iOS 27; Flutter
+// met the same, flutter/flutter#188781). To 0.0.65 the first finger kept the throttle until it was said to lift, so one
+// lost that way locked out every touch after it, and Restart did not free it. Now the newest finger to land has the
+// throttle, one from before is ignored, and it lets go when the capture is lost, and whenever the flight stops (letGo).
 
 // Places along the track, 0 at the bottom, 1 at the top, for a throttle with a MIL detent.
 const DRY = 0.66;    // idle to MIL runs up to here
@@ -58,7 +64,11 @@ export function positionFromThrottle(throttle, mil = null, detent = null) {
   return BURNER + ((throttle - mil) / (1 - mil)) * (1 - BURNER);
 }
 
-/** Makes the slider work. onChange(throttle) is called on every change; returns { set(throttle) }. */
+/**
+ * Makes the slider work. onChange(throttle) is called on every change. Returns { set(throttle), letGo() }: letGo()
+ * lets go of the finger and leaves the throttle where it is (the app calls it on pausing, on a crash and at a new
+ * flight; a finger still down then is ignored until it lands again).
+ */
 export function createThrottle(root, onChange, { mil = null, detent = null } = {}) {
   const rail = root.querySelector('.rail'), thumb = root.querySelector('.thumb'), stripes = root.querySelector('.ab');
   // The caution stripes run from the knob's place at MIL to the top of the groove; with no afterburner there are none.
@@ -79,15 +89,15 @@ export function createThrottle(root, onChange, { mil = null, detent = null } = {
     set(throttleFromPosition(1 - (event.clientY - r.top) / r.height, mil, detent));
   };
   root.addEventListener('pointerdown', (event) => {
-    if (finger !== null) return;
-    finger = event.pointerId;
-    root.setPointerCapture(event.pointerId);
+    finger = event.pointerId;   // the newest finger has it, whatever became of the one before
+    root.setPointerCapture?.(event.pointerId);
     follow(event);
     event.preventDefault();
   });
   root.addEventListener('pointermove', (event) => { if (event.pointerId === finger) follow(event); });
   const lift = (event) => { if (event.pointerId === finger) finger = null; };
   root.addEventListener('pointerup', lift);
-  root.addEventListener('pointercancel', lift);
-  return { set };
+  root.addEventListener('pointercancel', lift);   // iOS took the touch (a system gesture): the same as lifting
+  root.addEventListener('lostpointercapture', lift);
+  return { set, letGo() { finger = null; } };
 }

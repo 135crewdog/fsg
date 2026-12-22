@@ -167,6 +167,7 @@ const tellTrim = () => {
 // As every flight starts: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap lever), speedbrakes in, brakes on.
 const parkControls = () => {
   Object.assign(pilot, { gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake });
+  throttle.letGo();
   throttle.set(PARKED.throttle);
   rudder?.centre();
   trimButton?.letGo();
@@ -506,6 +507,7 @@ const pause = () => {
   mode = 'paused';
   menu(false);
   letSleep();
+  throttle.letGo();   // the throttle stays where it is, and the next finger to land has it (#184)
   rudder?.centre();   // and sent so as the flight resumes (takeOff): a thumb on the slider when the app was left asks for nothing
   trimButton?.letGo();   // the same for the Trim button: let go as a lifted thumb lets go
   game?.hold(true).catch(() => {});
@@ -524,6 +526,7 @@ const CRASHES = { 'hard impact': (e) => `Hard impact: ${whole(e.closingFpm)} ft/
 function crashed(ended) {
   mode = 'crashed';
   letSleep();
+  throttle.letGo();
   rudder?.centre();
   trimButton?.letGo();
   flight.hold();
