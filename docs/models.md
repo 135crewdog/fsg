@@ -180,7 +180,7 @@ What `models/measure.mjs` finds on it, in feet forward, right and down from its 
 
 ### The owner's B-26B
 
-`models/b26b.glb` is the owner's own B-26B Marauder, "Flak-Bait", built in Blender with Claude in his model chat (milestone 7, pull request 2). Its Blender file, `B-26B.blend`, is in the owner's Drive, and exports with its own script, `b26fsg.py`, which bakes the motions from the model's rig: not File → Export. It is 21.64 m in span (71 ft 0 in); the airframe is 17.16 m long (56 ft 3 in, the published length), 18.28 m over the gun barrels; 3,644 triangles in 0.7 MB, with two textures of 1,024 pixels, the skin's one material and the propeller discs' see-through one. Its aircraft file is pull request 3's.
+`models/b26b.glb` is the owner's own B-26B Marauder, "Flak-Bait", built in Blender with Claude in his model chat (milestone 7, pull request 2). Its Blender file, `B-26B.blend`, is in the owner's Drive, and exports with its own script, `b26fsg.py`, which bakes the motions from the model's rig: not File → Export. It is 21.64 m in span (71 ft 0 in); the airframe is 17.16 m long (56 ft 3 in, the published length), 18.28 m over the gun barrels; 3,644 triangles in 0.7 MB, with two textures of 1,024 pixels, the skin's one material and the propeller discs' see-through one. Its aircraft file came in pull request 3, and it is in the app since version 0.0.65 (pull request 5), fourth in the airplane picker.
 
 It has five motions, each one second, with a key for every frame at 24 frames a second. **It is taken as built** (the owner, 22 December 2026): the control travels are the rig's placeholders, and what the model wants corrected is on issue #173 for his next Blender session. The aircraft file uses the public figures; the picture plays these.
 

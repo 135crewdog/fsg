@@ -224,7 +224,7 @@ test('b26b: "`J79.xml`, `Merlin.xml` and `F108.xml` are unchanged, and `R2800.xm
   say(`the thrust points against the model's hubs, fore and aft and sideways: ${apart.map(([ahead, right]) => `${f2(ahead)} and ${f2(right)} in`).join('; ')} (the line: within an inch); in height the thrust is at the centre of gravity's and the model's hubs ${f2(-hubs[0].at[2])} ft above it, their axis ${f2(hubs[0].noseUpDeg)} degrees nose-up (issue #173)`);
 });
 
-test('b26b: the settings name its wheels, the nosewheel first and the only one that steers; one throttle works two engines; no speedbrakes; the copilot is the F-4C\'s; its five flap settings read degrees and a flight starts at 30; not yet in the app\'s list', async () => {
+test('b26b: the settings name its wheels, the nosewheel first and the only one that steers; one throttle works two engines; no speedbrakes; the copilot is the F-4C\'s; its five flap settings read degrees and a flight starts at 30; in the app\'s list, fourth, since 0.0.65', async () => {
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null }));
@@ -268,8 +268,8 @@ test('b26b: the settings name its wheels, the nosewheel first and the only one t
   assert.deepEqual(A.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: 30 });
   assert.equal(A.propellerRpm, 'fcs/propeller-rpm');
   assert.ok(Math.abs(A.gauge.idle / 100 - BOOK.IDLE_RPM.value[0] / BOOK.IDLE_RPM.value[1]) < 0.005, `its idle reading: ${cite(BOOK.IDLE_RPM)}`);
-  // Flown headless until pull request 5 puts it in the app's list.
-  assert.ok(!LIST.some(({ aircraft }) => aircraft === A) && A.glb === './models/b26b.glb', 'not yet in the app\'s list; its picture is the owner\'s model');
+  // To pull request 4 "not yet in the app's list"; since 0.0.65 (pull request 5) fourth in it, wearing the owner's model.
+  assert.ok(LIST[3].aircraft === A && A.glb === './models/b26b.glb', 'in the app\'s list, fourth, wearing its model');
   report.line(`b26b: ${contacts.length} contact points, its three wheels first, the nosewheel first of them (it steers ${contacts[0].steer} degrees either way); the stall angle is ${f2(angle)} degrees of the fuselage's (the wing's ${f2(wing)}), the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${f1(A.buffet.onsetDeg - A.buffet.setDeg)} degrees; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   flight.dispose();
 });

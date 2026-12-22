@@ -30,7 +30,7 @@ import { VARIANTS } from '../jsbsim/tests/lib/node.js';
 import { madeUpTimer } from './made-up-timer.js';
 
 test('kc135r in the app: third in the picker; its buttons are Gear, the flap rocker, Boards and Brakes, with the rudder slider; the rocker steps Up, 20°, 30°, 40°, 50° and starts at 20° (#138); no MIL, no plumes, a detent at 60% N1 and the HUD reads N1, per cent (#137)', () => {
-  assert.deepEqual(LIST.map(({ name }) => name), ['F-4C', 'P-51D', 'KC-135R']);
+  assert.equal(LIST[2].aircraft, KC135R, 'third (and to 0.0.64 last)');
   assert.deepEqual(buttonsFor(KC135R).map(([, name]) => name), ['Gear', 'Flaps', 'Boards', 'Brakes'], 'Flaps is drawn as the rocker');
   const stops = flapSettings(KC135R);
   assert.deepEqual(stops.map(({ reads }) => reads), ['Up', '20°', '30°', '40°', '50°'], 'the rocker\'s settings, as angles (milestone 6.5, pull request 1)');

@@ -3,9 +3,8 @@
 // (docs/milestones/7.md, pull request 3), after the F-4C's settings (f4c.js), which say at more length what each
 // setting is.
 //
-// Flown headless in the air (tests/b26b.test.js) since pull request 3. Not in the app's list
-// (src/sim/aircraft/list.js) until pull request 5 (0.0.65); on its wheels (the takeoff, the landing, the steering,
-// the points of its airframe) in pull request 4.
+// Flown headless in the air (tests/b26b.test.js) since pull request 3 and on its wheels (tests/b26b-ground.test.js)
+// since pull request 4. In the app since 0.0.65 (pull request 5): fourth in the picker (src/sim/aircraft/list.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;

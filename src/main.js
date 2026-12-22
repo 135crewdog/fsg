@@ -35,7 +35,7 @@ const show = (name) => {
 // name (milestone 3 re-planned, pull request 2): one of the picker's list (src/sim/aircraft/list.js), and the
 // first in it if nothing is saved or the saved one is no longer there. It is chosen once, as the page opens:
 // another pick reloads the page. (The F-4C alone from milestone 3's pull request 8; the Cessna, c172p, before it. Since
-// 0.0.52 the F-4C or the P-51D; since 0.0.56 the KC-135R too.) Since 0.0.61 the choice may be Random (milestone 6.5,
+// 0.0.52 the F-4C or the P-51D; since 0.0.56 the KC-135R too, and since 0.0.65 the B-26B.) Since 0.0.61 the choice may be Random (milestone 6.5,
 // pull request 2; #139): each fresh start draws an airplane from the list, never the one the visit before flew, which
 // is kept as fsg.aircraftFlown. Resume, Restart and Recenter keep the airplane drawn: only a fresh start draws again.
 const AIRCRAFT_KEY = 'fsg.aircraft';
