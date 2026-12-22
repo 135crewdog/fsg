@@ -6,8 +6,8 @@
 //
 //   node tools/simple-thrust.mjs            print the tables
 //   node tools/simple-thrust.mjs --write    write them into the engine files
-// tests/f4c.test.js, tests/p51d.test.js and tests/kc135r.test.js work them out again and hold each engine file to
-// them, character for character.
+// tests/f4c.test.js, tests/p51d.test.js, tests/kc135r.test.js and tests/b26b.test.js work them out again and hold
+// each engine file to them, character for character.
 //
 // The plan (docs/milestones/3-replan.md, section 1): "Thrust is JSBSim's turbine and `direct` thruster for
 // every airplane, jet or propeller: a table shaped like that engine's thrust, times the throttle." And for the
@@ -163,6 +163,13 @@ export const PROPELLER_MACHS = [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0
  */
 export const MERLIN = { horsepower: 1720, efficiency: 0.8, staticLb: 4500, fullToFt: 19300, idle: 0.03 };
 
+/**
+ * The B-26B's R-2800-43 and its propeller, each of the two (aircraft/b26b/Engines/R2800.xml has where each number
+ * came from): 2,000 hp held to 2,700 ft, a propeller that turns 82% of it into thrust, 7,000 lb standing still, 3% of
+ * it at idle. Milestone 7, pull request 3: the propeller's rule as the Merlin has it, unchanged.
+ */
+export const R2800 = { horsepower: 2000, efficiency: 0.82, staticLb: 7000, fullToFt: 2700, idle: 0.03 };
+
 /** A fan's rows: every tenth of a Mach number to 1. A tanker goes no faster. */
 export const FAN_MACHS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
 
@@ -183,6 +190,7 @@ export const ENGINES = {
   'aircraft/f4c/Engines/J79.xml': { rule: wingsJet, says: { mil: '10,900 lb', afterburner: '17,000 lb' } },
   'aircraft/p51d/Engines/Merlin.xml': { rule: propeller(MERLIN), machs: PROPELLER_MACHS, says: { full: '4,500 lb', idle: '3%' } },
   'aircraft/kc135r/Engines/F108.xml': { rule: fan(F108), machs: FAN_MACHS, says: { full: '22,000 lb', idleIs: '7% of the rule\'s static thrust at that height, less the drag of the air the idling engine swallows' } },
+  'aircraft/b26b/Engines/R2800.xml': { rule: propeller(R2800), machs: PROPELLER_MACHS, says: { full: '7,000 lb', idle: '3%' } },
 };
 
 /** Four decimals, as JSBSim's own tables are written. */

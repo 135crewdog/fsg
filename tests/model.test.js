@@ -17,6 +17,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
+import { B26B } from '../src/sim/aircraft/b26b.js';
 import { C172P } from '../src/sim/aircraft/c172p.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
@@ -132,9 +133,10 @@ const MODELS = [
   // the airframe 56 ft 3 in long, each within 2%; the gun barrels reach past the airframe at both ends, and the length over
   // them is reported. The control travels are the rig's placeholders, so the degrees here are the model's own, and the
   // public ones are reported beside them: no line holds the model to them. Its two propellers' discs, 13 ft 6 in within 5%,
-  // have a see-through material of their own. Its airplane's file is pull request 3's.
+  // have a see-through material of their own. Its airplane's file is pull request 3's (aircraft/b26b/): its wheels are this
+  // model's, within an inch, and its two thrust points are at the model's hubs (tests/b26b.test.js).
   {
-    file: 'models/b26b.glb', aircraft: null, kind: 'built',
+    file: 'models/b26b.glb', aircraft: B26B, kind: 'built',
     real: { name: 'a B-26B\'s (56 ft 3 in, without its guns)', lengthM: (56 * 12 + 3) * IN, spanM: 71 * 12 * IN, lengthWithin: 0.02, spanWithin: 0.02, lengthOf: 'airframe' },
     textures: ['B26_skin', 'B26_skin_orm'], keys: 25,
     motions: {
