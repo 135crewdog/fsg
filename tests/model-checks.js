@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { bounds, poseAt, poseOf, readAccessor, readGlb, verticesUnder, worldMatrices } from '../models/glb.mjs';
-import { SPOILERS, engineExits, speedbrakeAt } from '../models/measure.mjs';
+import { SPOILERS, engineExits, propellersOf, speedbrakeAt } from '../models/measure.mjs';
 import { Flight } from '../src/sim/game.js';
 import { sha256 } from '../tools/from-fdm.mjs';
 import { bytesOf, moduleWith } from './checkride/files.js';
@@ -51,6 +51,8 @@ export const F4C_MODEL = Object.freeze({
 /** Every check of one row of the table (tests/model.test.js), each a test of its own. */
 export function checkModel(model) {
   const { file, aircraft, real, motions } = model, path = here(file);
+  // Its propellers' hubs, by name: one airplane's one, or a twin's two (milestone 7, pull request 2: the B-26B).
+  const hubs = model.propeller ? model.propeller.hubs ?? ['propeller'] : [];
   const glb = readGlb(path), { json } = glb;
   const named = (name) => {
     const index = json.nodes.findIndex((n) => n.name === name);
@@ -90,13 +92,17 @@ export function checkModel(model) {
     });
   }
 
-  it(`the budget: under 2 MB and 50,000 triangles; ${model.kind === 'built' ? 'one material and two textures at most' : 'a borrowed stand-in\'s four textures'}, of ${pixels.toLocaleString('en-US')} pixels at most`, () => {
+  it(`the budget: under 2 MB and 50,000 triangles; ${model.kind === 'built' ? `one material${hubs.length ? ", the propeller discs' see-through one" : ''} and two textures at most` : 'a borrowed stand-in\'s four textures'}, of ${pixels.toLocaleString('en-US')} pixels at most`, () => {
     const budget = BUDGET[model.kind], bytes = statSync(path).size;
     assert.ok(bytes < 2e6, `${bytes} bytes`);
     const triangles = json.meshes.reduce((sum, m) => sum + m.primitives.reduce((s, p) => s + json.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0), 0);
     assert.ok(triangles < 50000, `${triangles} triangles`);
     assert.ok(json.images.length <= budget.textures, `${json.images.length} textures`);
-    assert.ok(json.materials.length <= budget.materials, `${json.materials.length} materials`);
+    // A propeller's disc may have a material of its own, see-through, which nothing else wears (docs/models.md).
+    const wearing = (material) => json.nodes.filter((n) => n.mesh !== undefined && json.meshes[n.mesh].primitives.some((p) => p.material === material)).map((n) => n.name);
+    const discs = json.materials.filter((m, k) => m.alphaMode === 'BLEND' && wearing(k).every((name) => hubs.some((hub) => name === `${hub}_disc`)));
+    assert.ok(json.materials.length - (model.kind === 'built' ? discs.length : 0) <= budget.materials && (model.kind !== 'built' || discs.length <= 1), `${json.materials.length} materials, ${discs.length} of them a propeller disc's`);
+    if (model.kind === 'built') assert.ok(json.materials.every((m) => discs.includes(m) || (m.alphaMode ?? 'OPAQUE') === 'OPAQUE'), 'nothing but a propeller\'s disc is see-through');
     const sizes = [];
     for (const image of json.images) {
       const view = json.bufferViews[image.bufferView], data = glb.bin.subarray(view.byteOffset, view.byteOffset + view.byteLength);
@@ -115,7 +121,7 @@ export function checkModel(model) {
       // Built for the game: single-sided, colour and roughness with metalness only, and nothing left over from modelling.
       for (const material of json.materials) assert.ok(!material.doubleSided && !material.normalTexture && !material.emissiveTexture && !material.occlusionTexture, `${material.name}: single-sided, no normal or emission map`);
       assert.ok(!json.cameras && !json.extensions?.KHR_lights_punctual, 'no cameras or lights');
-      assert.deepEqual(json.nodes.filter((n) => n.mesh === undefined).map((n) => n.name), [], 'no empties');
+      assert.deepEqual(json.nodes.filter((n) => n.mesh === undefined).map((n) => n.name).sort(), hubs, 'no empties but the propellers\' hubs');
     }
     say(`${bytes} bytes, ${triangles} triangles, ${json.images.length} textures, ${json.materials.length} material${json.materials.length === 1 ? '' : 's'} (${sizes.join(', ')})`);
   });
@@ -126,10 +132,13 @@ export function checkModel(model) {
     });
   }
 
-  it(`real size: the length within ${real.lengthWithin * 100}% of ${real.name} ${real.lengthM.toFixed(2)} m, the wing span within ${real.spanWithin * 100}% of its ${real.spanM.toFixed(2)} m; nose along -Z, up +Y, the origin inside it`, () => {
+  it(`real size: the length${real.lengthOf ? ` of its ${real.lengthOf}` : ''} within ${real.lengthWithin * 100}% of ${real.name} ${real.lengthM.toFixed(2)} m, the wing span within ${real.spanWithin * 100}% of its ${real.spanM.toFixed(2)} m; nose along -Z, up +Y, the origin inside it`, () => {
     const all = everyPoint(motions.gear ? { gear: 0 } : {}), box = bounds(all), length = span(all, 2), wide = span(all, 0);
-    say(`length ${length.toFixed(2)} m against ${real.lengthM} m (${((length / real.lengthM - 1) * 100).toFixed(2)}%); span ${wide.toFixed(2)} m against ${real.spanM.toFixed(2)} m (${((wide / real.spanM - 1) * 100).toFixed(2)}%)`);
-    assert.ok(Math.abs(length / real.lengthM - 1) < real.lengthWithin, `length ${length}`);
+    // The published length may leave out what sticks out past the airframe (the B-26B's gun barrels): then `lengthOf` names the part it is of.
+    const measured = real.lengthOf ? span(points(real.lengthOf), 2) : length;
+    if (real.lengthOf) say(`over everything ${length.toFixed(2)} m`);
+    say(`length ${measured.toFixed(2)} m against ${real.lengthM} m (${((measured / real.lengthM - 1) * 100).toFixed(2)}%); span ${wide.toFixed(2)} m against ${real.spanM.toFixed(2)} m (${((wide / real.spanM - 1) * 100).toFixed(2)}%)`);
+    assert.ok(Math.abs(measured / real.lengthM - 1) < real.lengthWithin, `length ${measured}`);
     assert.ok(Math.abs(wide / real.spanM - 1) < real.spanWithin, `span ${wide}`);
     // Nose along -Z, right wing along +X, up along +Y: the nose wheel is ahead of the main wheels (a tailwheel
     // behind them), the rudder at the back and above the wheels, and it is the same either side.
@@ -158,7 +167,7 @@ export function checkModel(model) {
     say(Object.keys(motions).map((motion) => `${motion}: ${partsOf(motion).length} part${partsOf(motion).length === 1 ? '' : 's'}`).join(', '));
   });
 
-  it('each motion moves the right way, about its hinge, to the real airplane\'s travel within 0.5 degrees', () => {
+  it(`each motion moves the right way, about its hinge, to ${model.asBuilt ? 'the travel it was built with (the real airplane\'s is reported)' : 'the real airplane\'s travel'} within 0.5 degrees`, () => {
     // How far a part has turned between two moments of its motion (after Wings' test).
     const turned = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.reduce((sum, x, k) => sum + x * b[k], 0)))) * DEG;
     for (const [motion, parts] of Object.entries(motions)) {
@@ -179,7 +188,7 @@ export function checkModel(model) {
           travels.push(`${part} ${angle.toFixed(1)}${way ? (way > 0 ? (axis ? ' up' : ' right') : (axis ? ' down' : ' left')) : ''} at ${t} s`);
         });
       }
-      say(`${motion}: ${travels.join(', ')}`);
+      say(`${motion}: ${travels.join(', ')}${model.asBuilt?.[motion] ? `; the real airplane's: ${model.asBuilt[motion]}` : ''}`);
     }
     // At rest it is the same either side, and every control is centred.
     const resting = everyPoint();
@@ -193,7 +202,7 @@ export function checkModel(model) {
       // Gear up, nothing hangs below the belly: the airplane is at least half a metre shallower. Down, the tyres are the lowest things on it.
       // The belly is the airframe's: a propeller's tips, which turn below it, are left out (the P-51D's hang 11 in above its tyres),
       // and so are engine pods that hang below the wing (`pods`: the KC-135R's inboard pair hang 1.37 ft above its tyres).
-      const turning = new Set(model.propeller ? points('propeller', { gear: 0 }).map(String) : []), belly = (positions) => everyPoint(positions).filter((p) => !turning.has(String(p)));
+      const turning = new Set(hubs.flatMap((hub) => points(hub, { gear: 0 }).map(String))), belly = (positions) => everyPoint(positions).filter((p) => !turning.has(String(p)));
       const pods = new Set((model.pods ?? []).flatMap((name) => points(name, { gear: 0 }).map(String)));
       const up = bounds(belly({ gear: 0 }).filter((p) => !pods.has(String(p)))), down = bounds(belly({ gear: 1 }));
       const tyres = Math.min(...tyreNames.map((name) => bounds(points(name, { gear: 1 })).min[1]));
@@ -237,20 +246,31 @@ export function checkModel(model) {
 
   if (model.propeller) {
     const { name: whose, diameterM, within, blades: sized } = model.propeller;
-    it(`the propeller: a part named \`propeller\` on the thrust line, at the front, holding the blades and a see-through disc, ${sized ? 'each ' : 'the disc '}${(diameterM / IN).toFixed(0)} in across (${whose}) within ${within * 100}%`, () => {
-      const propeller = json.nodes[named('propeller')];
-      assert.deepEqual(propeller.children.map((c) => json.nodes[c].name), ['propeller_blades', 'propeller_disc']);
+    for (const hub of hubs) it(`the propeller${hubs.length > 1 ? 's' : ''}: a part named \`${hub}\` on the thrust line, at the front, holding the blades and a see-through disc, ${sized ? 'each ' : 'the disc '}${(diameterM / IN).toFixed(0)} in across (${whose}) within ${within * 100}%`, () => {
+      const propeller = json.nodes[named(hub)];
+      assert.deepEqual(propeller.children.map((c) => json.nodes[c].name), [`${hub}_blades`, `${hub}_disc`]);
       const local = (name) => json.meshes[json.nodes[named(name)].mesh].primitives.flatMap((p) => readAccessor(glb, p.attributes.POSITION));
-      const disc = local('propeller_disc'), blades = local('propeller_blades');
+      const disc = local(`${hub}_disc`), blades = local(`${hub}_blades`);
       // About the hub's own Z axis: the disc is flat across it and centred on it, and so are the blades.
       assert.ok(span(disc, 2) < 0.2 && Math.abs(middle(disc, 0)) < 0.02 && Math.abs(middle(disc, 1)) < 0.02, 'the disc is square to the thrust line and centred on it');
       assert.ok(Math.abs(middle(blades, 0)) < 0.03 && Math.abs(middle(blades, 1)) < 0.03, 'the blades are centred on the hub');
       const across = (list) => Math.max(span(list, 0), span(list, 1));
-      say(`the disc ${across(disc).toFixed(3)} m across and the blades ${across(blades).toFixed(3)} m, against ${diameterM.toFixed(3)} m`);
+      // Blades are measured in a box: right for two or four that stand upright, narrow for four drawn on the diagonal (measure.mjs has their tips' circle, below).
+      say(`${hub}: the disc ${across(disc).toFixed(3)} m across${sized ? ` and the blades ${across(blades).toFixed(3)} m` : ''}, against ${diameterM.toFixed(3)} m`);
       for (const [part, list] of [['disc', disc], ...(sized ? [['blades', blades]] : [])]) assert.ok(Math.abs(across(list) / diameterM - 1) < within, `the ${part} ${across(list)} m across`);
-      const material = json.materials[json.meshes[json.nodes[named('propeller_disc')].mesh].primitives[0].material];
+      const material = json.materials[json.meshes[json.nodes[named(`${hub}_disc`)].mesh].primitives[0].material];
       assert.equal(material.alphaMode, 'BLEND');
-      assert.ok(middle(points('propeller_blades'), 2) < -1.5, 'the propeller is at the front');
+      assert.ok(middle(points(`${hub}_blades`), 2) < -1.5, 'the propeller is at the front');
+    });
+
+    it(`models/measure.mjs finds ${hubs.length > 1 ? 'both propellers, the same either side of the centreline within 2 cm' : 'its propeller, on the centreline within 2 cm'}, and no jet's exit`, () => {
+      const found = propellersOf(glb);
+      found.forEach((p) => say(`${p.name}: its hub [${p.at.map((feet) => feet.toFixed(2)).join(', ')}] ft forward, right and down, its axis ${p.noseUpDeg.toFixed(2)} degrees nose-up on the fuselage; its disc ${p.disc.toFixed(2)} ft across, its blades' tips ${p.blades.toFixed(2)}`));
+      assert.deepEqual(found.map((p) => p.name), hubs);
+      const left = found[0], right = found.at(-1), off = [left.at[0] - right.at[0], left.at[1] + right.at[1], left.at[2] - right.at[2], left.disc - right.disc, left.blades - right.blades];
+      assert.ok(off.every((feet) => Math.abs(feet) * FT < 0.02), `they are ${off.map((feet) => (feet * FT * 100).toFixed(1)).join(', ')} cm from a pair`);
+      if (hubs.length > 1) assert.ok(left.at[1] < 0 && right.at[1] > 0, '`propeller_left` is on the left');
+      assert.deepEqual(engineExits(glb), []);
     });
   }
 

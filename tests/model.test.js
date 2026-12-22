@@ -32,7 +32,10 @@ const IN = 0.0254;
 // aircraft  the game's settings for the JSBSim airplane it is the picture of.
 // kind      'built' for the game in a model chat, or a 'borrowed' stand-in made for another simulator: the budget differs (below).
 // from      if it was copied from an older project: where, as provenance.json has it. The copy must be byte for byte.
-// real      the real airplane's length and span, metres, and how close the model must be to each.
+// real      the real airplane's length and span, metres, and how close the model must be to each. With `lengthOf`, the
+//           length is that part's alone (the B-26B's published length leaves out its gun barrels) and the whole is reported.
+// asBuilt   a model whose travels are its rig's, not yet the real airplane's: the degrees in `motions` are what it was
+//           built with, and this has the real airplane's figure for each motion, reported beside it.
 // textures  the names of the pictures packed into it.
 // keys      how many keys each motion has: 3 is 0, 0.5 and 1 s; 25 is one for every frame at 24 frames a second.
 // motions   every motion it must have, and the parts each moves. For each part, where it is at 0 s and at 1 s:
@@ -44,7 +47,8 @@ const IN = 0.0254;
 // slides    the parts that also slide back as they lower (Fowler flaps).
 // wheels    its three tyres' names, the steered wheel first, if they are not a nosewheel airplane's (docs/models.md): a
 //           taildragger's (milestone 5, pull request 6).
-// propeller its propeller's size: whose, metres across, and how close the disc must be to it (and the blades, with `blades`).
+// propeller its propeller's size: whose, metres across, and how close the disc must be to it (and the blades, with `blades`);
+//           and a twin's `hubs`, by name, if it is not the one `propeller` (docs/models.md).
 // leftOut   what a borrowed model must not have brought with it.
 // script    the script that made a borrowed model, which holds the numbers it was sat to.
 // engines   how many jet engines: the model has that many exits and the aircraft file that many thrust points.
@@ -122,6 +126,29 @@ const MODELS = [
     },
     hinged: ['elevator', 'aileron', 'rudder', 'spoiler_left', 'spoiler_right'], engines: 4,
     pods: [1, 2, 3, 4].flatMap((n) => ['Nacelle', 'N1_Fan', 'Fan_Disc'].map((part) => `Engine${n}_${part}`)),   // the fan's blades are the fan's children
+  },
+  // The owner's B-26B, "Flak-Bait" (milestone 7, pull request 2), built in his model chat and taken as built: what it wants
+  // corrected is kept on issue #173 for his next Blender session. The plan's lines (docs/milestones/7.md): span 71 ft and
+  // the airframe 56 ft 3 in long, each within 2%; the gun barrels reach past the airframe at both ends, and the length over
+  // them is reported. The control travels are the rig's placeholders, so the degrees here are the model's own, and the
+  // public ones are reported beside them: no line holds the model to them. Its two propellers' discs, 13 ft 6 in within 5%,
+  // have a see-through material of their own. Its airplane's file is pull request 3's.
+  {
+    file: 'models/b26b.glb', aircraft: null, kind: 'built',
+    real: { name: 'a B-26B\'s (56 ft 3 in, without its guns)', lengthM: (56 * 12 + 3) * IN, spanM: 71 * 12 * IN, lengthWithin: 0.02, spanWithin: 0.02, lengthOf: 'airframe' },
+    textures: ['B26_skin', 'B26_skin_orm'], keys: 25,
+    motions: {
+      gear: ['MLG_Door_In_L', 'MLG_Door_In_R', 'MLG_Door_Out_L', 'MLG_Door_Out_R', 'MLG_L', 'MLG_R', 'NLG', 'NLG_Door_L', 'NLG_Door_R', 'NLG_Fork'],
+      flaps: { Flap_Inbd_L: [[0, 0], [-1, 45]], Flap_Inbd_R: [[0, 0], [-1, 45]], Flap_Outbd_L: [[0, 0], [-1, 45]], Flap_Outbd_R: [[0, 0], [-1, 45]] },
+      elevator: { Elevator_L: [[-1, 15], [1, 25]], Elevator_R: [[-1, 15], [1, 25]] },
+      aileron: { Aileron_L: [[1, 20], [-1, 20]], Aileron_R: [[-1, 20], [1, 20]] },
+      rudder: { rudder: [[-1, 25], [1, 25]] },
+    },
+    asBuilt: {
+      flaps: '40 full (AN 01-35EB-1)', elevator: '20 up and 12 down (NACA ARR L4K07, a short wing)',
+      aileron: '20 up and 15 down (the E&M manual by Johnsen, docs/milestones/7-data.md)', rudder: '25 each way (NACA ARR L4K07)',
+    },
+    hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the B-26B\'s, 13 ft 6 in', diameterM: 13.5 * 12 * IN, within: 0.05, hubs: ['propeller_left', 'propeller_right'] },
   },
   // The owner's F-4C as the F-4C wears it (since version 0.0.28 its first and only airplane; from milestone 3 re-planned,
   // pull request 3, the simple F-4C wore it as a second row, after the NASA F-4C's): the model's own particulars

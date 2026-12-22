@@ -5,7 +5,8 @@
 // Where a model has the things its JSBSim file must agree with: its three wheels, the middle of each engine's
 // exit, the middle of its open speedbrake panels, the points of its airframe that reach the ground first with
 // the gear up, and whatever else hangs lowest with the gear down, at any attitude it might arrive in. In feet
-// from the model's origin (the centre of gravity), in body axes: [forward, right, down].
+// from the model's origin (the centre of gravity), in body axes: [forward, right, down]. Since milestone 7 (pull
+// request 2, the B-26B), each propeller's hub too, and its size.
 // tests/model.test.js checks an aircraft file's wheels and thrust points against these.
 
 import { readGlb, worldMatrices, verticesUnder, bounds, poseOf } from './glb.mjs';
@@ -22,6 +23,25 @@ const roots = (json) => json.scenes[json.scene ?? 0].nodes;
 export function wheelsOf({ json }) {
   const has = (name) => json.nodes.some((n) => n.name === name);
   return [has('wheel_tail') && !has('wheel_nose') ? 'wheel_tail' : 'wheel_nose', 'wheel_left', 'wheel_right'];
+}
+
+/**
+ * A model's propellers, by the names docs/models.md gives them (`propeller`, or `propeller_left` and
+ * `propeller_right`), left to right: for each, its hub ({ at }, feet from the centre of gravity, body axes), how far
+ * the hub's own axis, the thrust line, is tilted nose-up on the fuselage ({ noseUpDeg }), and the circles its disc and
+ * its blades' tips turn in ({ disc, blades }, feet across). Milestone 7 (pull request 2).
+ */
+export const PROPELLERS = ['propeller', 'propeller_left', 'propeller_right'];
+export function propellersOf(glb) {
+  const { json } = glb, world = worldMatrices(json, poseOf(glb)), index = (name) => json.nodes.findIndex((n) => n.name === name);
+  return PROPELLERS.filter((name) => index(name) >= 0).map((name) => {
+    const hub = world[index(name)];   // its third column is its own Z axis, which points aft; its fourth, where it is
+    const across = (part) => 2 * Math.max(...verticesUnder(glb, index(name + part), world).map((p) => {
+      const out = p.map((v, k) => v - hub[12 + k]), along = out.reduce((sum, v, k) => sum + v * hub[8 + k], 0);
+      return Math.hypot(...out.map((v, k) => v - along * hub[8 + k]));
+    })) / FT;
+    return { name, at: body(hub.slice(12, 15)), noseUpDeg: (Math.asin(-hub[9]) * 180) / Math.PI, disc: across('_disc'), blades: across('_blades') };
+  });
 }
 
 export function contactPoints(glb, wheelNames = wheelsOf(glb)) {
@@ -52,7 +72,7 @@ export function contactPoints(glb, wheelNames = wheelsOf(glb)) {
   // touches first then, that the tyres and the airframe points don't already cover.
   const known = [...airframe, ...corners];
   const gear = firstToTouch(all(down), known).filter((p) => !known.includes(p));
-  return { wheels, tyres, exits: engineExits(glb), speedbrake: speedbrakeAt(glb), airframe: airframe.map(feet), gear: gear.map(feet) };
+  return { wheels, tyres, propellers: propellersOf(glb), exits: engineExits(glb), speedbrake: speedbrakeAt(glb), airframe: airframe.map(feet), gear: gear.map(feet) };
 }
 
 /**
@@ -87,7 +107,8 @@ export function speedbrakeAt(glb) {
  *   - open at the back: nothing of the airplane inside the opening for the first metre behind it (Wings'
  *     rule for its plumes: the flame comes out into open air);
  *   - a pipe, not a cap or a cone: nothing inside the opening for the half metre ahead of it either.
- * An airplane with no jet engine has none.
+ * An airplane with no jet engine has none: a model with a propeller is not looked at (since milestone 7, pull request 2:
+ * the first rule took a ring of the B-26B's glazed nose, which is hollow behind, for an exit).
  *
  * Milestone 6 (pull request 2), for the KC-135R: a fan engine's (a turbofan's) exit is not an open pipe, and is
  * found by a second rule (fanExits, below). An engine has one exit: where a rim found by the first rule lies on a
@@ -97,6 +118,7 @@ export function speedbrakeAt(glb) {
 const STATION = 0.01, LINK = 0.2, LIP = 0.06, SMALLEST = 0.15;   // m
 export function engineExits(glb) {
   const { json } = glb;
+  if (json.nodes.some((n) => PROPELLERS.includes(n.name))) return [];
   const world = worldMatrices(json, poseOf(glb));
   const skin = roots(json).flatMap((root) => verticesUnder(glb, root, world));
   const stations = new Map();
