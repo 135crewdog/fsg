@@ -44,6 +44,7 @@
 // 3,000 ft no longer fitted six runways (on record in the plan); this one is of about 2,100 ft.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { B26B } from '../src/sim/aircraft/b26b.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { DT, Flight } from '../src/sim/game.js';
@@ -51,7 +52,7 @@ import { heightAt } from '../src/sim/ground.js';
 import { FT, earthHeadingDeg, randomEnd, runwayEnds, runwayStart } from '../src/sim/world.js';
 import { moduleWith } from './checkride/files.js';
 import { landing } from './checkride/landing.js';
-import { clamp, seen, stallAngle } from './checkride/simple-pilot.js';
+import { clamp, easedFrom, seen, stallAngle } from './checkride/simple-pilot.js';
 import { flyOver, hawaii, index } from './tiles.js';
 
 const KT = 1.6878, DEG = 180 / Math.PI;
@@ -108,15 +109,16 @@ const centreline = (kt, acrossM, offDeg) => clamp(-(0.05 * acrossM + 0.1 * offDe
  * The owner's takeoff from a runway end, crash override off, flown until 20 s after liftoff. `noseUp` is the
  * pitch held once it flies. With `fumble`, the rudder slider slips right from 30 to 45 knots and steers back after.
  * Another `aircraft` flies it from the numbers as the game parks that airplane; with `phoneLevel`, once it flies
- * the phone is level instead (the KC-135R's takeoff line, tests/kc135r-ground.test.js).
+ * the phone is level instead (the KC-135R's takeoff line, tests/kc135r-ground.test.js). With `stick`, a pilot of
+ * its own in pitch, on the wheels and in the air (the B-26B's eased takeoff, tests/b26b-ground.test.js).
  */
-async function takeoff(end, { noseUp = 10, fumble = false, aircraft = F4C, phoneLevel = false } = {}) {
+async function takeoff(end, { noseUp = 10, fumble = false, aircraft = F4C, phoneLevel = false, stick = null } = {}) {
   const { at, name } = end, flight = await parkedOn(end, { crashOverride: false }, aircraft), angle = stallAngle(flight), from = against(at, flight.where());
   const out = { name, at, off: null, at50: null, after: null, touched: new Set(), widest: 0, nose: null };
   let clear = 0, candidate = null, where = from;
   await flyOver(flight, source, 120, (r) => {
     if (out.off && r.t >= out.off.t + 20) return false;
-    const pitch = r.onWheels ? (r.kt > 80 ? 1 : 0) : phoneLevel ? 0 : clamp(0.08 * (noseUp - r.pitch) - 0.03 * r.pitchRate, -1, 1);
+    const pitch = stick ? stick(r) : r.onWheels ? (r.kt > 80 ? 1 : 0) : phoneLevel ? 0 : clamp(0.08 * (noseUp - r.pitch) - 0.03 * r.pitchRate, -1, 1);
     const groundKt = flight.value('velocities/vg-fps') / KT;
     const rudder = !fumble || !r.onWheels ? 0 : groundKt > 30 && groundKt < 45 ? 0.15 : groundKt >= 45 ? centreline(groundKt, where.across * FT, turn(r.heading - at.headingDeg)) : 0;
     return { throttle: 1, brake: false, pitch, roll: 0, rudder };
@@ -217,6 +219,39 @@ test('F-4C, reported, no pass or fail (milestone 6, feel round 1, D9 and E9): "t
   console.log(`  of those, the stop is longer than the whole runway at: ${rows.filter((r) => r.nowFt > r.lengthFt).map((r) => `${r.name} (by ${feet(r.nowFt - r.lengthFt)} ft)`).join(', ') || 'none'}`);
   console.log(`  it did not fit before (${rows.filter((r) => !r.fitted).length}): ${list(rows.filter((r) => !r.fitted))}`);
   console.log(`  it fits (${rows.filter((r) => r.fits).length}), the tightest: ${rows.filter((r) => r.fits).slice(0, 3).map((r) => `${r.name} (${left(r, r.nowFt)} ft left)`).join(', ')}`);
+});
+
+// Milestone 7, pull request 4 (docs/milestones/7.md, "PR 4. On its wheels, headless"). Two of its lines, both reports:
+//   "The same takeoff from all 54 runway ends: reported, no line."   the takeoff of tests/b26b-ground.test.js: the
+//                     flaps at 30 degrees as the game parks it, full power, full back tilt from 60 knots, eased to
+//                     hold 8 degrees nose up (tests/checkride/simple-pilot.js, easedFrom), the slider untouched,
+//                     crash override off.
+//   "A landing off a 3° final at 122 knots with gear and flaps at 40° ... The distance is reported, and which
+//   runways it fits."   the landing of tests/checkride/landing.js over flat ground at each runway's own height, as
+//                     the F-4C's report above; "fits" as there: a touchdown 1,000 ft in leaves it stopped on the runway.
+test('B-26B, reported, no pass or fail (milestone 7, pull request 4): "The same takeoff from all 54 runway ends"; and its landing off a 122 knot final at each of the 27 runways\' own heights: "which runways it fits"', async () => {
+  const all = [];
+  for (const end of ends) all.push(await takeoff(end, { aircraft: B26B, stick: easedFrom(60, 8) }));
+  console.log(`\n  the B-26B, 32,100 lb, flaps 30, eased to 8 degrees nose up:\n  ${HEAD}\n${all.map((o) => `  ${line(o)}`).join('\n')}\n${KEY}`);
+  assert.equal(all.length, 54);
+  const why = (o) => (!o.off ? 'never lifts off' : o.off.leftFt <= 0 ? `lifts off ${feet(-o.off.leftFt)} ft past the runway's end` : o.ended ? `the flight ends: ${o.ended.reason} (${o.ended.point})` : !o.after || o.after.touching.length || o.after.fpm <= 0 ? 'not flying and climbing 20 s after liftoff' : null);
+  const cannot = all.filter(why), can = all.filter((o) => !why(o)), tight = can.filter((o) => !o.at50 || o.at50.leftFt < 0), scraped = all.filter((o) => o.touched.length);
+  console.log(`  it leaves ${can.length} of the ${all.length} ends: liftoff at ${Math.min(...can.map((o) => o.off.kt)).toFixed(0)} to ${Math.max(...can.map((o) => o.off.kt)).toFixed(0)} kt after ${feet(Math.min(...can.map((o) => o.off.rollFt)))} to ${feet(Math.max(...can.map((o) => o.off.rollFt)))} ft, with ${feet(Math.min(...can.map((o) => o.off.leftFt)))} ft of runway left at the least`);
+  console.log(`  the ends it cannot leave (${cannot.length}): ${cannot.map((o) => `${o.name} (${feet(o.at.runway.lengthFt)} ft: ${why(o)})`).join('; ') || 'none'}`);
+  console.log(`  of those it leaves, past the runway's end before its wheels are 50 ft up (${tight.length}): ${tight.map((o) => `${o.name} (${o.at50 ? feet(o.at50.leftFt) : 'never'})`).join(', ') || 'none'}`);
+  console.log(`  something besides its wheels touches at ${scraped.length}: ${scraped.map((o) => `${o.name} (${o.touched.join(', ')})`).join('; ') || 'none'}`);
+  for (const o of all) assert.equal(o.stepsOutside, 0, `${o.name}: no step outside its patch`);
+  // The landing, at each runway's height.
+  const IN = 1000, ways = [...new Map(ends.map((end) => [end.way, end])).values()].toSorted((a, b) => a.at.runway.lengthFt - b.at.runway.lengthFt), m = await moduleOf(B26B);
+  assert.equal(ways.length, 27, 'each runway once');
+  const rows = ways.map((end) => {
+    const { lengthFt, ident, farIdent } = end.at.runway, heightFt = end.at.heightFt, l = landing(m, B26B, { knots: 122, fieldFt: heightFt });
+    assert.ok(l.ended === null && l.stopped && l.down.touching.every((name) => /main wheel/.test(name)), `${end.name}: it lands on its main wheels and stops`);
+    return { name: `${fieldName(end.way)} ${ident}/${farIdent}`, lengthFt, heightFt, touchKt: l.down.groundKt, ft: l.ft, fits: IN + l.ft <= lengthFt };
+  });
+  const cell = (x, width) => x.toString().padStart(width);
+  console.log(`\n  the B-26B's landing off its 122 knot final, gear and flaps at 40 degrees, the Brakes on at the touch, at each runway's height:\n  ${'runway'.padEnd(34)} ${cell('length', 7)} ${cell('height', 7)} ${cell('touch', 6)} ${cell('stop', 7)} ${cell('left', 7)}\n${rows.map((r) => `  ${r.name.padEnd(34)} ${cell(feet(r.lengthFt), 7)} ${cell(feet(r.heightFt), 7)} ${cell(r.touchKt.toFixed(0), 6)} ${cell(feet(r.ft), 7)} ${cell(feet(r.lengthFt - IN - r.ft), 7)}${r.fits ? '' : '  does not fit'}`).join('\n')}\n  feet and knots. touch: its speed over the ground at the touch; stop: from the touch; left: the runway left beyond the stop after a touchdown ${feet(IN)} ft in (negative: off the end).`);
+  console.log(`  the stop: ${feet(Math.min(...rows.map((r) => r.ft)))} to ${feet(Math.max(...rows.map((r) => r.ft)))} ft; it fits ${rows.filter((r) => r.fits).length} of the ${rows.length} runways; not: ${rows.filter((r) => !r.fits).map((r) => `${r.name} (${feet(r.lengthFt)} ft)`).join(', ') || 'none'}; the tightest that fit: ${rows.filter((r) => r.fits).slice(0, 3).map((r) => `${r.name} (${feet(r.lengthFt - IN - r.ft)} ft left)`).join(', ')}`);
 });
 
 test('"tilt holds the centreline", with the slider in the tilt\'s place: at Princeville, a little right slider from 30 to 45 knots pushes the jet more than 1 m off the centreline; steered back, its main wheels never leave the 60 ft runway', async () => {

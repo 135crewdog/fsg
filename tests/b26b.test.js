@@ -228,7 +228,7 @@ test('b26b: the settings name its wheels, the nosewheel first and the only one t
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null }));
-  // Its three wheels; the points of its airframe that reach the ground are pull request 4's.
+  // Its three wheels; the points of its airframe that reach the ground are pull request 4's (tests/b26b-ground.test.js).
   assert.deepEqual(contacts.slice(0, 3).map((c) => c.name), ['NOSE_WHEEL', 'LEFT_MAIN_WHEEL', 'RIGHT_MAIN_WHEEL'], 'the file\'s wheels, in order');
   assert.deepEqual(A.contacts.slice(0, 3), ['nose wheel', 'left main wheel', 'right main wheel'], 'and the settings\' names for them');
   assert.deepEqual(contacts.map((c) => c.steer !== 0), [true, ...contacts.slice(1).map(() => false)], 'the nosewheel is first, and the only wheel that steers');
@@ -270,7 +270,7 @@ test('b26b: the settings name its wheels, the nosewheel first and the only one t
   assert.ok(Math.abs(A.gauge.idle / 100 - BOOK.IDLE_RPM.value[0] / BOOK.IDLE_RPM.value[1]) < 0.005, `its idle reading: ${cite(BOOK.IDLE_RPM)}`);
   // Flown headless until pull request 5 puts it in the app's list.
   assert.ok(!LIST.some(({ aircraft }) => aircraft === A) && A.glb === './models/b26b.glb', 'not yet in the app\'s list; its picture is the owner\'s model');
-  report.line(`b26b: ${contacts.length} contact points, its three wheels, the nosewheel first (it steers ${contacts[0].steer} degrees either way); the stall angle is ${f2(angle)} degrees of the fuselage's (the wing's ${f2(wing)}), the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${f1(A.buffet.onsetDeg - A.buffet.setDeg)} degrees; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
+  report.line(`b26b: ${contacts.length} contact points, its three wheels first, the nosewheel first of them (it steers ${contacts[0].steer} degrees either way); the stall angle is ${f2(angle)} degrees of the fuselage's (the wing's ${f2(wing)}), the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, corner speed ${f0(corner)} kt; the buffet from ${f1(A.buffet.onsetDeg - A.buffet.setDeg)} degrees; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   flight.dispose();
 });
 
@@ -786,7 +786,7 @@ test('b26b: a two-minute tape replays in native JSBSim by milestone 1\'s lines: 
 
 test('b26b: every book number names its source and where in it', () => {
   const entries = Object.entries(BOOK);
-  assert.equal(entries.length, 38);
+  assert.equal(entries.length, 39);   // 38 to pull request 3; pull request 4 added the book's takeoff over 50 ft
   for (const [name, ref] of entries) {
     assert.deepEqual(Object.keys(ref).sort(), ['source', 'unit', 'value', 'where'], `${name} is a value, a unit, a source and where`);
     assert.ok([ref.value].flat(2).every((x) => typeof x === 'number' && Number.isFinite(x)), `${name}: a number`);

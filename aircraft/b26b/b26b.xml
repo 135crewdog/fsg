@@ -98,32 +98,56 @@
   first because it is the steered wheel: the game reads the steering angle as fcs/steer-pos-deg, which is the first
   wheel's (aircraft/simple/controls.xml). From the centre of gravity: the nosewheel 17.70 ft ahead; the main wheels
   1.51 ft behind and 10.96 ft out, under the nacelles; the tyres 7.70 ft below as the model draws them, with the
-  airplane's weight on them. The legs here are longer by as much as JSBSim presses each in as it stands (6.1 in
+  airplane's weight on them. The legs here are longer by as much as JSBSim presses each in as it stands (2.3 in
   at the nose, 6.0 in at the mains), so the tyres JSBSim stands it on are the ones drawn (tests/model.test.js:
   within an inch), and it stands level, with 8% of its weight on the nosewheel.
 
-  Springs and damping. Reasoned: each leg gives about half a foot under the airplane standing (2,900 lb on the nose
-  leg, idling against its brakes, and 14,600 lb on each main), damped at about half of critical. Tyres on a paved
-  runway: the F-4C's friction.
+  Springs and damping. Reasoned: each main leg gives about half a foot under the airplane standing (14,600 lb on
+  each), damped at about half of critical. The nose leg carries little standing (2,700 lb) and three times that on
+  the brakes, so it is stiffer for its load (milestone 7, pull request 4): with a spring that gave half a foot
+  standing, 5,300 lb/ft, the nose went 4.8 degrees down in a landing's stop, three quarters of the way to putting
+  the propellers' tips on the runway (6.4 degrees); with this one, 2.0 degrees. Tyres on a paved runway: the
+  F-4C's friction.
 
   The nosewheel steers 70 degrees either way, the F-4C's and the KC-135R's. The real one castered freely and the
   airplane was steered with its brakes and engines (the sheet, section 6); the game has one Brakes button and one
-  throttle, so its slider steers the nosewheel, as it does every airplane's (the plan, section 4). The steering,
-  the brakes and the points of the airframe that reach the ground first are flown in pull request 4
-  (tests/b26b-ground.test.js): until then only its three wheels touch.
+  throttle, so its slider steers the nosewheel, as it does every airplane's (the plan, section 4).
+
+  The points of the airframe that reach the ground first (milestone 7, pull request 4): the owner's model's, as
+  models/measure.mjs prints them, and for the rest (the nose, the belly, the stabilizer's tips and the tops, which
+  no arrival on its wheels or belly reaches first) points of its skin by a throwaway measure
+  (tests/b26b-ground.test.js holds both to the model within an inch). Feet forward, right and down from the centre
+  of gravity:
+    the propellers' tips             11.03, 10.96 either side, 6.30: the foot of the circle they turn in, 13.5 ft
+                                     across, under each hub and over each main wheel; 16.8 in above the runway
+                                     and with the gear up the lowest thing on it
+    the same circle, outboard        11.02, 14.33 either side, 5.39: 30 degrees round it, the lowest point of the
+                                     airplane when it arrives on its belly banked 15 to 25 degrees
+    the nose                         24.81, 0, 0.16
+    the belly, and its aft end       1.65 and -17.59, 0, 3.83 and 2.81
+    the wingtips                     -1.97, 35.34 either side, 2.60 up
+    the tail's underside             -32.05, 0, 0.76
+    the tail guns                    -35.16, 0, 0.39 up (the model's pair, half a foot either side, as one point)
+    the stabilizer's tips            -28.28, 14.02 either side, 4.66 up
+    the top of the fin               -26.45, 0, 13.80 up
+    the top of the fuselage          9.11, 0, 4.96 up
+  So, standing on its wheels: banked, a wingtip is on the runway at 23 degrees, and a propeller not before 34, so
+  never first; nose up, the tail's underside at 12.8 degrees, past the stall (10.4); nose down about the main
+  wheels, the propellers at 6.4. Their springs and friction are the F-4C's airframe points', by the two
+  airplanes' weights (Reasoned): 50,000 lb/ft under the body and at the propellers, 15,000 at the tips.
  -->
  <ground_reactions>
   <contact type="BOGEY" name="NOSE_WHEEL">
    <location unit="IN">
     <x> -212.4 </x>
     <y> 0 </y>
-    <z> -98.4 </z>
+    <z> -94.7 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
    <rolling_friction> 0.02 </rolling_friction>
-   <spring_coeff unit="LBS/FT"> 5300 </spring_coeff>
-   <damping_coeff unit="LBS/FT/SEC"> 650 </damping_coeff>
+   <spring_coeff unit="LBS/FT"> 14000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1050 </damping_coeff>
    <max_steer unit="DEG"> 70 </max_steer>
    <brake_group> NONE </brake_group>
    <retractable> 1 </retractable>
@@ -157,6 +181,171 @@
    <max_steer unit="DEG"> 0 </max_steer>
    <brake_group> RIGHT </brake_group>
    <retractable> 1 </retractable>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_PROPELLER">
+   <location unit="IN">
+    <x> -132.36 </x>
+    <y> -131.52 </y>
+    <z> -75.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_PROPELLER">
+   <location unit="IN">
+    <x> -132.36 </x>
+    <y> 131.52 </y>
+    <z> -75.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_PROPELLER_OUTER">
+   <location unit="IN">
+    <x> -132.24 </x>
+    <y> -171.96 </y>
+    <z> -64.68 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_PROPELLER_OUTER">
+   <location unit="IN">
+    <x> -132.24 </x>
+    <y> 171.96 </y>
+    <z> -64.68 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="NOSE">
+   <location unit="IN">
+    <x> -297.72 </x>
+    <y> 0 </y>
+    <z> -1.92 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="BELLY">
+   <location unit="IN">
+    <x> -19.8 </x>
+    <y> 0 </y>
+    <z> -45.96 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="AFT_BELLY">
+   <location unit="IN">
+    <x> 211.08 </x>
+    <y> 0 </y>
+    <z> -33.72 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_WINGTIP">
+   <location unit="IN">
+    <x> 23.64 </x>
+    <y> -424.08 </y>
+    <z> 31.2 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_WINGTIP">
+   <location unit="IN">
+    <x> 23.64 </x>
+    <y> 424.08 </y>
+    <z> 31.2 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="TAIL_UNDERSIDE">
+   <location unit="IN">
+    <x> 384.6 </x>
+    <y> 0 </y>
+    <z> -9.12 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="TAIL_GUNS">
+   <location unit="IN">
+    <x> 421.92 </x>
+    <y> 0 </y>
+    <z> 4.68 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_STABILIZER_TIP">
+   <location unit="IN">
+    <x> 339.36 </x>
+    <y> -168.24 </y>
+    <z> 55.92 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_STABILIZER_TIP">
+   <location unit="IN">
+    <x> 339.36 </x>
+    <y> 168.24 </y>
+    <z> 55.92 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="FIN_TOP">
+   <location unit="IN">
+    <x> 317.4 </x>
+    <y> 0 </y>
+    <z> 165.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 15000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="FUSELAGE_TOP">
+   <location unit="IN">
+    <x> -109.32 </x>
+    <y> 0 </y>
+    <z> 59.52 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 50000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 3500 </damping_coeff>
   </contact>
  </ground_reactions>
 
@@ -411,12 +600,16 @@
 
   <!-- == On the ground == -->
   <!--
-   The steering and the brakes: a nosewheel airplane's, the F-4C's and the KC-135R's numbers, until pull request 4
-   flies them (tests/b26b-ground.test.js). The steered wheel is down to half of the pedals at 28 knots. Its brakes
+   The steering and the brakes, flown in pull request 4 (tests/b26b-ground.test.js, tests/brakes.test.js). The
+   steered wheel is down to half of the pedals at 20 knots, where the F-4C's and the KC-135R's is at 28: with 28
+   the slider full for 3 s at 80 knots brought the nose 19.3 degrees round, past the plan's line (3 to 18); with
+   20, 17.0, of which the rudder alone is 15.4 (flown with no steering at all). The real nosewheel castered and
+   steered nothing, so less of it at speed is nearer the airplane; a taxi at 10 knots with the slider full over
+   turns in a circle 63 ft across. Its brakes
    start at 0.45 of JSBSim's brake at the speed they went on at and build to all of it at a stop, as every
    airplane's do (the owner, 15 December 2026: "Make them all 0.45"); nothing eases them.
   -->
-  <property value="28"> simple/steer-fade-kt </property>
+  <property value="20"> simple/steer-fade-kt </property>
   <property value="1"> simple/brakes-hold </property>
   <property value="0.45"> simple/brakes-start </property>
   <property value="0"> simple/brakes-ease-tail-ft </property>
