@@ -41,6 +41,7 @@ export const CEILING = { value: 23500, unit: 'ft, the service ceiling', source: 
 export const NEVER_EXCEED = { value: 307, unit: 'kt', source: MANUAL, where: 'p. 54 (the plan, section 4, "Limits reported"): 353 mph' };
 export const ROTATION = { value: 78, unit: 'kt: full back tilt lifts the nosewheel', source: PLAN, where: 'the owner\'s answers, 22 December 2026; pull request 4 holds it' };
 export const LIFTOFF = { value: 103, unit: 'kt at 32,000 lb with the flaps at 30 degrees', source: MANUAL, where: 'p. 53 (the plan, section 1)' };
+export const TAKEOFF_OVER_50 = { value: 2310, unit: 'ft to clear 50 ft, at 35,100 lb with 1/2 flap (a B-26F)', source: SHEET, where: 'the summary table, "Takeoff over 50 ft" (AAF Eng-47-1754); no ground roll alone was found' };
 
 // ---- g, energy and roll ----
 

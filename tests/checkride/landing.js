@@ -82,9 +82,12 @@ export function gentleThenFirm(braking) {
  * A taxi stop: from the numbers, an unhurried throttle brings it to a taxi two or three knots under `knots` and holds
  * it there `holdSeconds` (the engines settled, as on a taxi), then lets it come up to `knots`; there, idle and the
  * Brakes button on together, the phone level and the slider untouched, until it has stood still 3 s. Returns every
- * row, the row the brakes went on at, the taxi's rows before it, the rows of the stop and the stop.
+ * row, the row the brakes went on at, the taxi's rows before it, the rows of the stop and the stop. The throttle is
+ * never more than `mostThrottle`, and goes after the speed by `gain` of it for each knot: 15% and a hundredth are
+ * plenty for a jet, whose idle rolls it; a propeller airplane that stands still at idle says more of both (the
+ * B-26B, milestone 7, pull request 4).
  */
-export function taxiStop(m, aircraft, { knots = 20, holdSeconds = 10, sets = [] } = {}) {
+export function taxiStop(m, aircraft, { knots = 20, holdSeconds = 10, sets = [], mostThrottle = 0.15, gain = 0.01 } = {}) {
   const flight = Flight.start(m, aircraft, { sets }), from = flight.where(), heading0 = P.seen(flight).heading, rows = [];
   let power = 0, reached = null, on = null, stopped = null, still = 0;
   for (let k = 0; k < Math.round(300 / DT); k++) {
@@ -95,8 +98,8 @@ export function taxiStop(m, aircraft, { knots = 20, holdSeconds = 10, sets = [] 
     if (on && stopped === null && r.groundKt < 0.5) stopped = r;
     if (stopped && (still += 1) > 3 / DT) break;
     // A little power to get rolling, less as the speed comes, and a slow lean on top once it is near.
-    if (Math.abs(aim - r.groundKt) < 3) power = P.clamp(power + 0.005 * DT * (aim - r.groundKt), 0, 0.15);
-    const throttle = on ? 0 : P.clamp(power + 0.01 * (aim - r.groundKt), 0, 0.15);
+    if (Math.abs(aim - r.groundKt) < 3) power = P.clamp(power + 0.005 * DT * (aim - r.groundKt), 0, mostThrottle);
+    const throttle = on ? 0 : P.clamp(power + gain * (aim - r.groundKt), 0, mostThrottle);
     flight.fly({ throttle, brake: Boolean(on), pitch: 0, roll: 0, rudder: 0 });
     assert.equal(flight.step(1), 0, 'JSBSim stepped');
     assert.equal(flight.ended, null, 'the flight goes on');

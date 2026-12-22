@@ -106,11 +106,14 @@ export const B26B = {
    */
   buffet: { onsetDeg: 13.0, fullDeg: 14.9, setDeg: 4.5 },
   /**
-   * A name for each wheel and airframe contact point, in the aircraft file's order (tests/b26b.test.js checks it
-   * against the file). The nosewheel is first: it is the steered wheel. The points of its airframe are pull
-   * request 4's.
+   * A name for each wheel and airframe contact point, in the aircraft file's order (tests/b26b-ground.test.js
+   * checks it against the file). The nosewheel is first: it is the steered wheel. The points of its airframe are
+   * the owner's model's (milestone 7, pull request 4): each propeller has two, the foot of the circle its tips
+   * turn in and a point of that circle 30 degrees round it outboard, which is lowest when it arrives banked.
    */
-  contacts: ['nose wheel', 'left main wheel', 'right main wheel'],
+  contacts: ['nose wheel', 'left main wheel', 'right main wheel', 'left propeller', 'right propeller',
+    'left propeller (outboard)', 'right propeller (outboard)', 'nose', 'belly', 'belly (aft)', 'left wingtip', 'right wingtip',
+    'tail underside', 'tail guns', 'left stabilizer tip', 'right stabilizer tip', 'top of the fin', 'top of the fuselage'],
   /** The crash line: closing with the ground faster than this at a touch is a hard impact. Wings' 8 m/s, one rule for every airplane. */
   crash: { closingFpm: WINGS_CRASH_FPM },
   /**

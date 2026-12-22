@@ -92,6 +92,12 @@ export function levelPilot(feet, stick = 0) {
 export const wingsTakeoffPilot = (r) => (r.onWheels ? (r.kt > 80 ? 1 : 0) : clamp(0.08 * (10 - r.pitch) - 0.03 * r.pitchRate, -1, 1));
 /** A tilt simply held from 80 knots. */
 export const heldFrom80 = (stick) => (r) => (r.kt > 80 ? stick : 0);
+/**
+ * A takeoff eased to a nose angle (milestone 7, pull request 4, the B-26B's: "full back tilt from 60 knots, eased
+ * to hold 8° nose up"): the phone level to `kt`; from there the stick goes after `deg` of nose, which is full back
+ * tilt until the nose is within 4 degrees of it, and eases as it comes; in the air it holds the same angle.
+ */
+export const easedFrom = (kt, deg) => (r) => (r.kt > kt ? clamp(0.25 * (deg - r.pitch) - 0.06 * r.pitchRate, -1, 1) : 0);
 
 /**
  * A takeoff from the numbers: brakes off, full throttle, the flaps where asked, `stick(r)` the pitch stick,
