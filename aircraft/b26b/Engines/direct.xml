@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!--
+  The B-26B's thruster, for JSBSim v1.3.3: none. Each engine's thrust is used as the engine gives it, at the
+  place and in the direction the aircraft file says (aircraft/b26b/b26b.xml): no propeller torque, P-factor or
+  slipstream (docs/milestones/7.md). FSG's own file, new in milestone 7; the other airplanes' and JSBSim's own
+  engine/direct.xml say the same thing in the same one element.
+-->
+<direct name="Direct">
+</direct>
