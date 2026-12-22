@@ -11,6 +11,7 @@ A flight sim game for the iPhone: a home-screen web app at <https://135crewdog.g
 - `docs/milestones/`: each milestone's approved plan, its "done" lines and its results. Milestone 0 (setup) is done: `docs/milestones/0.md`. Milestone 1 (JSBSim as the game's core, headless) is done: `docs/milestones/1.md`. Milestone 2 (first flight) is done: `docs/milestones/2.md`. Milestone 3 (the F-4C) is done: `docs/milestones/3-replan.md` is its plan and results, with `3-feel-findings.md`, `3-feel-round-1.md`, and `3.md`, the record of the NASA F-4C. Milestone 4 (Hawaii) is done: `docs/milestones/4.md` is its plan and results. The next milestone is planned in its own chat.
 - Ideas are GitHub Issues labelled `idea`, not built until the owner picks one.
 - `index.html`, `style.css`, `sw.js`, `manifest.webmanifest`, `icons/`, `src/`: the app. Plain HTML, CSS and JavaScript; nothing is built.
+- `start/index.html`: the page to share, <https://135crewdog.github.io/fsg/start/>: how to put FSG on a Home Screen, in English and French, and a button to the game. Not part of the app, so not in `sw.js`.
 - `jsbsim/`: everything about JSBSim, copied from `135crewdog/FDM`. Its `README.md` says where each piece came from.
 - `tools/from-fdm.mjs` and `provenance.json`: the script that copied pieces in from FDM and Wings, and the record of what it copied.
 - `src/sim/`: the simulation code: the JSBSim wrapper, the fixed-step loop and the Worker. No DOM code, so it runs in Node too.

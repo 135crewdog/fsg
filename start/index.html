@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- The page to share: how to put FSG on a Home Screen, in English then French, and a button to the game.
+     It names the game's own manifest, so adding this page to a Home Screen adds the game, not this page; if a
+     browser adds this page all the same, the script sends it on to the game. It is not part of the app: sw.js
+     does not cache it. The colours are the icon's. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Flight Sim Game</title>
+  <meta name="description" content="Start here. Commencez ici.">
+  <!-- the picture a message shows with the link; these two must be whole addresses -->
+  <meta property="og:title" content="Flight Sim Game">
+  <meta property="og:description" content="Start here. Commencez ici.">
+  <meta property="og:url" content="https://135crewdog.github.io/fsg/start/">
+  <meta property="og:image" content="https://135crewdog.github.io/fsg/icons/icon-512.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="FSG">
+  <meta name="theme-color" content="#ffebb8">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="apple-touch-icon" href="../icons/icon-180.png">
+  <link rel="icon" href="../icons/icon-32.png">
+  <script>
+    if (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) location.replace('../');
+  </script>
+  <style>
+    :root { color-scheme: light; }
+    body {
+      margin: 0; background: #ffebb8; color: #3a1414;
+      font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+    }
+    main {
+      box-sizing: border-box; max-width: 480px; margin: 0 auto;
+      padding: calc(env(safe-area-inset-top, 0px) + 20px) 20px calc(env(safe-area-inset-bottom, 0px) + 24px);
+    }
+    header { display: flex; align-items: center; gap: 16px; }
+    header img { width: 88px; height: 88px; border-radius: 20px; box-shadow: 0 2px 8px rgba(58, 20, 20, 0.3); }
+    h1 { margin: 0; font-size: 30px; line-height: 1.1; letter-spacing: -0.01em; }
+    h2 { margin: 22px 0 4px; font-size: 20px; }
+    p { margin: 0; }
+    [lang="fr"] { margin-top: 6px; color: #75402f; }
+    b { white-space: nowrap; }
+    svg { width: 15px; height: 19px; vertical-align: -3px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .note { margin-top: 22px; padding-top: 18px; border-top: 3px solid #f0ae2b; }
+    .fly {
+      display: block; margin-top: 20px; padding: 14px; border-radius: 14px; text-align: center; text-decoration: none;
+      background: #6d2020; color: #fff; font-size: 22px; font-weight: 700;
+    }
+    .fly span { display: block; margin: 0; color: #ffd9a0; font-size: 16px; font-weight: 500; }
+    .fly:active { opacity: 0.7; }
+    .fly:focus-visible { outline: 3px solid #dd501d; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <img src="../icons/icon-192.png" alt="" width="88" height="88">
+      <div>
+        <h1>Flight Sim Game</h1>
+        <p>FSG for short. <span lang="fr">FSG en abrégé.</span></p>
+      </div>
+    </header>
+
+    <h2>iPhone, iPad</h2>
+    <p>In Safari, tap <b>Share <svg viewBox="0 0 15 19" aria-hidden="true"><path d="M4.5 7H2v11h11V7h-2.5M7.5 12V1.5M4 4.7 7.5 1.3 11 4.7"/></svg></b>, then <b>Add to Home Screen</b>. No Share button? Tap <b>•••</b> first.</p>
+    <p lang="fr">Dans Safari, touchez <b>Partager</b>, puis <b>Sur l’écran d’accueil</b>. Pas de bouton Partager ? Touchez d’abord <b>•••</b>.</p>
+
+    <h2>Android</h2>
+    <p>In Chrome, tap <b>⋮</b>, then <b>Add to Home screen</b>, then <b>Install</b>.</p>
+    <p lang="fr">Dans Chrome, touchez <b>⋮</b>, puis <b>Ajouter à l’écran d’accueil</b>, puis <b>Installer</b>.</p>
+
+    <div class="note">
+      <p>Just want to fly? Skip all that, if you don’t mind seeing your browser around the game.</p>
+      <p lang="fr">Envie de voler tout de suite ? Sautez ces étapes, si voir votre navigateur autour du jeu ne vous dérange pas.</p>
+    </div>
+
+    <a class="fly" href="../">Fly now <span lang="fr">Voler maintenant</span></a>
+  </main>
+</body>
+</html>
