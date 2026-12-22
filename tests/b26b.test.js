@@ -786,7 +786,7 @@ test('b26b: a two-minute tape replays in native JSBSim by milestone 1\'s lines: 
 
 test('b26b: every book number names its source and where in it', () => {
   const entries = Object.entries(BOOK);
-  assert.equal(entries.length, 39);   // 38 to pull request 3; pull request 4 added the book's takeoff over 50 ft
+  assert.equal(entries.length, 41);   // 38 to pull request 3; pull request 4 added the book's takeoff over 50 ft, pull request 5 the manual's gear and flap speeds
   for (const [name, ref] of entries) {
     assert.deepEqual(Object.keys(ref).sort(), ['source', 'unit', 'value', 'where'], `${name} is a value, a unit, a source and where`);
     assert.ok([ref.value].flat(2).every((x) => typeof x === 'number' && Number.isFinite(x)), `${name}: a number`);
