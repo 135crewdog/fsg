@@ -5,7 +5,8 @@
      with the owner's F-4C. In milestone 5 (docs/milestones/5.md, pull request 6): a taildragger's wheels, a
      propeller's size, and the stand-in P-51D. In milestone 6 (docs/milestones/6.md, pull request 2): the airframe's
      name, a hinge's rotation, spoilers that are the speedbrakes too, a fan engine's exit, a truck's tyres, and the
-     owner's KC-135R. -->
+     owner's KC-135R. In milestone 7 (docs/milestones/7.md, pull request 2): two propellers, a disc's own material,
+     and the owner's B-26B. -->
 # What the app needs from a 3D model
 
 This is the handoff between a model chat and the app: what an airplane's model must be.
@@ -16,7 +17,7 @@ Claude Code writes this page and keeps it current. If a rule here is impractical
 
 ## Size and which way is which
 
-- **Real size, in metres.** An F-4C is 17.7 m long with a span of 11.7 m. The test allows 2% either way.
+- **Real size, in metres.** An F-4C is 17.7 m long with a span of 11.7 m. The test allows 2% either way. Where the published length leaves out something the model has (the B-26B's gun barrels), its row in `tests/model.test.js` holds the airframe to it and reports the whole.
 - **Axes in the exported file:** nose along −Z, right wing along +X, up along +Y. In Blender, which has Z up, that means the nose points along +Y and the right wing along +X; the glTF exporter's "+Y Up" option (on by default) does the rest.
 - **The origin is the centre of gravity:** the one JSBSim flies the airplane about, as loaded, read back from a run (it is not the empty airplane's, which is the one written in an aircraft file). JSBSim turns and pitches the airplane around this point, so a wrong origin makes it look as if it pivots about its nose or tail.
 - Apply scale to every object before animating anything (Ctrl-A, "Scale"), so the file carries no hidden scaling, and rotation to every part that does not move. A hinged part may keep its rotation, turned so that its own axis lies along its hinge: that is what lets one channel turn it (the KC-135R's). Not "All Transforms" and not "Location": those move each object's origin to the middle of the scene, which throws away the hinges below.
@@ -60,9 +61,13 @@ An exit must be a round rim, open at the back, with nothing of the airframe insi
 
 ## The propeller
 
-An airplane with a propeller has a part named exactly `propeller`, its origin on the hub. The app turns it about its own Z axis, which must lie along the thrust line, at the engine's speed.
+An airplane with a propeller has a part named exactly `propeller`, its origin on the hub. The app turns it about its own Z axis, which must lie along the thrust line and point aft, at the engine's speed.
 
 It holds two parts. `propeller_blades` is the solid blades and spinner, drawn while the propeller turns slowly. `propeller_disc` is a flat, see-through disc painted as the blur of the blades, drawn in their place as it speeds up. The app fades one into the other; the model only has to carry both.
+
+**A twin has two:** `propeller_left` and `propeller_right`, each with its origin on its own hub and holding its own two parts, `propeller_left_blades` and `propeller_left_disc`, `propeller_right_blades` and `propeller_right_disc`. They are the same either side of the centreline. The app turns both at the one speed, the same way round, and swaps both discs in together. A spinner may be a fixed part of its own, so that it stays when the blades are hidden (the B-26B's).
+
+The hub itself carries no mesh: it is the one kind of empty a model may have. The disc may have a material of its own, see-through (Blend), beside the skin's; both may use the same picture.
 
 The disc is the real propeller's size: `tests/model.test.js` holds it to the real airplane's figure, given in each model's row there.
 
@@ -83,8 +88,8 @@ Model the gear at its length with the airplane's weight on it, not hanging fully
 
 - The `.glb` is under **2 MB**.
 - Under **50,000 triangles.**
-- **One material, single-sided, and up to two textures**, each up to 1024 × 1024 pixels, packed into the file: base colour, and optionally roughness with metalness in the standard glTF layout. No normal or emission maps. (The KC-135R's are 2,048, the owner's choice for an airplane that big: its row in `tests/model.test.js` allows them.)
-- No cameras, lights, empties left over from modelling, or hidden objects.
+- **One material, single-sided (a propeller's disc may have a second, see-through), and up to two textures**, each up to 1024 × 1024 pixels, packed into the file: base colour, and optionally roughness with metalness in the standard glTF layout. No normal or emission maps. (The KC-135R's are 2,048, the owner's choice for an airplane that big: its row in `tests/model.test.js` allows them.)
+- No cameras, lights, empties left over from modelling (a propeller's hub is not one), or hidden objects.
 - **A borrowed stand-in** (a model made for another simulator, converted by a script) may keep its own materials, and up to four textures of 1,024 pixels. The 2 MB and the 50,000 triangles hold for it too.
 
 ## Exporting
@@ -97,7 +102,7 @@ Save the Blender file and the export side by side in the owner's Drive. The owne
 
 Claude Code puts the file in `models/` and runs `tests/model.test.js`. If the test finds a rule broken, Claude Code reports exactly what is off for the model chat to fix. The owner gets two rounds of revision on the look, unless he asks for more.
 
-`node models/measure.mjs models/f4c.glb` prints where a model has its wheels (a taildragger's tailwheel in place of a nosewheel), engine exits, speedbrake panels and lowest points, in feet forward, right and down from its origin, for the author of its aircraft file.
+`node models/measure.mjs models/f4c.glb` prints where a model has its wheels (a taildragger's tailwheel in place of a nosewheel), propellers, engine exits, speedbrake panels and lowest points, in feet forward, right and down from its origin, for the author of its aircraft file.
 
 ## The models today
 
@@ -172,3 +177,22 @@ What `models/measure.mjs` finds on it, in feet forward, right and down from its 
 - **Its spoilers,** both wings' fully up: their middle 8.87 ft behind the origin and 2.64 ft above it.
 - **Its pods.** The inboard nacelles hang 1.37 ft above the tyres' ground line, as the real jet's nearly do: with the gear up they are the lowest things on it, so the test's "gear up, the airplane is half a metre shallower" is of the airframe without them (with them it is 1.37 ft).
 
+
+### The owner's B-26B
+
+`models/b26b.glb` is the owner's own B-26B Marauder, "Flak-Bait", built in Blender with Claude in his model chat (milestone 7, pull request 2). Its Blender file, `B-26B.blend`, is in the owner's Drive, and exports with its own script, `b26fsg.py`, which bakes the motions from the model's rig: not File → Export. It is 21.64 m in span (71 ft 0 in); the airframe is 17.16 m long (56 ft 3 in, the published length), 18.28 m over the gun barrels; 3,644 triangles in 0.7 MB, with two textures of 1,024 pixels, the skin's one material and the propeller discs' see-through one. Its aircraft file is pull request 3's.
+
+It has five motions, each one second, with a key for every frame at 24 frames a second. **It is taken as built** (the owner, 22 December 2026): the control travels are the rig's placeholders, and what the model wants corrected is on issue #173 for his next Blender session. The aircraft file uses the public figures; the picture plays these.
+
+| Motion | What it moves | Travel, as built | The real airplane's |
+|---|---|---|---|
+| `gear` | two main legs, the nose leg and its fork, and six doors | up and closed to down and locked: the doors open over the first quarter and stay open, the legs swing down over the rest, the nosewheel turning upright on the way | |
+| `flaps` | inboard and outboard flaps | 45° down | 40° (AN 01-35EB-1) |
+| `elevator` | the two elevators | 15° trailing edge down (forward stick) to 25° up (back stick) | 12° down, 20° up (NACA ARR L4K07) |
+| `aileron` | the two ailerons | 20° each way | 20° up, 15° down (the E&M manual by Johnsen) |
+| `rudder` | the rudder | 25° each way | 25° each way (NACA ARR L4K07) |
+
+What `models/measure.mjs` finds on it, in feet forward, right and down from its origin:
+- **Its wheels.** With the gear down the airplane sits level on its tyres. The nosewheel is 17.70 ft ahead of the origin, 0.95 ft wide; each main wheel 1.51 ft behind it and 10.96 ft out, 1.58 ft wide. All three meet the ground 7.70 ft below it.
+- **Its propellers:** the hubs 10.91 ft ahead of the origin, 10.96 ft out and 0.45 ft above it, their axes 1° nose-up on the fuselage; the discs and the blades' tips 13.50 ft across, clearing the runway by 17 in. The spinners are a fixed part.
+- **Its wingtips:** 35.34 ft out, 1.97 ft behind the origin and 2.60 ft above it.

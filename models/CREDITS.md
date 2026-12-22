@@ -51,3 +51,11 @@ It wears FlightGear's "Delivery Day - March 1944" livery: bare metal, an olive d
 The owner's own model, built in Blender with Claude in his model chat, from his reference photos and drawings. Its Blender file, `KC-135R.blend`, is in the owner's Google Drive, with the script that exports it (`kcfsg.py`, a text in the Blender file): it bakes the seven motions from the model's rig and writes only the `FSG` collection.
 
 It came into FSG on 14 December 2026 (milestone 6, pull request 2), checked against `docs/models.md` by `tests/model.test.js`. Its airplane's file, `aircraft/kc135r/`, is written on its wheels and engines in pull request 4.
+
+## `b26b.glb`: the B-26B Marauder, "Flak-Bait" (milestone 7)
+
+The owner's own model, built in Blender with Claude in his model chat, from drawings and photographs. Its Blender file, `B-26B.blend`, is in the owner's Google Drive, with the script that exports it (`b26fsg.py`, a text in the Blender file): it bakes the five motions from the model's rig and writes only the `FSG` collection.
+
+It wears the markings of "Flak-Bait", the B-26B-25-MA 41-31773 of the 322nd Bomb Group: her nose art, her mission tally and her codes.
+
+It came into FSG on 22 December 2026 (milestone 7, pull request 2), checked against `docs/models.md` by `tests/model.test.js`. The owner attached the Blender file (its SHA-256 `d29497bfc62de65e2ebaae7535eb2f4c3ee1407b9bb39c4f490137c85c1a3af5`), and Claude Code ran its own script on it, in Blender 5.2.6 as a Python module, with nothing in the model changed. Its airplane's file, `aircraft/b26b/`, is written on its wheels and hubs in pull request 3.
