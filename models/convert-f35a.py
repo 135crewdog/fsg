@@ -25,11 +25,22 @@ and the canopy's glass. The script writes one binary glTF to docs/models.md:
     for every frame at 24 frames a second. The author swung the doors open from the belly, so each is swung back by
     the angle that lays its corners on the opening they came from;
   - the tyres as `wheel_nose`, `wheel_left` and `wheel_right`;
-  - the author's own paint, the three pictures as they are in the download. The bay doors take the skin's sheen.
+  - the author's paint, made lighter (the owner, 23 December 2026, on side-by-side pictures: "lighter grey half sheen").
+    The author's grey is nearly black (43, 45, 41 of 255 on bare skin) and mostly metal, and under the game's light it
+    was drawn black. The skin's and the bay doors' pictures are made lighter all over by one factor for each colour,
+    which puts the bare skin at 112, 117, 122 (about the real jet's grey, FS 36170, as far as a chart on a screen
+    gives it: an approximation), and keeps the author's panel lines and markings; and the two are 0.43 metal with a
+    roughness of 0.55, where the author's were 0.66 and 0.5. The canopy is as it was. The bay doors take the skin's
+    sheen.
 
 Run it from anywhere:  python3 models/convert-f35a.py --source low_poly_11_usaf_f35a.glb
 It needs Python 3 with Pillow (which the two scripts it borrows from import) and the download. Run again it makes the
 same file byte for byte; tests/model.test.js checks the result.
+
+The paint is the script's last step, on the file it has built with the author's paint, whose fingerprint is on record
+below (it is models/f35a.glb as milestone 8's pull request 2 committed it, commit 91c1b5e). So the paint alone can be
+done again without the download:  python3 models/convert-f35a.py --built <that file>
+Both ways check the fingerprint first and then do the same step, so both make the same file.
 """
 import argparse, collections, hashlib, importlib.util, json, math, os, struct, sys
 
@@ -43,6 +54,13 @@ about, apply, qmul = p51d.about, p51d.apply, p51d.qmul
 SOURCE = '6b1c5f998375f9344d536b39ba19241cca7a08ff63fe2bb28b02249a8aac2e56'   # the download's SHA-256
 AUTHOR = 'Yi Tsung Lee (https://sketchfab.com/WTigerTw)'
 LICENCE = 'CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)'
+BUILT = '2620ff3b6d09a5e4517ca981c58f8849906e9b1205c270f9b12076dca573d27f'    # this script's build with the author's paint, SHA-256
+
+# ---- The paint (the owner, 23 December 2026). The author's bare skin, the grey it becomes, each of 255 as a screen
+# has them; and how much of a metal the skin and the bay doors are, and how rough.
+BARE, GREY = (43, 45, 41), (112, 117, 122)
+PAINTED = ('skin', 'bay_doors')
+METAL, ROUGH = 0.43, 0.55
 
 # ---- The surfaces' travel, degrees. No public source gives the F-35's. These are estimates: the tails' up, the
 # ailerons' and the rudders' are near the F-16's (JSBSim's own f16, after NASA TP-1538), the rest is ours. Pull request 3
@@ -256,11 +274,56 @@ def cap(triangles):
     return faces, other
 
 
+def lighter(built):
+    """The file as built with the author's paint, its skin's and bay doors' pictures made lighter and less of a metal."""
+    import io
+    from PIL import Image
+    size, = struct.unpack('<I', built[12:16])
+    j, binary = json.loads(built[20:20 + size]), built[20 + size + 8:]
+    views = j['bufferViews']
+    held = [binary[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in views]
+    # Light adds up as light, not as a screen's numbers: each colour is scaled there (a screen's curve taken as 2.2).
+    table = [round(255 * min(1.0, (v / 255) ** 2.2 * (grey / bare) ** 2.2) ** (1 / 2.2)) for bare, grey in zip(BARE, GREY) for v in range(256)]
+    for material in j['materials']:
+        if material['name'] not in PAINTED:
+            continue
+        view = j['images'][j['textures'][material['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['bufferView']
+        out = io.BytesIO()
+        Image.open(io.BytesIO(held[view])).convert('RGB').point(table).save(out, 'PNG')
+        held[view] = out.getvalue()
+        material['pbrMetallicRoughness'].update(metallicFactor=METAL, roughnessFactor=ROUGH)
+    binary = bytearray()   # the same views in the same order, each on a multiple of four, the new pictures in the old ones' places
+    for view, data in zip(views, held):
+        binary += b'\0' * (-len(binary) % 4)
+        view.update(byteOffset=len(binary), byteLength=len(data))
+        binary += data
+    binary += b'\0' * (-len(binary) % 4)
+    j['buffers'][0]['byteLength'] = len(binary)
+    text = json.dumps(j, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    return b'glTF' + struct.pack('<II', 2, 28 + len(text) + len(binary)) + struct.pack('<I', len(text)) + b'JSON' + text + struct.pack('<I', len(binary)) + b'BIN\0' + bytes(binary)
+
+
+def repaint(path, out):
+    """The last step: the file built with the author's paint, checked against its fingerprint, then painted."""
+    built = open(path, 'rb').read()
+    if hashlib.sha256(built).hexdigest() != BUILT:
+        sys.exit(f'{path} is not the build with the author\'s paint on record ({BUILT[:12]}...): {hashlib.sha256(built).hexdigest()[:12]}...')
+    painted = lighter(built)
+    open(out, 'wb').write(painted)
+    print(f'{out}: painted lighter, {len(painted):,} bytes, SHA-256 {hashlib.sha256(painted).hexdigest()[:12]}...')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--source', required=True, help='the GLB downloaded from Sketchfab')
+    parser.add_argument('--source', help='the GLB downloaded from Sketchfab')
+    parser.add_argument('--built', help='in the download\'s place: this script\'s own build with the author\'s paint, to paint again')
     parser.add_argument('--out', default=os.path.join(HERE, 'f35a.glb'))
     args = parser.parse_args()
+    if bool(args.source) == bool(args.built):
+        sys.exit('give --source (the download) or --built (the build with the author\'s paint), one of them')
+    if args.built:
+        return repaint(args.built, args.out)
     source = read(args.source)
     (skin, paint, look), (stores, stores_paint, _), (glass, glass_paint, glass_look) = source['airframe'], source['weapons'], source['canopy']
 
@@ -403,6 +466,7 @@ def main():
     total = glb.write(args.out)
     count = sum(j['accessors'][p['indices']]['count'] // 3 for m in j['meshes'] for p in m['primitives'])
     print(f'{args.out}: {total:,} bytes, {count:,} triangles, {len(j["materials"])} materials, {len(j["images"])} textures')
+    repaint(args.out, args.out)
 
 
 if __name__ == '__main__':
