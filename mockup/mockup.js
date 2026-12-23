@@ -31,13 +31,15 @@ const STATES = {
 };
 
 // ---- the airplanes: two speeds and the paint (the owner, 23 December 2026) ----
-// Rotate at the takeoff flaps, approach at full: the owner's own speeds, as docs/speeds.md has them today. The Mustang
-// lifts its tail and flies off, so its first is a takeoff speed, about where it lifts off (the owner, 23 December 2026):
-// 96 knots, flown with a third of back tilt from 90 (tests/p51d-ground.test.js). What each wears is read off its model
-// and models/CREDITS.md; the words are a draft, his to change.
+// The speeds the pilot takes action on, in whole knots (the owner, the same day: "When to lift the nose. When to let the
+// airplane fly rather than hold it on the runway. The speed to fly down final"). Rotate, at the takeoff flaps, and
+// approach, gear and full flaps, are his own speeds, as docs/speeds.md has them. The Mustang lifts its tail and flies
+// off, so its first is its takeoff speed: 96.1, flown with a third of back tilt from 90 knots (tests/p51d-ground.test.js).
+// Where a nosewheel first comes up with full back tilt held (the KC-135R's, 132) is not a speed to fly by. What each
+// wears is read off its model and models/CREDITS.md; the words are a draft, his to change.
 const SAYS = {
   f4c: { name: 'F-4C Phantom II', rotate: ['1/2', 150], approach: ['full', 150], paint: 'Painted as Robin Olds’ Phantom, “SCAT XXVII”.' },
-  p51d: { name: 'P-51D Mustang', takeoff: ['1/2', 95], approach: ['full', 105], paint: 'Bare metal, as delivered in March 1944.', credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
+  p51d: { name: 'P-51D Mustang', takeoff: ['1/2', 96], approach: ['full', 105], paint: 'Bare metal, as delivered in March 1944.', credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
   kc135r: { name: 'KC-135R Stratotanker', rotate: ['20°', 137], approach: ['50°', 149], paint: 'Painted as “High Life” of the 100th ARW.' },
   b26b: { name: 'B-26B Marauder', rotate: ['30°', 78], approach: ['40°', 122], paint: 'Painted as “Flak-Bait” of the 322nd Bomb Group.' },
 };
