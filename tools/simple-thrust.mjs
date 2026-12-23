@@ -6,8 +6,8 @@
 //
 //   node tools/simple-thrust.mjs            print the tables
 //   node tools/simple-thrust.mjs --write    write them into the engine files
-// tests/f4c.test.js, tests/p51d.test.js, tests/kc135r.test.js and tests/b26b.test.js work them out again and hold
-// each engine file to them, character for character.
+// tests/f4c.test.js, tests/p51d.test.js, tests/kc135r.test.js, tests/b26b.test.js and tests/f35a.test.js work them
+// out again and hold each engine file to them, character for character.
 //
 // The plan (docs/milestones/3-replan.md, section 1): "Thrust is JSBSim's turbine and `direct` thruster for
 // every airplane, jet or propeller: a table shaped like that engine's thrust, times the throttle." And for the
@@ -191,6 +191,8 @@ export const ENGINES = {
   'aircraft/p51d/Engines/Merlin.xml': { rule: propeller(MERLIN), machs: PROPELLER_MACHS, says: { full: '4,500 lb', idle: '3%' } },
   'aircraft/kc135r/Engines/F108.xml': { rule: fan(F108), machs: FAN_MACHS, says: { full: '22,000 lb', idleIs: '7% of the rule\'s static thrust at that height, less the drag of the air the idling engine swallows' } },
   'aircraft/b26b/Engines/R2800.xml': { rule: propeller(R2800), machs: PROPELLER_MACHS, says: { full: '7,000 lb', idle: '3%' } },
+  // The F-35A's F135 (milestone 8, docs/milestones/8.md, pull request 3): the jet's rule as the J79 has it, unchanged, on its own two ratings.
+  'aircraft/f35a/Engines/F135.xml': { rule: wingsJet, says: { mil: '28,000 lb', afterburner: '43,000 lb' } },
 };
 
 /** Four decimals, as JSBSim's own tables are written. */

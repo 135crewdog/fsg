@@ -179,7 +179,7 @@ const THRUST_POINTS = [...file.matchAll(/<thruster file="direct">\s*<location un
 
 test('b26b: "`J79.xml`, `Merlin.xml` and `F108.xml` are unchanged, and `R2800.xml` is the tool\'s own output"; the propeller\'s rule where a pilot can check it; standing still at sea level each engine gives 7,000 lb at full throttle within 2% and 3% of it at idle; the two pitch the nose not at all and turn it neither way; the propellers\' shown speed; "the file\'s ... hubs are within an inch of the model\'s"', async () => {
   for (const [path, { rule, machs, says }] of Object.entries(THRUST.ENGINES)) assert.equal(THRUST.inFile(path).tables, THRUST.asXml(THRUST.thrustTables(rule, machs), says), `node tools/simple-thrust.mjs --write would change nothing in ${path}`);
-  assert.deepEqual(Object.keys(THRUST.ENGINES), [F4C.files[1], P51D.files[1], KC135R.files[1], A.files[1]], 'the tool writes the J79, the Merlin, the F108 and the R-2800, and nothing else');
+  assert.deepEqual(Object.keys(THRUST.ENGINES).slice(0, 4), [F4C.files[1], P51D.files[1], KC135R.files[1], A.files[1]], 'the tool writes the J79, the Merlin, the F108 and the R-2800, as it did (the F-35A\'s F135 since milestone 8: tests/f35a.test.js holds the whole list)');
   // The three older engines' files are the ones of the commit before this pull request. A pull request that changes one on purpose changes its line.
   const sha = (path) => createHash('sha256').update(readFileSync(join(REPO, path))).digest('hex');
   assert.equal(sha(F4C.files[1]), 'b70b413c6ef516043a6f70d83d99aab9bb592134fc7677e8133299935c56b7b9', 'J79.xml is unchanged');

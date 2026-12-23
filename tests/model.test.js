@@ -19,6 +19,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { B26B } from '../src/sim/aircraft/b26b.js';
 import { C172P } from '../src/sim/aircraft/c172p.js';
+import { F35A } from '../src/sim/aircraft/f35a.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
@@ -157,11 +158,13 @@ const MODELS = [
   },
   // Yi Tsung Lee's low-poly F-35A, the Lightning II's stand-in until the owner builds his own (milestone 8, pull request 2):
   // made by models/convert-f35a.py. The plan's lines (docs/milestones/8.md, pull request 2): 15.67 m long and 10.67 m in
-  // span, each within 2%. Its airplane's file is pull request 3's, and so is the last word on the travels: no public source
+  // span, each within 2%. Since pull request 3 its airplane's file (aircraft/f35a/) has this model's wheels and its thrust
+  // point at this model's exit, along the body's axis through the centre of gravity, and flies the script's travels: no public source
   // gives the real ones, and these are the script's estimates. Each flaperon is two parts, so that a part has one motion:
   // `flaperon_` droops with the flaps and carries `aileron_`, which has the skin. The tails turn about their middles.
   {
-    file: 'models/f35a.glb', aircraft: null, kind: 'borrowed',
+    file: 'models/f35a.glb', aircraft: F35A, kind: 'borrowed',
+    thrust: { tilt: { value: 0 }, aboveCg: { value: 0 }, whose: 'the fleet\'s rule for a jet with its engine on the centreline', line: 'the F-35A\'s thrust point is within 1 in of the model\'s engine exit fore and aft and sideways; in height and direction the thrust is along the body\'s axis through the centre of gravity' },
     real: { name: 'an F-35A\'s', lengthM: 15.67, spanM: 10.67, lengthWithin: 0.02, spanWithin: 0.02 },
     textures: ['bay_doors', 'canopy', 'skin'], keys: 25, level: true, doors: ['door_main_left', 'door_main_right', 'door_nose_left', 'door_nose_right'],
     motions: {
