@@ -1,12 +1,17 @@
 // The F-35A Lightning II's airframe, in the air, flown directly: milestone 8, pull request 3 (docs/milestones/8.md).
 // New in FSG, after the B-26B's test (tests/b26b.test.js) and the F-4C's (tests/f4c.test.js).
 //
-// The fleet's fifth airplane, and its only fly-by-wire one. This pull request has no FCS: the airplane is its
-// numbers on the shared simple physics and control run, and these tests fly it as an analog airplane, the stick
-// moving the surfaces directly, with a trim speed that is theirs alone. The FCS is pull request 4's
-// (tests/f35a-fcs.test.js), its takeoff and landing pull request 5's.
+// The fleet's fifth airplane, and its only fly-by-wire one. These tests fly the bare airframe: the airplane as its
+// numbers on the shared simple physics and control run, flown as an analog airplane, the stick moving the surfaces
+// directly, with a trim speed that is theirs alone. Since pull request 4 the airplane has its FCS
+// (tests/f35a-fcs.test.js flies it), so here it is switched off: a scratch copy of the aircraft file with the
+// tests' switch fbw/off at 1, and settings of the tests' own (BARE, below) that send the stick to the control run
+// and stand a trim and coordinating feet in for the FCS, as pull request 3's settings did. What the airframe is
+// has not changed: its lines are flown as they were. Its flaps go with the gear now, so "gear and flaps down" is
+// the gear down. Its tape for native JSBSim is flown with the FCS, in tests/f35a-fcs.test.js. Its takeoff and
+// landing are pull request 5's.
 //
-// The plan's "done when" lines for this pull request, each in a test's name or its messages. Written before the
+// The plan's "done when" lines for pull request 3, each in a test's name or its messages. Written before the
 // build; a line a result did not meet stays on record in the plan.
 //
 // How each line is read (written before this file's first run):
@@ -67,15 +72,13 @@ import { LIST } from '../src/sim/aircraft/list.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 import { DT, Flight, SETTLE_SECONDS } from '../src/sim/game.js';
 import { FT } from '../src/sim/world.js';
-import { bitEqual, classA, classB, classN, describeN, fmt } from '../jsbsim/tests/lib/compare.js';
 import { Report } from '../jsbsim/tests/lib/harness.js';
-import { VARIANTS } from '../jsbsim/tests/lib/node.js';
-import { headTrace, runNative } from '../jsbsim/tests/lib/scenario.js';
+import { VARIANTS, loadVariant } from '../jsbsim/tests/lib/node.js';
+import { runNative } from '../jsbsim/tests/lib/scenario.js';
 import * as THRUST from '../tools/simple-thrust.mjs';
-import { REPO, bytesOf, flapSettingsOf, moduleWith, rootWith } from './checkride/files.js';
+import { REPO, bytesOf, flapSettingsOf, moduleWith, mount, rootWith } from './checkride/files.js';
 import * as BOOK from './checkride/f35a-book.js';
 import * as P from './checkride/simple-pilot.js';
-import { JUDGED, flyNative, flyWasm } from './checkride/tape.js';
 
 const A = F35A;
 const DEG = 180 / Math.PI;
@@ -86,17 +89,37 @@ const show = (digits) => (x) => (x === null || x === undefined ? 'never' : x.toF
 const f0 = show(0), f1 = show(1), f2 = show(2), f3 = show(3), f4 = show(4);
 const file = bytesOf(A, A.files[0]).toString();
 const declared = (name) => Number(file.match(new RegExp(`<property value="([^"]+)"> ${name} </property>`))[1]);
-/** The airplane with JSBSim's own trim allowed to look a little past its limit angle, to find level flight at it. */
-const TO_THE_LIMIT = { ...A, trimsToDeg: 32 };
+/**
+ * The bare airframe's settings, the tests' own: the stick and the roll stick go to the shared control run, not to
+ * the FCS, and a trim held at nothing and coordinating feet stand in for it (pull request 3's settings, less the
+ * flaps' own command: they go with the gear). Flown only on the scratch copy below, whose FCS is off.
+ */
+const BARE = {
+  ...A,
+  controls: { ...A.controls, pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 }, roll: { to: ['fcs/aileron-cmd-norm'], sign: 1 } },
+  assists: {
+    trim: { knots: 350, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
+    feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
+  },
+};
+/** The bare airframe with JSBSim's own trim allowed to look a little past its limit angle, to find level flight at it. */
+const TO_THE_LIMIT = { ...BARE, trimsToDeg: 32 };
 
 const report = new Report('checkride-f35a');
 test.after(() => report.save());
 const say = (line) => report.line(`  ${line}`);
 
+/** A scratch copy of the airplane with its FCS switched off: the aircraft file as it is but for the tests' switch. */
+async function bare(variant = 'weh') {
+  const m = mount(await loadVariant(variant), A), on = '<property value="0"> fbw/off </property>';
+  assert.equal(file.split(on).length, 2, 'the file has the switch, once, and it is off');
+  m.writeFile(`/data/${A.files[0]}`, file.replace(on, '<property value="1"> fbw/off </property>'));
+  return m;
+}
 const loaded = {};
-const module = (variant = 'weh') => (loaded[variant] ??= moduleWith(A, variant));
+const module = (variant = 'weh') => (loaded[variant] ??= bare(variant));
 /** A JSBSim of its own for a start that may fail: a trim that fails kills the JSBSim it was asked of. */
-const fresh = () => moduleWith(A, 'weh');
+const fresh = () => bare('weh');
 
 function run(flight, seconds, each) {
   for (let k = 0; k < Math.round(seconds / DT); k++) {
@@ -152,29 +175,33 @@ test('f35a: "`F135.xml` is the tool\'s own output; `J79.xml`, `Merlin.xml`, `F10
   say(`standing still at sea level: ${seen.join('; ')} (${cite(BOOK.MIL_THRUST)}; ${cite(BOOK.FULL_THRUST)}; within 2%); the thrust pitches and turns the nose with 0 lb-ft`);
 });
 
-test('f35a: the settings name its three wheels, the nosewheel first and the only one that steers; one throttle, one engine; flown directly, with the tests\' own trim and no Trim button; flaps up and down; not yet in the app\'s list', async () => {
+test('f35a: the settings name its three wheels, the nosewheel first and the only one that steers; one throttle, one engine; the tilt goes to the FCS, with no copilot, no trim and no flaps of the pilot\'s; the bare airframe\'s settings are the tests\' own; not yet in the app\'s list', async () => {
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null }));
   assert.deepEqual(contacts.map((c) => [c.type, c.name, c.brake, c.steer !== 0]), [['BOGEY', 'NOSE_WHEEL', 'NONE', true], ['BOGEY', 'LEFT_MAIN_WHEEL', 'LEFT', false], ['BOGEY', 'RIGHT_MAIN_WHEEL', 'RIGHT', false]], 'its three wheels and nothing else yet: the points of its airframe are pull request 5\'s');
   assert.deepEqual(A.contacts, ['nose wheel', 'left main wheel', 'right main wheel']);
   assert.ok(contacts[0].steer > 0, 'a nosewheel\'s way');
-  assert.deepEqual(Object.keys(A.controls), ['pitch', 'roll', 'throttle', 'gear', 'flaps', 'speedbrake', 'brake', 'rudder'], 'the game\'s controls, less the Trim button: a fly-by-wire airplane has no trim');
+  assert.deepEqual(Object.keys(A.controls), ['pitch', 'roll', 'throttle', 'gear', 'speedbrake', 'brake', 'rudder'], 'the game\'s controls, less the Trim button and the flaps: a fly-by-wire airplane has no trim, and its FCS moves the flaps');
+  assert.deepEqual([A.controls.pitch, A.controls.roll], [{ to: ['fbw/pitch-tilt-norm'], sign: 1 }, { to: ['fbw/roll-tilt-norm'], sign: 1 }], 'the tilt goes to the FCS');
+  assert.deepEqual([A.assists, A.flaps], [undefined, undefined], 'no copilot, and no flap settings: an FCS and no copilot (docs/who-does-what.md)');
+  for (const name of ['fbw/pitch-tilt-norm', 'fbw/roll-tilt-norm', 'fbw/off']) assert.match(file, new RegExp(`<property value="0"> ${name} </property>`), `the file declares ${name}, at nothing`);
   assert.deepEqual(A.controls.throttle.to, ['fcs/throttle-cmd-norm'], 'one throttle, one engine');
   assert.deepEqual(A.stepping, F4C.stepping, 'stepped as the F-4C is');
-  assert.deepEqual(Object.keys(A.assists), ['trim', 'feet'], 'the tests\' stand-in for the FCS: a trim held at nothing and coordinating feet; no copilot\'s trim, no feet on the ground');
-  assert.deepEqual(A.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
+  assert.deepEqual(Object.keys(BARE.assists), ['trim', 'feet'], 'the tests\' stand-in for the FCS on the bare airframe: a trim held at nothing and coordinating feet; no copilot\'s trim, no feet on the ground');
+  assert.deepEqual(BARE.assists.trim.sets, [['fcs/pitch-trim-cmd-norm', 0]]);
+  assert.deepEqual(Object.keys(BARE.controls), Object.keys(A.controls), 'and the same controls, the stick sent to the control run');
   const flaps = flapSettingsOf(file);
   assert.deepEqual(flaps.map((s) => [s.at, s.name]), [[0, 'simple/trim-speed-kt'], [1, 'simple/trim-speed-flaps-down-kt']], 'the file\'s function has a trim speed with the flaps up and one with them down');
-  assert.deepEqual(A.flaps.settings.map((s) => [s.at, s.reads]), [[0, 'Up'], [1, 'Down']]);
   assert.deepEqual(flaps.map((s) => declared(s.name)), BOOK.TEST_TRIM.value, `the tests' trim speeds: ${cite(BOOK.TEST_TRIM)}`);
-  assert.equal(A.assists.trim.knots, BOOK.TEST_TRIM.value[0]);
+  assert.equal(BARE.assists.trim.knots, BOOK.TEST_TRIM.value[0]);
   run(flight, 1);
   assert.equal(flight.get('fcs/flap-pos-norm'), 1, 'parked with the flaps down, as they are with the gear');
   assert.equal(flight.get('gear/gear-pos-norm'), 1);
   const angle = flight.get('simple/stall-angle-rad') * DEG, corner = flight.get('simple/corner-speed-kt');
   assert.equal(flight.get('metrics/iw-rad'), 0, 'its wing\'s angle is the fuselage\'s');
-  assert.ok(angle > BOOK.LIMIT_ANGLE.value && angle < BOOK.LIMIT_ANGLE.value + 4, `the stall angle, ${angle}, is a little past the ${BOOK.LIMIT_ANGLE.value} degrees the FCS will hold it to`);
+  assert.ok(angle > BOOK.LIMIT_ANGLE.value && angle < BOOK.LIMIT_ANGLE.value + 4, `the stall angle, ${angle}, is a little past the ${BOOK.LIMIT_ANGLE.value} degrees the FCS holds it to`);
+  assert.equal(declared('fbw/alpha-limit-deg'), BOOK.LIMIT_ANGLE.value, 'which is the FCS\'s own number');
   assert.equal(A.trimsToDeg, BOOK.LIMIT_ANGLE.value, 'where JSBSim\'s own trim stops looking is the limit angle');
   assert.deepEqual([A.buffet.onsetDeg, A.buffet.fullDeg], BOOK.BUFFET.value, `the buffet: ${cite(BOOK.BUFFET)}`);
   assert.deepEqual(A.limits, { g: BOOK.G_LIMIT.value, knots: BOOK.TOP_KNOTS.value, gear: { knots: BOOK.GEAR.value[1], g: BOOK.G_LIMIT.value } }, 'the limits, reported and never enforced');
@@ -193,7 +220,7 @@ test('f35a: every number the shared physics asks for is declared once in the air
   assert.equal(new Set(names).size, names.length, 'each once');
   const read = new Set([...(aero + controls + file).replace(/<!--[^]*?-->/g, '').matchAll(/<(?:property|input)>\s*simple\/([a-z0-9-]+)\s*<\/(?:property|input)>/g)].map((m) => m[1]));
   for (const name of names) assert.ok(read.has(name), `simple/${name} is used`);
-  assert.deepEqual([...file.matchAll(/<property value="[^"]*"> (copilot\/[a-z0-9-]+) <\/property>/g)], [], 'no copilot\'s numbers: it will have no copilot');
+  assert.deepEqual([...file.matchAll(/<property value="[^"]*"> (copilot\/[a-z0-9-]+) <\/property>/g)], [], 'no copilot\'s numbers: it has no copilot');
   const [up, down, aileron, rudder] = BOOK.TRAVELS.value;
   assert.deepEqual([declared('simple/elevator-up-deg'), declared('simple/elevator-down-deg'), declared('simple/aileron-deg'), declared('simple/rudder-deg')], [up, down, aileron, rudder], `the travels: ${cite(BOOK.TRAVELS)}`);
   assert.deepEqual([A.surfaces.elevator.at[0] * DEG, -A.surfaces.elevator.at[2] * DEG, A.surfaces.aileron.at[2] * DEG / 2, A.surfaces.rudder.at[0] * DEG].map((x) => Math.round(x * 1e6) / 1e6), [down, up, aileron, rudder], 'and the picture\'s are the file\'s');
@@ -275,11 +302,11 @@ test('f35a: it loads in native JSBSim from its listed files: the shared physics 
 // ---- 3. The speeds ----
 
 test('f35a: "Top speed in full afterburner: Mach 1.6 within 10% at its best height, reported with the height; at sea level 700 knots within 10%. At MIL at sea level: reported."', async () => {
-  const low = P.topSpeed(await fresh(), A, { heightFt: 500, knots: 620, seconds: 1500 });
-  const mil = P.topSpeed(await fresh(), A, { heightFt: 500, knots: 560, throttle: A.mil, seconds: 1500 });
+  const low = P.topSpeed(await fresh(), BARE, { heightFt: 500, knots: 620, seconds: 1500 });
+  const mil = P.topSpeed(await fresh(), BARE, { heightFt: 500, knots: 560, throttle: A.mil, seconds: 1500 });
   const high = [];
   for (const [heightFt, knots] of [[30000, 520], [35000, 480], [40000, 450], [45000, 420], [50000, 400]]) {
-    try { high.push({ heightFt, ...P.topSpeed(await fresh(), A, { heightFt, knots, seconds: 1500 }) }); } catch (error) { high.push({ heightFt, failed: String(error.message ?? error).split('\n')[0] }); }
+    try { high.push({ heightFt, ...P.topSpeed(await fresh(), BARE, { heightFt, knots, seconds: 1500 }) }); } catch (error) { high.push({ heightFt, failed: String(error.message ?? error).split('\n')[0] }); }
   }
   const flown = high.filter((h) => !h.failed), best = flown.reduce((a, b) => (b.mach > a.mach ? b : a));
   report.line(`f35a: top speed in full afterburner at 500 ft: ${f1(low.kt)} kt, Mach ${f3(low.mach)} (${cite(BOOK.TOP_KNOTS)}; within 10%: 630 to 770), still changing ${f3(low.knotsASecond)} kt/s, the height held ${f0(low.low)} to ${f0(low.high)} ft; at MIL there: ${f1(mil.kt)} kt, Mach ${f3(mil.mach)} (reported)`);
@@ -294,8 +321,8 @@ test('f35a: "Top speed in full afterburner: Mach 1.6 within 10% at its best heig
 
 test('f35a: "Level at 150 knots with the gear and flaps down, the angle of attack is 13° within 2." "Level at its limit angle with the power that takes: 110 to 120 knots, within 10% of that band\'s ends."', async () => {
   const m = await fresh(), [wanted, slack] = BOOK.APPROACH_ANGLE.value, [slowest, fastest] = BOOK.SLOW_PASS.value;
-  const final = level(m, A, 1000, BOOK.APPROACH.value, { gear: true, flaps: 1 });
-  const limit = speedAt(m, 1000, BOOK.LIMIT_ANGLE.value), down = speedAt(m, 1000, BOOK.LIMIT_ANGLE.value, { gear: true, flaps: 1 }, 150);
+  const final = level(m, BARE, 1000, BOOK.APPROACH.value, { gear: true });
+  const limit = speedAt(m, 1000, BOOK.LIMIT_ANGLE.value), down = speedAt(m, 1000, BOOK.LIMIT_ANGLE.value, { gear: true }, 150);
   report.line(`f35a: level at ${BOOK.APPROACH.value} kt with the gear and flaps down: the angle of attack is ${f2(final.alpha)} degrees (${cite(BOOK.APPROACH_ANGLE)}), the throttle ${f0(final.throttle * 100)}%, ${f0(final.thrust)} lb of thrust`);
   say(`level at ${BOOK.LIMIT_ANGLE.value} degrees, clean: ${f1(limit.kt)} kt, the throttle ${f0(limit.throttle * 100)}%, ${f0(limit.thrust)} lb (${cite(BOOK.SLOW_PASS)}; within 10% of the band's ends: ${f0(slowest * 0.9)} to ${f0(fastest * 1.1)}); with the gear and flaps down: ${f1(down.kt)} kt, ${f0(down.thrust)} lb (reported)`);
   assert.ok(Math.abs(final.alpha - wanted) <= slack, `${final.alpha} degrees at 150 knots`);
@@ -309,7 +336,7 @@ test('f35a: "Level at 150 knots with the gear and flaps down, the angle of attac
 
 test('f35a: "Full back stick at 450 knots reaches 9 g within 0.5; the wing can reach 9 g at [405] knots within 10%."', async () => {
   const m = await module(), [at, slack] = BOOK.G_AT.value;
-  const pulls = [BOOK.CORNER.value, at, 500, 550].map((knots) => [knots, P.pull(m, A, { heightFt: 5000, knots, stick: 1, throttle: AB })]);
+  const pulls = [BOOK.CORNER.value, at, 500, 550].map((knots) => [knots, P.pull(m, BARE, { heightFt: 5000, knots, stick: 1, throttle: AB })]);
   const wing = declared('simple/stall-clean-kt') * Math.sqrt(BOOK.G_LIMIT.value);
   report.line(`f35a: full back stick held 4 s from level flight at 5,000 ft in full afterburner: ${pulls.map(([knots, p]) => `from ${knots} kt ${f2(p.mostG)} g at the most (${p.stalledAfter === null ? 'never stalled' : `stalled after ${f1(p.stalledAfter)} s`}, ${f0(p.ktAfter)} kt after)`).join('; ')} (${cite(BOOK.G_AT)}; ${cite(BOOK.G_LIMIT)})`);
   say(`the wing's most lift is ${BOOK.G_LIMIT.value} times the weight at ${f0(wing)} kt, three times its clean stall speed of ${declared('simple/stall-clean-kt')} (${cite(BOOK.CORNER)}; within 10%: 364.5 to 445.5)`);
@@ -321,8 +348,8 @@ test('f35a: "Full back stick at 450 knots reaches 9 g within 0.5; the wing can r
 
 test('f35a: "In full afterburner at 420 knots and 500 ft, a level turn that holds its speed pulls between 5 and 7.5 g. A 9 g turn through 180° from 450 knots ends at least 30 knots slower."', async () => {
   const m = await module(), [knots, heightFt, leastG, mostG] = BOOK.SUSTAINED.value, [from, loses] = BOOK.TURN_LOSES.value;
-  const held = P.sustainedTurn(m, A, { heightFt, knots, throttle: AB });
-  const hard = P.levelTurn(m, A, { heightFt: 5000, knots: from, throttle: AB, stick: 1 });
+  const held = P.sustainedTurn(m, BARE, { heightFt, knots, throttle: AB });
+  const hard = P.levelTurn(m, BARE, { heightFt: 5000, knots: from, throttle: AB, stick: 1 });
   report.line(`f35a: a level turn at ${knots} kt and ${heightFt} ft in full afterburner that holds its speed: ${f2(held.out.g)} g (the stick ${f0(held.stick * 100)}% back; out at ${f1(held.out.kt)} kt; ${f0(held.low)} to ${f0(held.high)} ft) (${cite(BOOK.SUSTAINED)})`);
   say(`full back stick held through 180 degrees, level, from ${from} kt at 5,000 ft in full afterburner: out at ${f1(hard.out.kt)} kt after ${f1(hard.seconds)} s, ${f2(hard.mostG)} g at the most, past the stall angle for ${f1(hard.stalledFor)} s, ${f0(hard.low)} to ${f0(hard.high)} ft (${cite(BOOK.TURN_LOSES)})`);
   assert.ok(held.out && held.out.g >= leastG && held.out.g <= mostG, `${held.out?.g} g`);
@@ -333,15 +360,15 @@ test('f35a: "In full afterburner at 420 knots and 500 ft, a level turn that hold
 
 test('f35a: "A loop from 350 knots in full afterburner goes over the top, with the speed there reported. Straight up from 400 knots: the height gained is reported."', async () => {
   const m = await module(), knots = BOOK.LOOP_FROM.value, slowestKt = declared('simple/stall-clean-kt');
-  const stick = P.stickForG(m, A, { g: 4, heightFt: 5000, knots, throttle: AB });
-  const loop = P.loop(m, A, { heightFt: 5000, knots, throttle: AB, stick, slowestKt });
-  const full = P.loop(m, A, { heightFt: 5000, knots, throttle: AB, stick: 1, slowestKt });
+  const stick = P.stickForG(m, BARE, { g: 4, heightFt: 5000, knots, throttle: AB });
+  const loop = P.loop(m, BARE, { heightFt: 5000, knots, throttle: AB, stick, slowestKt });
+  const full = P.loop(m, BARE, { heightFt: 5000, knots, throttle: AB, stick: 1, slowestKt });
   report.line(`f35a: a loop from ${knots} kt at 5,000 ft in full afterburner, the stick that gives 4 g there (${f0(stick * 100)}% back) held without easing: ${loop.overTheTop ? 'over the top' : 'NOT over the top'} at ${f0(loop.top?.kt)} kt, ${f0(loop.gainedFt)} ft higher, never slower than ${f0(loop.slowest)} kt, ${loop.stalled ? `stalled at ${f0(loop.stalled.kt)} kt` : 'never stalled'}, ${f1(loop.mostG)} g at the most`);
-  say(`the same with full back stick held: ${full.overTheTop ? 'over the top' : `not over the top: ${full.stalled ? `stalled at ${f0(full.stalled.kt)} kt` : `slowest ${f0(full.slowest)} kt`}`} (reported: flown directly, the bare airframe stalls when asked; the FCS will not ask)`);
+  say(`the same with full back stick held: ${full.overTheTop ? 'over the top' : `not over the top: ${full.stalled ? `stalled at ${f0(full.stalled.kt)} kt` : `slowest ${f0(full.slowest)} kt`}`} (reported: flown directly, the bare airframe stalls when asked; the FCS does not ask)`);
   assert.ok(loop.overTheTop && !loop.stalled, 'over the top, never stalled');
   // Straight up: a 5 g pull to the vertical, then the nose held there (on its back the pitch reads the other way).
-  const upStick = P.stickForG(m, A, { g: 5, heightFt: 2000, knots: BOOK.UP_FROM.value, throttle: AB });
-  const flight = P.inTheAir(m, A, 2000, BOOK.UP_FROM.value), from = P.seen(flight);
+  const upStick = P.stickForG(m, BARE, { g: 5, heightFt: 2000, knots: BOOK.UP_FROM.value, throttle: AB });
+  const flight = P.inTheAir(m, BARE, 2000, BOOK.UP_FROM.value), from = P.seen(flight);
   let up = null, out = null;
   P.fly(flight, 180, (r) => {
     if (!up && r.pitch > 75) up = { ...r };
@@ -355,7 +382,7 @@ test('f35a: "A loop from 350 knots in full afterburner goes over the top, with t
 
 test('f35a: "The ailerons alone can roll it 200° a second at [300] knots and faster; the rate at 150 knots is reported."', async () => {
   const m = await module(), [rate, from] = BOOK.ROLL.value;
-  const rolls = [150, 200, from, 450, 600].map((knots) => [knots, P.rollRate(m, A, { heightFt: 2000, knots })]);
+  const rolls = [150, 200, from, 450, 600].map((knots) => [knots, P.rollRate(m, BARE, { heightFt: 2000, knots })]);
   report.line(`f35a: full roll stick from level flight at 2,000 ft, the mean rate from 1.5 to 3 s: ${rolls.map(([knots, r]) => `${f0(r.dps)} degrees a second at ${knots} kt (slipping ${f1(r.mostSlip)} degrees at the most)`).join('; ')} (${cite(BOOK.ROLL)})`);
   for (const [knots, r] of rolls) if (knots >= from) assert.ok(r.dps >= rate, `${r.dps} degrees a second at ${knots} knots`);
   assert.ok(rolls.every(([, r]) => r.dps < 1.35 * rate), 'and never a third more: the FCS has room, not a different airplane');
@@ -363,26 +390,26 @@ test('f35a: "The ailerons alone can roll it 200° a second at [300] knots and fa
 });
 
 test('f35a, reported: "Idle, level, slowing: the speed lost each second at 300 and at 150 knots, gear down, is reported, and the speed of least drag gear up and gear down."; a step of the stick; the stick at neutral', async () => {
-  const m = await module(), down = { gear: true, flaps: 1 };
+  const m = await module(), down = { gear: true };
   const slowing = [['clean', 300, {}], ['clean', 150, {}], ['gear and flaps down', 300, down], ['gear and flaps down', 150, down]].map(([name, knots, controls]) => {
-    const rows = P.flyLevel(m, A, { heightFt: 5000, knots: knots + 20, throttle: 0, controls, seconds: 60, until: (r) => r.kt < knots - 10 });
+    const rows = P.flyLevel(m, BARE, { heightFt: 5000, knots: knots + 20, throttle: 0, controls, seconds: 60, until: (r) => r.kt < knots - 10 });
     return [name, knots, 10 / P.secondsBetween(rows, knots + 5, knots - 5)];
   });
   report.line(`f35a: at idle, held level at 5,000 ft: ${slowing.map(([name, knots, each]) => `${name} at ${knots} kt it loses ${f2(each)} kt a second`).join('; ')}`);
   const least = {};
   for (const [name, controls] of [['clean', {}], ['gear and flaps down', down]]) {
-    for (let knots = 140; knots <= 340; knots += 5) { const r = level(m, A, 1000, knots, controls); if (!least[name] || r.thrust < least[name].thrust) least[name] = r; }
+    for (let knots = 140; knots <= 340; knots += 5) { const r = level(m, BARE, 1000, knots, controls); if (!least[name] || r.thrust < least[name].thrust) least[name] = r; }
     say(`least drag, ${name}: ${f0(least[name].kt)} kt, ${f0(least[name].thrust)} lb of thrust, the angle of attack ${f1(least[name].alpha)} degrees`);
   }
   assert.ok(slowing.every(([, , each]) => each > 0.5 && each < 12), 'it slows at idle');
   assert.ok(least['gear and flaps down'].kt > BOOK.APPROACH.value && least.clean.kt > least['gear and flaps down'].kt, `the approach at ${BOOK.APPROACH.value} knots is on the back side of the drag curve, as the plan says`);
   for (const [heightFt, knots] of [[2000, 250], [2000, 450], [2000, 600], [20000, 350], [40000, 300], [40000, 450]]) {
-    const s = P.stickStep(m, A, { heightFt, knots, more: 0.2 });
+    const s = P.stickStep(m, BARE, { heightFt, knots, more: 0.2 });
     say(`a fifth more stick at ${knots} kt and ${heightFt} ft (Mach ${f2(s.mach)}): ${f2(s.g0)} to ${f2(s.g)} g, ${f1(s.overshoot * 100)}% past it at the most`);
     assert.ok(s.overshoot < 0.15, `the g overshoots ${s.overshoot} at ${knots} knots and ${heightFt} ft`);
   }
   const [clean, flapsDown] = BOOK.TEST_TRIM.value;
-  const neutral = [level(m, A, A.assists.trim.heightFt, clean), level(m, A, 1000, flapsDown, down)];
+  const neutral = [level(m, BARE, BARE.assists.trim.heightFt, clean), level(m, BARE, 1000, flapsDown, down)];
   say(`the stick that level flight takes at the tests' trim speeds: ${f3(neutral[0].stick)} at ${clean} kt clean, ${f3(neutral[1].stick)} at ${flapsDown} kt with the gear and flaps down (${cite(BOOK.TEST_TRIM)})`);
   assert.ok(neutral.every((r) => Math.abs(r.stick) < 0.06), 'neutral, near enough (with the flaps down the engine carries some of the weight at 13 degrees, so level flight takes a little forward stick)');
 });
@@ -396,60 +423,6 @@ test('f35a: "No shared file changes": no file another airplane reads is this air
   assert.ok(own.every((path) => path.startsWith('aircraft/f35a/')), 'its other files are in its own folder');
   for (const other of others) assert.ok(!other.files.some((path) => own.includes(path)), `${other.model} reads none of them`);
   report.line(`f35a: its own files are ${own.join(', ')}; the other four airplanes read none of them, and it changes none of theirs (against main, git diff is empty for every file they read: docs/milestones/8.md, pull request 3)`);
-});
-
-// ---- 6. The tape ----
-
-/**
- * Ninety seconds from the runway (a flight started in the air cannot be taped: JSBSim's own trim is not part of a
- * tape): full afterburner, the nose eased to 10 degrees up, the gear and flaps up at 200 ft, level at 3,000 ft at
- * MIL, a turn with some rudder, the speedbrakes, then idle with the gear and flaps down. Its takeoff is not judged
- * here: the tail's power and the takeoff's lines are pull request 5's.
- */
-function ninetySeconds(m) {
-  const flight = Flight.start(m, A, { record: true }), level = P.levelPilot(3000), seen = { moved: new Set(), highest: 0, off: null, mostAlpha: 0 };
-  let cleaned = false, levelling = false;
-  P.fly(flight, 90, (r, t) => {
-    cleaned ||= r.agl > 200; levelling ||= r.ft > 2500;
-    const turning = t > 40 && t < 55, slowing = t > 70;
-    const c = { throttle: slowing ? 0 : levelling ? A.mil : AB, brake: false, gear: !cleaned || t > 75, flaps: !cleaned || t > 75 ? 1 : 0, speedbrake: t > 60 && t < 68, rudder: turning ? 0.2 : 0,
-      pitch: levelling ? level(r) : r.kt < 130 ? 0 : P.clamp(0.3 + 0.08 * (10 - r.pitch) - 0.03 * r.pitchRate, -1, 1), roll: r.onWheels ? 0 : P.bankTo(r, turning ? 45 : 0) };
-    if (!r.onWheels && seen.off === null) seen.off = r.kt;
-    for (const [name, value] of Object.entries(c)) if (value !== flight.controls[name]) seen.moved.add(name);
-    seen.highest = Math.max(seen.highest, r.ft); seen.mostAlpha = Math.max(seen.mostAlpha, r.alpha);
-    return c;
-  });
-  const end = P.seen(flight), tape = flight.tape();
-  flight.dispose();
-  return { tape, end, ...seen };
-}
-
-test('f35a: a ninety-second tape replays in native JSBSim by milestone 1\'s lines: the F135, its afterburner, and every control the bare airframe has', async () => {
-  const flown = {};
-  for (const variant of VARIANTS) flown[variant] = ninetySeconds(await module(variant));
-  const { tape, end, moved, highest, off, mostAlpha } = flown.weh;
-  assert.equal(tape.steps, Math.round((SETTLE_SECONDS + 90) / DT));
-  assert.equal(tape.own, true, 'the tape says the aircraft is FSG\'s own');
-  assert.deepEqual(tape.stepping, A.stepping, 'and carries its stepping');
-  assert.deepEqual([...moved].sort(), ['brake', 'flaps', 'gear', 'pitch', 'roll', 'rudder', 'speedbrake', 'throttle'], 'every control it has was moved');
-  assert.ok(off > 100 && highest > 2500 && mostAlpha < 25, `it took off and climbed, never near the stall (off at ${off} kt, up to ${highest} ft, ${mostAlpha} degrees at the most)`);
-  report.line(`f35a: a ${tape.steps}-step tape (${SETTLE_SECONDS} s settling, then ninety seconds: off the runway in full afterburner at ${f0(off)} kt (not judged: pull request 5's), up to ${f0(highest)} ft, a 45 degree banked turn with some rudder, the speedbrakes, then idle with the gear and flaps down; it ends at ${f0(end.kt)} kt and ${f0(end.ft)} ft), ${tape.ins.length} inputs a step, ${tape.sets.length} values in the start`);
-  assert.ok(bitEqual(flown.weh.tape.states, flown.jseh.tape.states).equal, 'both builds recorded the same ninety seconds');
-
-  const { native, ensemble } = flyNative(tape, 'simple-f35a-ninety-seconds');
-  const last = native.rows - 1, numberAt = (name) => native.data[last * native.columns.length + native.columns.indexOf(name)];
-  assert.ok(Math.abs(numberAt('velocities/vc-kts') - end.kt) < 1, `native JSBSim flew the same flight: it ends at ${numberAt('velocities/vc-kts')} kt`);
-  for (const variant of VARIANTS) {
-    const wasm = flyWasm(await module(variant), tape, `simple-f35a-${variant}-judged`, JUDGED, { stepByStep: true });
-    const whole = classB(native, wasm, ensemble);
-    say(`${variant} against native, the whole flight: ${whole.refused ? `REFUSED: ${whole.refused}` : whole.pass ? 'pass' : 'FAIL'} (${whole.rowsJudged} rows)`);
-    for (const c of whole.columns) say(`  ${c.column}: largest difference ${fmt(c.maxAbs)}; allowed ${fmt(c.allowed)} (line ${fmt(c.cap)}, native's own spread ${fmt(c.spread)})`);
-    assert.ok(whole.pass, `${variant}: the whole-flight line`);
-    const rows = Math.round(1 / DT) + 1;
-    const first = classN(headTrace(native, rows), headTrace(wasm, rows), ensemble.map((member) => headTrace(member, rows)), { tolerance: classA });
-    say(`${variant} against native, first second: ${describeN(first)}`);
-    assert.ok(first.pass, `${variant}: the first-second line`);
-  }
 });
 
 test('f35a: every book number names its source and where in it', () => {

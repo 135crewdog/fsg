@@ -1,15 +1,17 @@
 <?xml version="1.0"?>
 <!--
   The F-35A Lightning II, for JSBSim v1.3.3: the fleet's fifth airplane and its only fly-by-wire one. FSG's own
-  aircraft file: new in FSG, milestone 8 (docs/milestones/8.md, pull request 3).
+  aircraft file: new in FSG, milestone 8 (docs/milestones/8.md: the airframe is pull request 3's, the FCS pull
+  request 4's).
 
-  What it is, so far. The airframe alone: a file of numbers on the shared simple physics (aircraft/simple/aero.xml,
+  What it is. Two things. The airframe: a file of numbers on the shared simple physics (aircraft/simple/aero.xml,
   which says what each number means and where each rule came from) and the shared control run
-  (aircraft/simple/controls.xml), as the four analog airplanes are. Its flight control system is not here yet
-  (pull request 4): until it is, the stick moves the surfaces directly, and only the tests fly it
-  (tests/f35a.test.js). This pull request sets its lift, drag, thrust and tail, in the air, before the FCS is
-  wrapped round them. Its wheels are here so that it stands; its brakes, its steering, the points of its airframe
-  and its takeoff are pull request 5's.
+  (aircraft/simple/controls.xml), as the four analog airplanes are. And its flight control system, the system
+  named "FCS" below, which the tilt goes to and which works the control run's stick and rudder: in the air the
+  pilot never moves a surface. The tests fly it both ways: with the FCS (tests/f35a-fcs.test.js), and the bare
+  airframe with the FCS switched off (tests/f35a.test.js), which is how its lift, drag, thrust and tail were
+  set. Its wheels are here so that it stands; its brakes, its steering, the points of its airframe, its takeoff
+  and the handover between the wheels and the air are pull request 5's.
 
   Where each number comes from. Every number below names one of these.
     the plan     docs/milestones/8.md, section 4, "The F-35A's numbers", which names the open source each is from
@@ -32,8 +34,8 @@
  <fileheader>
   <author> FSG (135crewdog/fsg), written by Claude Code </author>
   <filecreationdate> 2026-12-23 </filecreationdate>
-  <version> milestone 8, pull request 3 </version>
-  <description> Lockheed Martin F-35A Lightning II on FSG's simple physics: a file of numbers. Its FCS is pull request 4's. </description>
+  <version> milestone 8, pull request 4 </version>
+  <description> Lockheed Martin F-35A Lightning II on FSG's simple physics: a file of numbers, and its flight control system. </description>
  </fileheader>
 
  <!--
@@ -67,7 +69,7 @@
   The inertias are estimates (Reasoned): no public figure was found. They are the F-4C's (NASA CR-2144, a fighter
   of nearly the same weight), by the two airplanes' weights and sizes: in roll by the span squared (35 ft against
   38.67), in pitch by the length squared (51.4 ft against 58.2), in yaw by the two together. The small cross term
-  is left out: the airplane's own axes. The FCS (pull request 4) is what a pilot will feel, not these.
+  is left out: the airplane's own axes. The FCS is what a pilot feels, not these.
  -->
  <mass_balance>
   <ixx unit="SLUG*FT2"> 21000 </ixx>
@@ -200,7 +202,7 @@
   <property value="112"> simple/stall-landing-kt </property>
   <!--
    Lift for each radian of angle of attack. With the stall speed it puts the stall at 32.5 degrees, a little
-   past the 30 the FCS will hold it to (the plan: "as much as the wing can give just short of its most lift").
+   past the 30 the FCS holds it to (the plan: "as much as the wing can give just short of its most lift").
    A wing of aspect ratio 2.66 gives about 2.9 by Helmbold's rule, before the body's lift.
   -->
   <property value="2.852"> simple/lift-slope </property>
@@ -235,7 +237,7 @@
   <property value="0"> simple/boards-pitch </property>
 
   <!-- == Pitch == -->
-  <!-- Its flaps lift without pitching the nose: nothing, the F-4C's rule. On the real jet the flight computer takes any pitch out, as the FCS here will. -->
+  <!-- Its flaps lift without pitching the nose: nothing, the F-4C's rule. On the real jet the flight computer takes any pitch out, as the FCS here does. -->
   <property value="0"> simple/flaps-pitch </property>
   <!--
    The trim speeds: the speed the bare airframe holds with the stick at neutral, clean, and with the flaps down.
@@ -255,10 +257,10 @@
   </function>
   <!--
    What full back stick asks for above corner speed. The airplane's limit is 9 g (the plan: Lockheed Martin's
-   Fast Facts; Flightglobal, 2013: "The A, B and C variant are rated at 9g, 7g and 7.5g's respectively"), which the settings report and the FCS (pull request 4) will hold. This is the bare stick's
+   Fast Facts; Flightglobal, 2013: "The A, B and C variant are rated at 9g, 7g and 7.5g's respectively"), which the settings report and the FCS holds. This is the bare stick's
    number, and it is 10: in a pull from level flight the speed bleeds before the g has built, so a stick that
    asks for 9 reaches only 8.35 g at 450 knots, and the plan's line is "Full back stick at 450 knots reaches 9 g
-   within 0.5". With 10 it reaches 9.0 there (9.4 at 500 knots and 9.6 at 550: more than 9, which the FCS will
+   within 0.5". With 10 it reaches 9.0 there (9.4 at 500 knots and 9.6 at 550: more than 9, which the FCS does
    not ask for). It also leaves the FCS a little stick in hand above 9 g. The corner speed the shared physics
    works from it, 398 knots, is where the stick's curve bends, 2% under the plan's 405.
   -->
@@ -267,7 +269,7 @@
   <property value="3"> simple/g-limit-push </property>
   <!--
    Full back stick when slow holds 1.2 times the stall angle, Wings' rule: flown directly, as here, the bare
-   airframe stalls when asked. The FCS (pull request 4) will not ask.
+   airframe stalls when asked. The FCS does not ask.
   -->
   <property value="1.2"> simple/full-back-over-stall </property>
   <!--
@@ -294,7 +296,7 @@
    pushed to a very high roll rate, which is around 200 degrees per second"; the 300 is the plan's estimate). The number is 260 because that
    is the roll with no sideslip: flown, with the copilot's rudder, a full-stick roll at 300 knots slips 8 degrees
    and the wing's answer to the slip takes a fifth of it: 207 degrees a second there, 239 at 450 knots and 254
-   at 600 (with 200 here: 161, 187 and 196). The FCS (pull request 4) holds the rate to 200.
+   at 600 (with 200 here: 161, 187 and 196). The FCS holds the rate to 200.
   -->
   <property value="260"> simple/roll-rate-dps </property>
   <property value="300"> simple/roll-rate-at-kt </property>
@@ -326,11 +328,637 @@
   <property value="0"> simple/brakes-ease-all-deg </property>
  </system>
 
+
+ <!--
+  The FCS: the F-35A's flight control system, the fleet's only one (milestone 8, pull request 4;
+  docs/who-does-what.md, "The FCS"). It stands where the pilot's hand and the copilot's feet stand on an analog
+  airplane: the tilt comes to it (fbw/pitch-tilt-norm, fbw/roll-tilt-norm), and it works the shared control
+  run's stick and rudder (fcs/elevator-cmd-norm, fcs/aileron-cmd-norm, fcs/rudder-cmd-norm). The pilot's slider
+  goes to the control run as on every airplane (fcs/pilot-rudder-cmd-norm), and the FCS reads it as a slip
+  asked for. Nothing in the shared files is changed. Its own numbers and workings are named fbw/.
+
+  What it does, in the owner's words (docs/milestones/8.md, section 1):
+    Pitch. The tilt asks for g. Phone level asks for the g of a straight line, so wings level a climb or a dive
+    stays as it was set, at any speed and power; banked, that g is not enough to hold the nose up and it falls,
+    as on an analog airplane; upside down it falls toward the ground. Full back tilt asks for 9 g, or slow for
+    as much as the wing gives at 30 degrees, a little short of its stall angle (32.5): it does not stall and
+    does not over-g. Full forward asks for 3 g the other way, or 15 degrees the other way. Half tilt, half way.
+    Roll. The tilt asks for a roll rate, 200 degrees a second at full tilt, about the line of flight. Phone
+    level holds the bank.
+    Yaw. Slider centred, it keeps the airplane coordinated. Moved, it lets the slip the slider asks for stand.
+    On its wheels the tilt moves the surfaces directly; the control run's own third-of-a-second swap between
+    ground and air is the handover (pull request 5 flies it). One law, gear up or down. No trim.
+
+  How it is built, and after whom (docs/milestones/8.md, section 3).
+    The shape of each loop is Boeing's 777's (US 5,722,620) and the F-16's (NASA TP-1538): a feed-forward,
+    plus the error, plus the integral of the error, plus damping. The feed-forward here is worked out from
+    the airframe's own numbers above and the shared physics' own rules (aircraft/simple/aero.xml), run
+    backwards: the tail it takes to hold the angle of attack that gives the g asked for, at the pitch rate
+    that g turns the flight path at. So the loop's own gains only take up what that sum leaves, and the same
+    FCS fits whatever the numbers above are changed to (flown with the tail 30% weaker and stronger).
+    The limits act on what is asked, not on the surface, the F-16's way (TP-1538): the g asked for is never
+    more than the wing gives at its limit, and behind that the error the loop works on is the smaller of the
+    g's and the angle of attack's.
+    The integral is written out as a function that reads its own last answer (the brakes' way in
+    aircraft/simple/controls.xml), not JSBSim's pid, whose trigger and clipping have caught others
+    (section 3, "Pitfalls"): it is nothing on the wheels, it stands still while the stick is on a stop, it
+    takes in only a small error at a time, and it is held to a small most.
+    The roll is about the line of flight, with the rudders' share worked out from it, and the turning one
+    axis gives another when two are turning at once is fed forward (Euler's equations; Stevens, Lewis and
+    Johnson, "Aircraft Control and Simulation", chapters 1 and 4). TP-1538's known failure, a roll at a high
+    angle of attack pitching the jet past its limiter, is met by those and by asking for less roll as the
+    airplane slips: "cured by cutting the roll command there".
+
+  Where it stands in a step. JSBSim works its systems in the order they are written, each channel in turn,
+  and this one is written before the control run, so the stick it asks for moves the tails in the same step.
+  The air's numbers (the angle of attack, the g, the flight path) are a step old where it reads them; the
+  rates and the attitude are this step's.
+
+  While JSBSim trims a start in the air (its clock stopped, simulation/dt nothing) the roll and the yaw pass
+  JSBSim's own commands through, so its trim can find them; the pitch needs no such care, since the trim
+  works the pitch trim, which the control run adds to the stick.
+ -->
+ <system name="FCS">
+
+  <!-- The tilt, from the game: pitch 1 is full back and -1 full forward; roll 1 is full right. -->
+  <property value="0"> fbw/pitch-tilt-norm </property>
+  <property value="0"> fbw/roll-tilt-norm </property>
+  <!--
+   The tests' switch, nothing in the game: at 1 the FCS stands aside and the control run's stick and rudder are
+   whatever they are given, so the bare airframe of pull request 3 can still be flown (tests/f35a.test.js).
+  -->
+  <property value="0"> fbw/off </property>
+
+  <!-- The limits: 9 g (the plan: Lockheed Martin's Fast Facts), and 3 g the other way, an estimate (the numbers, "Pitch"). -->
+  <property value="9"> fbw/g-limit </property>
+  <property value="3"> fbw/g-limit-push </property>
+  <!--
+   The angle of attack it will not pass: 30 degrees, 2.5 short of the stall angle the numbers above give (the
+   plan, section 1). The other way 15 degrees, an estimate: the wing lifts as well upside down in the simple
+   physics, so this is a limit of the game's, at the tails' travel the other way.
+  -->
+  <property value="30"> fbw/alpha-limit-deg </property>
+  <property value="15"> fbw/alpha-limit-push-deg </property>
+  <!-- Full roll tilt: 200 degrees a second (the numbers, "Roll": Code One, 2013). -->
+  <property value="200"> fbw/roll-rate-dps </property>
+
+  <!--
+   The loops' own numbers: Claude Code's engineering choices, set by flying (docs/milestones/8.md, pull
+   request 4, "As built").
+   Pitch. The error, as an angle of attack, counts one and a half times over. Its integral takes in 2 a second
+   of an error of 0.01 radian at the most, and is never more than 0.05 radian (3 degrees): the feed-forward
+   is right to within a degree, and a wider integral wound up in a pull and let the g sag afterwards (flown:
+   let go from a 2.7 g pull, 0.45 g a second later).
+   The fill: in thin air the airframe's own pitch damping falls away with the square root of the density, and
+   the FCS makes up what is lost, all of it at 1, so the g settles at 45,000 ft as it does at sea level
+   (flown without: 18% past the g asked for at Mach 1.6 there).
+  -->
+  <property value="1.5"> fbw/pitch-gain </property>
+  <property value="2"> fbw/pitch-integral-gain </property>
+  <property value="0.01"> fbw/pitch-integral-band </property>
+  <property value="0.05"> fbw/pitch-integral-most </property>
+  <property value="1"> fbw/pitch-fill </property>
+  <!--
+   Roll. The error in the roll rate counts eight times over: let go from 200 degrees a second, the ailerons
+   go hard against the roll until it is nearly stopped (flown at 4, 8 and 16: it turns on 21.7, 19.5 and 18.8
+   degrees at 350 knots, and no gain stops it shorter than the ailerons can).
+   The slip a roll may make: the roll asked for is cut from all of it at 5 degrees of slip to none at 8, the
+   slip the slider's own full travel holds, reckoned a quarter of a second ahead by how fast the slip is
+   growing. At a high angle of attack a roll about the nose swings the wing's angle into a slip faster than
+   the rudders can bring the nose round, so the roll waits for them (flown with no such limit: 25 degrees of
+   slip in a roll at the 30 degree limit, and 20 at 200 knots).
+  -->
+  <property value="8"> fbw/roll-gain </property>
+  <property value="8"> fbw/roll-slip-most-deg </property>
+  <property value="3"> fbw/roll-slip-band-deg </property>
+  <property value="0.25"> fbw/roll-slip-lead-sec </property>
+  <!-- Yaw. The rudders against the slip, for each radian of it, and against the slip growing, for each radian a second. -->
+  <property value="5"> fbw/slip-gain </property>
+  <property value="5"> fbw/slip-rate-gain </property>
+
+  <channel name="FCS pitch">
+
+   <!--
+    The g of a straight and level line where JSBSim flies. Not quite 1: JSBSim's Earth is round and turns, and
+    its gravity is the place's own, while its g is counted in standard ones. Gravity there, less the Earth's
+    spin at that latitude (its rate squared, 5.3174941e-9, times the distance from its axis), less what flying
+    east takes off (twice its rate, 1.4584230e-4, times the speed east), less what following a round Earth
+    takes (the ground speed squared over the radius), over the standard 32.174. At 550 knots eastward over
+    Hawaii it is 0.992; held to 1 instead, the phone level climbed 450 ft in a minute there.
+   -->
+   <fcs_function name="fbw/g-straight">
+    <function>
+     <quotient>
+      <difference>
+       <property> accelerations/gravity-ft_sec2 </property>
+       <product>
+        <value> 5.3174941e-9 </value>
+        <property> position/radius-to-vehicle-ft </property>
+        <cos> <property> position/lat-gc-rad </property> </cos>
+        <cos> <property> position/lat-gc-rad </property> </cos>
+       </product>
+       <product>
+        <value> 1.4584230e-4 </value>
+        <property> velocities/v-east-fps </property>
+        <cos> <property> position/lat-gc-rad </property> </cos>
+       </product>
+       <quotient>
+        <sum>
+         <product> <property> velocities/v-east-fps </property> <property> velocities/v-east-fps </property> </product>
+         <product> <property> velocities/v-north-fps </property> <property> velocities/v-north-fps </property> </product>
+        </sum>
+        <property> position/radius-to-vehicle-ft </property>
+       </quotient>
+      </difference>
+      <value> 32.174 </value>
+     </quotient>
+    </function>
+   </fcs_function>
+
+   <!--
+    Phone level: the g, on the airplane's own up axis (JSBSim's accelerations/Nz, which is what the loop
+    holds), of a straight line with the wings level. Across the flight path the air must carry the cosine of
+    the climb angle; the airplane's up axis is tilted back from that by the angle of attack, and its fore and
+    aft push (accelerations/Nx, thrust less drag) carries a share. So a straight line stays straight while the
+    speed changes with the power: with the cosine of the nose's angle alone, the F-16's and JSBSim's f16's
+    rule, the path bends while the airplane speeds up or slows. The bank is not in it, on purpose: banked,
+    this g is not enough, and the nose falls (the owner's answer 4).
+   -->
+   <fcs_function name="fbw/g-level">
+    <function>
+     <quotient>
+      <difference>
+       <product> <property> fbw/g-straight </property> <cos> <property> flight-path/gamma-rad </property> </cos> </product>
+       <product> <property> accelerations/Nx </property> <sin> <property> aero/alpha-rad </property> </sin> </product>
+      </difference>
+      <max> <value> 0.5 </value> <cos> <property> aero/alpha-rad </property> </cos> </max>
+     </quotient>
+    </function>
+    <clipto> <min> -1 </min> <max> 2 </max> </clipto>
+   </fcs_function>
+
+   <!--
+    What the wing gives at the limit, at this speed and height: the lift at 30 degrees by the shared physics'
+    own curve (the slope times the angle, plus the flaps'), and the g that lift and its drag make on the
+    airplane's up axis. The same at the limit the other way.
+   -->
+   <fcs_function name="fbw/lift-at-limit">
+    <function>
+     <sum>
+      <product> <property> simple/lift-slope </property> <property> fbw/alpha-limit-deg </property> <value> 0.0174533 </value> </product>
+      <property> simple/lift-flaps </property>
+     </sum>
+    </function>
+   </fcs_function>
+   <fcs_function name="fbw/g-at-limit">
+    <function>
+     <quotient>
+      <product>
+       <property> simple/qs </property>
+       <sum>
+        <product> <property> fbw/lift-at-limit </property> <cos> <product> <property> fbw/alpha-limit-deg </property> <value> 0.0174533 </value> </product> </cos> </product>
+        <product>
+         <sum> <property> simple/drag-own </property> <product> <property> simple/drag-per-lift2 </property> <property> fbw/lift-at-limit </property> <property> fbw/lift-at-limit </property> </product> </sum>
+         <sin> <product> <property> fbw/alpha-limit-deg </property> <value> 0.0174533 </value> </product> </sin>
+        </product>
+       </sum>
+      </product>
+      <property> inertia/weight-lbs </property>
+     </quotient>
+    </function>
+   </fcs_function>
+   <fcs_function name="fbw/lift-at-push-limit">
+    <function>
+     <difference>
+      <property> simple/lift-flaps </property>
+      <product> <property> simple/lift-slope </property> <property> fbw/alpha-limit-push-deg </property> <value> 0.0174533 </value> </product>
+     </difference>
+    </function>
+   </fcs_function>
+   <fcs_function name="fbw/g-at-push-limit">
+    <function>
+     <quotient>
+      <product>
+       <property> simple/qs </property>
+       <difference>
+        <product> <property> fbw/lift-at-push-limit </property> <cos> <product> <property> fbw/alpha-limit-push-deg </property> <value> 0.0174533 </value> </product> </cos> </product>
+        <product>
+         <sum> <property> simple/drag-own </property> <product> <property> simple/drag-per-lift2 </property> <property> fbw/lift-at-push-limit </property> <property> fbw/lift-at-push-limit </property> </product> </sum>
+         <sin> <product> <property> fbw/alpha-limit-push-deg </property> <value> 0.0174533 </value> </product> </sin>
+        </product>
+       </difference>
+      </product>
+      <property> inertia/weight-lbs </property>
+     </quotient>
+    </function>
+   </fcs_function>
+
+   <!--
+    The g asked for. Phone level, the straight line's. Back tilt, in a straight line from there to the top: 9 g,
+    or 1.05 times what the wing gives at its limit where that is less, so that slow, full back tilt asks for a
+    little more than there is and the airplane sits on the angle-of-attack limit below. Forward tilt, in a
+    straight line to 3 g the other way, or what the wing gives at its limit the other way. The top is never
+    less than the straight line's own g, so slower than it can fly level full back tilt asks for all there is.
+   -->
+   <fcs_function name="fbw/g-asked">
+    <function>
+     <sum>
+      <property> fbw/g-level </property>
+      <ifthen>
+       <ge> <property> fbw/pitch-tilt-norm </property> <value> 0 </value> </ge>
+       <product>
+        <min> <value> 1 </value> <property> fbw/pitch-tilt-norm </property> </min>
+        <max> <value> 0 </value> <difference> <min> <property> fbw/g-limit </property> <product> <value> 1.05 </value> <property> fbw/g-at-limit </property> </product> </min> <property> fbw/g-level </property> </difference> </max>
+       </product>
+       <product>
+        <max> <value> -1 </value> <property> fbw/pitch-tilt-norm </property> </max>
+        <max> <value> 0 </value> <difference> <property> fbw/g-level </property> <max> <product> <value> -1 </value> <property> fbw/g-limit-push </property> </product> <property> fbw/g-at-push-limit </property> </max> </difference> </max>
+       </product>
+      </ifthen>
+     </sum>
+    </function>
+   </fcs_function>
+
+   <!--
+    The angle of attack that g takes: the shared physics' lift and drag run backwards, in two passes (the
+    first takes the g for lift alone; the second puts in the cosine and the drag's share at that angle), and
+    held between the two limits. This is the feed-forward's angle: flown, the airplane's own is within a few
+    hundredths of a degree of it in steady flight.
+   -->
+   <fcs_function name="fbw/alpha-first">
+    <function>
+     <quotient>
+      <difference>
+       <quotient> <product> <property> fbw/g-asked </property> <property> inertia/weight-lbs </property> </product> <property> simple/qs </property> </quotient>
+       <property> simple/lift-flaps </property>
+      </difference>
+      <property> simple/lift-slope </property>
+     </quotient>
+    </function>
+    <clipto> <min> -0.6 </min> <max> 0.6 </max> </clipto>
+   </fcs_function>
+   <fcs_function name="fbw/alpha-asked">
+    <function>
+     <max>
+      <product> <value> -0.0174533 </value> <property> fbw/alpha-limit-push-deg </property> </product>
+      <min>
+       <product> <value> 0.0174533 </value> <property> fbw/alpha-limit-deg </property> </product>
+       <quotient>
+        <difference>
+         <quotient>
+          <difference>
+           <quotient> <product> <property> fbw/g-asked </property> <property> inertia/weight-lbs </property> </product> <property> simple/qs </property> </quotient>
+           <product> <property> simple/drag-own </property> <sin> <property> fbw/alpha-first </property> </sin> </product>
+          </difference>
+          <sum>
+           <cos> <property> fbw/alpha-first </property> </cos>
+           <product>
+            <property> simple/drag-per-lift2 </property>
+            <sum> <product> <property> simple/lift-slope </property> <property> fbw/alpha-first </property> </product> <property> simple/lift-flaps </property> </sum>
+            <sin> <property> fbw/alpha-first </property> </sin>
+           </product>
+          </sum>
+         </quotient>
+         <property> simple/lift-flaps </property>
+        </difference>
+        <property> simple/lift-slope </property>
+       </quotient>
+      </min>
+     </max>
+    </function>
+   </fcs_function>
+
+   <!--
+    The error the loop works on, as an angle of attack, radians: the g asked for less the g there is, by the
+    shared physics' angle for each g, but never more than is left to the 30 degree limit, nor less than is left
+    to the limit the other way. So short of the limit it holds the g, at the limit it holds the angle, and past
+    it (the wing stalled, where more angle gives less g) it pushes, whatever the g says: the g's error cannot
+    pull the wrong way there.
+   -->
+   <fcs_function name="fbw/alpha-error">
+    <function>
+     <max>
+      <difference> <product> <value> -0.0174533 </value> <property> fbw/alpha-limit-push-deg </property> </product> <property> aero/alpha-rad </property> </difference>
+      <min>
+       <difference> <product> <value> 0.0174533 </value> <property> fbw/alpha-limit-deg </property> </product> <property> aero/alpha-rad </property> </difference>
+       <product> <difference> <property> fbw/g-asked </property> <property> accelerations/Nz </property> </difference> <property> simple/angle-per-g-rad </property> </product>
+      </min>
+     </max>
+    </function>
+   </fcs_function>
+
+   <!--
+    The error's integral: this function reads its own answer of a step ago and adds this step's share. Nothing
+    on the wheels (the control run's simple/on-the-ground, which is still more than nothing for a third of a
+    second after they leave) or with the FCS off. It takes in no more than its band of error at a time, stands
+    still while the stick it asks for is past a stop the error pushes further into, and is held to its most.
+    With JSBSim's clock stopped (a start's trim) the step is nothing and it stands still.
+   -->
+   <fcs_function name="fbw/pitch-integral">
+    <function>
+     <ifthen>
+      <or>
+       <gt> <property> simple/on-the-ground </property> <value> 0 </value> </gt>
+       <gt> <property> fbw/off </property> <value> 0.5 </value> </gt>
+      </or>
+      <value> 0 </value>
+      <max>
+       <product> <value> -1 </value> <property> fbw/pitch-integral-most </property> </product>
+       <min>
+        <property> fbw/pitch-integral-most </property>
+        <sum>
+         <property> fbw/pitch-integral </property>
+         <product>
+          <property> fbw/pitch-integral-gain </property> <property> simulation/dt </property>
+          <max> <product> <value> -1 </value> <property> fbw/pitch-integral-band </property> </product> <min> <property> fbw/pitch-integral-band </property> <property> fbw/alpha-error </property> </min> </max>
+          <ifthen>
+           <or>
+            <and> <le> <property> fbw/stick-wanted </property> <value> -1 </value> </le> <gt> <property> fbw/alpha-error </property> <value> 0 </value> </gt> </and>
+            <and> <ge> <property> fbw/stick-wanted </property> <value> 1 </value> </ge> <lt> <property> fbw/alpha-error </property> <value> 0 </value> </lt> </and>
+           </or>
+           <value> 0 </value>
+           <value> 1 </value>
+          </ifthen>
+         </product>
+        </sum>
+       </min>
+      </max>
+     </ifthen>
+    </function>
+   </fcs_function>
+
+   <!--
+    The pitch rate that g turns the flight path at, radians a second: 32.174 over the speed, times what the g
+    asked for (no more than the wing gives at a limit) leaves across the flight path once gravity's share
+    there is taken off. Gravity's share is reckoned across the flight path, not along the airplane's up axis:
+    at 30 degrees of angle of attack the two are far apart, and reckoned on the airplane's axis this asked
+    for 11 degrees a second nose up from an airplane going straight up at 70 knots with its path falling.
+   -->
+   <fcs_function name="fbw/pitch-rate-asked">
+    <function>
+     <quotient>
+      <product>
+       <value> 32.174 </value>
+       <difference>
+        <sum>
+         <product>
+          <max> <property> fbw/g-at-push-limit </property> <min> <property> fbw/g-at-limit </property> <property> fbw/g-asked </property> </min> </max>
+          <cos> <property> aero/alpha-rad </property> </cos>
+         </product>
+         <product> <property> accelerations/Nx </property> <sin> <property> aero/alpha-rad </property> </sin> </product>
+        </sum>
+        <sum>
+         <product> <sin> <property> attitude/theta-rad </property> </sin> <sin> <property> aero/alpha-rad </property> </sin> </product>
+         <product> <cos> <property> attitude/theta-rad </property> </cos> <cos> <property> attitude/phi-rad </property> </cos> <cos> <property> aero/alpha-rad </property> </cos> </product>
+        </sum>
+       </difference>
+      </product>
+      <property> simple/v-fps </property>
+     </quotient>
+    </function>
+   </fcs_function>
+
+   <!--
+    Rolling and yawing at once pitches the nose up, by the difference of the two inertias (Euler's equations):
+    as a share of the wing's moment, to be taken off by the tail. Without it a full roll with full back tilt
+    held at 350 knots carried the wing to 34.9 degrees, past its stall angle: TP-1538's failure.
+   -->
+   <fcs_function name="fbw/coupling-pitch">
+    <function>
+     <quotient>
+      <product>
+       <difference> <property> inertia/izz-slugs_ft2 </property> <property> inertia/ixx-slugs_ft2 </property> </difference>
+       <property> velocities/p-rad_sec </property> <property> velocities/r-rad_sec </property>
+      </product>
+      <product> <property> simple/qs </property> <property> metrics/cbarw-ft </property> </product>
+     </quotient>
+    </function>
+   </fcs_function>
+
+   <!--
+    The tail's moment asked for, as the shared physics counts it (simple/pitch): what balances the nose's
+    stiffness at the angle asked for, with the error and its integral added to that angle; what balances the
+    airframe's own pitch damping at the pitch rate asked for; the coupling taken off; and the fill, more
+    damping on the pitch rate's own error as the air thins.
+   -->
+   <fcs_function name="fbw/tail-asked">
+    <function>
+     <sum>
+      <product>
+       <value> -1 </value> <property> simple/nose-stiffness </property>
+       <sum>
+        <difference> <sin> <property> fbw/alpha-asked </property> </sin> <sin> <property> simple/trim-angle-rad </property> </sin> </difference>
+        <product> <property> fbw/pitch-gain </property> <property> fbw/alpha-error </property> </product>
+        <property> fbw/pitch-integral </property>
+       </sum>
+      </product>
+      <product> <value> -1 </value> <property> simple/pitch-damping </property> <property> simple/c2v </property> <property> fbw/pitch-rate-asked </property> </product>
+      <product> <value> -1 </value> <property> fbw/coupling-pitch </property> </product>
+      <product>
+       <property> fbw/pitch-fill </property>
+       <sum> <property> simple/pitch-damping </property> <property> simple/pitch-damping-alpha </property> </sum>
+       <difference> <pow> <quotient> <value> 0.0023769 </value> <property> atmosphere/rho-slugs_ft3 </property> </quotient> <value> 0.5 </value> </pow> <value> 1 </value> </difference>
+       <property> simple/c2v </property>
+       <difference> <property> velocities/q-rad_sec </property> <property> fbw/pitch-rate-asked </property> </difference>
+      </product>
+     </sum>
+    </function>
+   </fcs_function>
+
+   <!--
+    The stick that gives that tail, through the control run's own speed curve run backwards: back stick by its
+    pull gearing, forward stick by its push gearing, measured from where the control run's stick stands at
+    rest for the configuration (simple/stick-neutral). Beyond 1 either way it is on a stop, which the integral
+    reads.
+   -->
+   <fcs_function name="fbw/stick-wanted">
+    <function>
+     <difference>
+      <ifthen>
+       <ge> <property> fbw/tail-asked </property> <value> 0 </value> </ge>
+       <quotient> <product> <value> -1 </value> <property> fbw/tail-asked </property> </product> <product> <property> simple/tail-power </property> <property> simple/pitch-gearing </property> </product> </quotient>
+       <quotient> <product> <value> -1 </value> <property> fbw/tail-asked </property> </product> <product> <property> simple/forward-power </property> <property> simple/push-gearing </property> </product> </quotient>
+      </ifthen>
+      <property> simple/stick-neutral </property>
+     </difference>
+    </function>
+   </fcs_function>
+   <!-- The stick sent, JSBSim's sense (back is negative): in the air the law's, to its stops; on the wheels the tilt itself; across the swap a share of each. -->
+   <fcs_function name="fbw/stick">
+    <function>
+     <sum>
+      <product> <property> simple/in-the-air </property> <max> <value> -1 </value> <min> <value> 1 </value> <property> fbw/stick-wanted </property> </min> </max> </product>
+      <product> <value> -1 </value> <property> simple/on-the-ground </property> <property> fbw/pitch-tilt-norm </property> </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <switch name="fbw/elevator-cmd-norm">
+    <default value="fbw/stick"/>
+    <test value="fcs/elevator-cmd-norm"> fbw/off gt 0.5 </test>
+    <output> fcs/elevator-cmd-norm </output>
+   </switch>
+  </channel>
+
+  <channel name="FCS roll">
+   <!-- The slip the slider asks for, radians, positive from the right: what the pilot's rudder holds by itself (its power over the yaw stiffness, 8 degrees at full slider). -->
+   <fcs_function name="fbw/slip-asked-rad">
+    <function>
+     <quotient> <product> <property> fcs/pilot-rudder-cmd-norm </property> <property> simple/rudder-power </property> </product> <property> simple/yaw-stiffness </property> </quotient>
+    </function>
+   </fcs_function>
+   <!-- The roll rate about the line of flight, radians a second: the roll and the yaw rates, each by its share at this angle of attack. -->
+   <fcs_function name="fbw/roll-rate-rad_sec">
+    <function>
+     <sum>
+      <product> <property> velocities/p-rad_sec </property> <cos> <property> aero/alpha-rad </property> </cos> </product>
+      <product> <property> velocities/r-rad_sec </property> <sin> <property> aero/alpha-rad </property> </sin> </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <!--
+    The roll rate asked for: the tilt's share of 200 degrees a second, cut as the roll slips the airplane (the
+    numbers above). The slip counted is the one this roll makes: toward the roll with the nose above the
+    flight path, away from it with the nose below; and it is counted from the slip the slider asks for.
+   -->
+   <fcs_function name="fbw/roll-rate-asked">
+    <function>
+     <product>
+      <property> fbw/roll-tilt-norm </property> <property> fbw/roll-rate-dps </property> <value> 0.0174533 </value>
+      <max> <value> 0 </value> <min> <value> 1 </value>
+       <quotient>
+        <difference>
+         <property> fbw/roll-slip-most-deg </property>
+         <product>
+          <value> 57.29578 </value>
+          <sum>
+           <difference> <property> aero/beta-rad </property> <property> fbw/slip-asked-rad </property> </difference>
+           <product> <property> fbw/roll-slip-lead-sec </property> <property> aero/betadot-rad_sec </property> </product>
+          </sum>
+          <ifthen> <gt> <product> <property> fbw/roll-tilt-norm </property> <property> aero/alpha-rad </property> </product> <value> 0 </value> </gt> <value> 1 </value> <value> -1 </value> </ifthen>
+         </product>
+        </difference>
+        <property> fbw/roll-slip-band-deg </property>
+       </quotient>
+      </min> </max>
+     </product>
+    </function>
+   </fcs_function>
+   <!-- The roll rate the control run's full stick gives at this speed, by the airframe's own numbers (aircraft/simple/aero.xml, the aileron's power against the roll damping), radians a second. -->
+   <fcs_function name="fbw/roll-rate-at-full-stick">
+    <function>
+     <max>
+      <value> 0.1 </value>
+      <quotient>
+       <product> <property> simple/roll-rate-dps </property> <value> 0.0174533 </value> <property> simple/v-fps </property> <property> simple/roll-gearing </property> </product>
+       <product> <property> simple/roll-rate-at-kt </property> <value> 1.6878 </value> </product>
+      </quotient>
+     </max>
+    </function>
+   </fcs_function>
+   <!--
+    The roll stick, positive to the right. In the air: the stick that gives the rate asked for, plus the error
+    in the rate eight times over, plus what holds the wings against a slip (the wing's answer to the slip over
+    its roll damping: without it a full slider rolled the airplane 57 degrees in 5 s), to its stops. On the
+    wheels the tilt itself.
+   -->
+   <fcs_function name="fbw/roll-stick">
+    <function>
+     <sum>
+      <product>
+       <property> simple/in-the-air </property>
+       <max> <value> -1 </value> <min> <value> 1 </value>
+        <quotient>
+         <sum>
+          <property> fbw/roll-rate-asked </property>
+          <product> <property> fbw/roll-gain </property> <difference> <property> fbw/roll-rate-asked </property> <property> fbw/roll-rate-rad_sec </property> </difference> </product>
+          <quotient> <product> <property> simple/dihedral </property> <property> aero/beta-rad </property> </product> <product> <property> simple/roll-damping </property> <property> simple/b2v </property> </product> </quotient>
+         </sum>
+         <property> fbw/roll-rate-at-full-stick </property>
+        </quotient>
+       </min> </max>
+      </product>
+      <product> <property> simple/on-the-ground </property> <property> fbw/roll-tilt-norm </property> </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <switch name="fbw/aileron-cmd-norm">
+    <default value="fbw/roll-stick"/>
+    <test logic="OR" value="fcs/aileron-cmd-norm">
+     fbw/off gt 0.5
+     simulation/dt eq 0
+    </test>
+    <output> fcs/aileron-cmd-norm </output>
+   </switch>
+  </channel>
+
+  <channel name="FCS yaw">
+   <!--
+    The yaw rate that keeps the slip from changing, radians a second: the roll's share at this angle of attack
+    (a roll about the line of flight is part yaw), and the turn's (gravity's sideways share over the speed).
+   -->
+   <fcs_function name="fbw/yaw-rate-asked">
+    <function>
+     <quotient>
+      <sum>
+       <product> <property> velocities/p-rad_sec </property> <sin> <property> aero/alpha-rad </property> </sin> </product>
+       <quotient> <product> <value> 32.174 </value> <cos> <property> attitude/theta-rad </property> </cos> <sin> <property> attitude/phi-rad </property> </sin> </product> <property> simple/v-fps </property> </quotient>
+      </sum>
+      <max> <value> 0.5 </value> <cos> <property> aero/alpha-rad </property> </cos> </max>
+     </quotient>
+    </function>
+   </fcs_function>
+   <!--
+    The rudders, -1 to 1, positive nose right: its feet, the FCS's own (the copilot's on an analog airplane are
+    src/sim/assists.js). Fed forward, over the rudders' power: what balances the airframe's yaw damping at that
+    yaw rate, the ailerons' adverse yaw, and the yaw that rolling and pitching at once gives (Euler's
+    equations). Then against the slip, counted from the slip the slider asks for, and against the yaw rate's
+    error. The pilot's slider moves the rudders itself, in the control run, and this is added to it there.
+   -->
+   <fcs_function name="fbw/rudder-right">
+    <function>
+     <sum>
+      <quotient>
+       <sum>
+        <product> <value> -1 </value> <property> simple/yaw-damping </property> <property> simple/b2v </property> <property> fbw/yaw-rate-asked </property> </product>
+        <product> <property> simple/adverse-yaw </property> <property> fbw/roll-stick </property> <property> simple/roll-gearing </property> </product>
+        <quotient>
+         <product>
+          <difference> <property> inertia/iyy-slugs_ft2 </property> <property> inertia/ixx-slugs_ft2 </property> </difference>
+          <property> velocities/p-rad_sec </property> <property> velocities/q-rad_sec </property>
+         </product>
+         <product> <property> simple/qs </property> <property> metrics/bw-ft </property> </product>
+        </quotient>
+       </sum>
+       <property> simple/rudder-power </property>
+      </quotient>
+      <product> <property> fbw/slip-gain </property> <difference> <property> aero/beta-rad </property> <property> fbw/slip-asked-rad </property> </difference> </product>
+      <product>
+       <property> fbw/slip-rate-gain </property>
+       <difference> <property> fbw/yaw-rate-asked </property> <property> velocities/r-rad_sec </property> </difference>
+       <cos> <property> aero/alpha-rad </property> </cos>
+      </product>
+     </sum>
+    </function>
+    <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+   </fcs_function>
+   <!-- JSBSim's rudder command is positive nose left. On the wheels the control run takes the pedals and leaves this out. -->
+   <switch name="fbw/rudder-cmd-norm">
+    <default value="-fbw/rudder-right"/>
+    <test logic="OR" value="fcs/rudder-cmd-norm">
+     fbw/off gt 0.5
+     simulation/dt eq 0
+    </test>
+    <output> fcs/rudder-cmd-norm </output>
+   </switch>
+  </channel>
+
+ </system>
+
  <!--
   The airplane's own systems: the throttle, with MIL at 0.8 of the game's throttle and an afterburner that lights
   only once the engine turns at 97% or more, then comes in and goes out over about 0.6 s: the F-4C's, element for
   element, for one engine (aircraft/f4c/f4c.xml and issue #63 have the reasons; fcs/afterburner-norm is what the
-  plume will read, and the thrust it gives). The flaps, the speedbrakes and the gear.
+  plume will read, and the thrust it gives). The speedbrakes, the gear, and the flaps, which go with the gear.
  -->
  <flight_control name="F-35A systems">
 
@@ -447,24 +1075,6 @@
    </summer>
   </channel>
 
-  <!--
-   The flaps: the leading and trailing edges as one, 6 s either way, the gear's own time. On the real jet the
-   flight computer moves them, and there is no lever (the plan, section 3); in the game they go down with the gear
-   and up with it, which is pull request 4's to build. Until then they follow their own command, which the tests
-   move with the gear.
-  -->
-  <channel name="Flaps">
-   <actuator name="fcs/flap-actuator">
-    <input> fcs/flap-cmd-norm </input>
-    <rate_limit> 0.16666666666666666 </rate_limit>
-    <clipto>
-     <min> 0 </min>
-     <max> 1 </max>
-    </clipto>
-    <output> fcs/flap-pos-norm </output>
-   </actuator>
-  </channel>
-
   <!-- The speedbrakes: a drag and no panels (the numbers, "Drag"), in and out in 1.5 s, the F-4C's time. -->
   <channel name="Speedbrakes">
    <actuator name="fcs/speedbrake-actuator">
@@ -494,6 +1104,20 @@
     </traverse>
     <output> gear/gear-pos-norm </output>
    </kinematic>
+  </channel>
+
+  <!--
+   The flaps, the leading and trailing edges as one: the FCS moves them, down with the gear and up with it
+   (the owner, 23 December 2026: no Flaps button; the real jet has no flap lever either, the plan, section 3).
+   They are where the gear is, so they take its 6 s. This channel stands after the gear's, so they read the
+   gear where it is this step.
+  -->
+  <channel name="Flaps">
+   <pure_gain name="fcs/flaps-with-the-gear">
+    <input> gear/gear-pos-norm </input>
+    <gain> 1 </gain>
+    <output> fcs/flap-pos-norm </output>
+   </pure_gain>
   </channel>
 
  </flight_control>

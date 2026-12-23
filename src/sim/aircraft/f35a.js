@@ -1,9 +1,12 @@
 // The game's settings for the F-35A Lightning II (aircraft/f35a/f35a.xml): the fleet's fifth airplane and its only
-// fly-by-wire one. New in FSG, milestone 8 (docs/milestones/8.md, pull request 3), after the F-4C's settings
+// fly-by-wire one. New in FSG, milestone 8 (docs/milestones/8.md, pull requests 3 and 4), after the F-4C's settings
 // (f4c.js), which say at more length what each setting is.
 //
-// So far it is the airframe alone, flown directly and headless (tests/f35a.test.js): its FCS is pull request 4's,
-// its wheels' work pull request 5's, and it is not in the app's list until pull request 6.
+// A fly-by-wire airplane has an FCS and no copilot (docs/who-does-what.md): the tilt goes to the FCS in its
+// aircraft file, which works the shared control run's stick and rudder, so these settings have no `assists`,
+// no trim and no flap settings. It is flown headless so far (tests/f35a-fcs.test.js; the bare airframe, with the
+// FCS switched off, by tests/f35a.test.js): its wheels' work is pull request 5's, and it is not in the app's list
+// until pull request 6.
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -34,34 +37,29 @@ export const F35A = {
   standingPitchDeg: 0.06,
   /**
    * For a flight started in the air, which only the tests do: the angle of attack, degrees, at which JSBSim's own
-   * trim stops looking for level flight. The limit the FCS will hold it to, 30 degrees, a little short of its
+   * trim stops looking for level flight. The limit the FCS holds it to, 30 degrees, a little short of its
    * stall (32.5). Left alone JSBSim looks as far as 20 degrees, and a start slower than that takes gives up
    * (kc135r.js says why at more length). It changes nothing in a flight.
    */
   trimsToDeg: 30,
   /**
-   * Which JSBSim command each of the game's controls drives (f4c.js has the nine). Flown directly, for now: the
-   * pitch and roll sticks are the shared control run's. The flaps have a command of their own until the FCS moves
-   * them with the gear (pull request 4), and the tests move the two together. No Trim button: a fly-by-wire
+   * Which JSBSim command each of the game's controls drives (f4c.js has the nine). The tilt goes to the FCS, not
+   * to the control run's stick: pitch, 1 for full back tilt, asks for g, and roll, 1 for full right, for a roll
+   * rate (the aircraft file's system "FCS"). The slider is the control run's own, as on every airplane, and the
+   * FCS reads it as a slip asked for. No flaps: the FCS moves them with the gear. No Trim button: a fly-by-wire
    * airplane has no trim.
    */
   controls: {
-    pitch: { to: ['fcs/elevator-cmd-norm'], sign: -1 },   // JSBSim: positive is nose down
-    roll: { to: ['fcs/aileron-cmd-norm'], sign: 1 },
+    pitch: { to: ['fbw/pitch-tilt-norm'], sign: 1 },
+    roll: { to: ['fbw/roll-tilt-norm'], sign: 1 },
     throttle: { to: ['fcs/throttle-cmd-norm'] },
     gear: { to: ['gear/gear-cmd-norm'] },
-    flaps: { to: ['fcs/flap-cmd-norm'] },
     speedbrake: { to: ['fcs/speedbrake-cmd-norm'] },
     brake: { to: ['fcs/brakes-cmd-norm'] },   // the control run's own: it works both of JSBSim's wheel brakes from it
     rudder: { to: ['fcs/pilot-rudder-cmd-norm'], sign: -1 },   // the control run's own, in JSBSim's sense: positive is nose left
   },
   /** How the tilt's stick is sent: the fleet's way, pitch straight and roll through the softer middle (f4c.js). */
   stick: { pitch: 'straight', roll: 'gentle' },
-  /** Its flaps, up and down: they are down with the gear, so every flight starts with them down. No lever in the app (pull request 6). */
-  flaps: {
-    settings: [{ at: 0, reads: 'Up' }, { at: 1, reads: 'Down' }],
-    takeoff: 1,
-  },
   /** Where MIL is on the game's throttle, 0 to 1: beyond it is the afterburner. The aircraft file's throttle system has the same number (fcs/mil-throttle-norm); tests/f35a.test.js holds the two together. */
   mil: 0.8,
   /** A jet: the HUD shows its power as a jet's (src/hud.js). */
@@ -72,16 +70,6 @@ export const F35A = {
    * lit the HUD writes "AB nn%".
    */
   gauge: { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: 60, mil: 100 },
-  /**
-   * The tests' stand-in for the FCS that is not built yet (pull request 4, which takes this away: a fly-by-wire
-   * airplane has no copilot): the analog airplanes' copilot, as far as flying the bare airframe needs him. He holds
-   * JSBSim's pitch trim at nothing, so the trim speed is the file's rigging (350 knots clean; `knots` and
-   * `heightFt` say where that is checked), and his feet keep it coordinated in the air.
-   */
-  assists: {
-    trim: { knots: 350, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
-    feet: { to: 'fcs/rudder-cmd-norm', sign: -1, slip: { power: 'simple/rudder-power', stiffness: 'simple/yaw-stiffness' } },
-  },
   /**
    * The buffet the chase camera shakes with (src/sim/buffet.js), by the angle of attack: from 20 degrees, full at
    * 26, the real jet's "heavy buffet" band (the plan, section 4). So nothing on final, at 13 degrees, and all of
