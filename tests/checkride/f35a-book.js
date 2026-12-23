@@ -1,6 +1,6 @@
 // The real F-35A's public figures, the owner's settings and the plan's lines, that the F-35A's tests
-// (tests/f35a.test.js) check it against or print beside it. New in FSG, milestone 8 (docs/milestones/8.md,
-// pull request 3).
+// (tests/f35a.test.js, and since pull request 5 tests/f35a-ground.test.js) check it against or print beside it.
+// New in FSG, milestone 8 (docs/milestones/8.md, pull request 3).
 //
 // Every number is { value, unit, source, where }: the document it is from, and the place or the words in it.
 // A test fails if one of them does not say. The sources:
@@ -38,6 +38,7 @@ export const STANDING_LEVEL_WITHIN = { value: 2, unit: 'degrees', source: PLAN, 
 export const WITHIN = { value: 0.10, unit: 'of the figure', source: PLAN, where: 'pull request 3: "within 10%"' };
 export const TOP_MACH = { value: 1.6, unit: 'Mach, at its best height, full afterburner', source: FLIGHTGLOBAL, where: '"All variants of the F-35 are capable of flying at Mach 1.6"' };
 export const TOP_KNOTS = { value: 700, unit: 'kt calibrated, at sea level, full afterburner', source: FLIGHTGLOBAL, where: '"The A and C models have a maximum speed of 700 knots calibrated airspeed"' };
+export const ROTATION = { value: [150, 8], unit: 'kt, and within: full back tilt lifts the nosewheel', source: PLAN, where: 'the owner\'s answer 8, "rotation at 150 knots"; pull request 5: "the nosewheel lifts at 150 knots within 8"' };
 export const APPROACH = { value: 150, unit: 'kt, gear and flaps down', source: PLAN, where: 'the owner\'s answer 8, "approach at 150 knots"; The Aviationist: "airspeed again between 140 and 160 KIAS"' };
 export const APPROACH_ANGLE = { value: [13, 2], unit: 'degrees of angle of attack level at the approach speed, and within', source: AVIATIONIST, where: '"landing, with AOA at 13"; the plan, pull request 3: "13 degrees within 2"' };
 export const LIMIT_ANGLE = { value: 30, unit: 'degrees of angle of attack, where the FCS will hold it', source: PLAN, where: 'section 4, "The file\'s stall speeds, lift slope, the FCS\'s limit": "the limit about 30 degrees"' };

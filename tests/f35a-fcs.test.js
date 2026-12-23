@@ -3,7 +3,7 @@
 //
 // The fleet's only fly-by-wire airplane: an FCS in its aircraft file (aircraft/f35a/f35a.xml, the system "FCS") and
 // no copilot. These tests fly it as the game will: the tilt to the FCS, the slider to the control run. Its wheels,
-// its takeoff's lines and the handover between ground and air are pull request 5's; a takeoff is flown here only
+// its takeoff's lines and the handover between ground and air are pull request 5's (tests/f35a-ground.test.js); a takeoff is flown here only
 // for the tape and for what the FCS must not do on the roll.
 //
 // The plan's "done when" lines for this pull request, each in a test's name or its messages, gear up and at
@@ -545,7 +545,7 @@ for (const variant of VARIANTS) {
  * tape): full afterburner, full back tilt from 150 knots until it flies, a 10 degree climb, the gear up at 200 ft
  * (and the flaps with it), level at 3,000 ft at MIL, a 45 degree banked turn with some slider, the Boards, then
  * idle with the gear down. Its takeoff is not judged here: the tail's power, the takeoff's lines and the handover
- * are pull request 5's.
+ * are pull request 5's (tests/f35a-ground.test.js).
  */
 function ninetySeconds(m) {
   const flight = Flight.start(m, A, { record: true }), seen = { moved: new Set(), highest: 0, off: null, mostAlpha: 0, rollIntegral: 0, integral: 0, stick: [] };
@@ -582,7 +582,7 @@ test('f35a fcs: from the runway the tilt is direct and the integral is nothing o
   const levelled = rows.filter((r) => r.t - rows[0].t > 45 && r.t - rows[0].t < 50);
   assert.ok(levelled.every((r) => Math.abs(r.ft - 3000) < 150), 'it levelled at 3,000 ft');
   assert.equal(flaps, 1, 'and ends with the gear down, so the flaps down');
-  report.line(`f35a fcs: a ${tape.steps}-step tape (${SETTLE_SECONDS} s settling, then ninety seconds: off the runway in full afterburner at ${f0(off)} kt (not judged: pull request 5's), the integral nothing on the roll, a 10 degree climb, the gear and the flaps up, level at 3,000 ft (${span(levelled, 'ft', f0)} ft from 45 to 50 s), a 45 degree banked turn with some slider, the Boards, then idle with the gear down; up to ${f0(highest)} ft, ${f1(mostAlpha)} degrees of angle of attack at the most; it ends at ${f0(end.kt)} kt and ${f0(end.ft)} ft), ${tape.ins.length} inputs a step, ${tape.sets.length} values in the start`);
+  report.line(`f35a fcs: a ${tape.steps}-step tape (${SETTLE_SECONDS} s settling, then ninety seconds: off the runway in full afterburner at ${f0(off)} kt (not judged here: tests/f35a-ground.test.js's), the integral nothing on the roll, a 10 degree climb, the gear and the flaps up, level at 3,000 ft (${span(levelled, 'ft', f0)} ft from 45 to 50 s), a 45 degree banked turn with some slider, the Boards, then idle with the gear down; up to ${f0(highest)} ft, ${f1(mostAlpha)} degrees of angle of attack at the most; it ends at ${f0(end.kt)} kt and ${f0(end.ft)} ft), ${tape.ins.length} inputs a step, ${tape.sets.length} values in the start`);
   assert.ok(bitEqual(flown.weh.tape.states, flown.jseh.tape.states).equal, 'both builds recorded the same ninety seconds');
 
   const { native, ensemble } = flyNative(tape, 'simple-f35a-fcs-ninety-seconds');

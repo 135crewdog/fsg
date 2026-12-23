@@ -45,6 +45,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { B26B } from '../src/sim/aircraft/b26b.js';
+import { F35A } from '../src/sim/aircraft/f35a.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { DT, Flight } from '../src/sim/game.js';
@@ -251,6 +252,41 @@ test('B-26B, reported, no pass or fail (milestone 7, pull request 4): "The same 
   });
   const cell = (x, width) => x.toString().padStart(width);
   console.log(`\n  the B-26B's landing off its 122 knot final, gear and flaps at 40 degrees, the Brakes on at the touch, at each runway's height:\n  ${'runway'.padEnd(34)} ${cell('length', 7)} ${cell('height', 7)} ${cell('touch', 6)} ${cell('stop', 7)} ${cell('left', 7)}\n${rows.map((r) => `  ${r.name.padEnd(34)} ${cell(feet(r.lengthFt), 7)} ${cell(feet(r.heightFt), 7)} ${cell(r.touchKt.toFixed(0), 6)} ${cell(feet(r.ft), 7)} ${cell(feet(r.lengthFt - IN - r.ft), 7)}${r.fits ? '' : '  does not fit'}`).join('\n')}\n  feet and knots. touch: its speed over the ground at the touch; stop: from the touch; left: the runway left beyond the stop after a touchdown ${feet(IN)} ft in (negative: off the end).`);
+  console.log(`  the stop: ${feet(Math.min(...rows.map((r) => r.ft)))} to ${feet(Math.max(...rows.map((r) => r.ft)))} ft; it fits ${rows.filter((r) => r.fits).length} of the ${rows.length} runways; not: ${rows.filter((r) => !r.fits).map((r) => `${r.name} (${feet(r.lengthFt)} ft)`).join(', ') || 'none'}; the tightest that fit: ${rows.filter((r) => r.fits).slice(0, 3).map((r) => `${r.name} (${feet(r.lengthFt - IN - r.ft)} ft left)`).join(', ')}`);
+});
+
+// Milestone 8, pull request 5 (docs/milestones/8.md, "PR 5. On its wheels: takeoff, landing, the handover"). Two of its
+// lines, both reports:
+//   "The same takeoff at MIL, and from all 54 runway ends: reported."   the takeoff of tests/f35a-ground.test.js: full
+//                     afterburner, full back tilt from 100 knots to the liftoff; once it flies, a hand that holds the
+//                     nose 10 degrees up (held full back it goes straight up, which tells nothing of a runway); the
+//                     slider untouched, crash override off. With its FCS, as the game flies it.
+//   "A landing off a 3° final at 150 knots ... The stop is reported, and which runways it fits."   the landing of
+//                     tests/f35a-ground.test.js (its own flare: idle and the nose 5 degrees higher from 30 ft up) over
+//                     flat ground at each runway's own height; "fits" as the F-4C's: a touchdown 1,000 ft in leaves it
+//                     stopped on the runway.
+test('F-35A, reported, no pass or fail (milestone 8, pull request 5): "The same takeoff ... from all 54 runway ends"; and its landing off a 150 knot final at each of the 27 runways\' own heights: "which runways it fits"', async () => {
+  const all = [], stick = (r) => (r.onWheels ? (r.kt >= 100 ? 1 : 0) : clamp(0.08 * (10 - r.pitch) - 0.03 * r.pitchRate, -1, 1));
+  for (const end of ends) all.push(await takeoff(end, { aircraft: F35A, stick }));
+  console.log(`\n  the F-35A, 40,000 lb, full afterburner, full back tilt from 100 kt, then 10 degrees nose up:\n  ${HEAD}\n${all.map((o) => `  ${line(o)}`).join('\n')}\n${KEY}`);
+  assert.equal(all.length, 54);
+  const why = (o) => (!o.off ? 'never lifts off' : o.off.leftFt <= 0 ? `lifts off ${feet(-o.off.leftFt)} ft past the runway's end` : o.ended ? `the flight ends: ${o.ended.reason} (${o.ended.point})` : !o.after || o.after.touching.length || o.after.fpm <= 0 ? 'not flying and climbing 20 s after liftoff' : null);
+  const cannot = all.filter(why), can = all.filter((o) => !why(o)), tight = can.filter((o) => !o.at50 || o.at50.leftFt < 0), scraped = all.filter((o) => o.touched.length);
+  console.log(`  it leaves ${can.length} of the ${all.length} ends: the nosewheel off at ${Math.min(...can.map((o) => o.nose)).toFixed(0)} to ${Math.max(...can.map((o) => o.nose)).toFixed(0)} kt, liftoff at ${Math.min(...can.map((o) => o.off.kt)).toFixed(0)} to ${Math.max(...can.map((o) => o.off.kt)).toFixed(0)} kt after ${feet(Math.min(...can.map((o) => o.off.rollFt)))} to ${feet(Math.max(...can.map((o) => o.off.rollFt)))} ft, with ${feet(Math.min(...can.map((o) => o.off.leftFt)))} ft of runway left at the least`);
+  console.log(`  the ends it cannot leave (${cannot.length}): ${cannot.map((o) => `${o.name} (${feet(o.at.runway.lengthFt)} ft: ${why(o)})`).join('; ') || 'none'}`);
+  console.log(`  of those it leaves, past the runway's end before its wheels are 50 ft up (${tight.length}): ${tight.map((o) => `${o.name} (${o.at50 ? feet(o.at50.leftFt) : 'never'})`).join(', ') || 'none'}`);
+  console.log(`  something besides its wheels touches at ${scraped.length}: ${scraped.map((o) => `${o.name} (${o.touched.join(', ')})`).join('; ') || 'none'}`);
+  for (const o of all) assert.equal(o.stepsOutside, 0, `${o.name}: no step outside its patch`);
+  // The landing, at each runway's height.
+  const IN = 1000, ways = [...new Map(ends.map((end) => [end.way, end])).values()].toSorted((a, b) => a.at.runway.lengthFt - b.at.runway.lengthFt), m = await moduleOf(F35A);
+  assert.equal(ways.length, 27, 'each runway once');
+  const rows = ways.map((end) => {
+    const { lengthFt, ident, farIdent } = end.at.runway, heightFt = end.at.heightFt, l = landing(m, F35A, { knots: 150, flareFt: 30, flareDeg: 5, fieldFt: heightFt });
+    assert.ok(l.ended === null && l.stopped && l.down.touching.every((name) => /main wheel/.test(name)), `${end.name}: it lands on its main wheels and stops`);
+    return { name: `${fieldName(end.way)} ${ident}/${farIdent}`, lengthFt, heightFt, touchKt: l.down.groundKt, sinkFpm: l.touchdowns[0]?.sinkFpm ?? NaN, ft: l.ft, fits: IN + l.ft <= lengthFt };
+  });
+  const cell = (x, width) => x.toString().padStart(width);
+  console.log(`\n  the F-35A's landing off its 150 knot final, the Brakes on at the touch, at each runway's height:\n  ${'runway'.padEnd(34)} ${cell('length', 7)} ${cell('height', 7)} ${cell('touch', 6)} ${cell('sink', 6)} ${cell('stop', 7)} ${cell('left', 7)}\n${rows.map((r) => `  ${r.name.padEnd(34)} ${cell(feet(r.lengthFt), 7)} ${cell(feet(r.heightFt), 7)} ${cell(r.touchKt.toFixed(0), 6)} ${cell(r.sinkFpm.toFixed(0), 6)} ${cell(feet(r.ft), 7)} ${cell(feet(r.lengthFt - IN - r.ft), 7)}${r.fits ? '' : '  does not fit'}`).join('\n')}\n  feet, knots and ft/min. touch: its speed over the ground at the touch; sink: its sink rate there; stop: from the touch; left: the runway left beyond the stop after a touchdown ${feet(IN)} ft in (negative: off the end)`);
   console.log(`  the stop: ${feet(Math.min(...rows.map((r) => r.ft)))} to ${feet(Math.max(...rows.map((r) => r.ft)))} ft; it fits ${rows.filter((r) => r.fits).length} of the ${rows.length} runways; not: ${rows.filter((r) => !r.fits).map((r) => `${r.name} (${feet(r.lengthFt)} ft)`).join(', ') || 'none'}; the tightest that fit: ${rows.filter((r) => r.fits).slice(0, 3).map((r) => `${r.name} (${feet(r.lengthFt - IN - r.ft)} ft left)`).join(', ')}`);
 });
 
