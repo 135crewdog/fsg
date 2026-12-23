@@ -62,6 +62,9 @@ const IN = 0.0254;
 // pixels    the largest texture it may have, if not docs/models.md's 1,024 (the KC-135R's 2,048, the owner's word).
 // pods      engine pods that hang below the wing, left out of "gear up, the airplane is half a metre shallower" (the
 //           KC-135R's, whose inboard pair hang 1.37 ft above its tyres, as the real jet's nearly do).
+// level     its three tyres stand on one level line, checked on the model before there is an aircraft file to check it.
+// doors     its gear doors: with these, "gear up, nothing of the gear is outside the airframe" is checked, not only looked at.
+// exitM     for one engine, its opening as read off the model by hand: how far across, metres, and how close measure.mjs must be.
 // An `aircraft` of null: a model that comes before its airplane's file. It is checked as a model; its wheels and engines
 // are checked against the file once there is one (the KC-135R's, milestone 6: its model in pull request 2, its file in 4).
 const MODELS = [
@@ -151,6 +154,26 @@ const MODELS = [
       aileron: '20 up and 15 down (the E&M manual by Johnsen, docs/milestones/7-data.md)', rudder: '25 each way (NACA ARR L4K07)',
     },
     hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the B-26B\'s, 13 ft 6 in', diameterM: 13.5 * 12 * IN, within: 0.05, hubs: ['propeller_left', 'propeller_right'] },
+  },
+  // Yi Tsung Lee's low-poly F-35A, the Lightning II's stand-in until the owner builds his own (milestone 8, pull request 2):
+  // made by models/convert-f35a.py. The plan's lines (docs/milestones/8.md, pull request 2): 15.67 m long and 10.67 m in
+  // span, each within 2%. Its airplane's file is pull request 3's, and so is the last word on the travels: no public source
+  // gives the real ones, and these are the script's estimates. Each flaperon is two parts, so that a part has one motion:
+  // `flaperon_` droops with the flaps and carries `aileron_`, which has the skin. The tails turn about their middles.
+  {
+    file: 'models/f35a.glb', aircraft: null, kind: 'borrowed',
+    real: { name: 'an F-35A\'s', lengthM: 15.67, spanM: 10.67, lengthWithin: 0.02, spanWithin: 0.02 },
+    textures: ['bay_doors', 'canopy', 'skin'], keys: 25, level: true, doors: ['door_main_left', 'door_main_right', 'door_nose_left', 'door_nose_right'],
+    motions: {
+      gear: ['door_main_left', 'door_main_right', 'door_nose_left', 'door_nose_right', 'leg_left', 'leg_nose', 'leg_right', 'link_lower', 'link_upper'],
+      flaps: { flaperon_left: [[0, 0], [-1, 20]], flaperon_right: [[0, 0], [-1, 20]], leflap_left: [[0, 0], [-1, 25]], leflap_right: [[0, 0], [-1, 25]] },
+      elevator: { tail_left: [[-1, 15], [1, 25]], tail_right: [[-1, 15], [1, 25]] },
+      aileron: { aileron_left: [[1, 20], [-1, 20]], aileron_right: [[-1, 20], [1, 20]] },
+      rudder: { rudder_left: [[-1, 30], [1, 30]], rudder_right: [[-1, 30], [1, 30]] },
+    },
+    asBuilt: { flaps: 'no public figure found', elevator: 'no public figure found', aileron: 'no public figure found', rudder: 'no public figure found' },
+    leading: ['leflap_left', 'leflap_right'], hinged: ['aileron', 'rudder'], engines: 1, exitM: { across: 0.894, within: 0.02 },
+    leftOut: /weapon|store|bomb|missile|pylon|pilot/i,
   },
   // The owner's F-4C as the F-4C wears it (since version 0.0.28 its first and only airplane; from milestone 3 re-planned,
   // pull request 3, the simple F-4C wore it as a second row, after the NASA F-4C's): the model's own particulars

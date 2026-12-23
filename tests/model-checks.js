@@ -65,9 +65,25 @@ export function checkModel(model) {
   /** Every vertex of one part (and the parts it carries), where it is in the model's axes (x right, y up, z aft), in a pose. */
   const points = (name, positions) => verticesUnder(glb, named(name), world(positions));
   const everyPoint = (positions) => json.scenes[json.scene ?? 0].nodes.flatMap((root) => verticesUnder(glb, root, world(positions)));
+  /** Every triangle of the named parts (and the parts they carry), its corners where they are in a pose. */
+  const faces = (names, positions) => {
+    const at = world(positions), out = [];
+    const under = (index) => [index, ...(json.nodes[index].children ?? []).flatMap(under)];
+    for (const index of new Set(names.flatMap((name) => under(named(name))))) {
+      const m = at[index], place = ([x, y, z]) => [0, 1, 2].map((r) => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+      for (const p of json.meshes[json.nodes[index].mesh]?.primitives ?? []) {
+        const corners = readAccessor(glb, p.attributes.POSITION).map(place), list = json.accessors[p.indices], from = json.bufferViews[list.bufferView].byteOffset;
+        const order = Array.from({ length: list.count }, (_, k) => (list.componentType === 5123 ? glb.bin.readUInt16LE(from + 2 * k) : glb.bin.readUInt32LE(from + 4 * k)));
+        for (let k = 0; k < order.length; k += 3) out.push([corners[order[k]], corners[order[k + 1]], corners[order[k + 2]]]);
+      }
+    }
+    return out;
+  };
   const span = (list, axis) => Math.max(...list.map((p) => p[axis])) - Math.min(...list.map((p) => p[axis]));
   const middle = (list, axis) => (Math.max(...list.map((p) => p[axis])) + Math.min(...list.map((p) => p[axis]))) / 2;
   const partsOf = (motion) => (Array.isArray(motions[motion]) ? motions[motion] : Object.keys(motions[motion]));
+  // Its rudder: one, or both fins' together (milestone 8, pull request 2: the F-35A).
+  const rudders = () => partsOf('rudder').flatMap((name) => points(name));
   // The model itself is checked once (`it`); what an aircraft file must agree with it on, for every airplane that wears it (`wears`).
   // Its three tyres, the steered wheel first (docs/models.md): a nosewheel airplane's, or the row's (a taildragger's).
   const tyreNames = model.wheels ?? ['wheel_nose', 'wheel_left', 'wheel_right'], steered = tyreNames[0];
@@ -127,7 +143,7 @@ export function checkModel(model) {
   });
 
   if (model.leftOut) {
-    it('only the outside of FlightGear\'s model is in it: its paint, and none of its cabin', () => {
+    it(`a borrowed model brought nothing the game leaves out (${model.leftOut.source.replaceAll('|', ', ')})`, () => {
       for (const name of [...json.nodes, ...json.meshes, ...json.materials].map((x) => x.name)) assert.doesNotMatch(name, model.leftOut);
     });
   }
@@ -142,9 +158,9 @@ export function checkModel(model) {
     assert.ok(Math.abs(wide / real.spanM - 1) < real.spanWithin, `span ${wide}`);
     // Nose along -Z, right wing along +X, up along +Y: the nose wheel is ahead of the main wheels (a tailwheel
     // behind them), the rudder at the back and above the wheels, and it is the same either side.
-    const back = (name) => (middle(points(name), 2) - box.min[2]) / length;
-    assert.ok((steered === 'wheel_tail' ? back(steered) > back('wheel_left') : back(steered) < back('wheel_left')) && back('rudder') > 0.8, 'nose to -Z: the rudder is in the last fifth of its length');
-    assert.ok(middle(points('rudder'), 1) > middle(points(steered), 1) + 1, 'up along +Y: the rudder is above the wheels');
+    const behind = (list) => (middle(list, 2) - box.min[2]) / length, back = (name) => behind(points(name));
+    assert.ok((steered === 'wheel_tail' ? back(steered) > back('wheel_left') : back(steered) < back('wheel_left')) && behind(rudders()) > 0.8, 'nose to -Z: the rudder is in the last fifth of its length');
+    assert.ok(middle(rudders(), 1) > middle(points(steered), 1) + 1, 'up along +Y: the rudder is above the wheels');
     assert.ok(Math.abs(middle(all, 0)) < 0.05 && Math.abs(middle(points('airframe'), 0)) < 0.05, 'the centreline is x = 0');
     assert.ok(box.min[1] < 0 && box.max[1] > 0 && box.min[2] < 0 && box.max[2] > 0, 'the origin is inside the airplane');
   });
@@ -193,7 +209,7 @@ export function checkModel(model) {
     // At rest it is the same either side, and every control is centred.
     const resting = everyPoint();
     assert.ok(Math.abs(Math.max(...resting.map((p) => p[0])) + Math.min(...resting.map((p) => p[0]))) < 0.02, 'the same either side at rest');
-    assert.ok(Math.abs(middle(points('rudder'), 0)) < 0.02, 'the rudder sits on the centreline');
+    assert.ok(Math.abs(middle(rudders(), 0)) < 0.02, 'the rudder sits on the centreline');
     for (const part of model.slides ?? []) {
       const up = points(part, { flaps: 0 }), down = points(part, { flaps: 1 });
       assert.ok(middle(down, 2) > middle(up, 2) && middle(down, 1) < middle(up, 1), `the ${part} slide back and down as they lower`);
@@ -232,11 +248,66 @@ export function checkModel(model) {
     }
   });
 
+  if (model.level) {
+    it('gear down, its three tyres stand on one level line within an inch', () => {
+      const lowest = tyreNames.map((name) => bounds(points(name)).min[1]);
+      say(`its tyres' lowest points: ${tyreNames.map((name, k) => `${name} ${(lowest[k] / FT).toFixed(3)} ft`).join(', ')}`);
+      assert.ok(Math.max(...lowest) - Math.min(...lowest) <= IN);
+    });
+  }
+
+  if (model.doors) {
+    it('gear up, nothing of the gear is outside the airframe: its doors\' outlines lie on the skin within 4 cm (a door is 3 thick), and its legs and wheels are inside', () => {
+      const doors = model.doors, up = { gear: 0 }, inside = partsOf('gear').filter((name) => !doors.includes(name));
+      const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], less = (a, b) => a.map((v, k) => v - b[k]);
+      // How far a point is from a triangle (Ericson, Real-Time Collision Detection, 5.1.5: over the face, or else off its nearest edge).
+      const off = (p, [a, b, c]) => {
+        const n = cross(less(b, a), less(c, a)), size = Math.hypot(...n);
+        if (size > 0 && [[a, b], [b, c], [c, a]].every(([s, e]) => dot(cross(less(e, s), less(p, s)), n) >= 0)) return Math.abs(dot(less(p, a), n)) / size;
+        return Math.min(...[[a, b], [b, c], [c, a]].map(([s, e]) => {
+          const along = less(e, s), t = Math.min(1, Math.max(0, dot(less(p, s), along) / (dot(along, along) || 1)));
+          return Math.hypot(...less(p, s.map((v, k) => v + t * along[k])));
+        }));
+      };
+      // The doors: every corner of a door's outline (an edge that only one of its faces has) against the airframe, or against the door it closes on.
+      const outline = (triangles) => {
+        const key = (p) => p.map((v) => v.toFixed(4)).join(), edges = new Map();
+        for (const t of triangles) for (const [p, q] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]]) { const k = [key(p), key(q)].sort().join('|'); (edges.get(k) ?? edges.set(k, []).get(k)).push(p, q); }
+        return [...edges.values()].filter((ends) => ends.length === 2).flat();
+      };
+      let worst = 0;
+      for (const door of doors) {
+        const rest = faces(['airframe', ...doors.filter((name) => name !== door)], up);
+        for (const p of outline(faces([door], up))) worst = Math.max(worst, Math.min(...rest.map((t) => off(p, t))));
+      }
+      say(`gear up, its doors' outlines are ${(worst * 100).toFixed(1)} cm or less from the skin`);
+      assert.ok(worst < 0.04, `a door's outline is ${worst} m from the skin`);
+      // The rest: from every point of it, the airplane's skin is above and below, to the left and right, ahead and behind. Looked
+      // for 2 cm to either side too, or a point just over the seam where two doors meet would be seen through it.
+      const others = json.nodes.filter((n) => n.mesh !== undefined && !partsOf('gear').includes(n.name) && !tyreNames.includes(n.name) && n.name !== 'canopy').map((n) => n.name);
+      const skin = faces([...others, ...doors], up);
+      const hit = (p, axis, way) => skin.some(([a, b, c]) => {
+        const [i, j] = [0, 1, 2].filter((k) => k !== axis);
+        const area = (q, r, s) => (r[i] - q[i]) * (s[j] - q[j]) - (r[j] - q[j]) * (s[i] - q[i]), whole = area(a, b, c);
+        if (Math.abs(whole) < 1e-12) return false;
+        const u = area(p, b, c) / whole, v = area(a, p, c) / whole, w = 1 - u - v;
+        return u >= 0 && v >= 0 && w >= 0 && (u * a[axis] + v * b[axis] + w * c[axis] - p[axis]) * way > 0;
+      });
+      const covered = (p, axis, way) => [0, 0.02, -0.02].some((aside) => hit(p.map((v, k) => (k === (axis ? 0 : 1) ? v + aside : v)), axis, way));
+      const seen = new Set();
+      for (const name of inside) for (const p of points(name, up)) for (const axis of [0, 1, 2]) for (const way of [-1, 1]) if (!covered(p, axis, way)) seen.add(name);
+      assert.deepEqual([...seen], [], 'the parts that can be seen');
+      // And the test can fail: gear down, every wheel is out.
+      for (const name of tyreNames) assert.ok(points(name).some((p) => !covered(p, 1, -1)), `${name} is outside, gear down`);
+    });
+  }
+
   if (model.engines) {
-    it(`models/measure.mjs finds its ${model.engines} engine exits, the same either side`, () => {
+    it(`models/measure.mjs finds its ${model.engines} engine exit${model.engines === 1 ? ', on the centreline' : 's, the same either side'}`, () => {
       const exits = engineExits(glb), half = model.engines / 2;
       exits.forEach((exit, k) => say(`exit ${k + 1} of ${exits.length}: its middle [${exit.at.map((feet) => feet.toFixed(2)).join(', ')}] ft forward, right and down, its opening ${(2 * exit.radius).toFixed(2)} ft across`));
       assert.equal(exits.length, model.engines);
+      if (model.exitM) assert.ok(Math.abs(exits[0].radius * FT * 2 / model.exitM.across - 1) < model.exitM.within, `the opening is ${exits[0].radius * FT * 2} m across, not ${model.exitM.across} m`);
       for (let k = 0; k < half; k++) {
         const left = exits[k], right = exits[model.engines - 1 - k];
         assert.ok(Math.abs(left.at[0] - right.at[0]) < 0.01 && Math.abs(left.at[1] + right.at[1]) < 0.01 && Math.abs(left.at[2] - right.at[2]) < 0.01 && Math.abs(left.radius - right.radius) < 0.01, `exits ${k + 1} and ${model.engines - k} are a pair`);
