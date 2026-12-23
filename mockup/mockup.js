@@ -31,14 +31,16 @@ const STATES = {
 };
 
 // ---- the airplanes: two speeds and the paint (the owner, 23 December 2026) ----
-// Rotate at the takeoff flaps, approach at full: the owner's own speeds, as docs/speeds.md has them today. The Mustang
-// lifts its tail and flies off, so its first is a takeoff speed, about where it lifts off (the owner, 23 December 2026):
-// 96 knots, flown with a third of back tilt from 90 (tests/p51d-ground.test.js). What each wears is read off its model
-// and models/CREDITS.md; the words are a draft, his to change.
+// What each airplane does, flown, to the nearest knot (the owner, the same day: "I want actual rotate (takeoff, if
+// appropriate) and approach speed on the screen"). Rotate: where full back tilt lifts the nosewheel at the takeoff
+// flaps: 148.39, 132.0 and 78.46 (tests/f4c, kc135r-ground, b26b-ground). The Mustang lifts its tail and flies off, so
+// its first is where it lifts off, with a third of back tilt from 90 knots: 96.1 (p51d-ground). Approach: the 3 degree
+// final each is trimmed for and flown down, gear and full flaps. What each wears is read off its model and
+// models/CREDITS.md; the words are a draft, his to change.
 const SAYS = {
-  f4c: { name: 'F-4C Phantom II', rotate: ['1/2', 150], approach: ['full', 150], paint: 'Painted as Robin Olds’ Phantom, “SCAT XXVII”.' },
-  p51d: { name: 'P-51D Mustang', takeoff: ['1/2', 95], approach: ['full', 105], paint: 'Bare metal, as delivered in March 1944.', credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
-  kc135r: { name: 'KC-135R Stratotanker', rotate: ['20°', 137], approach: ['50°', 149], paint: 'Painted as “High Life” of the 100th ARW.' },
+  f4c: { name: 'F-4C Phantom II', rotate: ['1/2', 148], approach: ['full', 150], paint: 'Painted as Robin Olds’ Phantom, “SCAT XXVII”.' },
+  p51d: { name: 'P-51D Mustang', takeoff: ['1/2', 96], approach: ['full', 105], paint: 'Bare metal, as delivered in March 1944.', credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
+  kc135r: { name: 'KC-135R Stratotanker', rotate: ['20°', 132], approach: ['50°', 149], paint: 'Painted as “High Life” of the 100th ARW.' },
   b26b: { name: 'B-26B Marauder', rotate: ['30°', 78], approach: ['40°', 122], paint: 'Painted as “Flak-Bait” of the 322nd Bomb Group.' },
 };
 const PICKS = [...LIST.map(({ aircraft }) => aircraft.model), RANDOM.model];
