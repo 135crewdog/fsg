@@ -2,6 +2,12 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.69
+
+- The F-35A Lightning II joins the fleet, fifth and last, and the only fly-by-wire one. Tilt asks for g and for a roll rate; with the phone level it holds the climb or dive you set, at any speed and power. It will not stall or over-g. It has no trim.
+- It has Gear, Boards and Brakes, the rudder slider, and one afterburner above MIL. There is no Flaps button: its flaps go down and up with the gear.
+- Its picture is Yi Tsung Lee's F-35A, a stand-in. Random can draw it too.
+
 ## 0.0.68
 
 - The Airplane tab shows the airplanes: each one turns slowly under the game's sky, with an arrow to the next and the one before, and Random last. Under it are its name, the speed to rotate at (the Mustang's takeoff speed), the speed to fly down final, each with its flaps, and a line on its paint.

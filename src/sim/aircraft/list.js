@@ -18,6 +18,9 @@
 //
 // Since version 0.0.65 it is four, the B-26B fourth (milestone 7, docs/milestones/7.md, pull request 5).
 //
+// Since version 0.0.69 it is five, the F-35A fifth and last, the only fly-by-wire one (milestone 8, docs/milestones/8.md,
+// pull request 6).
+//
 // Since version 0.0.61 the picker has a last option, Random (milestone 6.5, docs/milestones/6.5.md, pull request 2;
 // issue #139: "Stay on random, I think", the owner, 19 December 2026). It is a choice, not an airplane: kept as
 // `random`, and each fresh start of the app draws one of the list (`draw`, below), never the one the visit before
@@ -26,6 +29,7 @@
 // Since version 0.0.67 (milestone 7.1, docs/milestones/7.1.md, pull request 3) it draws at each New flight, never the
 // airplane just flown, and an airplane is changed without a reload.
 import { B26B } from './b26b.js';
+import { F35A } from './f35a.js';
 import { F4C } from './f4c.js';
 import { KC135R } from './kc135r.js';
 import { P51D } from './p51d.js';
@@ -36,6 +40,7 @@ export const LIST = Object.freeze([
   Object.freeze({ aircraft: P51D, name: 'P-51D' }),
   Object.freeze({ aircraft: KC135R, name: 'KC-135R' }),
   Object.freeze({ aircraft: B26B, name: 'B-26B' }),
+  Object.freeze({ aircraft: F35A, name: 'F-35A' }),
 ]);
 
 /** The same airplanes by their model name, as the Worker is asked for them ("fly", { aircraft: model }). */

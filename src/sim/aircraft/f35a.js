@@ -4,9 +4,9 @@
 //
 // A fly-by-wire airplane has an FCS and no copilot (docs/who-does-what.md): the tilt goes to the FCS in its
 // aircraft file, which works the shared control run's stick and rudder, so these settings have no `assists`,
-// no trim and no flap settings. It is flown headless so far (in the air, tests/f35a-fcs.test.js; on its wheels,
-// tests/f35a-ground.test.js; the bare airframe, with the FCS switched off, tests/f35a.test.js), and it is not
-// in the app's list until pull request 6.
+// no trim and no flap settings. Flown headless in the air (tests/f35a-fcs.test.js), on its wheels
+// (tests/f35a-ground.test.js) and as the bare airframe, with the FCS switched off (tests/f35a.test.js). In the app since
+// 0.0.69 (pull request 6): fifth and last in the picker (src/sim/aircraft/list.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -60,6 +60,37 @@ export const F35A = {
   },
   /** How the tilt's stick is sent: the fleet's way, pitch straight and roll through the softer middle (f4c.js). */
   stick: { pitch: 'straight', roll: 'gentle' },
+  /**
+   * The engine's numbers, sent beside every state (src/sim/flight-run.js), as the F-4C's are: its thrust, lb, and what its
+   * afterburner gives, 0 to 1 (the aircraft file's own number), which the plume reads.
+   */
+  engines: {
+    thrust: ['propulsion/engine[0]/thrust-lbs'],
+    afterburner: ['fcs/afterburner-norm'],
+  },
+  /**
+   * The afterburner plume (src/render/plume.js), one, lit by `afterburner` above; the F-4C's settings say what each number is.
+   *   exits     the middle of the engine's exit, the tips of the nozzle's teeth, ft forward, right and down from the centre
+   *             of gravity: the model's, as models/measure.mjs finds it (docs/models.md). tests/plume.test.js holds it to the
+   *             model within an inch.
+   *   radiusFt  half of the exit's 2.93 ft
+   *   flame     the F135's, by the plan (section 4, "Plume"): from two DVIDS photographs at dusk, pale pink-orange, whiter
+   *             at the nozzle, a quarter to a third of the jet's length (3.9 to 5.2 m of its 15.7), faint diamonds. The
+   *             colours are matched by eye: the owner's phone is their test.
+   */
+  plumes: {
+    exits: [[-17.87, 0, 0]],
+    radiusFt: 1.465,
+    flame: {
+      minLength: 1.6, maxLength: 4.8,
+      sheath: 0xff8a6a,     // the flame's body: pale pink-orange
+      core: 0xffeedd,       // whiter at the nozzle
+      coreLength: 0.4,
+      glow: 0xffb48a,       // the nozzle's hot inside, seen from behind
+      diamonds: 0.25,
+      body: 0.6,
+    },
+  },
   /** Where MIL is on the game's throttle, 0 to 1: beyond it is the afterburner. The aircraft file's throttle system has the same number (fcs/mil-throttle-norm); tests/f35a.test.js holds the two together. */
   mil: 0.8,
   /** A jet: the HUD shows its power as a jet's (src/hud.js). */
@@ -73,7 +104,7 @@ export const F35A = {
   /**
    * The buffet the chase camera shakes with (src/sim/buffet.js), by the angle of attack: from 20 degrees, full at
    * 26, the real jet's "heavy buffet" band (the plan, section 4). So nothing on final, at 13 degrees, and all of
-   * it at the FCS's limit. The owner's phone is its test (pull request 6).
+   * it at the FCS's limit. The owner's phone is its test.
    */
   buffet: { onsetDeg: 20, fullDeg: 26 },
   /**
@@ -104,4 +135,12 @@ export const F35A = {
     aileron: { from: 'fcs/left-aileron-pos-rad', minus: 'fcs/right-aileron-pos-rad', at: [-40 * DEG, 0, 40 * DEG] },
     rudder: { from: 'fcs/rudder-pos-rad', at: [30 * DEG, 0, -30 * DEG] },
   },
+  /**
+   * What the menu's Airplane tab says of it (src/ui/airplane.js), as the F-4C's: his own two speeds, with no flap setting
+   * beside them, since the FCS has the flaps. The line on its paint is his (23 December 2026): the 65th Aggressor Squadron's
+   * splinter scheme, the paint his own model will wear, from a picture he chose; the stand-in wears its author's grey
+   * (models/CREDITS.md). The credit is the stand-in's.
+   */
+  tab: { name: 'F-35A Lightning II', rotate: 150, approach: 150, paint: 'Painted as a splinter Aggressor of the 65th AGRS.',
+    credit: 'Model: Yi Tsung Lee, CC BY 4.0' },
 };

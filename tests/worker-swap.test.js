@@ -5,6 +5,8 @@
 // four airplanes' files as the page gives them, flies the four in turn five times over; each airplane then flies 5 s at
 // full throttle the same bit for bit as in a Worker given it alone; the heap in use after the twentieth flight is no more
 // than 1% above that after the fourth."
+// Since 0.0.69 (milestone 8, pull request 6) there are five, the F-35A the fifth: the same line, the heap after the last of the
+// twenty-five flights against that after the fifth.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -56,16 +58,16 @@ test('the page gives the Worker every listed airplane\'s files, each once', () =
 });
 
 for (const build of Object.keys(BUILDS)) {
-  test(`${BUILDS[build].name}: one Worker flies the four in turn five times over, its memory flat, and each then flies the same bit for bit as in a Worker given it alone`, async () => {
+  test(`${BUILDS[build].name}: one Worker flies the five in turn five times over, its memory flat, and each then flies the same bit for bit as in a Worker given it alone`, async () => {
     const all = await workerWith(build, filesFor()), heaps = [];
     for (let k = 0; k < 5; k++) for (const { aircraft } of LIST) {
       const reply = await all.fly(aircraft);
       assert.equal(reply.aircraft, aircraft.model);
       heaps.push(await all.heap());
     }
-    assert.equal(heaps.length, 20);
-    assert.ok(heaps[19] <= heaps[3] * 1.01, `the heap in use: ${heaps[3]} bytes after the fourth flight, ${heaps[19]} after the twentieth`);
-    console.log(`  ${BUILDS[build].name}: the heap in use, ${heaps[3].toLocaleString('en-US')} bytes after the fourth flight and ${heaps[19].toLocaleString('en-US')} after the twentieth`);
+    assert.equal(heaps.length, 25);
+    assert.ok(heaps[24] <= heaps[4] * 1.01, `the heap in use: ${heaps[4]} bytes after the fifth flight, ${heaps[24]} after the twenty-fifth`);
+    console.log(`  ${BUILDS[build].name}: the heap in use, ${heaps[4].toLocaleString('en-US')} bytes after the fifth flight and ${heaps[24].toLocaleString('en-US')} after the twenty-fifth`);
     for (const { aircraft, name } of LIST) {
       const alone = await workerWith(build, filesFor([aircraft]));
       const parked = [await all.fly(aircraft), await alone.fly(aircraft)];

@@ -126,7 +126,8 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   // ['f4c', 'c172p']). Version 0.0.28, the owner's decision of 28 November 2026: the F-4C alone, by its plain name.
   // Version 0.0.52 (milestone 5, pull request 7): the F-4C and the P-51D. Version 0.0.56 (milestone 6, pull request 6): and the KC-135R.
   // Version 0.0.65 (milestone 7, pull request 5): and the B-26B.
-  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c', 'p51d', 'kc135r', 'b26b']);
+  // Version 0.0.69 (milestone 8, pull request 6): and the F-35A.
+  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c', 'p51d', 'kc135r', 'b26b', 'f35a']);
   assert.equal(AIRCRAFT.f4c, F4C);
   assert.equal(AIRCRAFT.p51d, P51D);
   assert.equal(AIRCRAFT.kc135r, KC135R);
@@ -204,7 +205,9 @@ test('the credits name the JSBSim that is pinned (in Settings), Hawaii\'s photog
   assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
   assert.ok(LIST.some(({ aircraft }) => aircraft === P51D), 'the P-51D is in the app, so its model is credited');
   assert.match(read('models/CREDITS.md'), /`p51d\.glb`[^]*Hal Van Engel[^]*GNU General Public License, version 2/, 'and its credit, with its authors, is with it in the repo');
-  assert.deepEqual(LIST.filter(({ aircraft }) => cardOf(aircraft.model).credit).map(({ name }) => name), ['P-51D'], 'the one model that is not the owner\'s');
+  assert.deepEqual(LIST.filter(({ aircraft }) => cardOf(aircraft.model).credit).map(({ name }) => name), ['P-51D', 'F-35A'], 'the two models that are not the owner\'s');
+  assert.equal(cardOf('f35a').credit, 'Model: Yi Tsung Lee, CC BY 4.0', 'the F-35A\'s, on its card (milestone 8, pull request 6)');
+  assert.match(read('models/CREDITS.md'), /`f35a\.glb`[^]*Yi Tsung Lee[^]*creativecommons\.org\/licenses\/by\/4\.0/, 'and in the repo with the licence\'s link and what was changed');
   assert.doesNotMatch(html, /Cessna|c172p/, 'nothing of the Cessna on the page');
   assert.equal([...html.matchAll(/class="about credits"/g)].length, 0, 'no line of credits under the menu');
   assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');
@@ -363,7 +366,7 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, every Ne
   assert.match(m, /homeFrom = startedFrom = ends\.find\(/, 'the first flight starts from 8R, so the first random end is never 8R');
   assert.equal(m.match(/newFlight\([^;]*, nextStart\(\)\);/g)?.length, 1, 'New flight (to 0.0.65, Fly with the switch on, and Restart)');
   assert.match(m, /const first = mode === 'start' && choice === launchedWith;\s*if \(!first \|\| randomOn \|\| !game \|\| game\.failed\) \{\s*await newFlight\(/, 'the first flight of a visit is the one already parked on 8R, but with the switch on or another airplane picked');
-  assert.equal(LIST.length, 4, 'the F-4C, the P-51D, since 0.0.56 the KC-135R and, since 0.0.65, the B-26B');
+  assert.equal(LIST.length, 5, 'the F-4C, the P-51D, since 0.0.56 the KC-135R, since 0.0.65 the B-26B and, since 0.0.69, the F-35A');
 });
 
 test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight starts with it as it is, and a tap tells the flight that is there (milestone 5, feel round 1; to 0.0.52 it was read only when a flight started); the Trim button only on a flight that flies it', () => {

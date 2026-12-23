@@ -79,6 +79,7 @@ for (const { aircraft, name } of LIST) {
     assert.ok(card, `${name} has a card`);
     const xmlPath = `aircraft/${aircraft.model}/${aircraft.model}.xml`;
     const xml = read(xmlPath);
+    const fbw = !aircraft.assists;   // no copilot: a fly-by-wire airplane (the F-35A, milestone 8)
     for (const row of card) {
       const why = `${name}, "${row.what}"`;
       assert.ok(row.from, `${why} says where it came from`);
@@ -98,9 +99,12 @@ for (const { aircraft, name } of LIST) {
         assert.match(row.from, /^Flown/, `${why}: its source says it was flown`);
       } else if (row.lives.startsWith('worked out, ')) {
         // Corner speed, the one number worked out (aircraft/simple/aero.xml): the clean stall times the square root of the g limit.
-        assert.deepEqual([file, number], ['aircraft/simple/aero.xml', 'simple/corner-speed-kt'], `${why}: the one worked-out number is corner speed`);
-        assert.match(read(file), /<function name="simple\/corner-speed-kt">\s*<product> <property> simple\/stall-clean-kt <\/property> <pow> <property> simple\/g-limit <\/property> <value> 0\.5 <\/value> <\/pow> <\/product>/, 'aero.xml works corner speed out as the stall times the square root of the g limit');
-        const corner = Number(declaredText(xml, 'simple/stall-clean-kt')) * Math.sqrt(Number(declaredText(xml, 'simple/g-limit')));
+        // On a fly-by-wire airplane the g limit is its FCS's (fbw/g-limit): the file's simple/g-limit is what the stick asks of the bare airframe.
+        const g = fbw ? 'fbw/g-limit' : 'simple/g-limit';
+        assert.deepEqual([file, number], fbw ? [xmlPath, g] : ['aircraft/simple/aero.xml', 'simple/corner-speed-kt'], `${why}: the one worked-out number is corner speed`);
+        assert.ok(row.what.startsWith('Corner speed'), why);
+        assert.match(read('aircraft/simple/aero.xml'), /<function name="simple\/corner-speed-kt">\s*<product> <property> simple\/stall-clean-kt <\/property> <pow> <property> simple\/g-limit <\/property> <value> 0\.5 <\/value> <\/pow> <\/product>/, 'aero.xml works corner speed out as the stall times the square root of the g limit');
+        const corner = Number(declaredText(xml, 'simple/stall-clean-kt')) * Math.sqrt(Number(declaredText(xml, g)));
         assert.equal(written, corner.toFixed(1), `${why}: the card writes ${written}, worked out to a tenth of a knot ${corner.toFixed(1)} (${corner})`);
       } else if (row.lives === 'Not in a file') {
         assert.match(row.from, /^The owner, \d{1,2} [A-Z][a-z]+ 20\d\d/, `${why}: the owner's word, with its date`);
@@ -135,6 +139,11 @@ for (const { aircraft, name } of LIST) {
       assert.equal(spans(takeoff.lives)[1], copilot.takeoff.knots, `${name}: the takeoff trim is the one the settings name`);
       for (const [, slowest] of copilot.slowest) assert.ok(card.some((r) => spans(r.lives)[1] === slowest), `${name}'s card has ${slowest}`);
     }
+    // A fly-by-wire airplane has no trim, so its card gives no trim speed (its file's two are the tests' own, for the bare airframe).
+    if (fbw) {
+      assert.ok(!card.some((r) => /trim/i.test(r.what) || /trim-speed/.test(r.lives)), `${name}'s card has no trim speed`);
+      return;
+    }
     // The file's trim speed for every flap setting is on the card.
     const trims = [...xml.matchAll(/<property value="[^"]+"> (simple\/trim-speed[^ ]*-kt) <\/property>/g)].map((m) => m[1]);
     assert.ok(trims.length >= 3, `${xmlPath} has its trim speeds`);
@@ -144,7 +153,8 @@ for (const { aircraft, name } of LIST) {
 
 // Milestone 7.1, pull request 4 (docs/milestones/7.1.md): the two speeds the menu's Airplane tab gives, from the settings,
 // against the card's rows: rotate, the owner's rotation speed; a taildragger's takeoff, its liftoff as flown, in whole
-// knots; and approach, the owner's speed with gear and full flaps, the last of his Simple Trim rows.
+// knots; and approach, the owner's speed with gear and full flaps, the last of his Simple Trim rows, or on a fly-by-wire
+// airplane, which has no trim, his approach speed's own row.
 test('the Airplane tab\'s two speeds are the card\'s', () => {
   for (const { aircraft, name } of LIST) {
     const card = cardFor(name), row = (what) => Number(numberText(card.find((r) => r.what.startsWith(what))?.value ?? ''));
@@ -152,6 +162,7 @@ test('the Airplane tab\'s two speeds are the card\'s', () => {
     assert.ok((rotate === undefined) === Boolean(aircraft.startsNoseUp) && (takeoff === undefined) !== Boolean(aircraft.startsNoseUp), `${name}: a rotate speed, or a taildragger's takeoff speed`);
     if (takeoff === undefined) assert.equal(rotate, row('Rotation: the owner\'s speed'), `${name}, rotate`);
     else assert.equal(takeoff, Math.round(row('Takeoff speed')), `${name}, takeoff`);
+    if (!aircraft.assists) { assert.equal(approach, row('Approach, gear down: the owner\'s speed'), `${name}, approach`); continue; }
     const landing = card.filter((r) => /^Simple Trim, .*: the owner's speed$/.test(r.what)).at(-1);
     assert.match(landing.what, /gear and (full flaps|flaps \d+)/, `${name}: the last is with gear and full flaps`);
     assert.equal(approach, Number(numberText(landing.value)), `${name}, approach`);

@@ -24,8 +24,8 @@ import { powerText } from '../src/hud.js';
 import { VARIANTS } from '../jsbsim/tests/lib/node.js';
 import { madeUpTimer } from './made-up-timer.js';
 
-test('b26b in the app: fourth in the picker, before Random; its buttons are Gear, the flap rocker and Brakes, no Boards, with the rudder slider; the rocker steps Up, 10°, 20°, 30°, 40° and starts at 30°; no MIL, no detent, no plumes; the HUD reads IDLE and its RPM', () => {
-  assert.deepEqual([...LIST, RANDOM].map(({ name }) => name), ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'Random']);
+test('b26b in the app: fourth in the picker (and to 0.0.68 last before Random); its buttons are Gear, the flap rocker and Brakes, no Boards, with the rudder slider; the rocker steps Up, 10°, 20°, 30°, 40° and starts at 30°; no MIL, no detent, no plumes; the HUD reads IDLE and its RPM', () => {
+  assert.deepEqual([...LIST, RANDOM].map(({ name }) => name), ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'F-35A', 'Random']);
   assert.deepEqual(buttonsFor(B26B).map(([, name]) => name), ['Gear', 'Flaps', 'Brakes'], 'Flaps is drawn as the rocker; no Boards');
   const stops = flapSettings(B26B);
   assert.deepEqual(stops.map(({ reads }) => reads), ['Up', '10°', '20°', '30°', '40°']);

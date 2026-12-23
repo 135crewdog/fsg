@@ -6,12 +6,12 @@ Every airplane's speeds in one public place, a speed card for each (the owner, 1
 
 **How to read a card.** Each row is one number: what it is, its value, where it lives, and where it came from.
 - **Where it lives** is a file and the number's name in it: an aircraft file (`aircraft/`), an airplane's settings (`src/sim/aircraft/`) or a checkride book (`tests/checkride/`). A test (`tests/speeds.test.js`) reads each file and fails if the card's number is not exactly the file's. Change a number in a file and its card changes in the same pull request.
-- **Worked out** is a number the shared physics works out from the file's own (corner speed): written to a tenth of a knot, and the test works it out too.
+- **Worked out** is a number worked out from the file's own (corner speed, by the shared physics' rule): written to a tenth of a knot, and the test works it out too.
 - **Flown** is a number a test flies and reports: the version it was flown on and the test that flies it. Fly the test again for today's figure. The test checks the test file is there.
 - **Not in a file** is the owner's word, with its date. The airplane's file holds the number that makes the airplane fly it.
 - A blank value is not known yet, and is listed at the foot of the page.
 
-**Simple Trim and the file's numbers.** The phone held level holds the owner's speed for each flap setting. The file's number beside it is a little different, because the thrust, along the nose, carries a little of the weight: each is set by flying it so that the airplane holds the owner's speed.
+**Simple Trim and the file's numbers.** On an analog airplane the phone held level holds the owner's speed for each flap setting. The file's number beside it is a little different, because the thrust, along the nose, carries a little of the weight: each is set by flying it so that the airplane holds the owner's speed.
 
 **Advanced Trim.** The copilot starts every flight in takeoff trim, Simple Trim's at the takeoff flap setting. By himself he never trims nose-up to slower than the slowest trim for the flaps, which is the approach speed for that setting.
 
@@ -160,6 +160,34 @@ Speeds are in knots, calibrated unless a row says true; g is the load factor.
 | Top speed at 5,000 ft: the book's figure | 241 kt true | `tests/checkride/b26b-book.js` `TOP_SPEED.value` | docs/milestones/7-data.md: 277.5 mph true at 31,000 lb, military power (AAF Eng-47-1675-A) |
 | Top speed at 16,000 ft, full throttle | 232.0 kt true | flown, 0.0.65, `tests/b26b.test.js` | Flown level: 11% low, as the engine here has no high blower |
 | Top speed at 16,000 ft: the book's figure | 261 kt true | `tests/checkride/b26b-book.js` `TOP_SPEED_HIGH.value` | docs/milestones/7-data.md: about 300 mph true, in high blower (AAF FS-M-19-1500-A) |
+
+## F-35A Lightning II
+
+The fleet's fly-by-wire airplane has no trim, so no trim speeds: with the phone level its FCS holds the line at any speed. Its flaps go with its gear.
+
+| What | Value | Where it lives | Where it came from |
+|---|---|---|---|
+| Rotation: the owner's speed | 150 kt | `tests/checkride/f35a-book.js` `ROTATION.value[0]` | docs/milestones/8.md: the owner, 23 December 2026 |
+| Nosewheel lifts | 147.3 kt | flown, 0.0.69, `tests/f35a-ground.test.js` | Flown: full afterburner, full back tilt from 100 knots |
+| Liftoff | 173.6 kt | flown, 0.0.69, `tests/f35a-ground.test.js` | Flown: the same takeoff; 1,358 ft of runway |
+| Approach, gear down: the owner's speed | 150 kt | `tests/checkride/f35a-book.js` `APPROACH.value` | docs/milestones/8.md: the owner, 23 December 2026; the wing is then at 13° and the nose 10° above the horizon on a 3° final |
+| Stall, clean: the wing's own, which the FCS never lets it reach with air over it | 126 kt | `aircraft/f35a/f35a.xml` `simple/stall-clean-kt` | Set by flying it: no stall speed is public, and with this it flies level at the FCS's 30° at 120 knots, the demo's slow pass (`docs/milestones/8.md`, pull request 3) |
+| Stall, gear and flaps down: the same | 112 kt | `aircraft/f35a/f35a.xml` `simple/stall-landing-kt` | Set by flying it: with this the wing is at 13° at the approach speed (`docs/milestones/8.md`, pull request 3) |
+| Least level speed, at the FCS's 30°, clean | 120.1 kt | flown, 0.0.69, `tests/f35a.test.js` | Flown level at 1,000 ft with the power that takes, 53% throttle |
+| Least level speed, at the FCS's 30°, gear and flaps down | 103.0 kt | flown, 0.0.69, `tests/f35a.test.js` | Flown the same way |
+| Least drag, clean: slower than this it takes more power, not less | 285 kt | flown, 0.0.69, `tests/f35a.test.js` | Flown level at 1,000 ft, to 5 knots |
+| Least drag, gear and flaps down: the same | 200 kt | flown, 0.0.69, `tests/f35a.test.js` | Flown level at 1,000 ft, to 5 knots: so final, at 150, is on the back side of the drag curve |
+| Corner speed, where the wing can pull the FCS's 9 g | 378.0 kt | worked out, `aircraft/f35a/f35a.xml` `fbw/g-limit` | The clean stall times the square root of the g limit; the FCS holds the wing a little short of its stall, so it takes a few knots more |
+| G limit: full back tilt when fast | 9 g | `aircraft/f35a/f35a.xml` `fbw/g-limit` | Flightglobal, 7 February 2013: "rated at 9g"; the FCS's own number |
+| Push limit, negative: full forward tilt when fast | 3 g | `aircraft/f35a/f35a.xml` `fbw/g-limit-push` | An estimate (`docs/milestones/8.md`, section 4): no public figure for the push |
+| Over-g reported above | 9 g | `src/sim/aircraft/f35a.js` `limits.g` | Flightglobal, 7 February 2013 |
+| Limit speed, reported | 700 kt | `src/sim/aircraft/f35a.js` `limits.knots` | Flightglobal, 7 February 2013: "a maximum speed of 700 knots calibrated airspeed" |
+| Gear limit speed, reported | 300 kt | `src/sim/aircraft/f35a.js` `limits.gear.knots` | The Aviationist, 28 July 2020: "gear must be up by 300 knots" |
+| Top speed at 500 ft, full afterburner | 670.3 kt | flown, 0.0.69, `tests/f35a.test.js` | Flown level, Mach 1.02 |
+| Top speed at 500 ft, MIL | 616.0 kt | flown, 0.0.69, `tests/f35a.test.js` | Flown level, Mach 0.94 |
+| Top speed at sea level: the public figure | 700 kt | `tests/checkride/f35a-book.js` `TOP_KNOTS.value` | Flightglobal, 7 February 2013 |
+| Top speed at 45,000 ft, full afterburner | Mach 1.653 | flown, 0.0.69, `tests/f35a.test.js` | Flown level, its best height of those flown |
+| Top Mach: the public figure | Mach 1.6 | `tests/checkride/f35a-book.js` `TOP_MACH.value` | Flightglobal, 7 February 2013: "All variants of the F-35 are capable of flying at Mach 1.6" |
 
 ## Not known yet
 
