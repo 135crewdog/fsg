@@ -6,7 +6,8 @@
 // exit, the middle of its open speedbrake panels, the points of its airframe that reach the ground first with
 // the gear up, and whatever else hangs lowest with the gear down, at any attitude it might arrive in. In feet
 // from the model's origin (the centre of gravity), in body axes: [forward, right, down]. Since milestone 7 (pull
-// request 2, the B-26B), each propeller's hub too, and its size.
+// request 2, the B-26B), each propeller's hub too, and its size. Since milestone 8 (pull
+// request 2, the F-35A), a nozzle whose lip is cut into teeth.
 // tests/model.test.js checks an aircraft file's wheels and thrust points against these.
 
 import { readGlb, worldMatrices, verticesUnder, bounds, poseOf } from './glb.mjs';
@@ -114,6 +115,10 @@ export function speedbrakeAt(glb) {
  * found by a second rule (fanExits, below). An engine has one exit: where a rim found by the first rule lies on a
  * fan's axis (the back of its fan's hub), the fan's exit is the engine's. The F-4C's two are found as they were, to
  * the last digit.
+ *
+ * Milestone 8 (pull request 2), for the F-35A: an open pipe whose lip the first rule cannot join up, because it is cut
+ * into teeth or drawn with few sides (the F-35A's ten teeth stand 29 cm apart), is found about the axis of another rim
+ * on it, by the rings the fan's rule uses (in fanExits, below). The other models' exits are found as they were.
  */
 const STATION = 0.01, LINK = 0.2, LIP = 0.06, SMALLEST = 0.15;   // m
 export function engineExits(glb) {
@@ -141,7 +146,7 @@ export function engineExits(glb) {
       pipes.push({ at: body([cx, cy, cz]), radius: radius / FT });
     }
   }
-  const fans = fanExits(skin, stations, rims);
+  const fans = fanExits(skin, stations, rims, pipes);
   const onAxis = (pipe) => fans.some((fan) => Math.hypot(fan.at[1] - pipe.at[1], fan.at[2] - pipe.at[2]) * FT < AXIS);
   return [...pipes.filter((pipe) => !onAxis(pipe)), ...fans].sort((a, b) => a.at[1] - b.at[1]);
 }
@@ -161,11 +166,16 @@ export function engineExits(glb) {
  *     metre and a half behind it.
  * Of the rings on one axis that pass, the exit is the widest lip, where most of its stream leaves: at the lip's
  * rearmost edge, its opening the lip's inside (its edges within 6 cm of the widest).
+ *
+ * A jet's nozzle that narrows to a lip further aft looks the same from its front rim: a ring with something inside it
+ * behind. So first, on an axis where the first rule found no pipe, a ring is looked for that is itself an open pipe by
+ * that rule's own two tests (nothing inside it for a metre behind, nor for the half metre ahead); if there is one, the
+ * rearmost is the exit, at its teeth's tips if it has them. A fan's core has its plug inside it, and is not one.
  */
 const AXIS = 0.1;      // m: rims whose middles are this close across are on one axis
 const ROUND = 60;      // degrees: the most a ring's points may leave open between them
 const FAN = 0.3;       // m: the smallest fan nozzle's radius
-function fanExits(skin, stations, rims) {
+function fanExits(skin, stations, rims, pipes) {
   const axes = [];
   for (const [cx, cy] of rims) if (!axes.some(([x, y]) => Math.hypot(x - cx, y - cy) < AXIS)) axes.push([cx, cy]);
   const exits = [];
@@ -188,10 +198,17 @@ function fanExits(skin, stations, rims) {
         rings.push({ radius: group[0][0], cz: group.reduce((sum, g) => sum + g[2], 0) / group.length });
       }
     }
-    const fan = rings.filter(({ radius, cz }) => {
-      const any = (from, to, test) => skin.some((p) => p[2] > cz + from && p[2] < cz + to && test(across(p)));
-      return !any(0.1, 1, (r) => Math.abs(r - radius) < radius * 0.1) && any(0.1, 1.5, (r) => r < radius * 0.8);
-    });
+    const near = (cz, from, to, test) => skin.some((p) => p[2] > cz + from && p[2] < cz + to && test(across(p)));
+    if (!pipes.some((pipe) => Math.hypot(pipe.at[1] * FT - cx, -pipe.at[2] * FT - cy) < AXIS)) {
+      const within = (radius) => (r) => r < radius * 0.8;
+      const open = rings.filter(({ radius, cz }) => !near(cz, 0.05, 1, within(radius)) && !near(cz, -0.5, -0.05, within(radius)));
+      if (open.length) {
+        const lip = open.reduce((a, r) => (r.cz > a.cz ? r : a));
+        exits.push({ at: body([cx, cy, lip.cz]), radius: lip.radius / FT });
+        continue;
+      }
+    }
+    const fan = rings.filter(({ radius, cz }) => !near(cz, 0.1, 1, (r) => Math.abs(r - radius) < radius * 0.1) && near(cz, 0.1, 1.5, (r) => r < radius * 0.8));
     if (!fan.length) continue;
     const widest = Math.max(...fan.map((r) => r.radius)), lip = fan.filter((r) => r.radius > widest - LIP);
     const rear = lip.reduce((a, r) => (r.cz > a.cz ? r : a));

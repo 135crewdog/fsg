@@ -59,3 +59,20 @@ The owner's own model, built in Blender with Claude in his model chat, from draw
 It wears the markings of "Flak-Bait", the B-26B-25-MA 41-31773 of the 322nd Bomb Group: her nose art, her mission tally and her codes.
 
 It came into FSG on 22 December 2026 (milestone 7, pull request 2), checked against `docs/models.md` by `tests/model.test.js`. The owner attached the Blender file (its SHA-256 `d29497bfc62de65e2ebaae7535eb2f4c3ee1407b9bb39c4f490137c85c1a3af5`), and Claude Code ran its own script on it, in Blender 5.2.6 as a Python module, with nothing in the model changed. Its airplane's file, `aircraft/b26b/`, is written on its wheels and hubs (pull request 3), and it has been in the app since version 0.0.65 (pull request 5).
+
+## `f35a.glb`: the stand-in F-35A Lightning II (milestone 8)
+
+"Low poly 1:1 USAF F35A" by Yi Tsung Lee (https://sketchfab.com/WTigerTw), made for Cities: Skylines: https://sketchfab.com/3d-models/low-poly-11-usaf-f35a-dc727cb5c1404f26b3a29a7e2d50bb2b.
+
+**Licence: Creative Commons Attribution 4.0 (CC BY 4.0),** https://creativecommons.org/licenses/by/4.0/. The download itself says so, with the author's name and the link (read on 23 December 2026). It asks for the author's name, a link to the licence, and that changes are said: they are below.
+
+Sketchfab gives a download only to someone signed in, so the owner downloaded it: `low_poly_11_usaf_f35a.glb`, SHA-256 `6b1c5f998375f9344d536b39ba19241cca7a08ff63fe2bb28b02249a8aac2e56`. `models/convert-f35a.py` makes this file from it, and checks that fingerprint first.
+
+What the script changed (23 December 2026):
+- left out the weapons, their racks and the inside of their bays, and swung the bays' four doors shut;
+- took the airframe apart into its moving pieces, along the pieces and edges the author drew: no face is cut, and flat caps close the two tails' roots where they came off;
+- turned it to FSG's axes and moved its origin to a quarter of the way back on the wing's mean chord, at the height of the engine's exit. Its size is the author's;
+- wrote the gear and its doors, the flaps, elevator, ailerons and rudders as the five one-second motions `docs/models.md` asks for. The author's model has no motions: the doors shut on the openings they were drawn out of, and how the legs fold and how far the surfaces travel are FSG's estimates;
+- named the airframe and the three tyres as `docs/models.md` asks.
+
+It wears the author's own paint, the pictures unchanged: a dark grey F-35A of the 33rd Fighter Wing at Eglin (tail code EG). It is the Lightning II's picture until the owner builds his own. Its airplane's file comes in pull request 3, and it is not in the app yet (pull request 6).

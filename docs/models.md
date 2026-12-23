@@ -6,7 +6,8 @@
      propeller's size, and the stand-in P-51D. In milestone 6 (docs/milestones/6.md, pull request 2): the airframe's
      name, a hinge's rotation, spoilers that are the speedbrakes too, a fan engine's exit, a truck's tyres, and the
      owner's KC-135R. In milestone 7 (docs/milestones/7.md, pull request 2): two propellers, a disc's own material,
-     and the owner's B-26B. -->
+     and the owner's B-26B. In milestone 8 (docs/milestones/8.md, pull request 2): surfaces that are flap and aileron in
+     one, a nozzle with teeth, and the stand-in F-35A. -->
 # What the app needs from a 3D model
 
 This is the handoff between a model chat and the app: what an airplane's model must be.
@@ -43,6 +44,7 @@ Rules for the motions:
 - **`aileron` moves whatever rolls the airplane, the way the real one does.** On most airplanes that is two ailerons, one up and one down. The F-4 is different: its ailerons only go down, and a spoiler on top of the other wing comes up. For a left roll the right aileron goes down and the left spoiler rises, while the left aileron stays put; a right roll is the mirror image; at neutral everything is flush.
 - **One motion may move many parts.** `gear` moves all three legs and every door. `flaps` moves every flap panel, leading and trailing edge. `aileron` moves both ailerons, and the spoilers too if the airplane rolls with them, as the F-4 does.
 - **A part belongs to one motion only.** The app runs all five at once, so two motions moving the same part would fight.
+- **A surface that is flap and aileron in one,** as the F-35's flaperons are, is two parts, so that each has one motion: a parent in `flaps`, with no mesh in a borrowed stand-in, that droops it, and its child in `aileron`, which has the skin and rolls the airplane from wherever the droop has put it.
 - **Frame rate:** set the scene to 24 frames per second and key frames 0, 12 and 24. Use linear interpolation between keys, so half way in time is half way in travel. The exporter may write a key for every frame; that is fine.
 - **The file's own resting pose doesn't matter.** The app sets all five motions before it draws anything, and the tools and tests pose the model the same way: gear down, flaps up, controls at 0.5 s.
 - **Deflections are the real airplane's.** Check them against the references; for the F-4C they are about: stabilator 21° trailing edge up to 9° down; ailerons 30° down, with the spoiler on the other wing up 45°; rudder 30° each way; trailing-edge flaps 60° and leading-edge flaps 30°; speedbrakes 60°.
@@ -56,6 +58,8 @@ Rules for the motions:
 A jet's exits need nothing named: Claude Code measures the middle and the opening of each one from the model (`models/measure.mjs` finds them by their shape). Fore and aft and sideways, the aircraft file's thrust points are written there, and `tests/model.test.js` holds the two together, within an inch. The afterburner plumes start there too: the aircraft's settings carry the same measure (`plumes` in `src/sim/aircraft/`), and `tests/plume.test.js` holds each plume to its exit within an inch. In height the thrust line is the real airplane's, from its data, and the test reports how far that is from the model's exits.
 
 An exit must be a round rim, open at the back, with nothing of the airframe inside the opening for the first metre behind it, or the flame would come out through the skin.
+
+A lip cut into teeth, as the F-35's is, counts as round: its exit is at the teeth's tips.
 
 **A fan engine** (a turbofan, the KC-135R's CFM56) is not an open pipe: its fan stream leaves through a ring round its core, whose cowl and plug run on behind the fan nozzle. Its exit is the fan nozzle: a round rim at least 30 cm in radius, with the core inside it and nothing else in its stream for the metre behind it. Build the nacelle as the real one is, a fan nozzle round a core cowl and plug; nothing is named for it, and a nozzle drawn with as few as ten sides is found. Fore and aft and sideways, the aircraft file's thrust points are written at the middle of the fan nozzle's rearmost edge. A fan engine has no plume.
 
@@ -196,3 +200,26 @@ What `models/measure.mjs` finds on it, in feet forward, right and down from its 
 - **Its wheels.** With the gear down the airplane sits level on its tyres. The nosewheel is 17.70 ft ahead of the origin, 0.95 ft wide; each main wheel 1.51 ft behind it and 10.96 ft out, 1.58 ft wide. All three meet the ground 7.70 ft below it.
 - **Its propellers:** the hubs 10.91 ft ahead of the origin, 10.96 ft out and 0.45 ft above it, their axes 1° nose-up on the fuselage; the discs and the blades' tips 13.50 ft across, clearing the runway by 17 in. The spinners are a fixed part.
 - **Its wingtips:** 35.34 ft out, 1.97 ft behind the origin and 2.60 ft above it.
+
+### The stand-in F-35A
+
+`models/f35a.glb` is the Lightning II's picture until the owner builds his own (milestone 8, pull request 2; not in the app yet): "Low poly 1:1 USAF F35A" by Yi Tsung Lee, licence CC BY 4.0, converted by `models/convert-f35a.py` from the owner's download. `models/CREDITS.md` says whose it is and what the script changed. It is 15.73 m long and 10.76 m in span (a real F-35A's are 15.67 m and 10.67 m), 4,985 triangles in 0.5 MB, with its own three materials and three textures, the largest 1,024 pixels. Its origin is a quarter of the way back on the wing's mean chord, 4.62 m, measured from the wing it is drawn with, and at the height of the engine's exit.
+
+It has five motions, each one second, with a key for every frame at 24 frames a second. No public source found gives the real airplane's travels, so these are estimates, numbers at the top of the script: if the aircraft file (pull request 3) flies others, they change there and the script is run again.
+
+| Motion | What it moves | Travel |
+|---|---|---|
+| `gear` | two main legs with their braces and wheels, the nose leg with its light, links and wheel, and four doors | up and closed to down and locked: the doors open over the first quarter and stay open, the legs swing down over the rest |
+| `flaps` | both flaperons (`flaperon_left`, `flaperon_right`, which carry the ailerons) and the two leading-edge flaps | flaperons 20° down, leading edges 25° down |
+| `elevator` | the two all-moving tails, together | 15° trailing edge down (forward stick) to 25° up (back stick) |
+| `aileron` | the two flaperons' skins | 20° each way |
+| `rudder` | the rudders on both fins, together | 30° each way |
+
+The Boards show nothing: the real F-35A has no speedbrake panels, and slows by its other surfaces, which this model leaves where they are. The main legs swing forward, inward and turn, so that each wheel lies in the thickest of the shoulder; the author drew no wheel well for them, and part way through they pass through the painted skin inside the open door. The nose leg swings forward into the bay the author drew. Up, every point of the legs and wheels is inside the skin.
+
+What `models/measure.mjs` finds on it, in feet forward, right and down from its origin:
+- **Its wheels.** With the gear down the airplane sits level on its tyres, within a quarter of an inch. The nosewheel is 15.86 ft ahead of the origin, 0.60 ft wide, and meets the ground 7.18 ft below it; each main wheel 4.12 ft behind it and 6.47 ft out, 0.67 ft wide, 7.16 ft below it.
+- **Its engine exit:** the tips of the nozzle's teeth, 17.87 ft behind the origin, on the centreline and at its height, 2.93 ft across.
+- **Its lowest points.** Gear down, nothing but the tyres reaches the ground first at any attitude tried (nose 10° down to 20° up, 30° of bank). Gear up, the belly behind the weapon bays, 7.25 to 8.44 ft behind the origin and 3.87 ft below it.
+- **Its wingtips:** 17.65 ft out, 3.46 to 8.74 ft behind the origin and at its height. Banked on its wheels, one reaches the ground at 33°.
+- **Its tail's underside:** the booms under the tails, 22.07 ft behind the origin and 3.09 ft out, at its height: on the ground at 21.8° nose up. With full forward stick the tails' trailing edges, 1.21 ft lower, reach it at 19.1°.
