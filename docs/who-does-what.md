@@ -9,7 +9,7 @@ FSG is JSBSim for a phone, not an F-4C sim: the F-4C was the first airplane of t
 ## The words
 
 - **Two kinds of airplane, and only two:** analog and fly-by-wire. They do not mix. The P-51D, B-26B, F-4C and KC-135R are analog; the F-35A is fly-by-wire. An analog airplane has a copilot and no FCS; a fly-by-wire airplane has an FCS and no copilot.
-- **Pilot:** the player. The tilt, the throttle slider, the rudder slider, the buttons and the pause screen's switches.
+- **Pilot:** the player. The tilt, the throttle slider, the rudder slider, the buttons and the switches in Settings.
 - **Copilot:** makes the inputs the pilot has no way to make on a phone (`src/sim/assists.js`): the rudder in the air, the pedals that keep the airplane straight on its wheels, and the trim.
 - **FCS:** a fly-by-wire airplane's flight control system. Every one works the same way: tilt asks for g and for a roll rate, and the phone level holds 1 g.
 - **Simplified:** what the game leaves out, or rules, for every airplane.

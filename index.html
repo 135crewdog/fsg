@@ -1,22 +1,12 @@
 <!doctype html>
-<!-- After 135crewdog/wings, index.html, commit 6d689b7 (first copied at 557a8d0):
-     cut down to the picture, the pause button, the start, pause and crashed
-     screens, the HUD, the throttle and buttons, the motion-access screen, the
-     debug overlay and the rotate screen. FSG's own since: the airplane picker
-     on the pause screen (milestone 3 re-planned, pull request 2), in Settings only since
-     the P-51D joined the F-4C (milestone 5, pull request 7), with that model's credit over the photographs'
-     along the map's foot (the map draws the airplane from its model). Hawaii's
-     download line on the start screen, and Settings waiting for it, are
-     Wings' (milestone 4, pull request 5), and so is the pause screen's map on
-     the left of its menu, with its zoom button and the photographs' credit
-     along its foot (pull request 7). FSG's own: the settings in the owner's
-     order (6 December 2026): Airplane, HUD, Random runway, Crash override,
-     Debug overlay. The random runway switch is Wings' (pull request 8); the
-     Airplane row was hidden while the list had one airplane (to 0.0.51). FSG's own, the
-     owner's design of 7 December 2026 (milestone 4.5, pull request 7): the
-     rudder slider in the bottom-right corner under the buttons, the pause
-     button in the top-left corner, one-word buttons and the flap rocker. The owner's of 8 December 2026 (pull
-     request 12): the Trim button at the bottom left, inboard of the throttle, and the Advanced Trim switch. -->
+<!-- After 135crewdog/wings, index.html, commit 6d689b7 (first copied at 557a8d0): cut down to the picture, the pause
+     button, the HUD, the throttle and buttons, the debug overlay and the rotate screen, with the menu's switches and
+     map. FSG's own: the one menu screen (milestone 7.1, pull request 2: docs/milestones/7.1.md, the owner's idea #122),
+     in place of Wings' start, pause, crashed and motion-access screens: the same at launch, on a pause and after a
+     crash; its layout is the mockup's, as the owner judged it. The rudder slider in the bottom-right corner under the
+     buttons, the pause button in the top-left corner, one-word buttons and the flap rocker (the owner's design of 7
+     December 2026: milestone 4.5, pull request 7); the Trim button at the bottom left, inboard of the throttle, and the
+     Advanced trim switch (pull request 12). -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -68,82 +58,54 @@
     <button id="trim" aria-pressed="false" hidden>Trim<svg class="arrow" viewBox="0 0 10 7" aria-hidden="true"><path d="M1.5 5.5 5 2l3.5 3.5"/></svg></button>
   </div>
 
-  <section id="screen-start" class="screen">
-    <div class="card">
-      <h1>Flight Sim Game</h1>
-      <p class="sub">Hold the device like a steering wheel.</p>
-      <button id="fly" class="btn primary" disabled>Fly</button>
-      <button id="settings" class="btn" disabled>Settings</button>
-      <p id="download" class="sub" hidden></p>
-      <button class="btn update" hidden>New version, tap to update</button>
-      <!-- the app's version and JSBSim's, two lines (the owner, 11 December 2026): JSBSim's credit, which was under
-           the pause menu to 0.0.53 -->
-      <p class="about">FSG <span class="version"></span><br>JSBSim 1.3.3, LGPL 2.1</p>
-    </div>
-  </section>
+  <!-- the menu: a tab's panel, and down the right side a column that never changes. What the status line says and
+       which buttons are live is src/ui/menu.js's; src/main.js writes it -->
+  <main id="menu">
+    <div id="panel">
+      <!-- before Hawaii is on the device (data-empty): plain sea and the name -->
+      <section id="tab-map" class="map" role="tabpanel" aria-labelledby="to-map" data-empty>
+        <canvas id="map" aria-label="Map"></canvas>
+        <button id="zoom" aria-label="Zoom in">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M12.8 12.8 18 18M5.5 8.5h6"/><path class="plus" d="M8.5 5.5v6"/></svg>
+        </button>
+        <h1 id="name">Flight Sim Game</h1>
+        <p id="photos" class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>
+      </section>
 
-  <section id="screen-pause" class="screen" hidden>
-    <div class="map">
-      <canvas id="map" aria-label="Map"></canvas>
-      <button id="zoom" aria-label="Zoom in">
-        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M12.8 12.8 18 18M5.5 8.5h6"/><path class="plus" d="M8.5 5.5v6"/></svg>
-      </button>
-      <p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2<br>Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>
-    </div>
-    <div class="card" aria-label="Paused">
-      <button id="resume" class="btn primary">Resume</button>
-      <!-- Restart and Recenter side by side, so the menu with its fifth switch fits (the owner, 8 December 2026) -->
-      <div id="pair" class="pair">
-        <button id="restart" class="btn">Restart</button>
-        <button id="recenter" class="btn">Recenter</button>
-      </div>
-      <!-- the airplane picker (milestone 3 re-planned, pull request 2): the device's own picker, filled from
-           src/sim/aircraft/list.js by src/main.js; live once Fly is, and shown once there is a second airplane: in
-           Settings and, since 0.0.54, paused in flight too (the owner, 11 December 2026: "I should be able to pause,
-           pick a new plane, and start again"). A pick reloads the app to the start screen with that airplane -->
-      <div class="row">
-        <span id="aircraft-label">Airplane</span>
-        <select id="aircraft" class="picker" aria-labelledby="aircraft-label" disabled></select>
-      </div>
-      <div class="row">
-        <span id="hud-label">HUD</span>
-        <button id="hud-switch" class="switch" role="switch" aria-checked="true" aria-labelledby="hud-label"></button>
-      </div>
-      <div class="row">
-        <span id="random-label">Random runway</span>
-        <button id="random-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="random-label"></button>
-      </div>
-      <div class="row">
-        <span id="override-label">Crash override</span>
-        <button id="override" class="switch" role="switch" aria-checked="true" aria-labelledby="override-label"></button>
-      </div>
-      <div class="row">
-        <span id="copilot-trim-label">Advanced trim</span>
-        <button id="copilot-trim" class="switch" role="switch" aria-checked="false" aria-labelledby="copilot-trim-label"></button>
-      </div>
-      <div class="row">
-        <span id="dev-label">Debug overlay</span>
-        <button id="dev-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="dev-label"></button>
-      </div>
-      <button class="btn update" hidden>New version, tap to update</button>
-    </div>
-  </section>
+      <!-- the airplanes: their names, filled from src/sim/aircraft/list.js by src/main.js -->
+      <section id="tab-airplane" role="tabpanel" aria-labelledby="to-airplane" hidden>
+        <div id="aircraft" class="list" role="radiogroup" aria-labelledby="to-airplane"></div>
+        <p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2</p>
+      </section>
 
-  <section id="screen-crashed" class="screen" hidden>
-    <div class="card">
-      <h2 id="crash-title">Crashed</h2>
-      <p id="crash-why" class="about"></p>
-      <button id="crash-restart" class="btn primary">Restart</button>
-      <button class="btn update" hidden>New version, tap to update</button>
+      <!-- each row is all one switch -->
+      <section id="tab-settings" role="tabpanel" aria-labelledby="to-settings" hidden>
+        <div id="switches" class="list">
+          <button id="hud-switch" role="switch" aria-checked="true">HUD<i></i></button>
+          <button id="random-switch" role="switch" aria-checked="false">Random runway<i></i></button>
+          <button id="override" role="switch" aria-checked="true">Crash override<i></i></button>
+          <button id="copilot-trim" role="switch" aria-checked="false">Advanced trim<i></i></button>
+          <button id="dev-switch" role="switch" aria-checked="false">Debug overlay<i></i></button>
+        </div>
+        <div id="about">
+          <button id="update" class="btn primary" hidden>New version, tap to update</button>
+          <p class="about">FSG <span id="version"></span><br>JSBSim 1.3.3, LGPL 2.1</p>
+        </div>
+      </section>
     </div>
-  </section>
 
-  <section id="screen-denied" class="screen" hidden>
-    <div class="card">
-      <h2>Motion access denied</h2>
-      <p>Reopen FSG, tap Fly and allow motion. If it doesn't ask, allow motion in your browser's settings.</p>
+    <div id="column">
+      <div id="tabs" role="tablist">
+        <button id="to-map" role="tab" aria-selected="true">Map</button>
+        <button id="to-airplane" role="tab" aria-selected="false">Airplane</button>
+        <button id="to-settings" role="tab" aria-selected="false">Settings<span id="dot" hidden></span></button>
+      </div>
+      <p id="status" role="status"><b id="status-title"></b> <span id="status-text">Hold the device like a steering wheel.</span></p>
+      <button id="recenter" class="btn" disabled>Recenter</button>
+      <button id="resume" class="btn" disabled>Resume</button>
+      <button id="new-flight" class="btn primary" disabled>New flight</button>
     </div>
-  </section>
+  </main>
 
   <pre id="dev" hidden></pre>
 

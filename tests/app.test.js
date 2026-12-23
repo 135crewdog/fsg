@@ -102,7 +102,7 @@ test('sw.js caches every file the app loads, and lists only files that exist', (
 });
 
 test('the app flies the airplane picked from the one list, and the Worker\'s list is that list', () => {
-  // Milestone 3 re-planned, pull request 2: the pause screen's Airplane picker. The page's airplane is the saved
+  // Milestone 3 re-planned, pull request 2: the Airplane picker (since 0.0.66 the menu's Airplane tab). The page's airplane is the saved
   // choice (fsg.aircraft) from the one list, and its picker is filled from that list; the Worker's list is that
   // list. (From milestone 3's pull request 8 until then the app flew the F-4C alone: "const AIRCRAFT = F4C".)
   const main = code(read('src/main.js'));
@@ -113,7 +113,7 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   // Since 0.0.61 (milestone 6.5, pull request 2; #139): Random draws one of the list (src/sim/aircraft/list.js, aircraftOf), never the one flown before.
   assert.match(main, /const AIRCRAFT = aircraftOf\(savedAircraft, flownBefore\);/, 'the saved choice, the one Random draws, or the first in the list');
   assert.match(main, /try \{ localStorage\.setItem\(FLOWN_KEY, AIRCRAFT\.model\); \} catch/, 'what this visit flies is kept, for the next draw');
-  assert.match(main, /for \(const \{ aircraft, name \} of LIST\) picker\.add\(new Option\(name, aircraft\.model\)\);\npicker\.add\(new Option\(RANDOM\.name, RANDOM\.model\)\);/, 'the picker shows the list, and Random last');
+  assert.match(main, /for \(const \{ model, name \} of \[\.\.\.LIST\.map\(\(\{ aircraft, name \}\) => \(\{ model: aircraft\.model, name \}\)\), RANDOM\]\) \{/, 'the Airplane tab shows the list, and Random last');
   assert.match(code(read('src/sim/flight-run.js')), /^import \{ BY_MODEL \} from "\.\/aircraft\/list\.js";$/m);
   assert.equal(AIRCRAFT, BY_MODEL, 'the Worker\'s list is the list');
   assert.deepEqual(Object.keys(AIRCRAFT), LIST.map(({ aircraft }) => aircraft.model));
@@ -169,7 +169,7 @@ test('each JSBSim build is an Emscripten file with its .wasm beside it, and both
   assert.deepEqual(Object.keys(BUILDS), ['weh', 'jseh'], 'the fast build and the fallback');
 });
 
-test('the credits name the JSBSim that is pinned (on the start screen), and on the pause screen Hawaii\'s photographs and the P-51D\'s model', () => {
+test('the credits name the JSBSim that is pinned (in Settings), Hawaii\'s photographs (on the map) and the P-51D\'s model (on the Airplane tab)', () => {
   const tag = read('jsbsim/pins.env').match(/^JSBSIM_TAG=v(.+)$/m)[1];
   // The credits are the small print at the pause screen's foot (they left its menu so the menu fits a phone's screen).
   // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8), came back with it
@@ -186,13 +186,14 @@ test('the credits name the JSBSim that is pinned (on the start screen), and on t
   // make it simpler. FSG [version number] JSBSim [version number]", and of the licence's name, "JSBSim 1.3.3, LGPL 2.1 that's fine") JSBSim's credit is on the start screen, under the
   // app's version, and nothing is under the pause menu: this test's "<p class="about credits">Flight model: JSBSim
   // 1.3.3, LGPL 2.1</p> on the pause screen" is replaced. Its licence is in the repo, as the line below checks.
-  const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  const start = html.slice(html.indexOf('id="screen-start"'), html.indexOf('id="screen-pause"'));
-  assert.ok(start.includes(`<p class="about">FSG <span class="version"></span><br>JSBSim ${tag}, LGPL 2.1</p>`), `"FSG" and the version, then JSBSim ${tag} and its licence, on the start screen`);
-  assert.doesNotMatch(pause, /JSBSim/, 'and not on the pause screen');
+  // Since 0.0.66 (milestone 7.1, pull request 2) the one menu screen has them all: the photographs' along the map's
+  // foot, the P-51D's model on the Airplane tab, and FSG's version over JSBSim's credit in Settings.
+  const part = (from, to) => html.slice(html.indexOf(`id="${from}"`), html.indexOf(`id="${to}"`));
+  const map = part('tab-map', 'tab-airplane'), airplane = part('tab-airplane', 'tab-settings'), settings = part('tab-settings', 'column');
+  assert.ok(settings.includes(`<p class="about">FSG <span id="version"></span><br>JSBSim ${tag}, LGPL 2.1</p>`), `"FSG" and the version, then JSBSim ${tag} and its licence, in Settings`);
   assert.equal([...html.matchAll(/JSBSim \d/g)].length, 1, 'once');
-  const map = pause.slice(pause.indexOf('<div class="map">'), pause.indexOf('<div class="card"'));
-  assert.ok(map.includes('<p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2<br>Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the P-51D\'s model and the photographs, along the map\'s foot');
+  assert.ok(map.includes('<p id="photos" class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the photographs, along the map\'s foot');
+  assert.ok(airplane.includes('<p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2</p>'), 'the P-51D\'s model, on the Airplane tab');
   assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
   assert.ok(LIST.some(({ aircraft }) => aircraft === P51D), 'the P-51D is in the app, so its model is credited');
   assert.match(read('models/CREDITS.md'), /`p51d\.glb`[^]*Hal Van Engel[^]*GNU General Public License, version 2/, 'and its credit, with its authors, is with it in the repo');
@@ -256,7 +257,7 @@ test('the service worker skips waiting only when the app posts the pilot\'s tap'
   // And the app posts it only from the update button's tap.
   const main = code(read('src/main.js'));
   assert.equal([...main.matchAll(/'skip-waiting'/g)].length, 1);
-  assert.match(main, /button\.addEventListener\('click', \(\) => \{[^}]*postMessage\('skip-waiting'\);\s*\}\);/);
+  assert.match(main, /\$\('update'\)\.addEventListener\('click', \(\) => \{[^}]*postMessage\('skip-waiting'\);\s*\}\);/);
 });
 
 test('full screen: standalone, viewport-fit=cover, no zooming, a rotate screen in portrait', () => {
@@ -297,8 +298,9 @@ test('Hawaii\'s store: one name, kept by every update, filled and read by the on
   // Since pull request 8 the start is handed to openGame: 8R's here, and a new flight's (newFlight) after a Worker has failed.
   assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(home\);\s*\}\);/);
   assert.deepEqual([...code(main).matchAll(/\bopenGame\((\w*)\)/g)].map((m) => m[1]), ['home', 'start'], 'that one, and a new flight\'s after a Worker has failed: no other');
-  // Fly and Settings wait for it: both start dimmed, Settings is let go by the download and Fly by the game.
-  assert.match(html, /<button id="fly" class="btn primary" disabled>Fly<\/button>\s*<button id="settings" class="btn" disabled>Settings<\/button>\s*<p id="download" class="sub" hidden><\/p>/);
+  // New flight waits for it, faded as the page opens (when it is live is tests/menu.test.js's); the tabs never fade.
+  assert.match(html, /<button id="new-flight" class="btn primary" disabled>New flight<\/button>/);
+  assert.doesNotMatch(html, /role="tab"[^>]*disabled/);
 });
 
 // ---- added for FSG: the owner's icon (icons/make-icons.py) ----
@@ -329,59 +331,52 @@ test('every icon is a square, opaque PNG of the size its page names', () => {
 const main = read('src/main.js');
 // What a player reads: the page's own text, the manifest's description, and every string the app's page code writes.
 const pageText = html.replace(/<!--[^]*?-->/g, '').replace(/<script[^]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
-const written = ['src/main.js', 'src/flight.js', 'src/fdm.js'].map((f) => code(read(f))).join('\n');
+const written = ['src/main.js', 'src/ui/menu.js', 'src/flight.js', 'src/fdm.js'].map((f) => code(read(f))).join('\n');
 
 // The pause screen's settings in the owner's order (6 December 2026, milestone 4, pull requests 7 and 8): until
 // pull request 8, Airplane, HUD, Crash override, Debug overlay; it set Random runway between HUD and Crash override.
 // Milestone 4.5, pull request 12: Advanced Trim, the fifth switch, above Debug overlay, which stays last.
-test('the pause screen\'s settings read, top to bottom: Airplane, HUD, Random runway, Crash override, Copilot\'s trim, Debug overlay', () => {
-  const pause = html.slice(html.indexOf('id="screen-pause"'), html.indexOf('id="screen-crashed"'));
-  assert.deepEqual([...pause.matchAll(/<span id="[\w-]+-label">([^<]+)<\/span>/g)].map((m) => m[1]), ['Airplane', 'HUD', 'Random runway', 'Crash override', 'Advanced trim', 'Debug overlay']);
+// Since 0.0.66 (milestone 7.1, pull request 2) the five switches are the menu's Settings, and the airplanes have a tab.
+test('the menu: the tabs read Map, Airplane, Settings; the settings HUD, Random runway, Crash override, Advanced trim, Debug overlay; the buttons Recenter, Resume, New flight', () => {
+  const words = (pattern) => [...html.matchAll(pattern)].map((m) => m[1]);
+  assert.deepEqual(words(/role="tab" [^>]*>([^<]+)</g), ['Map', 'Airplane', 'Settings']);
+  assert.deepEqual(words(/role="switch" [^>]*>([^<]+)<i>/g), ['HUD', 'Random runway', 'Crash override', 'Advanced trim', 'Debug overlay']);
+  assert.deepEqual(words(/<button id="(?:recenter|resume|new-flight)"[^>]*>([^<]+)</g), ['Recenter', 'Resume', 'New flight']);
+  assert.doesNotMatch(html, /class="screen"/, 'one screen, in place of start, pause, crashed and motion denied');
 });
 
 // Milestone 4, pull request 8 (docs/milestones/4.md): the random runway switch, as Wings has it, and the Airplane row
 // hidden while the list has one airplane (the owner, 1 December 2026); since 0.0.52 shown in Settings, and since 0.0.54 paused in flight too.
-test('random runway: off until turned on, kept as fsg.randomRunway; on, Fly and every Restart pick a runway end, never the one before; the Airplane row shows only with a second airplane, in Settings and (since 0.0.54) paused in flight', () => {
+test('random runway: off until turned on, kept as fsg.randomRunway; on, every New flight picks a runway end, never the one before', () => {
   const m = code(main);
-  assert.match(html, /<button id="random-switch" class="switch" role="switch" aria-checked="false" aria-labelledby="random-label"><\/button>/, 'off in the page as it opens');
+  assert.match(html, /<button id="random-switch" role="switch" aria-checked="false">/, 'off in the page as it opens');
   assert.match(m, /const RANDOM_KEY = 'fsg\.randomRunway';/);
   assert.match(m, /setRandom\(savedRandom === 'on'\);/, 'off unless the pilot turned it on');
   assert.match(m, /startedFrom = randomOn \? randomEnd\(ends, startedFrom\) : homeFrom;/, 'a random end, never the one the flight before started from; off, 8R');
   assert.match(m, /homeFrom = startedFrom = ends\.find\(/, 'the first flight starts from 8R, so the first random end is never 8R');
-  assert.equal(m.match(/newFlight\(nextStart\(\)\)/g)?.length, 2, 'Fly (with the switch on) and Restart');
-  // (From pull request 12 of milestone 4.5 to 0.0.52 also when the Advanced Trim switch was changed since the parked flight was made.
-  // Since milestone 5's feel round 1 the switch tells the parked flight itself: the test below.)
-  assert.match(m, /if \(randomOn\) \{\s*await newFlight\(nextStart\(\)\);/, 'Fly moves the airplane only with the switch on: off, it is already parked on 8R');
-  // Milestone 4, pull request 8: hidden while the list had one airplane ("picker.closest('.row').hidden = LIST.length
-  // < 2"). Since 0.0.52 (milestone 5, pull request 7) the list has two, and the row shows in Settings only, before a
-  // flight, where Restart and Recenter leave it room (the owner, docs/milestones/4.md: "When the Mustang arrives the
-  // row comes back, in Settings only"). Part 11 of the Chromium run saw it shown there and not when paused.
-  // Overruled by the owner, 11 December 2026 (milestone 5, feel round 2: "There is no way to change planes except
-  // from the start screen. I should be able to pause, pick a new plane, and start again"): since 0.0.54 the row
-  // shows paused in flight too, and this line, "pickerRow.hidden = !beforeFlight || LIST.length < 2", is replaced.
-  assert.match(m, /const pickerRow = picker\.closest\('\.row'\);\s*pickerRow\.hidden = true;/, 'hidden as the page opens');
-  assert.match(m, /pickerRow\.hidden = LIST\.length < 2;/, 'shown with a second airplane, in Settings and paused in flight');
+  assert.equal(m.match(/newFlight\(nextStart\(\)\)/g)?.length, 1, 'New flight (to 0.0.65, Fly with the switch on, and Restart)');
+  assert.match(m, /if \(mode !== 'start' \|\| randomOn \|\| !game \|\| game\.failed\) \{\s*await newFlight\(nextStart\(\)\);/, 'the first flight of a visit is the one already parked on 8R, but with the switch on');
   assert.equal(LIST.length, 4, 'the F-4C, the P-51D, since 0.0.56 the KC-135R and, since 0.0.65, the B-26B');
 });
 
 test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight starts with it as it is, and a tap tells the flight that is there (milestone 5, feel round 1; to 0.0.52 it was read only when a flight started); the Trim button only on a flight that flies it', () => {
   const m = code(main);
-  assert.match(html, /<button id="copilot-trim" class="switch" role="switch" aria-checked="false" aria-labelledby="copilot-trim-label"><\/button>/, 'off in the page as it opens');
+  assert.match(html, /<button id="copilot-trim" role="switch" aria-checked="false">/, 'off in the page as it opens');
   assert.match(m, /const COPILOT_TRIM_KEY = 'fsg\.copilotTrim';/);
   assert.match(m, /setCopilotTrim\(savedCopilotTrim === 'on'\);/, 'off unless the pilot turned it on');
   assert.match(m, /first: \{ copilotTrim: copilot\.on \}/, 'the first flight, parked as the app opens, is started with it');
-  assert.match(m, /game\.fly\(\{ held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start \}\)/, 'and every new flight: Fly, when it makes one, and Restart');
+  assert.match(m, /game\.fly\(\{ held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start \}\)/, 'and every new flight');
   // To 0.0.52: "the switch itself sends nothing to a flight under way". The owner, 10 December 2026: it changes the trim right away.
   assert.match(m, /copilotSwitch\.addEventListener\('click', \(\) => \{ setCopilotTrim\(copilotSwitch\.getAttribute\('aria-checked'\) !== 'true'\); tellTrim\(\); \}\);/, 'a tap sets the switch and tells the flight that is there');
   assert.match(m, /game\.copilotTrim\(copilot\.on\)\.then\(\(reply\) => \{ if \('copilotTrim' in reply\) trimIs\(reply\); \}/, 'the flight answers with what it now flies, and the Trim button comes or goes with it');
   assert.match(code(read('src/fdm.js')), /copilotTrim: \(on\) => request\(\{ type: 'copilot-trim', on \}\)/, 'through the Worker\'s message');
-  assert.doesNotMatch(m, /copilot\.asked/, 'and Fly makes no new flight for it');
+  assert.doesNotMatch(m, /copilot\.asked/, 'and the first flight is not made again for it');
   assert.match(html, /<button id="trim" aria-pressed="false" hidden>Trim<svg/, 'the button says "Trim", and is hidden until a flight flies Copilot\'s Trim');
   assert.match(m, /\$\('trim'\)\.hidden = !copilot\.flying;/);
 });
 
 test('the debug overlay: its switch says so, and nothing a player reads says "Developer"', () => {
-  assert.match(html, /<span id="dev-label">Debug overlay<\/span>/);
+  assert.match(html, /<button id="dev-switch" role="switch" aria-checked="false">Debug overlay</);
   assert.doesNotMatch(pageText, /developer/i);
   for (const file of ['CLAUDE.md', 'README.md', 'src/main.js', 'src/flight.js', 'src/fdm.js', 'style.css', 'index.html']) assert.doesNotMatch(read(file), /developer overlay/i, file);
   assert.match(main, /const DEV_KEY = 'fsg\.dev';/, 'the choice is kept where it was, so an overlay that was on stays on');

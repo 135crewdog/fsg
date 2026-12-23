@@ -1,7 +1,7 @@
-/* FSG. The picture, the screens (which carry the name, version and update
-   offer), the debug overlay and the rotate screen. After 135crewdog/wings,
-   style.css, commit 6d689b7 (first copied at 557a8d0, cut down; the pause
-   screen's map and its zoom button since milestone 4, pull request 7). The platform rules (no scrolling,
+/* FSG. The picture, the controls in flight, the menu (FSG's own, milestone
+   7.1), the debug overlay and the rotate screen. After 135crewdog/wings,
+   style.css, commit 6d689b7 (first copied at 557a8d0, cut down; the map and
+   its zoom button since milestone 4, pull request 7). The platform rules (no scrolling,
    zooming or selecting; everything inside the safe area) are Rage's, by way
    of Wings. */
 
@@ -147,7 +147,7 @@ button:active { opacity: 0.6; }
 #trim[data-trimming="down"] .arrow { transform: rotate(180deg); }
 
 /* the debug overlay (after Rage's ?debug=1): small, bottom left, in one place on every screen (the owner's
-   advice, milestone 3): clear of the throttle on the left edge and of the screens' cards. In 10 px type since
+   advice, milestone 3): clear of the throttle on the left edge, and under the menu's column and lists. In 10 px type since
    0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. Since 0.0.44
    it starts inboard of the Trim button, 10 points clear of it, and its lines are packed shorter to fit there
    (src/main.js, showDev); until then it started 64 points in, 10 clear of the throttle. */
@@ -166,74 +166,72 @@ button:active { opacity: 0.6; }
   bottom: env(safe-area-inset-bottom, 0px); left: env(safe-area-inset-left, 0px);
 }
 
-/* the screens: start, pause and crashed. The flight shows behind them. */
-.screen {
-  position: absolute; inset: 0; box-sizing: border-box; display: flex; background: rgba(0, 0, 0, 0.35);
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) calc(env(safe-area-inset-right, 0px) + 16px)
-           calc(env(safe-area-inset-bottom, 0px) + 12px) calc(env(safe-area-inset-left, 0px) + 16px);
+/* the menu (milestone 7.1, pull request 2): one screen, the same at launch, on a pause and after a crash, laid out as
+   the owner judged it on the mockup ("The layout, as judged", docs/milestones/7.1.md). The flight shows behind it. The
+   islands are 1.5 to 1, so on an iPhone's landscape screen the map is as big as its height lets it be, and the column
+   may take what width is left: 178 points, which gives the status line room for its longest words. Every target is 44
+   points or more, Apple's least. */
+#menu {
+  position: absolute; inset: 0; box-sizing: border-box; display: flex; gap: 8px; background: rgba(0, 0, 0, 0.35);
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px))
+           max(6px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
 }
-.card {
-  width: min(320px, 100%); margin: 0 auto auto; box-sizing: border-box; padding: 14px 16px; border-radius: 14px;
-  display: flex; flex-direction: column; gap: 8px; text-align: center; background: rgba(28, 28, 30, 0.88);
-}
-.card h1 { margin: 0; font-size: 28px; }
-.card h2 { margin: 0; font-size: 22px; }
-.btn:disabled { opacity: 0.4; }
-.card p { margin: 0; }
-.card .sub, .card .about { font-size: 13px; color: #aeaeb2; }
-.btn { width: 100%; padding: 11px 16px; border-radius: 12px; font-size: 17px; font-weight: 600; background: rgba(255, 255, 255, 0.16); }
-.btn.primary, .btn.update { background: #007aff; }
-/* the pause screen (Wings'): the map on the left, the menu on the right. The menu is as compact as Wings': four
-   buttons (with an update offered; Restart and Recenter on one row since 0.0.44) and five switches fit an iPhone's
-   landscape safe area, 348 points tall. Since 0.0.54 (milestone 5, feel round 2) the Airplane row shows paused in
-   flight too, a sixth row: with it the menu would have ended 383 points down, so its spacing is tighter (the gap 3
-   points for 5, the padding 8 for 10, the buttons 2 points shorter), and JSBSim's credit, which was under it, is on
-   the start screen (the owner, 11 December 2026: "If we trashed that, I could use the whole space"): the menu ends
-   358 points down of the 360 there are. The owner's rework of these screens (#122) is the lasting answer. */
-#screen-pause { gap: 12px; }
-#screen-pause .card { width: 280px; flex: none; margin: 0 0 auto; padding: 8px 16px; gap: 3px; }
-#screen-pause .btn { padding: 8px 8px; white-space: nowrap; }
-#screen-pause .row { padding: 0 4px 0 16px; }
-/* Restart and Recenter side by side, each half the menu's width (the owner, 8 December 2026): with the fifth switch,
-   Advanced Trim, the menu with an update offered ran 34 points past 348 with them one above the other */
-#screen-pause .pair { display: flex; gap: 6px; }
-#screen-pause .pair .btn { flex: 1; min-width: 0; padding-left: 2px; padding-right: 2px; }   /* the words are centred: room for "Recentered ✓" */
-.map { flex: 1; min-width: 0; position: relative; border-radius: 14px; overflow: hidden; background: #18466f; }
+#panel { position: relative; flex: 1; min-width: 0; }
+#panel > section { position: absolute; inset: 0; }
+#menu button:disabled { opacity: 0.4; }
+.about { margin: 0; font-size: 13px; text-shadow: 0 1px 2px #000; }
+.btn { width: 100%; padding: 11px 16px; border-radius: 12px; font-size: 17px; font-weight: 600; background: rgba(118, 118, 128, 0.45); }
+.btn.primary { background: #007aff; }
+
+/* the column: the same on every tab. It, and the lists on the tabs, are over the debug overlay, which is whole on Map
+   (on the smallest iPhone the column covers the ends of its longest lines) */
+#column { position: relative; z-index: 1; width: 178px; flex: none; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); }
+#tabs { display: flex; flex-direction: column; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+#tabs button { position: relative; height: 44px; padding: 0 14px; background: none; font-size: 17px; font-weight: 600; text-align: left; color: rgba(255, 255, 255, 0.7); }
+#tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
+#dot { position: absolute; right: 14px; top: 17px; width: 10px; height: 10px; border-radius: 5px; background: #ff3b30; }
+/* the status line: a bold title over plain words, in what height is left; the long ones in smaller type, from the left */
+#status { flex: 1; min-height: 0; margin: 0 6px; display: flex; flex-direction: column; justify-content: center; font-size: 15px; line-height: 18px; text-align: center; }
+#status b { font-size: 17px; line-height: 21px; }
+#status b:empty { display: none; }
+#status[data-long] { display: block; font-size: 12px; line-height: 14px; text-align: left; margin: 3px 6px 0 8px; }
+#status[data-long] b:not(:empty) { display: block; font-size: inherit; line-height: inherit; }
+#column .btn { width: auto; height: 44px; flex: none; margin: 0 6px; padding: 0; }
+#column #resume { margin: 6px 6px 10px; }   /* New flight ends a paused flight: a little farther from Resume than the rest */
+#column #new-flight { margin-bottom: 6px; }
+
+/* Map */
+.map { border-radius: 14px; overflow: hidden; background: #18466f; }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the zoom button (Wings' Ideas doc, picked 25 Nov 2026): the map's top-right corner, in the flight buttons' see-through
    dark. A magnifier with a plus in it; zoomed in, the plus loses its upright and is a minus. */
-#zoom { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; padding: 0; border-radius: 18px; background: rgba(0, 0, 0, 0.3); display: grid; place-items: center; }
+#zoom { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; padding: 0; border-radius: 22px; background: rgba(0, 0, 0, 0.3); display: grid; place-items: center; }
 #zoom svg { width: 20px; height: 20px; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; }
 #zoom[aria-label="Zoom out"] .plus { display: none; }
-/* the photographs' credit, in small print along the map's foot, as a map's attribution */
-.map .about { position: absolute; left: 10px; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.75); text-shadow: 0 1px 2px #000; pointer-events: none; }
-/* JSBSim's credit was small print under the menu to 0.0.53; since 0.0.54 it is on the start screen, under the app's version */
-/* a setting: its name on the left, an on/off switch on the right, as in iOS Settings */
-.row { display: flex; align-items: center; justify-content: space-between; padding: 6px 4px 6px 16px; font-size: 17px; text-align: left; }
-.switch { position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(120, 120, 128, 0.5); transition: background 0.2s; }
-.switch::after {
-  content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 14px;
-  background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transition: transform 0.2s;
-}
-.switch[aria-checked="true"] { background: #34c759; }
-.switch[aria-checked="true"]::after { transform: translateX(20px); }
-.switch:active { opacity: 1; }
-/* the airplane picker (milestone 3 re-planned, pull request 2): the device's own picker, a <select>, as tall as a
-   switch so the pause menu still fits 348 points, and in a 16 px font or more, since iOS zooms in on a control
-   it focuses whose font is smaller. Its value reads on the right with a chevron, as in iOS Settings; it takes
-   the row's width beside its name, and only a name too long for that is cut short. */
-.picker {
-  height: 31px; min-width: 0; flex: 0 1 auto; box-sizing: border-box; margin: 0 0 0 10px; padding: 0 22px 0 8px; border: 0; border-radius: 8px;
-  font: inherit; font-size: 16px; color: inherit; background: rgba(120, 120, 128, 0.5) no-repeat right 8px center / 9px 14px;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14'%3E%3Cpath d='M1 5l3.5-3.5L8 5M1 9l3.5 3.5L8 9' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  -webkit-appearance: none; appearance: none; text-overflow: ellipsis; -webkit-tap-highlight-color: transparent;
-}
-.picker:disabled { opacity: 0.4; }
-.picker option { color: #000; }
+/* the game's name, over the open sea, and the photographs' credit, in small print along the map's foot, as a map's attribution */
+#name { position: absolute; left: 12px; bottom: 24px; margin: 0; font-size: 26px; line-height: 30px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none; }
+#zoom[aria-label="Zoom out"] ~ #name { display: none; }   /* zoomed in there is land there */
+.map .about { position: absolute; left: 10px; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.75); pointer-events: none; }
+#tab-map[data-empty] :is(#map, #zoom, #photos) { visibility: hidden; }   /* before Hawaii is on the device: plain sea */
+
+/* Airplane and Settings: a list on the left, its rows 50 points tall and each all one button, as in iOS Settings; small print on the right */
+#panel > section:not(.map) { display: flex; gap: 8px; align-items: flex-start; }
+#panel .list { position: relative; z-index: 1; width: 260px; flex: none; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); }
+.list button { width: 100%; height: 50px; padding: 0 12px 0 16px; display: flex; align-items: center; justify-content: space-between; background: none; font-size: 17px; text-align: left; }
+.list button + button { border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.list i { position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(120, 120, 128, 0.5); transition: background 0.2s; }
+.list i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transition: transform 0.2s; }
+.list [aria-checked="true"] i { background: #34c759; }
+.list [aria-checked="true"] i::after { transform: translateX(20px); }
+/* the airplane picked has a check mark, as a choice in iOS Settings */
+.list [role="radio"][aria-checked="true"]::after { content: ""; width: 7px; height: 14px; margin: -4px 6px 0 0; border: solid #0a84ff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+#tab-airplane > .about { flex: 1; min-width: 0; margin-top: 16px; text-align: center; }
+#about { flex: 1; min-width: 0; margin-top: 60px; text-align: center; }
+#about .btn { min-height: 44px; padding: 10px 8px; margin-bottom: 10px; line-height: 21px; }
 
 /* the rotate screen: iOS ignores orientation lock, so portrait gets this */
 #rotate {
-  display: none; position: absolute; inset: 0; box-sizing: border-box;
+  display: none; position: absolute; inset: 0; z-index: 2; box-sizing: border-box;
   flex-direction: column; justify-content: center; text-align: center; background: #000;
   padding: calc(env(safe-area-inset-top, 0px) + 16px) calc(env(safe-area-inset-right, 0px) + 24px)
            calc(env(safe-area-inset-bottom, 0px) + 16px) calc(env(safe-area-inset-left, 0px) + 24px);

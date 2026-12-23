@@ -2,6 +2,13 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.66
+
+- One menu screen, the same at launch, on a pause and after a crash, in place of the start, pause, crashed and motion access screens. A column down the right side never changes: the tabs Map, Airplane and Settings, a line that says what is going on, Recenter, Resume and New flight. It always opens on the map, which is about three-quarters bigger.
+- New flight takes the place of Fly and Restart: always a new flight, one tap. Resume goes back to a paused one.
+- The airplanes have a tab of their own. For now it lists their names, and a pick still starts the app again.
+- An update is offered in Settings, with a red dot on its tab.
+
 ## 0.0.65
 
 - The B-26B Marauder joins the fleet, fourth in the airplane picker: "Flak-Bait", the owner's own model, with two propellers that turn. It weighs 32,100 lb and starts on the numbers with its flaps at 30°, with Gear, the flap rocker (Up, 10°, 20°, 30°, 40°) and Brakes, and the rudder slider. It has no speedbrakes.
