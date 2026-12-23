@@ -1,0 +1,507 @@
+<?xml version="1.0"?>
+<!--
+  The F-35A Lightning II, for JSBSim v1.3.3: the fleet's fifth airplane and its only fly-by-wire one. FSG's own
+  aircraft file: new in FSG, milestone 8 (docs/milestones/8.md, pull request 3).
+
+  What it is, so far. The airframe alone: a file of numbers on the shared simple physics (aircraft/simple/aero.xml,
+  which says what each number means and where each rule came from) and the shared control run
+  (aircraft/simple/controls.xml), as the four analog airplanes are. Its flight control system is not here yet
+  (pull request 4): until it is, the stick moves the surfaces directly, and only the tests fly it
+  (tests/f35a.test.js). This pull request sets its lift, drag, thrust and tail, in the air, before the FCS is
+  wrapped round them. Its wheels are here so that it stands; its brakes, its steering, the points of its airframe
+  and its takeoff are pull request 5's.
+
+  Where each number comes from. Every number below names one of these.
+    the plan     docs/milestones/8.md, section 4, "The F-35A's numbers", which names the open source each is from
+                 (read by the planning chat, 23 December 2026) and the owner's own settings.
+    the model    models/f35a.glb, Yi Tsung Lee's stand-in (docs/models.md, "The stand-in F-35A"), as
+                 models/measure.mjs measures it.
+    the F-4C     aircraft/f4c/f4c.xml: a number of the fleet's other fighter, kept where nothing public says the
+                 F-35A's differs and no line asks for another.
+    an estimate  no public figure was found; the comment says how it was reckoned.
+    set so that ...  a number chosen so that a line of the plan is met; tests/f35a.test.js flies it. These are
+                 Claude Code's engineering choices.
+
+  Axes. JSBSim's structural frame, in inches: x aft, y to the right, z up. Its origin is the centre of
+  gravity as loaded, which is the origin of the model.
+-->
+<fdm_config name="F-35A Lightning II" version="2.0" release="ALPHA"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+
+ <fileheader>
+  <author> FSG (135crewdog/fsg), written by Claude Code </author>
+  <filecreationdate> 2026-12-23 </filecreationdate>
+  <version> milestone 8, pull request 3 </version>
+  <description> Lockheed Martin F-35A Lightning II on FSG's simple physics: a file of numbers. Its FCS is pull request 4's. </description>
+ </fileheader>
+
+ <!--
+  The wing: 460 sq ft and 35 ft across (the plan: Lockheed Martin's Fast Facts, 2020). The mean chord is the
+  area over the span, 13.14 ft: an estimate, as the plan has it. The air's forces act at the centre of gravity:
+  the simple physics gives its turning moments directly, so nothing here has a lever arm.
+  The wing's incidence is nothing: its wing's angle is the fuselage's, as the F-4C's is. Its angles of attack are
+  quoted for the airplane (13 degrees on final), and that is what the state and the HUD have.
+ -->
+ <metrics>
+  <wingarea unit="FT2"> 460 </wingarea>
+  <wingspan unit="FT"> 35 </wingspan>
+  <chord unit="FT"> 13.14 </chord>
+  <wing_incidence unit="DEG"> 0 </wing_incidence>
+  <location name="AERORP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+  <location name="VRP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </metrics>
+
+ <!--
+  40,000 lb, for good (the owner, 23 December 2026; the air show demo jet is "about 40,000 gross weight or less",
+  the plan). 32,000 lb here and 8,000 lb of fuel in the one tank, which the game freezes.
+
+  The inertias are estimates (Reasoned): no public figure was found. They are the F-4C's (NASA CR-2144, a fighter
+  of nearly the same weight), by the two airplanes' weights and sizes: in roll by the span squared (35 ft against
+  38.67), in pitch by the length squared (51.4 ft against 58.2), in yaw by the two together. The small cross term
+  is left out: the airplane's own axes. The FCS (pull request 4) is what a pilot will feel, not these.
+ -->
+ <mass_balance>
+  <ixx unit="SLUG*FT2"> 21000 </ixx>
+  <iyy unit="SLUG*FT2"> 98000 </iyy>
+  <izz unit="SLUG*FT2"> 114000 </izz>
+  <emptywt unit="LBS"> 32000 </emptywt>
+  <location name="CG" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </mass_balance>
+
+ <!--
+  The wheels: the model's (docs/models.md, "The stand-in F-35A"). The nosewheel is first because it is the steered
+  wheel. From the centre of gravity: the nosewheel 15.86 ft ahead, its tyre 7.18 ft below; the main wheels 4.12 ft
+  behind and 6.47 ft out, their tyres 7.16 ft below, as the model draws them, with the airplane's weight on them.
+  The legs here are longer by as much as JSBSim presses each in as it stands (4.2 in at the nose, 5.8 in at
+  the mains), so the tyres JSBSim stands it on are the ones drawn (tests/model.test.js: within an inch), and it
+  stands level, with 21% of its weight on the nosewheel.
+
+  Springs and damping. Reasoned: each main leg gives about half a foot under the airplane standing (15,900 lb on
+  each), and the nose leg a third of a foot under its 8,200 lb, each damped at about half of critical. Tyres on a
+  paved runway: the F-4C's friction. The nosewheel steers 70 degrees either way, the fleet's. Pull request 5
+  flies its takeoff, its landing, its brakes and its steering, and may change these for a reason it finds.
+
+  No points of the airframe yet: they are pull request 5's, with its ground lines. Until then only its wheels
+  touch the ground, and no flight of this pull request's comes near it with the gear up.
+ -->
+ <ground_reactions>
+  <contact type="BOGEY" name="NOSE_WHEEL">
+   <location unit="IN">
+    <x> -190.32 </x>
+    <y> 0 </y>
+    <z> -90.36 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 25000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 2500 </damping_coeff>
+   <max_steer unit="DEG"> 70 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="LEFT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> 49.44 </x>
+    <y> -77.64 </y>
+    <z> -91.76 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 32000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> LEFT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+  <contact type="BOGEY" name="RIGHT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> 49.44 </x>
+    <y> 77.64 </y>
+    <z> -91.76 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 32000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> RIGHT </brake_group>
+   <retractable> 1 </retractable>
+  </contact>
+ </ground_reactions>
+
+ <!--
+  One F135 (Engines/F135.xml). Its thrust acts at the model's engine exit, the tips of the nozzle's teeth, 17.87 ft
+  behind the centre of gravity on the centreline (tests/model.test.js holds it within an inch), along the body's
+  axis at the centre of gravity's height, the fleet's rule for a jet: power does not pitch the nose. The model's
+  exit is at that height too: its origin was put there.
+  One tank at the centre of gravity holds the fuel that makes up the weight; the game freezes it.
+ -->
+ <propulsion>
+  <engine file="F135">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> 214.44 </x>
+     <y> 0 </y>
+     <z> 0 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 0 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <tank type="FUEL">
+   <location unit="IN">
+    <x> 0 </x>
+    <y> 0 </y>
+    <z> 0 </z>
+   </location>
+   <capacity unit="LBS"> 18000 </capacity>
+   <contents unit="LBS"> 8000 </contents>
+  </tank>
+ </propulsion>
+
+ <!--
+  THE NUMBERS: how it flies. aircraft/simple/aero.xml says what each one does.
+ -->
+ <system name="numbers">
+  <!-- == Lift == -->
+  <!--
+   Stall speed clean, knots. No stall speed is public (the plan, section 4): set so that two of the plan's lines
+   are met together (tests/f35a.test.js). Level at its limit angle, 30 degrees, with the power that takes, it flies
+   at 120 knots (the air show's slow pass: "approximately 110-120 KCAS" at 30 to 35 degrees). And the wing reaches
+   9 g at 378 knots, three times this (the plan's estimate, 405; the show's tightest turn holds 400 to 430). The two
+   pull opposite ways: a slower stall for the slow pass is a slower corner speed.
+  -->
+  <property value="126"> simple/stall-clean-kt </property>
+  <!--
+   Stall speed with the gear and flaps down, knots. Set so that level at the owner's 150 knots with the gear and
+   flaps down the angle of attack is 13 degrees (the plan: the owner's approach speed, and the real jet's 13
+   degrees there; tests/f35a.test.js). The flaps lift the whole curve by what this says: here, 27% more lift.
+  -->
+  <property value="112"> simple/stall-landing-kt </property>
+  <!--
+   Lift for each radian of angle of attack. With the stall speed it puts the stall at 32.5 degrees, a little
+   past the 30 the FCS will hold it to (the plan: "as much as the wing can give just short of its most lift").
+   A wing of aspect ratio 2.66 gives about 2.9 by Helmbold's rule, before the body's lift.
+  -->
+  <property value="2.852"> simple/lift-slope </property>
+  <!-- The lift falls away over 6 degrees past the stall angle, and fully stalled it still makes a flat plate's lift: the F-4C's two. The FCS never takes it there. -->
+  <property value="6"> simple/stall-width-deg </property>
+  <property value="0.85"> simple/mush-lift </property>
+
+  <!-- == Drag == -->
+  <!-- Its own drag, below the drag rise: the F-4C's "clean jet fighter's own", a little less for a clean skin with its weapons inside (an estimate). At MIL at sea level it does 616 knots, Mach 0.94 (reported). -->
+  <property value="0.02"> simple/drag-clean </property>
+  <!--
+   Its own drag above the drag rise, and the drag that comes with lift there. Set together so that both top
+   speeds come out in full afterburner (tests/f35a.test.js): 671 knots at 500 ft (the plan: 700, about Mach
+   1.06) and Mach 1.65 at its best height, 45,000 ft (the plan: Mach 1.6; at 50,000 ft it cannot be started level). The fleet's thrust rule keeps more
+   thrust up high than this engine does, so the lift's drag there is what stops it.
+  -->
+  <property value="0.085"> simple/drag-supersonic </property>
+  <property value="0.72"> simple/drag-in-a-pull-supersonic </property>
+  <!--
+   The drag that comes with lift, below the drag rise. Set so that in full afterburner at 420 knots and 500 ft a
+   level turn that holds its speed pulls 6.0 g (the plan: between 5 and 7.5; the air show's tightest turn
+   holds 5 to 7 g at 400 to 430 knots, by the plan's reading of ACC's maneuvers package; tests/f35a.test.js). The F-4C's is 0.2.
+  -->
+  <property value="0.21"> simple/drag-in-a-pull </property>
+  <!-- The gear and the flaps: estimates, the F-4C's gear and three fifths of its flaps (plain flaperons and leading edges, no slots). The speedbrakes: "the F-4C's share" (the plan), its speedbrakes' drag over its own, times this airplane's own. -->
+  <property value="0.025"> simple/drag-gear </property>
+  <property value="0.03"> simple/drag-flaps </property>
+  <property value="0.055"> simple/drag-boards </property>
+  <!-- A sideslip's drag, for each radian of it: the F-4C's. -->
+  <property value="0.19"> simple/drag-in-a-slip </property>
+  <!-- The speedbrakes do not pitch the nose (the plan): the real jet's are its other surfaces, spread by the flight computer so that they cancel. -->
+  <property value="0"> simple/boards-pitch </property>
+
+  <!-- == Pitch == -->
+  <!-- Its flaps lift without pitching the nose: nothing, the F-4C's rule. On the real jet the flight computer takes any pitch out, as the FCS here will. -->
+  <property value="0"> simple/flaps-pitch </property>
+  <!--
+   The trim speeds: the speed the bare airframe holds with the stick at neutral, clean, and with the flaps down.
+   The tests' alone (the plan, pull request 3): the FCS has no trim speed and holds the line at any speed. They
+   stay under it as where the airframe balances by itself, so the FCS has least to hold in the middle of what it
+   flies: 350 knots clean, the F-4C's, and the owner's approach speed, 150, with the flaps down.
+  -->
+  <property value="350"> simple/trim-speed-kt </property>
+  <property value="150"> simple/trim-speed-flaps-down-kt </property>
+  <!-- Which trim speed belongs to which flap setting (aircraft/simple/aero.xml, "The flap settings"): up, and down. -->
+  <function name="simple/trim-speed-flaps-kt" type="post">
+   <interpolate1d>
+    <property> fcs/flap-pos-norm </property>
+    <value> 0 </value>   <property> simple/trim-speed-kt </property>
+    <value> 1 </value>   <property> simple/trim-speed-flaps-down-kt </property>
+   </interpolate1d>
+  </function>
+  <!--
+   What full back stick asks for above corner speed. The airplane's limit is 9 g (the plan: Lockheed Martin's
+   Fast Facts; Flightglobal, 2013: "The A, B and C variant are rated at 9g, 7g and 7.5g's respectively"), which the settings report and the FCS (pull request 4) will hold. This is the bare stick's
+   number, and it is 10: in a pull from level flight the speed bleeds before the g has built, so a stick that
+   asks for 9 reaches only 8.35 g at 450 knots, and the plan's line is "Full back stick at 450 knots reaches 9 g
+   within 0.5". With 10 it reaches 9.0 there (9.4 at 500 knots and 9.6 at 550: more than 9, which the FCS will
+   not ask for). It also leaves the FCS a little stick in hand above 9 g. The corner speed the shared physics
+   works from it, 398 knots, is where the stick's curve bends, 2% under the plan's 405.
+  -->
+  <property value="10"> simple/g-limit </property>
+  <!-- Full forward stick when fast: 3 g the other way, an estimate (the plan: no public figure for the push). -->
+  <property value="3"> simple/g-limit-push </property>
+  <!--
+   Full back stick when slow holds 1.2 times the stall angle, Wings' rule: flown directly, as here, the bare
+   airframe stalls when asked. The FCS (pull request 4) will not ask.
+  -->
+  <property value="1.2"> simple/full-back-over-stall </property>
+  <!--
+   The tail's power, the two tails at full travel nose up. An estimate until pull request 5, whose line sets it:
+   full back tilt lifts the nosewheel at the owner's 150 knots. By the F-4C's rough sum: at 150 knots with the
+   flaps down the main wheels, 4.12 ft behind the centre of gravity, still carry about 25,000 lb, which takes a
+   moment of 0.23 of the wing's.
+  -->
+  <property value="0.21"> simple/tail-power </property>
+  <!-- The tails' travel, 25 degrees trailing edge up and 15 down: estimates, the model's (docs/models.md: no public figure was found). -->
+  <property value="25"> simple/elevator-up-deg </property>
+  <property value="15"> simple/elevator-down-deg </property>
+  <!--
+   Pitch damping: on the pitch rate, and on the angle of attack changing. Set so that the g settles after a
+   step of the stick with no overshoot low down and about 5% at 40,000 ft (tests/f35a.test.js prints it): a
+   steady airframe for the FCS to work. With the F-4C's -6 and -16 it overshot by a fifth up there.
+  -->
+  <property value="-8"> simple/pitch-damping </property>
+  <property value="-24"> simple/pitch-damping-alpha </property>
+
+  <!-- == Roll == -->
+  <!--
+   The flaperons alone roll it 200 degrees a second at 300 knots and faster (Code One, 2013: in loads testing it "is often
+   pushed to a very high roll rate, which is around 200 degrees per second"; the 300 is the plan's estimate). The number is 260 because that
+   is the roll with no sideslip: flown, with the copilot's rudder, a full-stick roll at 300 knots slips 8 degrees
+   and the wing's answer to the slip takes a fifth of it: 207 degrees a second there, 239 at 450 knots and 254
+   at 600 (with 200 here: 161, 187 and 196). The FCS (pull request 4) holds the rate to 200.
+  -->
+  <property value="260"> simple/roll-rate-dps </property>
+  <property value="300"> simple/roll-rate-at-kt </property>
+  <!-- Each flaperon's travel as an aileron: 20 degrees, an estimate, the model's. -->
+  <property value="20"> simple/aileron-deg </property>
+  <!-- The wing's roll damping, "typical of a fighter"; a stalled wing keeps a quarter of its ailerons' power; a sideslip rolls it away from the slip: the F-4C's three. -->
+  <property value="-0.29"> simple/roll-damping </property>
+  <property value="0.25"> simple/stalled-aileron </property>
+  <property value="-0.08"> simple/dihedral </property>
+
+  <!-- == Yaw == -->
+  <!-- The fins' and body's sideways push, their swing into a sideslip, and its damping: the F-4C's three. -->
+  <property value="-0.7"> simple/side-force </property>
+  <property value="0.12"> simple/yaw-stiffness </property>
+  <property value="-0.3"> simple/yaw-damping </property>
+  <!-- Full rudder holds 8 degrees of sideslip (the plan: the Hill accident report's gear-down limit): the yaw stiffness times 8 degrees. The rudders' travel is 30 degrees, an estimate, the model's. -->
+  <property value="0.0168"> simple/rudder-power </property>
+  <property value="30"> simple/rudder-deg </property>
+  <!-- Full aileron swings the nose the wrong way a little: the F-4C's. -->
+  <property value="0.002"> simple/adverse-yaw </property>
+
+  <!-- == On the ground == -->
+  <!-- The nosewheel is down to half of the pedals at 28 knots, and the brakes hold with all of JSBSim's brake, 0.45 of it at the speed they went on at, with nothing to ease: the F-4C's, the fleet's rules for a nosewheel airplane (the plan). Pull request 5 flies them. -->
+  <property value="28"> simple/steer-fade-kt </property>
+  <property value="1"> simple/brakes-hold </property>
+  <property value="0.45"> simple/brakes-start </property>
+  <property value="0"> simple/brakes-ease-tail-ft </property>
+  <property value="0"> simple/brakes-ease-none-deg </property>
+  <property value="0"> simple/brakes-ease-all-deg </property>
+ </system>
+
+ <!--
+  The airplane's own systems: the throttle, with MIL at 0.8 of the game's throttle and an afterburner that lights
+  only once the engine turns at 97% or more, then comes in and goes out over about 0.6 s: the F-4C's, element for
+  element, for one engine (aircraft/f4c/f4c.xml and issue #63 have the reasons; fcs/afterburner-norm is what the
+  plume will read, and the thrust it gives). The flaps, the speedbrakes and the gear.
+ -->
+ <flight_control name="F-35A systems">
+
+  <property value="0.8"> fcs/mil-throttle-norm </property>
+
+  <channel name="Throttle">
+   <fcs_function name="fcs/afterburner-share">
+    <function>
+     <ifthen>
+      <eq>
+       <property> simulation/dt </property>
+       <value> 0 </value>
+      </eq>
+      <value> 1 </value>
+      <min>
+       <quotient>
+        <property> simulation/dt </property>
+        <value> 0.6 </value>
+       </quotient>
+       <value> 1 </value>
+      </min>
+     </ifthen>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/throttle-dry-norm">
+    <function>
+     <quotient>
+      <property> fcs/throttle-cmd-norm </property>
+      <property> fcs/mil-throttle-norm </property>
+     </quotient>
+    </function>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-asked-norm">
+    <function>
+     <quotient>
+      <difference>
+       <property> fcs/throttle-cmd-norm </property>
+       <property> fcs/mil-throttle-norm </property>
+      </difference>
+      <difference>
+       <value> 1 </value>
+       <property> fcs/mil-throttle-norm </property>
+      </difference>
+     </quotient>
+    </function>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </fcs_function>
+   <switch name="fcs/afterburner-lit-norm">
+    <default value="0"/>
+    <test value="fcs/afterburner-asked-norm">
+     propulsion/engine[0]/n2 ge 97
+    </test>
+   </switch>
+   <summer name="fcs/afterburner-target-norm">
+    <input> fcs/throttle-dry-norm </input>
+    <input> fcs/afterburner-lit-norm </input>
+    <bias> -1 </bias>
+   </summer>
+   <fcs_function name="fcs/afterburner-next-norm">
+    <function>
+     <sum>
+      <property> fcs/afterburner-state-norm </property>
+      <product>
+       <difference>
+        <property> fcs/afterburner-target-norm </property>
+        <property> fcs/afterburner-state-norm </property>
+       </difference>
+       <property> fcs/afterburner-share </property>
+      </product>
+     </sum>
+    </function>
+   </fcs_function>
+   <fcs_function name="fcs/afterburner-miss-norm">
+    <function>
+     <abs>
+      <difference>
+       <property> fcs/afterburner-next-norm </property>
+       <property> fcs/afterburner-target-norm </property>
+      </difference>
+     </abs>
+    </function>
+   </fcs_function>
+   <switch name="fcs/afterburner-state-norm">
+    <default value="fcs/afterburner-next-norm"/>
+    <test value="fcs/afterburner-target-norm">
+     fcs/afterburner-miss-norm lt 0.0001
+    </test>
+   </switch>
+   <pure_gain name="fcs/afterburner-norm">
+    <input> fcs/afterburner-state-norm </input>
+    <gain> 1 </gain>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+   </pure_gain>
+   <switch name="fcs/throttle-dry-sent-norm">
+    <default value="fcs/throttle-dry-norm"/>
+    <test value="1">
+     fcs/afterburner-state-norm gt 0
+    </test>
+   </switch>
+   <summer name="fcs/throttle-to-engine">
+    <input> fcs/throttle-dry-sent-norm </input>
+    <input> fcs/afterburner-norm </input>
+    <output> fcs/throttle-pos-norm </output>
+   </summer>
+  </channel>
+
+  <!--
+   The flaps: the leading and trailing edges as one, 6 s either way, the gear's own time. On the real jet the
+   flight computer moves them, and there is no lever (the plan, section 3); in the game they go down with the gear
+   and up with it, which is pull request 4's to build. Until then they follow their own command, which the tests
+   move with the gear.
+  -->
+  <channel name="Flaps">
+   <actuator name="fcs/flap-actuator">
+    <input> fcs/flap-cmd-norm </input>
+    <rate_limit> 0.16666666666666666 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/flap-pos-norm </output>
+   </actuator>
+  </channel>
+
+  <!-- The speedbrakes: a drag and no panels (the numbers, "Drag"), in and out in 1.5 s, the F-4C's time. -->
+  <channel name="Speedbrakes">
+   <actuator name="fcs/speedbrake-actuator">
+    <input> fcs/speedbrake-cmd-norm </input>
+    <rate_limit> 0.6666666666666666 </rate_limit>
+    <clipto>
+     <min> 0 </min>
+     <max> 1 </max>
+    </clipto>
+    <output> fcs/speedbrake-pos-norm </output>
+   </actuator>
+  </channel>
+
+  <!-- The gear: 6 s, an estimate (the plan, section 4: no public figure). -->
+  <channel name="Landing gear">
+   <kinematic name="fcs/gear-control">
+    <input> gear/gear-cmd-norm </input>
+    <traverse>
+     <setting>
+      <position> 0 </position>
+      <time> 0 </time>
+     </setting>
+     <setting>
+      <position> 1 </position>
+      <time> 6 </time>
+     </setting>
+    </traverse>
+    <output> gear/gear-pos-norm </output>
+   </kinematic>
+  </channel>
+
+ </flight_control>
+
+ <!-- The shared control run: stick to tails, flaperons and rudders, through one curve against speed; the pedals and the brakes on the ground. -->
+ <system file="../simple/controls"/>
+
+ <!-- The shared simple physics. -->
+ <aerodynamics file="../simple/aero.xml"/>
+
+</fdm_config>

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<!--
+  The F-35A's thruster, for JSBSim v1.3.3: none. The engine's thrust is used as the engine gives it, at
+  the place and in the direction the aircraft file says (aircraft/f35a/f35a.xml). FSG's own file, new in
+  milestone 8 (docs/milestones/8.md, pull request 3); the F-4C's says the same thing in the same one element.
+-->
+<direct name="Direct">
+</direct>
