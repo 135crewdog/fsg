@@ -30,13 +30,14 @@ const STATES = {
   update: { link: 'Update waiting', text: 'Hold the device like a steering wheel.' },
 };
 
-// ---- the airplanes: placeholders for pull request 4, which proposes the speeds and asks the owner for the lines ----
-// Rotate, final, stall and top speed as docs/speeds.md has them today; "–" is not known there yet.
+// ---- the airplanes: two speeds and the paint (the owner, 23 December 2026) ----
+// Rotate at the takeoff flaps, approach at full: the owner's own speeds, as docs/speeds.md has them today; "–" is not
+// known there yet. What each wears is read off its model and models/CREDITS.md; the words are a draft, his to change.
 const SAYS = {
-  f4c: { name: 'F-4C Phantom II', speeds: ['150 kt', '150 kt', '125 kt', 'Mach 2.2'] },
-  p51d: { name: 'P-51D Mustang', speeds: ['–', '105 kt', '82 kt', '380 kt'], credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
-  kc135r: { name: 'KC-135R Stratotanker', speeds: ['137 kt', '149 kt', '118 kt', '504 kt'] },
-  b26b: { name: 'B-26B Marauder', speeds: ['78 kt', '122 kt', '90 kt', '241 kt'] },
+  f4c: { name: 'F-4C Phantom II', rotate: ['1/2', 150], approach: ['full', 150], paint: 'Painted as Robin Olds’ Phantom, “SCAT XXVII”.' },
+  p51d: { name: 'P-51D Mustang', rotate: ['1/2', null], approach: ['full', 105], paint: 'Bare metal, as delivered in March 1944.', credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
+  kc135r: { name: 'KC-135R Stratotanker', rotate: ['20°', 137], approach: ['50°', 149], paint: 'Painted as “High Life” of the 100th ARW.' },
+  b26b: { name: 'B-26B Marauder', rotate: ['30°', 78], approach: ['40°', 122], paint: 'Painted as “Flak-Bait” of the 322nd Bomb Group.' },
 };
 const PICKS = [...LIST.map(({ aircraft }) => aircraft.model), RANDOM.model];
 const aircraftOf = (model) => LIST.find(({ aircraft }) => aircraft.model === model).aircraft;
@@ -250,12 +251,13 @@ $('switches').addEventListener('click', (event) => {
 const showPick = () => {
   const says = SAYS[pick];
   $('airplane-name').textContent = says?.name ?? 'Random';
-  $('speeds').replaceChildren(...(says ? ['Rotate', 'Final', 'Stall', 'Top speed'].map((what, k) => {
-    const pair = document.createElement('div');
-    pair.append(Object.assign(document.createElement('dt'), { textContent: what }), Object.assign(document.createElement('dd'), { textContent: says.speeds[k] }));
-    return pair;
+  $('speeds').replaceChildren(...(says ? [['Rotate speed', says.rotate], ['Approach speed', says.approach]].map(([what, [flaps, knots]]) => {
+    const row = document.createElement('div');
+    row.append(Object.assign(document.createElement('dt'), { textContent: `${what}, flaps ${flaps}` }), document.createElement('i'),
+      Object.assign(document.createElement('dd'), { textContent: `${knots ?? '–'} knots` }));
+    return row;
   }) : []));
-  $('line').textContent = says ? 'Placeholder speeds. Your line about it goes here.' : 'A different airplane at each New flight.';
+  $('line').textContent = says?.paint ?? 'A different airplane at each New flight.';
   $('credit').textContent = says?.credit ?? '';
   $('question').hidden = Boolean(says);
 };

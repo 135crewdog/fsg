@@ -45,10 +45,10 @@
 #airplane h2 { margin: 0; font-size: 20px; line-height: 24px; }
 #airplane p { margin: 0; font-size: 14px; line-height: 18px; }
 #airplane .about { font-size: 11px; line-height: 14px; color: #aeaeb2; }
-#speeds { display: flex; justify-content: center; margin: 3px 0 4px; }
-#speeds div { width: 82px; }
-#speeds dt { font-size: 12px; line-height: 15px; color: #aeaeb2; }
-#speeds dd { margin: 0; font-size: 17px; line-height: 22px; font-weight: 600; }
+#speeds { max-width: 290px; margin: 4px auto 5px; font-size: 15px; line-height: 21px; }
+#speeds div { display: flex; align-items: baseline; gap: 5px; }
+#speeds i { flex: 1; border-bottom: 1.5px dotted rgba(255, 255, 255, 0.35); }
+#speeds dd { margin: 0; font-weight: 600; }
 
 /* Settings: the switches on the left, each row all one switch; the version on the right */
 #tab-settings { display: flex; gap: 8px; align-items: flex-start; }
