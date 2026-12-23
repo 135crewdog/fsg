@@ -1,0 +1,71 @@
+/* The mockup's own layout, over the app's style.css (milestone 7.1, pull request 1). Sizes in points.
+   The islands are 1.5 to 1, so on an iPhone's landscape screen the map is as big as its height lets it be, and the
+   column may take what width is left: 178, which gives the status line room for its longest words. */
+#menu {
+  position: absolute; inset: 0; box-sizing: border-box; display: flex; gap: 8px; background: rgba(0, 0, 0, 0.35);
+  padding: max(6px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px))
+           max(6px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
+}
+#menu[data-tab="airplane"] { background: none; }   /* that part of the picture is the airplane's */
+#panel { position: relative; flex: 1; min-width: 0; }
+#panel > section { position: absolute; inset: 0; }
+#menu button:disabled { opacity: 0.4; }
+
+/* the column: the same on every tab and however the player got here */
+#column { width: 178px; flex: none; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); }
+#tabs { display: flex; flex-direction: column; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+#tabs button { position: relative; height: 44px; padding: 0 14px; background: none; font-size: 17px; font-weight: 600; text-align: left; color: rgba(255, 255, 255, 0.7); }
+#tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
+#dot { position: absolute; right: 14px; top: 17px; width: 10px; height: 10px; border-radius: 5px; background: #ff3b30; }
+#status { flex: 1; min-height: 0; margin: 0 6px; display: flex; flex-direction: column; justify-content: center; font-size: 15px; line-height: 18px; text-align: center; }
+#status b { font-size: 17px; line-height: 21px; }
+#status b:empty { display: none; }
+#status[data-long] { display: block; font-size: 12px; line-height: 14px; text-align: left; margin: 3px 6px 0 8px; }
+#status[data-long] b { display: block; font-size: inherit; line-height: inherit; }
+#status[data-long] b:empty { display: none; }
+#column .btn { width: auto; height: 44px; flex: none; margin: 0 6px; padding: 0; background: rgba(118, 118, 128, 0.45); }
+#column .btn.primary { background: #007aff; }
+#column #new-flight { margin-bottom: 6px; }
+#column #resume { margin: 6px 6px 10px; }   /* New flight ends a paused flight: a little farther from Resume than the rest */
+
+/* Map */
+#zoom { width: 44px; height: 44px; border-radius: 22px; }
+#name { position: absolute; left: 12px; bottom: 24px; margin: 0; font-size: 26px; line-height: 30px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none; }
+#zoom[aria-label="Zoom out"] ~ #name { display: none; }   /* zoomed in there is land there */
+#tab-map[data-empty] :is(#map, #zoom, #photos) { visibility: hidden; }   /* before Hawaii is on the phone: plain sea */
+
+/* Airplane */
+#fps:empty { display: none; }
+#fps { position: absolute; left: 8px; top: 8px; margin: 0; padding: 2px 8px; border-radius: 6px; font: 12px/1.5 ui-monospace, Menlo, monospace; background: rgba(0, 0, 0, 0.45); }
+#question { position: absolute; left: 0; right: 0; top: 40px; margin: 0; font-size: 130px; font-weight: 700; line-height: 1; text-align: center; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+#airplane { position: absolute; left: 0; right: 0; bottom: 0; height: 128px; display: flex; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); text-align: center; }
+#airplane > button { width: 56px; flex: none; padding: 0; background: rgba(255, 255, 255, 0.1); display: grid; place-items: center; }
+#airplane svg { width: 12px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#airplane > div { flex: 1; min-width: 0; padding: 6px 4px 0; }
+#airplane h2 { margin: 0; font-size: 20px; line-height: 24px; }
+#airplane p { margin: 0; font-size: 14px; line-height: 18px; }
+#airplane .about { font-size: 11px; line-height: 14px; color: #aeaeb2; }
+#speeds { max-width: 290px; margin: 4px auto 5px; font-size: 15px; line-height: 21px; }
+#speeds div { display: flex; align-items: baseline; gap: 5px; }
+#speeds i { flex: 1; border-bottom: 1.5px dotted rgba(255, 255, 255, 0.35); }
+#speeds dd { margin: 0; font-weight: 600; }
+
+/* Settings: the switches on the left, each row all one switch; the version on the right */
+#tab-settings { display: flex; gap: 8px; align-items: flex-start; }
+#tab-settings[hidden] { display: none; }
+#switches { width: 260px; flex: none; border-radius: 14px; background: rgba(28, 28, 30, 0.88); }
+#switches button { width: 100%; height: 50px; padding: 0 12px 0 16px; display: flex; align-items: center; justify-content: space-between; background: none; text-align: left; }
+#switches button + button { border-top: 1px solid rgba(255, 255, 255, 0.12); }
+#switches i { position: relative; width: 51px; height: 31px; border-radius: 16px; background: rgba(120, 120, 128, 0.5); transition: background 0.2s; }
+#switches i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transition: transform 0.2s; }
+#switches [aria-checked="true"] i { background: #34c759; }
+#switches [aria-checked="true"] i::after { transform: translateX(20px); }
+#about { flex: 1; min-width: 0; margin-top: 60px; text-align: center; }
+#about .btn { min-height: 44px; padding: 10px 8px; margin-bottom: 10px; line-height: 21px; }
+#about .about { margin: 0; font-size: 13px; text-shadow: 0 1px 2px #000; }
+
+/* The mockup's own button and strip, yellow so they are not taken for the app's: the same place on every tab */
+#states { position: absolute; right: 60px; top: 8px; height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; font-weight: 600; background: #ffd60a; color: #1c1c1e; }
+#strip { position: absolute; left: 0; right: 0; top: 58px; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; border-radius: 14px; background: #ffd60a; }
+#strip a { height: 44px; padding: 0 12px; display: grid; place-items: center; border-radius: 10px; font-size: 14px; font-weight: 600; text-decoration: none; background: #1c1c1e; color: #fff; }
+#strip a[aria-current="true"] { background: #007aff; }
