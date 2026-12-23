@@ -294,16 +294,26 @@
   <!--
    The flaperons alone roll it 200 degrees a second at 300 knots and faster (Code One, 2013: in loads testing it "is often
    pushed to a very high roll rate, which is around 200 degrees per second"; the 300 is the plan's estimate). The number is 260 because that
-   is the roll with no sideslip: flown, with the copilot's rudder, a full-stick roll at 300 knots slips 8 degrees
-   and the wing's answer to the slip takes a fifth of it: 207 degrees a second there, 239 at 450 knots and 254
-   at 600 (with 200 here: 161, 187 and 196). The FCS holds the rate to 200.
+   is the roll with no sideslip: flown, with coordinating feet, a full-stick roll at 300 knots slips 8 degrees
+   and the wing's answer to the slip takes from it: 229 degrees a second there, 249 at 450 knots and 259
+   at 600 (pull request 3, with the roll damping below at -0.29: 207, 239 and 254; and with 200 here: 161, 187
+   and 196). The FCS holds the rate to 200.
   -->
   <property value="260"> simple/roll-rate-dps </property>
   <property value="300"> simple/roll-rate-at-kt </property>
   <!-- Each flaperon's travel as an aileron: 20 degrees, an estimate, the model's. -->
   <property value="20"> simple/aileron-deg </property>
-  <!-- The wing's roll damping, "typical of a fighter"; a stalled wing keeps a quarter of its ailerons' power; a sideslip rolls it away from the slip: the F-4C's three. -->
-  <property value="-0.29"> simple/roll-damping </property>
+  <!--
+   The wing's roll damping, set so that a roll stops where the plan says (pull request 4: "let go, it stops within
+   15 degrees"). The shared physics works the ailerons' power out from this number and the roll rate above, so more
+   of it is more power at the same top rate: the roll starts and stops sooner. With the F-4C's -0.29 ("typical
+   of a fighter", pull request 3's) and the ailerons hard against it, a 200 degree a second roll at 350 knots
+   rolled on 21.8 degrees after the tilt was let go; flown at -0.42, -0.5 and -0.55: 15.6, 13.4 and 12.3. It
+   stands for the flaperons and the tails rolling it together, which the simple physics has no number for. The
+   P-51D's is -0.475 and the B-26B's -0.513.
+   A stalled wing keeps a quarter of its ailerons' power; a sideslip rolls it away from the slip: the F-4C's two.
+  -->
+  <property value="-0.5"> simple/roll-damping </property>
   <property value="0.25"> simple/stalled-aileron </property>
   <property value="-0.08"> simple/dihedral </property>
 
@@ -420,8 +430,9 @@
   <property value="1"> fbw/pitch-fill </property>
   <!--
    Roll. The error in the roll rate counts eight times over: let go from 200 degrees a second, the ailerons
-   go hard against the roll until it is nearly stopped (flown at 4, 8 and 16: it turns on 21.7, 19.5 and 18.8
-   degrees at 350 knots, and no gain stops it shorter than the ailerons can).
+   go hard against the roll until it is nearly stopped. No gain stops it shorter than the ailerons can (flown at
+   4, 8 and 16 with the airframe's roll damping at -0.29: about 20 degrees at 350 knots each time), so where a
+   roll stops is the airframe's number, simple/roll-damping, above: 13.4 degrees.
    The slip a roll may make: the roll asked for is cut from all of it at 5 degrees of slip to none at 8, the
    slip the slider's own full travel holds, reckoned a quarter of a second ahead by how fast the slip is
    growing. At a high angle of attack a roll about the nose swings the wing's angle into a slip faster than
