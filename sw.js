@@ -7,7 +7,7 @@
 // skips waiting on its own; the app offers the update and posts
 // "skip-waiting" when the pilot accepts.
 
-const VERSION = '0.0.67';   // the same value as APP_VERSION in src/version.js
+const VERSION = '0.0.68';   // the same value as APP_VERSION in src/version.js
 const CACHE = `fsg-${VERSION}`;
 // Hawaii's tiles (173 MB) live in a store of their own that no update touches:
 // src/hawaii.js fills it once, and replaces only the sheets that change. Its
@@ -41,6 +41,7 @@ const FILES = [
   './src/render/plume.js',
   './src/render/surfaces.js',
   './src/render/terrain.js',
+  './src/render/turntable.js',
   './src/render/world.js',
   './src/sim/aircraft/b26b.js',
   './src/sim/aircraft/f4c.js',
@@ -63,6 +64,7 @@ const FILES = [
   './src/sim/world.js',
   './src/sim/worker-handler.js',
   './src/sim/worker.js',
+  './src/ui/airplane.js',
   './src/ui/brakes.js',
   './src/ui/menu.js',
   './src/ui/rudder.js',

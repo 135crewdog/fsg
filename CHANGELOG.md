@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.68
+
+- The Airplane tab shows the airplanes: each one turns slowly under the game's sky, with an arrow to the next and the one before, and Random last. Under it are its name, the speed to rotate at (the Mustang's takeoff speed), the speed to fly down final, each with its flaps, and a line on its paint.
+
 ## 0.0.67
 
 - Changing airplanes no longer starts the app again. A pick on the Airplane tab waits for New flight, so a paused flight is still there: Resume goes back to it, in the airplane you were flying.

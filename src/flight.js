@@ -7,6 +7,8 @@
 // (src/render/between.js). The flat test field of milestones 2 and 3 has left the app.
 // Milestone 7.1, pull request 3 (docs/milestones/7.1.md): the airplane in the picture can be replaced. The next one's model
 // is loaded beside the one shown, takes its place as its flight begins, and the one before is freed: two at most.
+// Pull request 4: while the menu's Airplane tab is open the picture is the turntable's (src/render/turntable.js), the
+// airplane picked there turning; it is one of the same two, so New flight finds it loaded. The flight is not touched.
 
 import * as THREE from 'three';
 import { FT, toWorld } from './sim/world.js';
@@ -19,10 +21,31 @@ import { CLEAR, createChaseCamera } from './render/camera.js';
 import { attitude, shownReader, toPicture } from './render/frames.js';
 import { buffetOf } from './sim/buffet.js';
 import { surfaceReader } from './render/surfaces.js';
+import { createTurntable } from './render/turntable.js';
 import { FAR, createWorld } from './render/world.js';
 
 const DEG = Math.PI / 180, KT = 1.6878;
 const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds up to this
+
+/**
+ * Frames a second, by the half second: `fps` now, and `least` since it was made. `rest()` when the drawing stops: the
+ * first second after it is not counted in the least, as the start is not the running (`warm` counts its half seconds).
+ */
+const createRate = () => {
+  let count = 0, since = null;
+  return {
+    fps: 0, least: Infinity, warm: 0,
+    rest() { count = 0; since = null; this.warm = 0; },
+    tick(time) {
+      since ??= time;
+      count++;
+      if (time - since < 500) return;
+      this.fps = (count * 1000) / (time - since);
+      if (this.warm++ >= 2) this.least = Math.min(this.least, this.fps);
+      count = 0; since = time;
+    },
+  };
+};
 
 /**
  * Puts the flight on a canvas: `first`, an airplane's settings (src/sim/aircraft/), under the sky. Hawaii is laid under it once it is
@@ -38,24 +61,28 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  *   state(message)    a state from the Worker; one of an earlier flight is dropped
  *   fly()             time runs: the picture moves, and every frame is drawn
  *   hold()            time stands still (the pause screen): the picture stays as it is
+ *   show(aircraft)    the menu's Airplane tab is open on this airplane: loaded if it is not, and turning in the picture in the
+ *                     flight's place; null shows the sky alone (Random), and undefined, the tab closed, the flight again
  *   redraw()          something outside the flight changed what is drawn (the HUD's switch): draw again
  *   onWheels          true while any wheel is on the ground in the newest state (and before any flight: it stands
  *                     parked). The Brakes button reads it (src/ui/brakes.js)
  *   status()          what is on screen and how it is running, for the debug overlay and the browser checks
- *   framed()          where the airplane falls on the screen, for the browser checks
+ *   framed()          where the airplane falls on the screen, the one the frame last drawn shows, for the browser checks
  *   silhouette()      the airplane seen from above, nose up, for the pause screen's map (src/map.js); null until
  *                     the model has loaded (Wings')
  * }
+ * `space()` gives the place on the screen the tab's airplane has, { left, top, width, height } in CSS pixels.
  * `onReadout(reading, project, view)` is called every frame drawn once a flight has begun, for the HUD (as in
  * Wings): the readings at the moment the picture shows (src/instruments.js, with `vsi`, the smoothed climb rate, and `jet`,
  * and once Hawaii is laid, `steer`, the way to the HNL VORTAC, as Wings' HUD has it: milestone 4, pull request 7);
  * `project`, which puts a north, east, down direction on the screen as the camera sees it; and the view:
  * { looking, yaw, pitch, focal }, how far it is swung and the camera's focal length in px.
  */
-export function startFlight(canvas, first, { onReadout } = {}) {
+export function startFlight(canvas, first, { onReadout, space } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new THREE.Scene();
   const world = createWorld(scene, renderer);
+  const turntable = createTurntable(world);
   const chase = createChaseCamera(FAR);
   const look = createLook();   // a finger dragged across the view looks around; let go and the view comes back
   const between = createBetween();
@@ -72,7 +99,7 @@ export function startFlight(canvas, first, { onReadout } = {}) {
     return one;
   };
   const free = (one) => { one.gone = true; world.forgetAirplane(one.airplane); one.airplane.free(); };
-  let onShow = bring(first), next = null;   // the airplane in the picture, and the one loaded to take its place
+  let onShow = bring(first), next = null;   // the flight's airplane, and the one loaded beside it: to take its place, or shown on the menu's Airplane tab
   let { aircraft, airplane } = onShow;
   scene.add(airplane);
   let hawaii = null;    // src/hawaii.js's, once it is on the device: the page's own ground, for the camera
@@ -81,10 +108,10 @@ export function startFlight(canvas, first, { onReadout } = {}) {
 
   // Before any flight: parked on the numbers, on the runway's heading, its centre of gravity as high and its
   // nose as far up as JSBSim stands it (tests/c172p.test.js and tests/f4c.test.js hold the settings to JSBSim's own figures).
+  let parkedAt = null;
   const park = ({ north, east, headingDeg, heightFt }) => {
     parkedY = heightFt * FT;
-    airplane.position.set(...toPicture([north, east, -(heightFt + aircraft.standingFt) * FT]));
-    airplane.quaternion.set(...attitude(headingDeg * DEG, aircraft.standingPitchDeg * DEG, 0));
+    parkedAt = { position: toPicture([north, east, -(heightFt + aircraft.standingFt) * FT]), quaternion: attitude(headingDeg * DEG, aircraft.standingPitchDeg * DEG, 0) };
   };
   park({ north: 0, east: 0, headingDeg: 90, heightFt: 0 });
 
@@ -104,9 +131,8 @@ export function startFlight(canvas, first, { onReadout } = {}) {
   const vsi = createVsi();
   // How it is running, over the whole flight: for the debug overlay. The worst of each number is kept
   // from Fly until a new flight begins, across any pause, so a slow stretch cannot be lost from a screenshot.
-  // `warm` counts the half seconds since time was last let go: the first second after that is not counted.
   const fresh = () => ({ states: 0, missing: 0, outOfOrder: 0, lastN: 0, steps: 0, seconds: 0, lastSeconds: null, dropped: 0,
-    fps: 0, leastFps: Infinity, frameCount: 0, frameSince: null, warm: 0, behind: new Uint32Array(MOST_MS + 1), behindCount: 0, behindNow: 0, behindMost: 0,
+    rate: createRate(), behind: new Uint32Array(MOST_MS + 1), behindCount: 0, behindNow: 0, behindMost: 0,
     waited: 0, clearance: Infinity, clearanceUnread: 0 });   // seconds waited for ground; the camera's least height over the page's ground, m, and frames it could not be read
   let run = fresh();
 
@@ -119,7 +145,7 @@ export function startFlight(canvas, first, { onReadout } = {}) {
       ({ aircraft, airplane } = onShow);
       scene.add(airplane);
       frame();
-    } else if (next) { free(next); next = null; }   // loaded for a flight that was never made
+    } else if (next && next.aircraft !== tabbed) { free(next); next = null; }   // loaded for a flight that was never made, and not on the tab
     flight = start.flight;
     place = start.start;
     parkedY = place.groundFt * FT;
@@ -183,10 +209,35 @@ export function startFlight(canvas, first, { onReadout } = {}) {
   const SETTLE = 30;   // frames drawn after a change: the camera eases in, and iOS can report a new size late
   let last = null, waiting = null, settle = SETTLE, frames = 0, withModel = 0;
   const pose = { position: [0, 0, 0], quaternion: [0, 0, 0, 1] };
+  // The menu's Airplane tab: the airplane it is open on, null for none (Random), or undefined while it is closed; how
+  // its turntable is running; and what the frame last drawn shows, for `framed`.
+  let tabbed, turning = createRate(), drawn = null;
+  const drawTurntable = (time, elapsed) => {
+    const one = tabbed && [onShow, next].find((held) => held?.loaded && held.aircraft === tabbed);
+    turntable.put(one?.airplane ?? null, elapsed, space(), { width: canvas.clientWidth, height: canvas.clientHeight });
+    renderer.render(turntable.scene, turntable.camera);
+    drawn = one ? { airplane: one.airplane, camera: turntable.camera, onTab: tabbed.model } : null;
+    if (one) turning.tick(time);
+    return Boolean(one);
+  };
   const draw = (time) => {
     const elapsed = last === null ? 0 : Math.min((time - last) / 1000, 0.25);
     last = time;
-    if (read) {
+    fit();   // every frame: iOS can report the new size late after a rotation
+    // An airplane turning is drawn every frame; the sky alone (Random, or a model on its way) rests like anything else.
+    if (tabbed === undefined) drawFlight(time, elapsed);
+    const moving = tabbed === undefined ? flying || !world.settled : drawTurntable(time, elapsed);   // at rest, draw on until all the ground round the camera is in (Wings')
+    frames++;
+    settle = moving ? SETTLE : settle - 1;
+    waiting = settle > 0 ? requestAnimationFrame(draw) : null;
+    if (waiting === null) last = null;   // resting: the next frame starts the clock afresh
+  };
+  function drawFlight(time, elapsed) {
+    if (airplane.parent !== scene) scene.add(airplane);   // back from the menu's Airplane tab
+    if (!read) {
+      airplane.position.set(...parkedAt.position);
+      airplane.quaternion.set(...parkedAt.quaternion);
+    } else {
       // The picture's clock says which moment to draw; the airplane is put between the two states either side of it.
       const pictureTime = between.advance(flying ? elapsed : 0);
       shown = read(between.sample());
@@ -200,20 +251,13 @@ export function startFlight(canvas, first, { onReadout } = {}) {
       airplane.propeller(newest.propellerRpm ?? 0, flying ? elapsed : 0);
       airplane.burner(newest.engines?.afterburner, flying ? elapsed : 0);
       if (flying) {
-        // For the overlay: frames a second by the half second, and how far the picture is behind the newest state.
-        run.frameSince ??= time;
-        run.frameCount++;
-        if (time - run.frameSince >= 500) {
-          run.fps = (run.frameCount * 1000) / (time - run.frameSince);
-          if (run.warm++ >= 2) run.leastFps = Math.min(run.leastFps, run.fps);   // after the first second: the start is not the running
-          run.frameCount = 0; run.frameSince = time;
-        }
+        // For the overlay: frames a second, and how far the picture is behind the newest state.
+        run.rate.tick(time);
         const behind = Math.max(0, (newest.state[at.time] - pictureTime) * 1000);
         run.behindNow = behind;
-        if (run.warm >= 2) { run.behind[Math.min(MOST_MS, Math.round(behind))]++; run.behindCount++; run.behindMost = Math.max(run.behindMost, behind); }
+        if (run.rate.warm >= 2) { run.behind[Math.min(MOST_MS, Math.round(behind))]++; run.behindCount++; run.behindMost = Math.max(run.behindMost, behind); }
       }
     }
-    fit();   // every frame: iOS can report the new size late after a rotation
     look.update(elapsed);
     // The buffet shakes the camera near the stall (milestone 3, pull request 10): from the newest state, as the moving parts
     // are, through the aircraft's own band (src/sim/buffet.js). Only while time runs: a paused picture stands still.
@@ -228,6 +272,7 @@ export function startFlight(canvas, first, { onReadout } = {}) {
     }
     world.follow(chase.camera);
     renderer.render(scene, chase.camera);
+    drawn = { airplane, camera: chase.camera };
     if (instruments) {
       // The HUD reads the moment the picture shows (issue #68): its symbols are laid on the view just drawn, on the airplane as drawn.
       reading = instruments(shown.hud);
@@ -238,12 +283,8 @@ export function startFlight(canvas, first, { onReadout } = {}) {
       reading.gauge = aircraft.gauge && Number.isFinite(newest.gauge) ? { label: aircraft.gauge.label, idle: aircraft.gauge.idle, mil: aircraft.gauge.mil, percent: newest.gauge } : null;
       onReadout?.(reading, project, { looking: look.active, yaw: look.yaw, pitch: look.pitch, focal: focalLength(chase.camera.fov, canvas.clientHeight) });
     }
-    frames++;
     if (onShow.loaded) withModel++;
-    settle = flying || !world.settled ? SETTLE : settle - 1;   // at rest, draw on until all the ground round the camera is in (Wings')
-    waiting = settle > 0 ? requestAnimationFrame(draw) : null;
-    if (waiting === null) last = null;   // resting: the next frame starts the clock afresh
-  };
+  }
   // Something changed: draw again for a moment, even at rest.
   function wake() {
     settle = SETTLE;
@@ -253,6 +294,7 @@ export function startFlight(canvas, first, { onReadout } = {}) {
     if (waiting !== null) cancelAnimationFrame(waiting);
     waiting = null;
     last = null;
+    turning.rest();
     wake();
   };
   document.addEventListener('visibilitychange', restart);
@@ -269,24 +311,31 @@ export function startFlight(canvas, first, { onReadout } = {}) {
   });
   restart();
 
+  const load = async (wanted) => {
+    if (wanted === aircraft) return onShow.ready;
+    if (next?.aircraft !== wanted) {
+      if (next) free(next);
+      next = bring(wanted);
+    }
+    const one = next;
+    try {
+      await one.ready;
+      if (!one.gone) renderer.compile(one.airplane, chase.camera, scene);   // its shaders made now, not in the new flight's first frame
+    } catch (error) {
+      if (next === one) next = null;   // asked for again, it is loaded again
+      free(one);
+      throw error;
+    }
+  };
+
   const box = new THREE.Box3(), nose = new THREE.Vector3();
   return {
-    ready, began, state,
-    async load(wanted) {
-      if (wanted === aircraft) return onShow.ready;
-      if (next?.aircraft !== wanted) {
-        if (next) free(next);
-        next = bring(wanted);
-      }
-      const one = next;
-      try {
-        await one.ready;
-        renderer.compile(one.airplane, chase.camera, scene);   // its shaders made now, not in the new flight's first frame
-      } catch (error) {
-        if (next === one) next = null;   // asked for again, it is loaded again
-        free(one);
-        throw error;
-      }
+    ready, began, state, load,
+    show(wanted) {
+      tabbed = wanted;
+      turning = createRate();
+      if (wanted) load(wanted).then(wake, () => {});   // one that cannot be loaded leaves the sky alone: New flight, or the next tap, asks again
+      wake();
     },
     redraw: wake,
     silhouette: () => onShow.silhouette,
@@ -304,7 +353,8 @@ export function startFlight(canvas, first, { onReadout } = {}) {
       between.hold(false);
       // The flight's numbers carry on. Only the clocks start afresh: the gap in the Worker's clock across the
       // hold is not time it was running, and the first second after letting go is not counted.
-      Object.assign(run, { lastSeconds: null, frameSince: null, frameCount: 0, warm: 0 });
+      run.lastSeconds = null;
+      run.rate.rest();
       look.reset();
       wake();
     },
@@ -322,14 +372,15 @@ export function startFlight(canvas, first, { onReadout } = {}) {
      * and the canvas's `width` and `height`. Null until the model has loaded. Not for the phone: it visits every point.
      */
     framed() {
-      if (!onShow.loaded) return null;
+      if (!drawn || !onShow.loaded) return null;
+      const { airplane, camera } = drawn;
       airplane.updateMatrixWorld(true);
       const width = canvas.clientWidth, height = canvas.clientHeight, point = new THREE.Vector3();
       const out = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity, behind: 0, width, height };
       airplane.traverseVisible((part) => {
         const points = part.isMesh ? part.geometry.attributes.position : null;
         for (let k = 0; points && k < points.count; k++) {
-          point.fromBufferAttribute(points, k).applyMatrix4(part.matrixWorld).project(chase.camera);
+          point.fromBufferAttribute(points, k).applyMatrix4(part.matrixWorld).project(camera);
           if (point.z > 1) { out.behind++; continue; }
           const x = ((point.x + 1) / 2) * width, y = ((1 - point.y) / 2) * height;
           out.left = Math.min(out.left, x); out.right = Math.max(out.right, x); out.top = Math.min(out.top, y); out.bottom = Math.max(out.bottom, y);
@@ -341,6 +392,8 @@ export function startFlight(canvas, first, { onReadout } = {}) {
     status() {
       // `frames` counts every frame drawn; `withModel`, those drawn since the airplane's model arrived.
       const out = { loaded: onShow.loaded, frames, withModel, resting: waiting === null, flying, flight, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+        // The menu's Airplane tab: whose model is drawn there (null: none), its heading, and how it is running. Undefined while it is closed.
+        turntable: tabbed === undefined ? undefined : { model: drawn?.onTab ?? null, heading: turntable.heading, fps: turning.fps, leastFps: Number.isFinite(turning.least) ? turning.least : 0 },
         landed: hawaii !== null, settled: world.settled, tilesWaiting: world.terrain?.queued ?? 0, start: place,
         held: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures } };   // on the graphics chip: an airplane replaced leaves nothing
       if (onShow.loaded) {
@@ -379,7 +432,7 @@ export function startFlight(canvas, first, { onReadout } = {}) {
           groundKt: Math.hypot(s[at.vn], s[at.ve]) / KT, wheelsDown: at.wheels.filter((i) => s[i] === 1).length, propellerRpm: newest.propellerRpm,
           engines: newest.engines, gauge: newest.gauge ?? null, surfaces: surfaces(s, newest.parts), ended: newest.ended,
           states: run.states, missing: run.missing, outOfOrder: run.outOfOrder, steps: run.steps, seconds: run.seconds, stepsPerSecond: run.seconds > 0 ? run.steps / run.seconds : 0, droppedSeconds: run.dropped,
-          fps: run.fps, leastFps: Number.isFinite(run.leastFps) ? run.leastFps : 0, behindMs: run.behindNow, behindWithinMs: run.behindCount ? within : 0, behindMostMs: run.behindMost,
+          fps: run.rate.fps, leastFps: Number.isFinite(run.rate.least) ? run.rate.least : 0, behindMs: run.behindNow, behindWithinMs: run.behindCount ? within : 0, behindMostMs: run.behindMost,
           look: { yaw: look.yaw, pitch: look.pitch },
           reading,
         });

@@ -19,6 +19,7 @@ import { P51D } from '../src/sim/aircraft/p51d.js';
 import { B26B } from '../src/sim/aircraft/b26b.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { INDEX, STORE } from '../src/sim/hawaii.js';
+import { cardOf } from '../src/ui/airplane.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const read = (file) => readFileSync(join(root, file), 'utf8');
@@ -116,7 +117,8 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   assert.match(main, /await newFlight\(first \? aircraft : aircraftOf\(choice, flown\), nextStart\(\)\);/, 'and at each New flight the choice as it is then');
   assert.match(main, /flown = aircraft\.model;\s*try \{ localStorage\.setItem\(FLOWN_KEY, flown\); \} catch/, 'what is flown is kept, for the next draw');
   assert.deepEqual([...main.matchAll(/.*location\.reload\(\).*/g)].map((m) => m[0].includes('updateAccepted')), [true], 'the page is reloaded for an update alone');
-  assert.match(main, /for \(const \{ model, name \} of \[\.\.\.LIST\.map\(\(\{ aircraft, name \}\) => \(\{ model: aircraft\.model, name \}\)\), RANDOM\]\) \{/, 'the Airplane tab shows the list, and Random last');
+  // Since 0.0.68 (milestone 7.1, pull request 4) the tab shows one at a time, and its arrows go round the list and Random (tests/airplane-tab.test.js).
+  assert.match(main, /choice = stepFrom\(choice, by\);/, 'the Airplane tab\'s arrows go round the list, and Random last');
   assert.match(code(read('src/sim/flight-run.js')), /^import \{ BY_MODEL \} from "\.\/aircraft\/list\.js";$/m);
   assert.equal(AIRCRAFT, BY_MODEL, 'the Worker\'s list is the list');
   assert.deepEqual(Object.keys(AIRCRAFT), LIST.map(({ aircraft }) => aircraft.model));
@@ -190,17 +192,19 @@ test('the credits name the JSBSim that is pinned (in Settings), Hawaii\'s photog
   // app's version, and nothing is under the pause menu: this test's "<p class="about credits">Flight model: JSBSim
   // 1.3.3, LGPL 2.1</p> on the pause screen" is replaced. Its licence is in the repo, as the line below checks.
   // Since 0.0.66 (milestone 7.1, pull request 2) the one menu screen has them all: the photographs' along the map's
-  // foot, the P-51D's model on the Airplane tab, and FSG's version over JSBSim's credit in Settings.
+  // foot, the P-51D's model on the Airplane tab, and FSG's version over JSBSim's credit in Settings. Since 0.0.68 (pull
+  // request 4) the P-51D's is on its own card there, from its settings: "P-51D model: FlightGear, ..." is "Model: ...".
   const part = (from, to) => html.slice(html.indexOf(`id="${from}"`), html.indexOf(`id="${to}"`));
-  const map = part('tab-map', 'tab-airplane'), airplane = part('tab-airplane', 'tab-settings'), settings = part('tab-settings', 'column');
+  const map = part('tab-map', 'tab-airplane'), settings = part('tab-settings', 'column');
   assert.ok(settings.includes(`<p class="about">FSG <span id="version"></span><br>JSBSim ${tag}, LGPL 2.1</p>`), `"FSG" and the version, then JSBSim ${tag} and its licence, in Settings`);
   assert.equal([...html.matchAll(/JSBSim \d/g)].length, 1, 'once');
   assert.ok(map.includes('<p id="photos" class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the photographs, along the map\'s foot');
-  assert.ok(airplane.includes('<p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2</p>'), 'the P-51D\'s model, on the Airplane tab');
+  assert.equal(cardOf('p51d').credit, 'Model: FlightGear, Hal Van Engel and others, GPL 2', 'the P-51D\'s model, on its card');
+  assert.match(code(read('src/main.js')), /\$\('airplane-credit'\)\.textContent = card\.credit;/, 'which the Airplane tab writes');
   assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
   assert.ok(LIST.some(({ aircraft }) => aircraft === P51D), 'the P-51D is in the app, so its model is credited');
   assert.match(read('models/CREDITS.md'), /`p51d\.glb`[^]*Hal Van Engel[^]*GNU General Public License, version 2/, 'and its credit, with its authors, is with it in the repo');
-  assert.equal([...html.matchAll(/FlightGear/g)].length, 1, 'FlightGear once, for the P-51D\'s model');
+  assert.deepEqual(LIST.filter(({ aircraft }) => cardOf(aircraft.model).credit).map(({ name }) => name), ['P-51D'], 'the one model that is not the owner\'s');
   assert.doesNotMatch(html, /Cessna|c172p/, 'nothing of the Cessna on the page');
   assert.equal([...html.matchAll(/class="about credits"/g)].length, 0, 'no line of credits under the menu');
   assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');

@@ -176,10 +176,17 @@ const menuOf = (p) => p.evaluate(() => {
 });
 const onTheMap = (m) => m.up && m.tab === 'Map' && m.panel === 'tab-map';
 const isPaused = (m) => onTheMap(m) && m.resume && m.recenter && m.newFlight && m.bright === 'resume';
-/** The airplane the Airplane tab has checked: its name for the app, and as it reads. */
-const checkedOf = (p) => p.evaluate(() => { const row = document.querySelector('#aircraft [aria-checked="true"]'); return { value: row.dataset.model, reads: row.textContent }; });
-/** Pick an airplane on its tab, as a pilot does: it waits for New flight (since 0.0.67; to 0.0.66 the app opened afresh). */
-const pickOn = async (p, model) => { await p.click('#to-airplane'); await p.click(`#aircraft [data-model="${model}"]`); };
+// The Airplane tab (since 0.0.68, milestone 7.1, pull request 4, one airplane at a time, with an arrow either side; a list
+// of the names before it, and the lines that read its rows now read the card): each pick, in the arrows' order, by the
+// name on its card.
+const CARDS = { f4c: 'F-4C Phantom II', p51d: 'P-51D Mustang', kc135r: 'KC-135R Stratotanker', b26b: 'B-26B Marauder', random: 'Random' };
+/** The airplane the Airplane tab shows: its name for the app, and as its card reads. */
+const checkedOf = (p) => p.evaluate(() => ({ value: document.getElementById('airplane').dataset.model, reads: document.getElementById('airplane-name').textContent }));
+/** Pick an airplane on its tab, as a pilot does, by the arrow: it waits for New flight (since 0.0.67; to 0.0.66 the app opened afresh). */
+const pickOn = async (p, model) => {
+  await p.click('#to-airplane');
+  for (let n = 0; n < 5 && (await checkedOf(p)).value !== model; n++) await p.click('#airplane-next');
+};
 
 if (part(1)) {
 const app = on(page);
@@ -1542,7 +1549,7 @@ if (part(11)) {
   await k.addInitScript(() => {
     window.pickerWatch = { looks: 0, dead: 0 };
     const id = setInterval(() => {
-      const fly = document.getElementById('new-flight'), rows = [...document.querySelectorAll('#aircraft button')];
+      const fly = document.getElementById('new-flight'), rows = [...document.querySelectorAll('#airplane > button')];
       if (!fly || !rows.length) return;
       const picker = { disabled: rows.every((b) => b.disabled) };
       window.pickerWatch.looks++;
@@ -1587,12 +1594,11 @@ if (part(11)) {
   const clearOf = (l) => l.count >= 1 && l.texts.length === 0 && l.controls.length === 0 && l.onScreen;
   const told = (l) => `"${l.words}" from ${l.box?.left.toFixed(0)} to ${l.box?.right.toFixed(0)} px across and ${l.box?.top.toFixed(0)} to ${l.box?.bottom.toFixed(0)} down; over ${[...l.texts, ...l.controls].join(', ') || 'nothing'}`;
   const pick = on(k);
-  // The Airplane tab: opened, and its rows as they stand.
-  const row = async () => { await k.evaluate(() => document.getElementById('to-airplane').click()); return k.evaluate(() => {
-    const rows = [...document.querySelectorAll('#aircraft button')], on = rows.filter((b) => b.getAttribute('aria-checked') === 'true');
-    return { shown: rows.every((b) => b.checkVisibility()), names: rows.map((b) => b.textContent), models: rows.map((b) => b.dataset.model), checked: on.length, value: on[0]?.dataset.model, reads: on[0]?.textContent,
-      disabled: rows.some((b) => b.disabled), least: Math.min(...rows.map((b) => b.getBoundingClientRect().height)) };
-  }); };
+  // The Airplane tab: opened, and its card and arrows as they stand.
+  const row = async () => { await k.evaluate(() => document.getElementById('to-airplane').click()); return { ...(await checkedOf(k)), ...(await k.evaluate(() => {
+    const parts = ['airplane', 'airplane-before', 'airplane-next'].map((id) => document.getElementById(id));
+    return { shown: parts.every((b) => b.checkVisibility()), disabled: parts.some((b) => b.disabled), least: Math.min(...parts.slice(1).flatMap((b) => [b.getBoundingClientRect().height, b.getBoundingClientRect().width])) };
+  })) }; };
   const flown = () => k.evaluate(() => ({ ...window.fsg.picture, pilot: window.fsg.pilot, hudSays: window.hudSays, aircraft: window.fsg.aircraft,
     buttons: [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent || b.getAttribute('aria-label')),
     reads: document.getElementById('flaps-reads').textContent, rudder: document.getElementById('rudder').checkVisibility(),
@@ -1611,10 +1617,11 @@ if (part(11)) {
   const live = await row();
   check(early && watched.looks > 20 && watched.dead === 0 && !live.disabled, 'the airplanes can be picked from the first, while New flight is still faded', `${watched.looks} looks every 10 ms while New flight was not ready: dead in ${watched.dead}`);
   check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
-  // Its tab, before a flight: every airplane by name, then Random, each row a target of 44 points or more.
-  const before = await row();
-  check(before.shown && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === MODELS.join(' ') && before.reads === 'F-4C' && before.checked === 1 && !before.disabled && before.least >= 44,
-    'the Airplane tab, before a flight: "F-4C", "P-51D", "KC-135R", "B-26B" and "Random", the F-4C checked, each row 44 points tall or more', `${before.names.join(', ')}; ${before.reads} checked; the rows ${before.least} px tall`);
+  // Its tab, before a flight: the arrow goes to every airplane by name, then Random, and round to the first again.
+  const before = await row(), stepped11 = [];
+  for (let n = 0; n < 5; n++) { await k.click('#airplane-next'); stepped11.push((await checkedOf(k)).reads); }
+  check(before.shown && before.reads === CARDS.f4c && !before.disabled && before.least >= 44 && [before.reads, ...stepped11].join(' | ') === [...Object.values(CARDS), CARDS.f4c].join(' | '),
+    'the Airplane tab, before a flight: the F-4C, and by the arrow the P-51D, the KC-135R, the B-26B, Random and the F-4C again; each arrow 44 points or more', `${before.reads}, ${stepped11.join(', ')}; the arrows ${before.least} px at the least`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly(), 'New flight, from that tab: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
@@ -1626,11 +1633,11 @@ if (part(11)) {
   const paused = await row();
   const pausedMenu = await menuOf(k);
   check((await pick.mode()) === 'paused' && paused.shown && !paused.disabled && paused.value === 'f4c' && pausedMenu.panel === 'tab-airplane' && pausedMenu.resume,
-    'paused in flight: the Airplane tab is live, the F-4C checked, and Resume is there beside it', JSON.stringify(pausedMenu));
+    'paused in flight: the Airplane tab is live, on the F-4C, and Resume is there beside it', JSON.stringify(pausedMenu));
 
   // Pick another, paused: no page is loaded (a mark left on the window is still there), the choice is kept, and the flight
   // is there as it was.
-  const now = () => k.evaluate(() => ({ same: window.sameVisit === true, aircraft: window.fsg.aircraft, choice: window.fsg.choice, saved: localStorage.getItem('fsg.aircraft'), checked: document.querySelector('#aircraft [aria-checked="true"]').dataset.model,
+  const now = () => k.evaluate(() => ({ same: window.sameVisit === true, aircraft: window.fsg.aircraft, choice: window.fsg.choice, saved: localStorage.getItem('fsg.aircraft'), checked: document.getElementById('airplane').dataset.model,
     flight: window.fsg.picture.flight, time: window.fsg.picture.time }));
   const pickPaused = async (model) => {
     await k.evaluate(() => { window.sameVisit = true; });
@@ -1835,8 +1842,7 @@ if (part(11)) {
   if (shots) await k.screenshot({ path: join(shots, 'b26b-air.png') });
   await k.click('#pause');
   const bPaused = await row();
-  check(bPaused.shown && bPaused.value === 'b26b' && bPaused.names.join(' | ') === NAMES.join(' | '),
-    'paused: the Airplane tab has the B-26B checked', `${bPaused.reads} of ${bPaused.names.join(', ')}`);
+  check(bPaused.shown && bPaused.value === 'b26b', 'paused: the Airplane tab is on the B-26B', bPaused.reads);
 
   // Back to the F-4C: its five buttons and the caution stripes, on the numbers. (Picked on the pause screen in flight since
   // 0.0.54; to 0.0.53 in Settings, the only place the row was.)
@@ -1887,7 +1893,7 @@ if (part(11)) {
   // flight, never the one just flown, by its own name to the Worker, with its own rocker; Recenter and Resume keep it. A
   // fresh start draws too, never the one last flown, and its first New flight flies the one parked. A named airplane ends it.
   const visit = () => k.evaluate(() => ({ aircraft: window.fsg.aircraft, choice: window.fsg.choice, saved: localStorage.getItem('fsg.aircraft'), flown: localStorage.getItem('fsg.aircraftFlown'),
-    value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model, reads: document.querySelector('#aircraft [aria-checked="true"]').textContent, rocker: document.getElementById('flaps-reads').textContent, same: window.sameVisit === true }));
+    value: document.getElementById('airplane').dataset.model, reads: document.getElementById('airplane-name').textContent, rocker: document.getElementById('flaps-reads').textContent, same: window.sameVisit === true }));
   const onRandom = (v) => AIRPLANES.includes(v.aircraft) && v.choice === 'random' && v.saved === 'random' && v.value === 'random' && v.reads === 'Random' && v.rocker === TAKEOFF_READS[v.aircraft];
   const told2 = (v) => `flies ${v.aircraft} (the rocker reads "${v.rocker}"); the picker reads ${v.reads} (${v.value}); saved ${v.saved}, flown ${v.flown}`;
   await pickPaused('random');
@@ -1958,7 +1964,7 @@ if (part(11)) {
     await m.addInitScript((name) => { try { localStorage.setItem('fsg.aircraft', name); } catch { /* not yet on the page's origin */ } }, saved);
     await m.goto(base);
     await on(m).ready();
-    const firstIs = await m.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model }));
+    const firstIs = await m.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('airplane').dataset.model }));
     check(firstIs.aircraft === 'f4c' && firstIs.value === 'f4c' && (await on(m).fly()) && madeErrs.length === 0, `a saved name not in the list, "${saved}", gives the first in the list, the F-4C, and it flies`, `${firstIs.aircraft}; the picker reads ${firstIs.value}${madeErrs.length ? `; ${madeErrs.join(' | ')}` : ''}`);
     await madeUp.close();
   }
@@ -1972,7 +1978,7 @@ if (part(11)) {
     await b.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); });
     await b.goto(base);
     const blockedReady = await on(b).ready();
-    const blockedIs = await b.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model }));
+    const blockedIs = await b.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('airplane').dataset.model }));
     check(blockedReady && blockedIs.aircraft === 'f4c' && blockedIs.value === 'f4c' && (await on(b).fly()) && blockedErrs.length === 0, 'with storage blocked, the first in the list, the F-4C, and it flies',
       `${blockedIs.aircraft}; the picker reads ${blockedIs.value}${blockedErrs.length ? `; ${blockedErrs.join(' | ')}` : ''}`);
     await blocked.close();
@@ -2064,9 +2070,9 @@ if (part(12)) {
   const parts = (p) => `rudder ${p.surfaces.rudder.toFixed(3)} in JSBSim and ${p.model.rudder.toFixed(3)} on the model, ailerons ${p.surfaces.aileron.toFixed(3)} and ${p.model.aileron.toFixed(3)} (0.5 is neutral)`;
 
   check(await simple.ready(), 'the F-4C: Fly is ready on a visit with nothing saved');
-  const picked = await s.evaluate(() => ({ aircraft: window.fsg.aircraft, saved: localStorage.getItem('fsg.aircraft'), reads: document.querySelector('#aircraft [aria-checked="true"]').textContent, value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model }));
+  const picked = await s.evaluate(() => ({ aircraft: window.fsg.aircraft, saved: localStorage.getItem('fsg.aircraft'), reads: document.getElementById('airplane-name').textContent, value: document.getElementById('airplane').dataset.model }));
   const js12 = await simple.jsbsim();
-  check(picked.aircraft === 'f4c' && picked.saved === null && picked.value === 'f4c' && picked.reads === 'F-4C' && !js12.error && js12.build === 'weh',
+  check(picked.aircraft === 'f4c' && picked.saved === null && picked.value === 'f4c' && picked.reads === CARDS.f4c && !js12.error && js12.build === 'weh',
     'a new install flies the F-4C, on the fast build, and the picker reads "F-4C"', `${picked.aircraft}; nothing saved: ${picked.saved === null}; the picker reads "${picked.reads}"; ${js12.error ?? js12.says}`);
   check(await simple.fly(), 'New flight shows its flight within 3 s');
   await s.waitForTimeout(800);
@@ -2153,9 +2159,8 @@ if (part(12)) {
   // since 0.0.61 it lists every option, Random last.)
   await s.click('#pause');
   await s.click('#to-airplane');
-  const pausedPicker = { mode: await s.evaluate(() => window.fsg.mode), ...(await checkedOf(s)), names: await s.locator('#aircraft button').allTextContents() };
-  check(pausedPicker.mode === 'paused' && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D | KC-135R | B-26B | Random',
-    'paused: the Airplane tab has the F-4C checked, the first of the list\'s airplanes, then Random (0.0.61)', pausedPicker.names.join(', '));
+  const pausedPicker = { mode: await s.evaluate(() => window.fsg.mode), ...(await checkedOf(s)) };
+  check(pausedPicker.mode === 'paused' && pausedPicker.reads === CARDS.f4c && pausedPicker.value === 'f4c', 'paused: the Airplane tab is on the F-4C (part 11 goes round the rest)', pausedPicker.reads);
   await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the slider slid full right at 100 knots.
   if (shots) {
@@ -2825,6 +2830,8 @@ if (part(19)) {
     things.forEach(([a, r], i) => { for (const [b, q] of things.slice(i + 1)) if (a !== b && over(r, q) && !(isWords(a) && isWords(b))) out.push(`${name(a)} is on ${name(b)}`); });
     const status = document.getElementById('status').getBoundingClientRect();
     for (const [el, r] of words) if (el.closest('#status') && (r.top < status.top - 1 || r.bottom > status.bottom + 1)) out.push(`the status "${el.textContent}" does not fit`);
+    const card = document.getElementById('airplane').getBoundingClientRect();
+    for (const [el, r] of words) if (el.closest('#airplane') && (r.top < card.top || r.bottom > card.bottom)) out.push(`"${el.textContent}" runs out of its card`);
     const page = document.scrollingElement;
     scrollTo(0, 50);
     if (page.scrollTop || page.scrollHeight > innerHeight || page.scrollWidth > innerWidth) out.push('the page scrolls');
@@ -2848,11 +2855,15 @@ if (part(19)) {
       await p.evaluate(() => { document.getElementById('update').hidden = document.getElementById('dot').hidden = false; });
       for (const tab of ['map', 'airplane', 'settings']) {
         await p.click(`#to-${tab}`);
-        for (const wider of [false, true]) {
-          await p.evaluate((on) => { document.getElementById('status').style.letterSpacing = on ? '0.025em' : ''; }, wider);
-          wrong.push(...(await p.evaluate(faults, inset)).map((what) => `${tab}${wider ? ', wider type' : ''}: ${what}`));
+        for (const card of tab === 'airplane' ? Object.keys(CARDS) : ['']) {   // each airplane's card, and round to the first again
+          for (const wider of [false, true]) {
+            await p.evaluate((on) => { for (const id of ['status', 'airplane']) document.getElementById(id).style.letterSpacing = on ? '0.025em' : ''; }, wider);
+            wrong.push(...(await p.evaluate(faults, inset)).map((what) => `${tab} ${card}${wider ? ', wider type' : ''}: ${what}`));
+          }
+          await p.evaluate(() => { for (const id of ['status', 'airplane']) document.getElementById(id).style.letterSpacing = ''; });
+          if (card && (await checkedOf(p)).value !== card) wrong.push(`the card is ${(await checkedOf(p)).value}'s, not ${card}'s`);
+          if (card) await p.click('#airplane-next');
         }
-        await p.evaluate(() => { document.getElementById('status').style.letterSpacing = ''; });
         if (shots) { await p.waitForTimeout(tab === 'map' ? 600 : 100); await p.screenshot({ path: join(shots, `menu-${name.replace(' ', '-')}-${state.replaceAll(' ', '-')}-${tab}.png`) }); }
       }
       check(!wrong.length, `the menu on ${name}, ${state}: nothing overlaps or runs off, every target is 44 points or more, and the status line fits`, wrong.join('; ') || `"${`${said.title} ${said.line}`.trim()}"`);
@@ -2925,6 +2936,107 @@ if (part(19)) {
     }
   }
   check(errs.length === 0, 'no page errors with the menu', errs.join(' | '));
+}
+
+// 20. The Airplane tab (milestone 7.1, pull request 4; docs/milestones/7.1.md, PR 4), on both screens as part 19 has them.
+//     The plan's lines: the model drawn is the one named; the arrows step through the four and Random and round again,
+//     both ways; frames are drawn while the tab is open and none after it is left or the app is hidden; leaving the tab
+//     with a flight paused, the flight's picture is back; after stepping twice round the list the renderer holds no more
+//     geometries and textures than two airplanes'; a pick is kept between visits; each airplane is whole in the space over
+//     the card at every heading looked at; the arrows are dead while a new flight is being made; New flight flies the
+//     airplane shown; no console errors.
+if (part(20)) {
+  const ORDER = Object.keys(CARDS), errs = [];
+  // The two screens side by side, each a visit of its own.
+  await Promise.all([[{ width: 852, height: 393 }, { top: 0, right: 59, bottom: 21, left: 59 }, 'iPhone 16'], [{ width: 667, height: 375 }, { top: 0, right: 0, bottom: 0, left: 0 }, 'the smallest']].map(async ([size, inset, name]) => {
+    const ctx = await f4cContext({ viewport: size, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block', permissions: MOTION });
+    await ctx.route('**/style.css', async (route) => {
+      const res = await route.fetch();
+      await route.fulfill({ response: res, body: (await res.text()).replace(/env\(safe-area-inset-(\w+), 0px\)/g, (_, side) => `${inset[side]}px`) });
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (error) => errs.push(String(error)));
+    p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    const tab = () => p.evaluate(() => ({ ...window.fsg.picture.turntable, open: window.fsg.picture.turntable !== undefined, frames: window.fsg.picture.frames, resting: window.fsg.picture.resting, held: window.fsg.picture.held }));
+    // The airplane named is the one in the picture, or for Random none and the picture at rest.
+    const settled = (model) => p.waitForFunction((m) => { const s = window.fsg.picture; return s.turntable && (m === 'random' ? s.turntable.model === null && s.resting : s.turntable.model === m); }, model, { timeout: 20000, polling: 50 }).then(() => true, () => false);
+    // Where it falls, every 250 ms while it turns a quarter round and more: the least room to each side of its space, px.
+    const room = async () => {
+      const looks = [];
+      for (let n = 0; n < 24; n++) {
+        looks.push(await p.evaluate(() => { const f = window.fsg.framed, s = document.getElementById('airplane-space').getBoundingClientRect(); return f && { heading: window.fsg.picture.turntable.heading, behind: f.behind, least: Math.min(f.left - s.left, s.right - f.right, f.top - s.top, s.bottom - f.bottom) }; }));
+        await p.waitForTimeout(250);
+      }
+      return { least: Math.min(...looks.map((l) => (l.behind ? -Infinity : l.least))), turned: Math.abs(((looks.at(-1).heading - looks[0].heading) + 2 * Math.PI) % (2 * Math.PI)) * 180 / Math.PI };
+    };
+    await p.goto(base);
+    await p.click('#to-airplane');   // while Hawaii downloads
+    check(await settled('f4c') && !(await p.evaluate(() => window.fsg.hawaii.ready)), `${name}: the F-4C turns on its tab while Hawaii is still downloading`);
+    await p.click('#airplane-next');
+    check(await settled('p51d') && await on(p).ready() && (await settled('p51d')) && (await p.evaluate(() => window.fsg.aircraft)) === 'f4c', `${name}: stepped to the P-51D, it goes on turning as JSBSim starts and parks the F-4C`);
+    await p.click('#airplane-before');
+    // Once round forward, each looked at; then back; then twice round, and what the renderer holds at each.
+    const named = [], rooms = [];
+    for (const model of ORDER) {
+      const drawn = await settled(model), card = await checkedOf(p);
+      named.push(drawn && card.value === model && card.reads === CARDS[model] && (await p.evaluate(() => localStorage.getItem('fsg.aircraft') ?? 'f4c')) === model);
+      if (model !== 'random') rooms.push({ model, ...(await room()) });
+      if (shots) await p.screenshot({ path: join(shots, `airplane-${name.replace(' ', '-')}-${model}.png`) });
+      await p.click('#airplane-next');
+    }
+    check(named.every(Boolean), `${name}: the arrow steps through the four and Random, the model drawn is the one named, and each pick is kept`, ORDER.map((m, n) => `${m} ${named[n] ? 'drawn' : 'NOT'}`).join(', '));
+    check(rooms.every((r) => r.least >= 0 && r.turned > 60), `${name}: each airplane is whole in the space over the card as it turns`, rooms.map((r) => `${r.model} ${r.least.toFixed(0)} px to spare over ${r.turned.toFixed(0)} degrees`).join('; '));
+    const back = [];
+    for (const model of ['f4c', ...ORDER.toReversed()]) { back.push(await settled(model) && (await checkedOf(p)).reads === CARDS[model]); if (back.length < 6) await p.click('#airplane-before'); }
+    check(back.every(Boolean), `${name}: and the other arrow goes round the other way`);
+    const rounds = [];
+    for (let n = 0; n < 10; n++) { const model = ORDER[n % 5]; await settled(model); await p.waitForTimeout(300); rounds.push({ model, ...(await tab()).held }); await p.click('#airplane-next'); }
+    const same = rounds.slice(0, 5).every((r, n) => rounds[n + 5].geometries <= r.geometries && rounds[n + 5].textures <= r.textures);
+    check(same && rounds[0].geometries > 0, `${name}: twice round, the renderer holds no more geometries and textures at each airplane than the first time, two airplanes' at the most`, rounds.map((r) => `${r.model} ${r.geometries} and ${r.textures}`).join(', '));
+
+    // Drawn while it is open, and not after it is left or the app is hidden.
+    await settled('f4c');
+    const one = await tab(); await p.waitForTimeout(1000); const two = await tab();
+    await p.click('#to-map');
+    await p.waitForFunction(() => window.fsg.picture.resting, null, { timeout: 30000 }).catch(() => {});
+    const left = await tab(); await p.waitForTimeout(500); const later = await tab();
+    check(two.frames > one.frames + 5 && two.heading !== one.heading && !left.open && left.resting && later.frames === left.frames, `${name}: frames are drawn while the tab is open and none once it is left`, `${two.frames - one.frames} in a second; ${later.frames - left.frames} after it was left`);
+    await p.click('#to-airplane'); await settled('f4c');
+    const hide = (on) => p.evaluate((hidden) => { if (hidden) Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); else delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); }, on);
+    await hide(true); const gone = await tab(); await p.waitForTimeout(500); const still = await tab();
+    await hide(false); await p.waitForTimeout(500); const again = await tab();
+    check(gone.frames === still.frames && again.frames > still.frames, `${name}: none while the app is hidden, and it turns again when it is back`, `${still.frames - gone.frames} hidden, ${again.frames - still.frames} in half a second back`);
+
+    // A flight paused: its picture (seen behind Settings), then the tab with another airplane, then the picture again.
+    await on(p).fly();
+    await p.waitForTimeout(800);
+    await p.click('#pause');
+    const settings = async () => { await p.click('#to-settings'); await p.waitForFunction(() => window.fsg.picture.resting && window.fsg.picture.settled, null, { timeout: 60000 }).catch(() => {}); return p.screenshot(); };
+    const picture = await settings();
+    for (const model of ['f4c', 'kc135r']) {
+      await pickOn(p, model); await settled(model);
+      const back = await settings();
+      check(picture.equals(back), `${name}: paused, the tab opened on the ${CARDS[model]} and left: the flight's picture is back, pixel for pixel`);
+      if (shots && !picture.equals(back)) { writeFileSync(join(shots, 'picture-before.png'), picture); writeFileSync(join(shots, 'picture-after.png'), back); }
+    }
+    // New flight from the tab flies the airplane shown; its arrows are dead until it does.
+    await p.click('#to-airplane'); await settled('kc135r');
+    const dead = await p.evaluate(() => { document.getElementById('new-flight').click(); return ['airplane-before', 'airplane-next'].every((id) => document.getElementById(id).disabled); });
+    const flew = await p.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.aircraft === 'kc135r' && window.fsg.picture.states > 0, null, { timeout: 10000 }).then(() => true, () => false);
+    await p.waitForTimeout(500);
+    const f = await on(p).flight();
+    check(dead && flew && f.turntable === undefined && f.wheelsDown === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1), `${name}: New flight from the tab flies the KC-135R shown there, parked with its tyres on the runway; the arrows are dead while it is made`, f.wheelsIn.map((x) => x.toFixed(2)).join(', '));
+    // The debug overlay says how the turntable is running, first and in sight over the card.
+    await p.click('#pause'); await p.click('#to-settings'); await p.click('#dev-switch'); await p.click('#to-airplane'); await settled('kc135r');
+    await p.waitForTimeout(3000);
+    const says = await p.evaluate(() => ({ first: document.getElementById('dev').textContent.split('\n')[0], top: document.getElementById('dev').getBoundingClientRect().top, card: document.getElementById('airplane').getBoundingClientRect().top }));
+    check(/^kc135r turning {3}[1-9]\d* frames\/s \(least \d+\) {3}\d+ draws$/.test(says.first) && says.first.length <= 59 && says.top + 19 < says.card, `${name}: the debug overlay's first line is the turntable's, over the card`, `"${says.first}"`);
+    if (shots) await p.screenshot({ path: join(shots, `airplane-${name.replace(' ', '-')}-overlay.png`) });
+    await p.reload(); await p.click('#to-airplane');
+    check(await settled('kc135r') && (await checkedOf(p)).reads === CARDS.kc135r, `${name}: reopened, the tab is still on the KC-135R`);
+    await ctx.close();
+  }));
+  check(errs.length === 0, 'no page errors or console errors with the Airplane tab', errs.join(' | '));
 }
 
 if (part(1) && part(7)) {

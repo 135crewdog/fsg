@@ -265,4 +265,12 @@ export const F4C = {
       body: 0.6,
     },
   },
+  /**
+   * What the menu's Airplane tab says of it (src/ui/airplane.js; milestone 7.1, pull request 4): its name,
+   * the speeds the pilot takes action on, knots (the owner, 23 December 2026: "When to lift the nose. When to let the
+   * airplane fly rather than hold it on the runway. The speed to fly down final"), and a line on its paint.
+   * Rotate is at the takeoff flaps and approach with gear and full flaps, his own speeds both.
+   * tests/speeds.test.js holds them to its card in docs/speeds.md.
+   */
+  tab: { name: 'F-4C Phantom II', rotate: 150, approach: 150, paint: 'Painted as Robin Olds’ Phantom, “SCAT XXVII”.' },
 };

@@ -11,6 +11,7 @@ import { createHud } from './hud.js';
 import { createMap } from './map.js';
 import { buttonsFor, controlsFrom, flapLever, flapSettings } from './input/pilot.js';
 import { createTilt } from './input/tilt.js';
+import { cardOf, stepFrom } from './ui/airplane.js';
 import { createBrakesButton } from './ui/brakes.js';
 import { crashSays, menuFor } from './ui/menu.js';
 import { createRudder } from './ui/rudder.js';
@@ -34,12 +35,14 @@ const showTab = (name) => {
     $(`tab-${tab}`).hidden = tab !== name;
     $(`to-${tab}`).setAttribute('aria-selected', String(tab === name));
   }
+  $('menu').dataset.tab = name;
+  showAirplane();
 };
 for (const tab of TABS) $(`to-${tab}`).addEventListener('click', () => { showTab(tab); if (tab === 'settings') checkForUpdate(); });
 const showMenu = (on) => {
   $('menu').hidden = !on;
   $('controls').hidden = on;
-  if (on) showTab('map');
+  if (on) showTab('map'); else showAirplane();
   refresh();
 };
 let mode = 'start';   // start, flying, paused or crashed
@@ -55,6 +58,7 @@ function refresh() {
   $('status').toggleAttribute('data-long', says.status.long);
   $('resume').disabled = $('recenter').disabled = !says.resume;
   $('new-flight').disabled = !says.newFlight;
+  $('airplane-before').disabled = $('airplane-next').disabled = starting;   // the airplane picked is the one being made ready
   for (const id of ['resume', 'new-flight']) $(id).classList.toggle('primary', id === says.bright);
   $('dot').hidden = $('update').hidden = !says.dot;
 }
@@ -78,6 +82,7 @@ const launchedWith = choice;   // the choice the airplane parked at launch was m
 const hud = createHud($('hud'), () => $('safe').getBoundingClientRect());
 let hudOn = true;
 const flight = startFlight($('view'), aircraft, {
+  space: () => $('airplane-space').getBoundingClientRect(),   // where the Airplane tab has its airplane
   onReadout(reading, project, view) {
     if (mode !== 'flying') return;   // the HUD is in flight only: its canvas is hidden with the controls
     const text = readouts(reading.knots, reading.feet, reading.aboveGround);
@@ -320,6 +325,8 @@ function showDev() {
   ];
   if (stopped && !jsbsim?.error) lines.push(`stopped: ${stopped}`);
   const s = flight.status();
+  // On the Airplane tab, first, over the card: how its turntable is running (milestone 7.1, pull request 4).
+  if (s.turntable?.model) lines.unshift(`${s.turntable.model} turning   ${s.turntable.fps.toFixed(0)} frames/s (least ${s.turntable.leastFps.toFixed(0)})   ${s.draws} draws`);
   if (s.time !== undefined) {
     lines.push(
       `${aircraft.model}   ${mode === 'start' ? 'parked' : mode}   ${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
@@ -345,9 +352,9 @@ function showDev() {
   }
   $('dev').textContent = lines.join('\n');
 }
-// The overlay's clock: only with the debug overlay on, and only in flight.
+// The overlay's clock: only with the debug overlay on, and only in flight or with the Airplane tab open.
 const devClock = () => {
-  const wanted = devOn && mode === 'flying';
+  const wanted = devOn && (mode === 'flying' || flight.status().turntable !== undefined);
   if (wanted && devTimer === null) devTimer = setInterval(showDev, 250);
   if (!wanted && devTimer !== null) { clearInterval(devTimer); devTimer = null; }
 };
@@ -433,24 +440,40 @@ const nextStart = () => {
   return runwayStart(startedFrom.way, startedFrom.from);
 };
 
-// The Airplane tab (milestone 7.1, pull request 2; to 0.0.65 the picker, a row on the pause screen: milestone 3
-// re-planned, pull request 2, #44): the names, from the one list, and since 0.0.61 Random last, a choice, not an
-// airplane (#139). Pull request 4 shows the airplanes themselves. A pick is kept as fsg.aircraft and changes nothing else
-// until New flight, so a paused flight is still there for Resume. It is live always, the first download included.
-const picker = $('aircraft');
-for (const { model, name } of [...LIST.map(({ aircraft, name }) => ({ model: aircraft.model, name })), RANDOM]) {
-  const row = document.createElement('button');
-  row.setAttribute('role', 'radio');
-  row.setAttribute('aria-checked', String(model === choice));
-  row.dataset.model = model;
-  row.textContent = name;
-  row.addEventListener('click', () => {
-    choice = model;
-    for (const one of picker.children) one.setAttribute('aria-checked', String(one === row));
-    try { localStorage.setItem(AIRCRAFT_KEY, model); } catch { /* storage may be blocked; the choice still holds for this visit */ }
-  });
-  picker.append(row);
+// The Airplane tab (since 0.0.68, milestone 7.1, pull request 4, as the owner judged it on the mockup; in 0.0.66 and
+// 0.0.67 a list of names, and before that the picker, a row on the pause screen: milestone 3 re-planned, pull request 2,
+// #44): one airplane at a time, turning, with its card, and an arrow to the next and the one before; Random last, a
+// choice and not an airplane (#139). What it shows is the pilot's choice: kept as fsg.aircraft, it changes nothing else
+// until New flight, so a paused flight is still there for Resume. Its arrows are live but while a new flight is made.
+const showCard = () => {
+  const card = cardOf(choice);
+  $('airplane').dataset.model = choice;
+  $('airplane-name').textContent = card.name;
+  $('airplane-speeds').replaceChildren(...card.speeds.map(([what, fast]) => {
+    const row = document.createElement('div');
+    row.append(Object.assign(document.createElement('dt'), { textContent: what }), document.createElement('i'), Object.assign(document.createElement('dd'), { textContent: fast }));
+    return row;
+  }));
+  $('airplane-line').textContent = card.line;
+  $('airplane-credit').textContent = card.credit;
+  $('airplane-random').hidden = choice !== RANDOM.model;
+};
+/** The picture behind the menu: the airplane picked, turning, while its tab is open, and otherwise the flight. */
+function showAirplane() {
+  const open = !$('menu').hidden && !$('tab-airplane').hidden;
+  flight.show(open ? (choice === RANDOM.model ? null : aircraftOf(choice)) : undefined);
+  showDev();
+  devClock();
 }
+for (const [id, by] of [['airplane-before', -1], ['airplane-next', 1]]) {
+  $(id).addEventListener('click', () => {
+    choice = stepFrom(choice, by);
+    try { localStorage.setItem(AIRCRAFT_KEY, choice); } catch { /* storage may be blocked; the choice still holds for this visit */ }
+    showCard();
+    showAirplane();
+  });
+}
+showCard();
 
 // ---- the menu's map (milestone 4, pull request 7; after Wings' src/main.js, commit 6d689b7) ----
 // The islands from their photographs, north up, a dot on every airport, and the airplane where it is, pointing the
@@ -496,7 +519,7 @@ window.fsg = Object.freeze({
   get touchdown() { return touchdown; },
   get hawaii() { return { ...hawaii }; },   // how much of Hawaii is on the device, and 8R's height as the Worker reads it
   get aircraft() { return aircraft.model; },   // the airplane parked, paused or flying
-  get choice() { return choice; },   // what the Airplane tab has checked, and the next New flight flies: an airplane's model, or random (#139)
+  get choice() { return choice; },   // what the Airplane tab shows, and the next New flight flies: an airplane's model, or random (#139)
 });
 
 // ---- flying, pausing, a new flight (after Wings) ----
