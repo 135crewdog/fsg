@@ -31,11 +31,13 @@ const STATES = {
 };
 
 // ---- the airplanes: two speeds and the paint (the owner, 23 December 2026) ----
-// Rotate at the takeoff flaps, approach at full: the owner's own speeds, as docs/speeds.md has them today; "–" is not
-// known there yet. What each wears is read off its model and models/CREDITS.md; the words are a draft, his to change.
+// Rotate at the takeoff flaps, approach at full: the owner's own speeds, as docs/speeds.md has them today. The Mustang
+// lifts its tail and flies off, so its first is a takeoff speed, about where it lifts off (the owner, 23 December 2026):
+// 96 knots, flown with a third of back tilt from 90 (tests/p51d-ground.test.js). What each wears is read off its model
+// and models/CREDITS.md; the words are a draft, his to change.
 const SAYS = {
   f4c: { name: 'F-4C Phantom II', rotate: ['1/2', 150], approach: ['full', 150], paint: 'Painted as Robin Olds’ Phantom, “SCAT XXVII”.' },
-  p51d: { name: 'P-51D Mustang', rotate: ['1/2', null], approach: ['full', 105], paint: 'Bare metal, as delivered in March 1944.', credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
+  p51d: { name: 'P-51D Mustang', takeoff: ['1/2', 95], approach: ['full', 105], paint: 'Bare metal, as delivered in March 1944.', credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
   kc135r: { name: 'KC-135R Stratotanker', rotate: ['20°', 137], approach: ['50°', 149], paint: 'Painted as “High Life” of the 100th ARW.' },
   b26b: { name: 'B-26B Marauder', rotate: ['30°', 78], approach: ['40°', 122], paint: 'Painted as “Flak-Bait” of the 322nd Bomb Group.' },
 };
@@ -251,10 +253,10 @@ $('switches').addEventListener('click', (event) => {
 const showPick = () => {
   const says = SAYS[pick];
   $('airplane-name').textContent = says?.name ?? 'Random';
-  $('speeds').replaceChildren(...(says ? [['Rotate speed', says.rotate], ['Approach speed', says.approach]].map(([what, [flaps, knots]]) => {
+  $('speeds').replaceChildren(...(says ? [says.takeoff ? ['Takeoff speed', says.takeoff] : ['Rotate speed', says.rotate], ['Approach speed', says.approach]].map(([what, [flaps, knots]]) => {
     const row = document.createElement('div');
     row.append(Object.assign(document.createElement('dt'), { textContent: `${what}, flaps ${flaps}` }), document.createElement('i'),
-      Object.assign(document.createElement('dd'), { textContent: `${knots ?? '–'} knots` }));
+      Object.assign(document.createElement('dd'), { textContent: `${knots} knots` }));
     return row;
   }) : []));
   $('line').textContent = says?.paint ?? 'A different airplane at each New flight.';
