@@ -2801,7 +2801,7 @@ if (part(18)) {
 //     areas and on the smallest landscape iPhone, with an update offered: in every state that can be brought about here,
 //     and on every tab, nothing overlaps or runs off, every target is 44 points or more, every status line fits its
 //     place, and the page does not scroll. Its opening on Map, its buttons and its words are checked where parts 1 to 10
-//     come to them. The checks of the layout are the mockup's (mockup/check.chromium.mjs). And the request for motion is
+//     come to them. The checks of the layout are the mockup's (mockup/check.chromium.mjs, commit 0a34865). And the request for motion is
 //     the first thing in the New flight tap.
 if (part(19)) {
   // What is wrong with the screen as it stands. (The debug overlay is off: it lies over the map on purpose.)
