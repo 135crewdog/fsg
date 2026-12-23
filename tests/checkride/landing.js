@@ -33,8 +33,14 @@ export function watch(flight, from, heading0) {
  * Returns every row, the final's steady part, the touchdown, the stop, the rows on the runway (each with JSBSim's
  * brake, the button's command, the brakes' share for the speed and the speed they went on at, after its step)
  * and the touches reported.
+ * Since milestone 8, pull request 5 (the F-35A's bounce and touch-and-go, tests/f35a-ground.test.js), three more
+ * things a flight may say, each leaving every other flight as it was: `belowDeg`, how far below level flight's
+ * the final's nose is held (3; a little more sinks faster); `after(r, seconds since the touch)`, the controls
+ * from the step after the touch in place of "idle, the Brakes, the phone level" (what it leaves out is idle,
+ * the Brakes off and the phone level; false ends the flight); and `also(flight)`, more for each row, read after
+ * its step. A `flareFt` of nothing is an arrival with no flare.
  */
-export function landing(m, aircraft, { knots, aboveFt = 600, flareFt = 50, flareDeg = 2, brake = true, sets = [], fieldFt = 0, seconds = 240 } = {}) {
+export function landing(m, aircraft, { knots, aboveFt = 600, flareFt = 50, flareDeg = 2, brake = true, sets = [], fieldFt = 0, seconds = 240, belowDeg = 3, after = null, also = null } = {}) {
   const options = { controls: { gear: true, flaps: 1 }, crashOverride: false, sets, ...(fieldFt ? { terrain: flatSource(fieldFt) } : null) };
   const flight = P.inTheAir(m, aircraft, fieldFt + aboveFt, knots, options), from = flight.where(), heading0 = P.seen(flight).heading;
   const level = P.seen(flight).pitch, rows = [], touches = [], touchdowns = [];
@@ -46,11 +52,15 @@ export function landing(m, aircraft, { knots, aboveFt = 600, flareFt = 50, flare
     if (stopped && (still += 1) > 3 / DT) break;
     const hold = (deg) => P.clamp(trim + 0.08 * (deg - r.pitch) - 0.03 * r.pitchRate, -1, 1);
     let c;
-    if (down) c = { throttle: 0, brake, pitch: 0, roll: 0 };
+    if (down && after) {
+      const asked = after(r, r.t - down.t);
+      if (asked === false) break;
+      c = { throttle: 0, brake: false, pitch: 0, roll: 0, ...asked };
+    } else if (down) c = { throttle: 0, brake, pitch: 0, roll: 0 };
     else if (wheelsUp > flareFt) {
       power = P.clamp(power + 0.006 * DT * (knots - r.kt), 0, 1);
-      trim = P.clamp(trim + 0.03 * DT * (level - 3 - r.pitch), -1, 1);
-      c = { throttle: P.clamp(power + 0.03 * (knots - r.kt), 0, 1), brake: false, pitch: hold(level - 3), roll: P.wingsLevel(r) };
+      trim = P.clamp(trim + 0.03 * DT * (level - belowDeg - r.pitch), -1, 1);
+      c = { throttle: P.clamp(power + 0.03 * (knots - r.kt), 0, 1), brake: false, pitch: hold(level - belowDeg), roll: P.wingsLevel(r) };
     } else c = { throttle: 0, brake: false, pitch: hold(level + flareDeg), roll: P.wingsLevel(r) };
     Object.assign(r, { final: !down && wheelsUp > flareFt, landed: Boolean(down) });
     flight.fly({ gear: true, flaps: 1, rudder: 0, ...c });
@@ -58,7 +68,7 @@ export function landing(m, aircraft, { knots, aboveFt = 600, flareFt = 50, flare
     const events = flight.rules.takeEvents();
     touches.push(...events.filter((e) => e.type === 'touch')); touchdowns.push(...events.filter((e) => e.type === 'touchdown'));
     if (flight.ended) break;
-    Object.assign(r, braked(flight));
+    Object.assign(r, braked(flight), also ? also(flight) : null);
     rows.push(r);
   }
   const ended = flight.ended;

@@ -9,7 +9,7 @@
 // and stand a trim and coordinating feet in for the FCS, as pull request 3's settings did. What the airframe is
 // has not changed: its lines are flown as they were. Its flaps go with the gear now, so "gear and flaps down" is
 // the gear down. Its tape for native JSBSim is flown with the FCS, in tests/f35a-fcs.test.js. Its takeoff and
-// landing are pull request 5's.
+// landing, and the points of its airframe that reach the ground, are pull request 5's (tests/f35a-ground.test.js).
 //
 // The plan's "done when" lines for pull request 3, each in a test's name or its messages. Written before the
 // build; a line a result did not meet stays on record in the plan.
@@ -175,12 +175,13 @@ test('f35a: "`F135.xml` is the tool\'s own output; `J79.xml`, `Merlin.xml`, `F10
   say(`standing still at sea level: ${seen.join('; ')} (${cite(BOOK.MIL_THRUST)}; ${cite(BOOK.FULL_THRUST)}; within 2%); the thrust pitches and turns the nose with 0 lb-ft`);
 });
 
-test('f35a: the settings name its three wheels, the nosewheel first and the only one that steers; one throttle, one engine; the tilt goes to the FCS, with no copilot, no trim and no flaps of the pilot\'s; the bare airframe\'s settings are the tests\' own; not yet in the app\'s list', async () => {
+test('f35a: the settings name its three wheels, the nosewheel first and the only one that steers, then the points of its airframe; one throttle, one engine; the tilt goes to the FCS, with no copilot, no trim and no flaps of the pilot\'s; the bare airframe\'s settings are the tests\' own; not yet in the app\'s list', async () => {
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null }));
-  assert.deepEqual(contacts.map((c) => [c.type, c.name, c.brake, c.steer !== 0]), [['BOGEY', 'NOSE_WHEEL', 'NONE', true], ['BOGEY', 'LEFT_MAIN_WHEEL', 'LEFT', false], ['BOGEY', 'RIGHT_MAIN_WHEEL', 'RIGHT', false]], 'its three wheels and nothing else yet: the points of its airframe are pull request 5\'s');
-  assert.deepEqual(A.contacts, ['nose wheel', 'left main wheel', 'right main wheel']);
+  assert.deepEqual(contacts.slice(0, 3).map((c) => [c.type, c.name, c.brake, c.steer !== 0]), [['BOGEY', 'NOSE_WHEEL', 'NONE', true], ['BOGEY', 'LEFT_MAIN_WHEEL', 'LEFT', false], ['BOGEY', 'RIGHT_MAIN_WHEEL', 'RIGHT', false]], 'its three wheels first');
+  assert.ok(contacts.length === A.contacts.length && contacts.slice(3).every((c) => c.type === 'STRUCTURE' && c.brake === null && c.steer === 0), 'then the points of its airframe, which neither steer nor brake (since pull request 5; tests/f35a-ground.test.js holds them to the model)');
+  assert.deepEqual(A.contacts.slice(0, 3), ['nose wheel', 'left main wheel', 'right main wheel']);
   assert.ok(contacts[0].steer > 0, 'a nosewheel\'s way');
   assert.deepEqual(Object.keys(A.controls), ['pitch', 'roll', 'throttle', 'gear', 'speedbrake', 'brake', 'rudder'], 'the game\'s controls, less the Trim button and the flaps: a fly-by-wire airplane has no trim, and its FCS moves the flaps');
   assert.deepEqual([A.controls.pitch, A.controls.roll], [{ to: ['fbw/pitch-tilt-norm'], sign: 1 }, { to: ['fbw/roll-tilt-norm'], sign: 1 }], 'the tilt goes to the FCS');
@@ -237,7 +238,7 @@ test('f35a: every number the shared physics asks for is declared once in the air
   assert.equal(gearRate, BOOK.GEAR.value[0], `the gear travels in ${cite(BOOK.GEAR)}`);
   const numbers = file.slice(file.indexOf('<system name="numbers">'), file.indexOf('</system>'));
   assert.ok([...numbers.matchAll(/<!--/g)].length >= 25, 'the numbers carry their comments');
-  for (const text of [file, bytesOf(A, A.files[1]).toString()]) assert.doesNotMatch(text.replace(/[A-Z_]+_WHEEL/g, ''), /\b[A-Z]+_[A-Z_]+\b/, 'no note is left to fill in');
+  for (const text of [file, bytesOf(A, A.files[1]).toString()]) assert.doesNotMatch(text.replace(/<contact type="(BOGEY|STRUCTURE)" name="[A-Z_]+">/g, ''), /\b[A-Z]+_[A-Z_]+\b/, 'no note is left to fill in (a contact point\'s name is not one)');
 });
 
 // ---- 2. It loads, and stands ----
@@ -261,7 +262,7 @@ for (const variant of VARIANTS) {
     const at = flight.where(), pitch = flight.get('attitude/theta-deg'), standing = P.seen(flight);
     assert.ok(Math.abs(at.aboveGroundFt - A.standingFt) < 0.01, `its centre of gravity stands ${at.aboveGroundFt} ft up; the settings say ${A.standingFt}`);
     assert.ok(Math.abs(pitch - A.standingPitchDeg) < 0.05, `it stands ${pitch} degrees nose up; the settings say ${A.standingPitchDeg}`);
-    assert.deepEqual(standing.touching, A.contacts, 'on its three wheels and nothing else');
+    assert.deepEqual(standing.touching, A.contacts.slice(0, 3), 'on its three wheels and nothing else');
     assert.ok(Math.abs(pitch) <= BOOK.STANDING_LEVEL_WITHIN.value, `level within 2 degrees (${pitch})`);
     const lb = SPRINGS.map((spring, k) => spring * flight.get(`gear/unit[${k}]/compression-ft`));
     assert.ok(Math.abs(lb[1] - lb[2]) < 5, 'the main legs share alike');
@@ -427,7 +428,7 @@ test('f35a: "No shared file changes": no file another airplane reads is this air
 
 test('f35a: every book number names its source and where in it', () => {
   const entries = Object.entries(BOOK);
-  assert.equal(entries.length, 30);
+  assert.equal(entries.length, 31);   // 30 to pull request 4; the rotation speed's line since pull request 5
   for (const [name, ref] of entries) {
     assert.deepEqual(Object.keys(ref).sort(), ['source', 'unit', 'value', 'where'], `${name} is a value, a unit, a source and where`);
     assert.ok([ref.value].flat(2).every((x) => typeof x === 'number' && Number.isFinite(x)), `${name}: a number`);

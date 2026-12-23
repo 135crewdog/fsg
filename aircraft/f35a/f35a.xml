@@ -2,7 +2,7 @@
 <!--
   The F-35A Lightning II, for JSBSim v1.3.3: the fleet's fifth airplane and its only fly-by-wire one. FSG's own
   aircraft file: new in FSG, milestone 8 (docs/milestones/8.md: the airframe is pull request 3's, the FCS pull
-  request 4's).
+  request 4's, its work on its wheels pull request 5's).
 
   What it is. Two things. The airframe: a file of numbers on the shared simple physics (aircraft/simple/aero.xml,
   which says what each number means and where each rule came from) and the shared control run
@@ -10,8 +10,8 @@
   named "FCS" below, which the tilt goes to and which works the control run's stick and rudder: in the air the
   pilot never moves a surface. The tests fly it both ways: with the FCS (tests/f35a-fcs.test.js), and the bare
   airframe with the FCS switched off (tests/f35a.test.js), which is how its lift, drag, thrust and tail were
-  set. Its wheels are here so that it stands; its brakes, its steering, the points of its airframe, its takeoff
-  and the handover between the wheels and the air are pull request 5's.
+  set. On its wheels (tests/f35a-ground.test.js, pull request 5): its takeoff, its landing, its brakes, its
+  steering, the points of its airframe and the handover between the wheels and the air.
 
   Where each number comes from. Every number below names one of these.
     the plan     docs/milestones/8.md, section 4, "The F-35A's numbers", which names the open source each is from
@@ -34,7 +34,7 @@
  <fileheader>
   <author> FSG (135crewdog/fsg), written by Claude Code </author>
   <filecreationdate> 2026-12-23 </filecreationdate>
-  <version> milestone 8, pull request 4 </version>
+  <version> milestone 8, pull request 5 </version>
   <description> Lockheed Martin F-35A Lightning II on FSG's simple physics: a file of numbers, and its flight control system. </description>
  </fileheader>
 
@@ -94,10 +94,29 @@
   Springs and damping. Reasoned: each main leg gives about half a foot under the airplane standing (15,900 lb on
   each), and the nose leg a third of a foot under its 8,200 lb, each damped at about half of critical. Tyres on a
   paved runway: the F-4C's friction. The nosewheel steers 70 degrees either way, the fleet's. Pull request 5
-  flies its takeoff, its landing, its brakes and its steering, and may change these for a reason it finds.
+  flew its takeoff, its landing and a bounce on them (tests/f35a-ground.test.js) and found no reason to change
+  one: an arrival at 900 ft/min is 4.2 g on the legs and it does not leave the runway again.
 
-  No points of the airframe yet: they are pull request 5's, with its ground lines. Until then only its wheels
-  touch the ground, and no flight of this pull request's comes near it with the gear up.
+  The points of the airframe that reach the ground first (milestone 8, pull request 5): the model's, as
+  models/measure.mjs prints them, and for the tops points of its skin by a throwaway measure
+  (tests/f35a-ground.test.js holds both to the model within an inch). Feet forward, right and down from the
+  centre of gravity:
+    the nose                         23.61, 0, 2.57
+    the belly, forward               6.26, 1.63 either side, 3.62
+    the belly                        -7.25, 0, 3.87: with the gear up the lowest thing on it
+    the belly, aft                   -14.57, 0, 2.39
+    the nozzle's underside           -17.87, 0, 1.49
+    the wingtips                     -6.51, 17.65 either side, 0.05 up
+    the tail's underside             -21.82, 4.05 either side, 0.02 up: the booms under the two tails
+    the tails' tips                  -19.81, 11.88 either side, 0.12 up
+    the tops of the fins             -18.04, 7.97 either side, 8.36 up
+    the top of the canopy            17.43, 0, 4.02 up
+  So, standing on its wheels: banked, a wingtip is on the runway at 32.8 degrees; nose up, the tail's underside
+  at 22.1 degrees. That is short of the 30 degrees the FCS holds the wing to in the air, so near the ground the
+  tail is the pilot's to mind: on a takeoff it flies off long before (8.7 degrees), and back tilt held on after a
+  landing can put it on the runway (a scrape; flown and reported). Their springs and friction are the F-4C's
+  airframe points', the two airplanes weighing the same within 3% (Reasoned): 60,000 lb/ft under the body,
+  20,000 at the tips.
  -->
  <ground_reactions>
   <contact type="BOGEY" name="NOSE_WHEEL">
@@ -144,6 +163,171 @@
    <max_steer unit="DEG"> 0 </max_steer>
    <brake_group> RIGHT </brake_group>
    <retractable> 1 </retractable>
+  </contact>
+  <contact type="STRUCTURE" name="NOSE">
+   <location unit="IN">
+    <x> -283.32 </x>
+    <y> 0 </y>
+    <z> -30.84 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_FORWARD_BELLY">
+   <location unit="IN">
+    <x> -75.12 </x>
+    <y> -19.56 </y>
+    <z> -43.44 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_FORWARD_BELLY">
+   <location unit="IN">
+    <x> -75.12 </x>
+    <y> 19.56 </y>
+    <z> -43.44 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="BELLY">
+   <location unit="IN">
+    <x> 87 </x>
+    <y> 0 </y>
+    <z> -46.44 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="AFT_BELLY">
+   <location unit="IN">
+    <x> 174.84 </x>
+    <y> 0 </y>
+    <z> -28.68 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="NOZZLE">
+   <location unit="IN">
+    <x> 214.44 </x>
+    <y> 0 </y>
+    <z> -17.88 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_WINGTIP">
+   <location unit="IN">
+    <x> 78.12 </x>
+    <y> -211.8 </y>
+    <z> 0.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_WINGTIP">
+   <location unit="IN">
+    <x> 78.12 </x>
+    <y> 211.8 </y>
+    <z> 0.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_TAIL_UNDERSIDE">
+   <location unit="IN">
+    <x> 261.84 </x>
+    <y> -48.6 </y>
+    <z> 0.24 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_TAIL_UNDERSIDE">
+   <location unit="IN">
+    <x> 261.84 </x>
+    <y> 48.6 </y>
+    <z> 0.24 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_TAIL_TIP">
+   <location unit="IN">
+    <x> 237.72 </x>
+    <y> -142.56 </y>
+    <z> 1.44 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_TAIL_TIP">
+   <location unit="IN">
+    <x> 237.72 </x>
+    <y> 142.56 </y>
+    <z> 1.44 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_FIN_TOP">
+   <location unit="IN">
+    <x> 216.48 </x>
+    <y> -95.64 </y>
+    <z> 100.32 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_FIN_TOP">
+   <location unit="IN">
+    <x> 216.48 </x>
+    <y> 95.64 </y>
+    <z> 100.32 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 20000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 1500 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="CANOPY_TOP">
+   <location unit="IN">
+    <x> -209.16 </x>
+    <y> 0 </y>
+    <z> 48.24 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 60000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 4000 </damping_coeff>
   </contact>
  </ground_reactions>
 
@@ -273,10 +457,11 @@
   -->
   <property value="1.2"> simple/full-back-over-stall </property>
   <!--
-   The tail's power, the two tails at full travel nose up. An estimate until pull request 5, whose line sets it:
-   full back tilt lifts the nosewheel at the owner's 150 knots. By the F-4C's rough sum: at 150 knots with the
-   flaps down the main wheels, 4.12 ft behind the centre of gravity, still carry about 25,000 lb, which takes a
-   moment of 0.23 of the wing's.
+   The tail's power, the two tails at full travel nose up. Set so that full back tilt lifts the nosewheel at
+   the owner's 150 knots (the plan; tests/f35a-ground.test.js, pull request 5: at 147 knots, in full afterburner
+   and at MIL). It began as an estimate by the F-4C's rough sum, and flew the line as it was: at 150 knots with
+   the flaps down the main wheels, 4.12 ft behind the centre of gravity, still carry about 25,000 lb, which takes
+   a moment of 0.23 of the wing's. After a landing it holds the nosewheel off down to about 105 knots.
   -->
   <property value="0.21"> simple/tail-power </property>
   <!-- The tails' travel, 25 degrees trailing edge up and 15 down: estimates, the model's (docs/models.md: no public figure was found). -->
@@ -329,8 +514,18 @@
   <property value="0.002"> simple/adverse-yaw </property>
 
   <!-- == On the ground == -->
-  <!-- The nosewheel is down to half of the pedals at 28 knots, and the brakes hold with all of JSBSim's brake, 0.45 of it at the speed they went on at, with nothing to ease: the F-4C's, the fleet's rules for a nosewheel airplane (the plan). Pull request 5 flies them. -->
-  <property value="28"> simple/steer-fade-kt </property>
+  <!--
+   The nosewheel is down to half of the pedals at 12 knots, where the F-4C's is at 28. Set by flying it
+   (milestone 8, pull request 5; tests/f35a-ground.test.js). Its main wheels are 6.47 ft out under a centre of
+   gravity 7.16 ft up, so in a hard turn on the runway it tips before its tyres slide, where the F-4C slides.
+   With the F-4C's 28 knots, the slider held full over from 40 or 60 knots on a takeoff roll, or in a taxi at
+   30, rolled it onto one main wheel and a wingtip; at 16 and 14 knots it still lifted a wheel, in a taxi of 15
+   to 20 knots or with the slider held through a stop on the brakes. At 12 no roll, stop or taxi tried lifts a
+   wheel, and a taxi at 10 knots with the slider full over still turns in a circle 46 ft across. At speed the
+   slider is the rudders': at 100 knots, 7 degrees of nose in 3 s.
+  -->
+  <property value="12"> simple/steer-fade-kt </property>
+  <!-- The brakes hold with all of JSBSim's brake, 0.45 of it at the speed they went on at, with nothing to ease: the F-4C's, every airplane's (the plan). Flown in pull request 5 (tests/brakes.test.js). -->
   <property value="1"> simple/brakes-hold </property>
   <property value="0.45"> simple/brakes-start </property>
   <property value="0"> simple/brakes-ease-tail-ft </property>
@@ -357,7 +552,9 @@
     level holds the bank.
     Yaw. Slider centred, it keeps the airplane coordinated. Moved, it lets the slip the slider asks for stand.
     On its wheels the tilt moves the surfaces directly; the control run's own third-of-a-second swap between
-    ground and air is the handover (pull request 5 flies it). One law, gear up or down. No trim.
+    ground and air is the handover. Flown in pull request 5 (tests/f35a-ground.test.js) and left as it was
+    written: at a liftoff the g moves by 0.01 from one step to the next, and after a hard arrival with the hand
+    going back and forward it stays on the runway. One law, gear up or down. No trim.
 
   How it is built, and after whom (docs/milestones/8.md, section 3).
     The shape of each loop is Boeing's 777's (US 5,722,620) and the F-16's (NASA TP-1538): a feed-forward,

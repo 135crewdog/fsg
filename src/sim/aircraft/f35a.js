@@ -4,9 +4,9 @@
 //
 // A fly-by-wire airplane has an FCS and no copilot (docs/who-does-what.md): the tilt goes to the FCS in its
 // aircraft file, which works the shared control run's stick and rudder, so these settings have no `assists`,
-// no trim and no flap settings. It is flown headless so far (tests/f35a-fcs.test.js; the bare airframe, with the
-// FCS switched off, by tests/f35a.test.js): its wheels' work is pull request 5's, and it is not in the app's list
-// until pull request 6.
+// no trim and no flap settings. It is flown headless so far (in the air, tests/f35a-fcs.test.js; on its wheels,
+// tests/f35a-ground.test.js; the bare airframe, with the FCS switched off, tests/f35a.test.js), and it is not
+// in the app's list until pull request 6.
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
@@ -76,8 +76,14 @@ export const F35A = {
    * it at the FCS's limit. The owner's phone is its test (pull request 6).
    */
   buffet: { onsetDeg: 20, fullDeg: 26 },
-  /** A name for each wheel, in the aircraft file's order. The nosewheel is first: it is the steered wheel. The points of its airframe are pull request 5's. */
-  contacts: ['nose wheel', 'left main wheel', 'right main wheel'],
+  /**
+   * A name for each contact point, in the aircraft file's order. The nosewheel is first: it is the steered
+   * wheel. After the wheels, the points of the airframe that reach the ground first, the model's (milestone 8,
+   * pull request 5): the tail's underside is the booms under its two tails.
+   */
+  contacts: ['nose wheel', 'left main wheel', 'right main wheel', 'nose', 'left belly (forward)', 'right belly (forward)', 'belly', 'belly (aft)', 'nozzle',
+    'left wingtip', 'right wingtip', 'left tail underside', 'right tail underside', 'left tail tip', 'right tail tip',
+    'top of the left fin', 'top of the right fin', 'top of the canopy'],
   /** The crash line: closing with the ground faster than this at a touch is a hard impact. Wings' 8 m/s, one rule for every airplane. */
   crash: { closingFpm: WINGS_CRASH_FPM },
   /**
