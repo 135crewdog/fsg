@@ -92,7 +92,7 @@ test('centre(): paused, hidden, crashed or a new flight, the rudder is centred a
   assert.equal(rudder.value, 0, 'the finger that was down asks for nothing more');
   s.fire('pointerup', 3, 450);
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const where of [/const pause = \(\) => \{[\s\S]*?rudder\?\.centre\(\);[\s\S]*?\n\};/, /function crashed\(ended\) \{[\s\S]*?rudder\?\.centre\(\);[\s\S]*?\n\}/, /const parkControls = \(\) => \{[\s\S]*?rudder\?\.centre\(\);[\s\S]*?\n\};/]) {
+  for (const where of [/const pause = \(\) => \{[\s\S]*?rudder\?\.centre\(\);[\s\S]*?\n\};/, /function crashed\(why\) \{[\s\S]*?rudder\?\.centre\(\);[\s\S]*?\n\}/, /const parkControls = \(\) => \{[\s\S]*?rudder\?\.centre\(\);[\s\S]*?\n\};/]) {
     assert.match(main, where);
   }
 });
