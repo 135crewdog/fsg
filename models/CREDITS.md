@@ -73,6 +73,7 @@ What the script changed (23 December 2026):
 - took the airframe apart into its moving pieces, along the pieces and edges the author drew: no face is cut, and flat caps close the two tails' roots where they came off;
 - turned it to FSG's axes and moved its origin to a quarter of the way back on the wing's mean chord, at the height of the engine's exit. Its size is the author's;
 - wrote the gear and its doors, the flaps, elevator, ailerons and rudders as the five one-second motions `docs/models.md` asks for. The author's model has no motions: the doors shut on the openings they were drawn out of, and how the legs fold and how far the surfaces travel are FSG's estimates;
-- named the airframe and the three tyres as `docs/models.md` asks.
+- named the airframe and the three tyres as `docs/models.md` asks;
+- made the grey paint lighter and less of a metal (below).
 
-It wears the author's own paint, the pictures unchanged: a dark grey F-35A of the 33rd Fighter Wing at Eglin (tail code EG). It is the Lightning II's picture until the owner builds his own. Its airplane's file comes in pull request 3, and it is not in the app yet (pull request 6).
+It wears the author's paint, an F-35A of the 33rd Fighter Wing at Eglin (tail code EG), made lighter (the owner, 23 December 2026, on side-by-side pictures: "lighter grey half sheen"). The author's grey was nearly black (43, 45, 41 of 255 on bare skin) and 0.66 metal; the skin's and the bay doors' pictures are lighter all over by one factor for each colour, which puts the bare skin at 112, 117, 122 (about FS 36170 as a screen chart gives it, an approximation) and keeps his panel lines and markings, and the two are 0.43 metal with a roughness of 0.55. The canopy is unchanged. The script does it as its last step. It is the Lightning II's picture until the owner builds his own. Its airplane's file comes in pull request 3, and it is not in the app yet (pull request 6).
