@@ -1655,8 +1655,9 @@ if (part(11)) {
   if (shots) await k.screenshot({ path: join(shots, 'p51d-start.png') });
   await k.click('#pause');
   const p51dPaused = await row();
+  await k.click('#to-settings');
   check(p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
-    'paused: the Airplane tab has the P-51D checked; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
+    'paused: the Airplane tab has the P-51D checked; the Advanced trim switch is there in Settings, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
   if (shots) await k.screenshot({ path: join(shots, 'p51d-pause.png') });
   // Reopen the app: still the P-51D, on the fast build.
   await k.reload();
