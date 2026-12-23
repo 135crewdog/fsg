@@ -1,5 +1,6 @@
-// After 135crewdog/wings, src/map.js, commit 6d689b7 (Wings 0.0.62), as it is: milestone 4, pull request 7
-// (docs/milestones/4.md). FSG hands it the same things Wings does: Hawaii on the device (src/hawaii.js, whose
+// After 135crewdog/wings, src/map.js, commit 6d689b7 (Wings 0.0.62): milestone 4, pull request 7
+// (docs/milestones/4.md). Changed for FSG: the airplane on it is coloured again when it is another airplane (milestone
+// 7.1, pull request 3); Wings has one. FSG hands it the same things Wings does: Hawaii on the device (src/hawaii.js, whose
 // `index` and `pictures` are Wings'), and the airplane seen from above (src/render/aircraft.js, `silhouette`).
 //
 // The map on the pause screen (the Ideas doc, picked 17 Nov 2026): the
@@ -110,7 +111,7 @@ export function createMap(canvas, button, hawaii, silhouette) {
   const { index } = hawaii;
   const chain = extent(index);
   const fields = airports(index);
-  let whole = null, building = null, jet = null, zoomed = false, plane = null;
+  let whole = null, building = null, jet = null, zoomed = false, plane = null, planeOf = null;
   const near = new Map();   // the zoomed-in photographs made lately, by the tiles they cover: a turn of the phone and back finds them again
   const prepare = () => {
     building ??= build(chain).then((sheet) => { whole = sheet; draw(); }, () => { building = null; });   // a failure tries again at the next pause
@@ -141,7 +142,7 @@ export function createMap(canvas, button, hawaii, silhouette) {
     return sheet;
   };
 
-  // The airplane, coloured once: the HUD's green with a dark edge so it reads on the photographs.
+  // The airplane, coloured once for each airplane: the HUD's green with a dark edge so it reads on the photographs.
   const colour = (shape) => {
     const pad = Math.round(shape.height * 0.05), out = new OffscreenCanvas(shape.width + 2 * pad, shape.height + 2 * pad), ctx = out.getContext('2d');
     const tint = (fill) => {
@@ -203,7 +204,7 @@ export function createMap(canvas, button, hawaii, silhouette) {
 
     const shape = silhouette();
     if (shape) {
-      plane ??= colour(shape);
+      if (shape !== planeOf) { plane = colour(shape); planeOf = shape; }
       const p = toMap(view, width, height, jet.north, jet.east);
       const scale = JET_SIZE / shape.height;
       const nose = noseOnMap(jet.heading);   // turned so the nose, up in the picture, points this way

@@ -49,7 +49,7 @@ let starting = false, interrupted = false;   // a new flight being made (from th
 let pictureReady = false;   // the airplane's model has loaded: with the game started, New flight is ready
 let waiting = null;   // the new version's service worker, waiting to be taken
 function refresh() {
-  const says = menuFor({ hawaii, jsbsim: Boolean(game), model: pictureReady, mode, airplane: NAME, ended, denied, making: starting, update: Boolean(waiting) });
+  const says = menuFor({ hawaii, jsbsim: Boolean(game), model: pictureReady, mode, airplane: LIST.find((one) => one.aircraft === aircraft).name, ended, denied, making: starting, update: Boolean(waiting) });
   $('status-title').textContent = says.status.title;
   $('status-text').textContent = says.status.text;
   $('status').toggleAttribute('data-long', says.status.long);
@@ -60,26 +60,24 @@ function refresh() {
 }
 
 // ---- the flight on screen, and the game in its Worker ----
-// The airplane is the pilot's choice on the menu's Airplane tab, kept between visits as its model
-// name (milestone 3 re-planned, pull request 2): one of the picker's list (src/sim/aircraft/list.js), and the
-// first in it if nothing is saved or the saved one is no longer there. It is chosen once, as the page opens:
-// another pick reloads the page. (The F-4C alone from milestone 3's pull request 8; the Cessna, c172p, before it. Since
-// 0.0.52 the F-4C or the P-51D; since 0.0.56 the KC-135R too, and since 0.0.65 the B-26B.) Since 0.0.61 the choice may be Random (milestone 6.5,
-// pull request 2; #139): each fresh start draws an airplane from the list, never the one the visit before flew, which
-// is kept as fsg.aircraftFlown. Resume, New flight and Recenter keep the airplane drawn: only a fresh start draws again (until pull request 3 of milestone 7.1).
+// `choice` is the pilot's on the menu's Airplane tab, kept between visits (milestone 3 re-planned, pull request 2): an
+// airplane of the one list (src/sim/aircraft/list.js) by its model name, the first in it if nothing is saved or the saved
+// one is no longer there, or Random (milestone 6.5, pull request 2; #139). `aircraft` is the airplane parked, paused or
+// flying. They part when the pilot picks another: a pick changes nothing until New flight, which flies the choice
+// (milestone 7.1, pull request 3; to 0.0.66 a pick reloaded the app). Random draws at each New flight, never the airplane
+// just flown: `flown`, kept too, so that a visit's first is never the last one of the visit before.
 const AIRCRAFT_KEY = 'fsg.aircraft';
 const FLOWN_KEY = 'fsg.aircraftFlown';
-let savedAircraft = null, flownBefore = null;
-try { savedAircraft = localStorage.getItem(AIRCRAFT_KEY); flownBefore = localStorage.getItem(FLOWN_KEY); } catch { /* storage may be blocked: the first in the list */ }
-const AIRCRAFT = aircraftOf(savedAircraft, flownBefore);
-const NAME = LIST.find(({ aircraft }) => aircraft === AIRCRAFT).name;   // as the status line says it
-const CHOICE = savedAircraft === RANDOM.model ? RANDOM.model : AIRCRAFT.model;   // what the picker reads: Random, or the airplane
-try { localStorage.setItem(FLOWN_KEY, AIRCRAFT.model); } catch { /* storage may be blocked: the first in the list, every visit */ }
+let choice = null, flown = null;
+try { choice = localStorage.getItem(AIRCRAFT_KEY); flown = localStorage.getItem(FLOWN_KEY); } catch { /* storage may be blocked: the first in the list */ }
+let aircraft = aircraftOf(choice, flown);
+if (choice !== RANDOM.model) choice = aircraft.model;
+const launchedWith = choice;   // the choice the airplane parked at launch was made for
 // The HUD (Wings', Rage's before it), or with it off just its airspeed and altitude. Altitude reads at the
 // wheels, and below 2,000 ft above the ground it is the radar altitude, with an R.
 const hud = createHud($('hud'), () => $('safe').getBoundingClientRect());
 let hudOn = true;
-const flight = startFlight($('view'), AIRCRAFT, {
+const flight = startFlight($('view'), aircraft, {
   onReadout(reading, project, view) {
     if (mode !== 'flying') return;   // the HUD is in flight only: its canvas is hidden with the controls
     const text = readouts(reading.knots, reading.feet, reading.aboveGround);
@@ -98,12 +96,11 @@ let game = null, jsbsim = null, home = null;
 // The throttle and the buttons live here; the stick comes from tilt. They go to the Worker as each sensor
 // reading and each touch arrives, not once a frame, so a slow screen adds no delay to the hands.
 // `flaps` is down or up (true or false), or for an airplane with a flap lever the setting chosen, 0 to 1.
-const PARKED = parkedFor(AIRCRAFT);
-const pilot = { throttle: PARKED.throttle, gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake, rudder: 0, trim: false };
+const pilot = { throttle: 0, gear: true, flaps: 0, speedbrake: false, brake: true, rudder: 0, trim: false };   // as the airplane parks: parkControls
 // Returns the request, which settles once the flight has the controls (the Trim button waits on it), or nothing.
 const send = () => {
   if (mode !== 'flying' || !game) return undefined;
-  const sent = game.controls(controlsFrom(pilot, tilt.stick, AIRCRAFT));
+  const sent = game.controls(controlsFrom(pilot, tilt.stick, aircraft));
   sent.catch(() => {});
   return sent;
 };
@@ -118,15 +115,49 @@ const tilt = createTilt({
   },
   onStick: send,
 });
-const throttle = createThrottle($('throttle'), (value) => { pilot.throttle = value; send(); }, { mil: AIRCRAFT.mil ?? null, detent: AIRCRAFT.detent ?? null });
-// A button shows only if the airplane has the thing: the Cessna has flaps and brakes. An airplane with more
-// than one flap setting has the flap lever in the Flaps button's place: up and down, and between them what the
-// setting is (milestone 3, PR F; a rocker with chevrons since 0.0.41). Each button says only its name; its colour says
-// whether it is down, out or on (aria-pressed; the owner, 7 December 2026).
-const flapStops = flapSettings(AIRCRAFT);
-const buttons = buttonsFor(AIRCRAFT).filter(([control]) => !(flapStops && control === 'flaps'));
-for (const el of $('toggles').children) el.hidden = el.id === 'flap-lever' ? !flapStops : !buttons.some(([control]) => control === el.id);
-for (const [control, name] of buttons) $(control).textContent = name;
+// The controls that are an airplane's own: which of them it has, the throttle's detent and the flap rocker's settings. They
+// are made for the airplane that is flying, and again when a new flight changes it (milestone 7.1, pull request 3), from
+// clean copies of the page's own, so what listened for the airplane before goes with its controls. The buttons as they are
+// now are kept here for the rest of the file.
+const OWN_CONTROLS = ['throttle', 'toggles', 'rudder', 'trim'].map((id) => $(id).cloneNode(true));
+let flapStops, buttons, throttle, brakesButton, rudder, trimButton;
+function fitControls() {
+  for (const clean of OWN_CONTROLS) $(clean.id).replaceWith(clean.cloneNode(true));
+  throttle = createThrottle($('throttle'), (value) => { pilot.throttle = value; send(); }, { mil: aircraft.mil ?? null, detent: aircraft.detent ?? null });
+  // A button shows only if the airplane has the thing: the Cessna has flaps and brakes. An airplane with more
+  // than one flap setting has the flap lever in the Flaps button's place: up and down, and between them what the
+  // setting is (milestone 3, PR F; a rocker with chevrons since 0.0.41). Each button says only its name; its colour says
+  // whether it is down, out or on (aria-pressed; the owner, 7 December 2026).
+  flapStops = flapSettings(aircraft);
+  buttons = buttonsFor(aircraft).filter(([control]) => !(flapStops && control === 'flaps'));
+  for (const el of $('toggles').children) el.hidden = el.id === 'flap-lever' ? !flapStops : !buttons.some(([control]) => control === el.id);
+  for (const [control, name] of buttons) $(control).textContent = name;
+  const tap = (control) => { pilot[control] = !pilot[control]; showButtons(); send(); };
+  for (const [control] of buttons) if (control !== 'brake') $(control).addEventListener('click', () => tap(control));
+  // The Brakes button does nothing with no weight on the wheels, and is faded there: the brakes stay as they were left
+  // (src/ui/brakes.js; issue #111). The flight has the same rule (src/sim/game.js).
+  brakesButton = buttons.some(([control]) => control === 'brake') ? createBrakesButton($('brake'), () => tap('brake')) : null;
+  // Each press of Up or Dn moves one setting; at the last one the button does nothing.
+  for (const way of flapStops ? ['up', 'down'] : []) {
+    $(`flaps-${way}`).addEventListener('click', () => {
+      const next = flapLever(flapStops, pilot.flaps)[way];
+      if (next === null) return;
+      pilot.flaps = next;
+      showButtons();
+      send();
+    });
+  }
+  // The rudder slider, for an airplane whose settings give the pilot a rudder (milestone 4.5, pull request 7): bottom
+  // right, the buttons above it. Centred whenever the flight is not running: paused, hidden, crashed or new.
+  rudder = aircraft.controls.rudder ? createRudder($('rudder'), (value) => { pilot.rudder = value; send(); }) : null;
+  $('rudder').hidden = !rudder;
+  $('controls').classList.toggle('has-rudder', Boolean(rudder));
+  // The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Advanced Trim:
+  // held, it sends `trim`; let go after the copilot took the elevator, the phone's angle in pitch is the new level
+  // (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
+  trimButton = aircraft.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
+  $('copilot-trim').hidden = !(aircraft.assists?.copilotTrim && trimButton);   // its switch in Settings, only for an airplane whose copilot can trim
+}
 const showButtons = () => {
   for (const [control] of buttons) $(control).setAttribute('aria-pressed', String(Boolean(pilot[control])));   // on or off, also when a parked setting came as a number
   if (flapStops) {
@@ -138,35 +169,11 @@ const showButtons = () => {
     $('flaps-down').disabled = lever.down === null;
   }
 };
-const tap = (control) => { pilot[control] = !pilot[control]; showButtons(); send(); };
-for (const [control] of buttons) if (control !== 'brake') $(control).addEventListener('click', () => tap(control));
-// The Brakes button does nothing with no weight on the wheels, and is faded there: the brakes stay as they were left
-// (src/ui/brakes.js; issue #111). The flight has the same rule (src/sim/game.js).
-const brakesButton = buttons.some(([control]) => control === 'brake') ? createBrakesButton($('brake'), () => tap('brake')) : null;
-// Each press of Up or Dn moves one setting; at the last one the button does nothing.
-for (const way of flapStops ? ['up', 'down'] : []) {
-  $(`flaps-${way}`).addEventListener('click', () => {
-    const next = flapLever(flapStops, pilot.flaps)[way];
-    if (next === null) return;
-    pilot.flaps = next;
-    showButtons();
-    send();
-  });
-}
-// The rudder slider, for an airplane whose settings give the pilot a rudder (milestone 4.5, pull request 7): bottom
-// right, the buttons above it. Centred whenever the flight is not running: paused, hidden, crashed or new.
-const rudder = AIRCRAFT.controls.rudder ? createRudder($('rudder'), (value) => { pilot.rudder = value; send(); }) : null;
-$('rudder').hidden = !rudder;
-$('controls').classList.toggle('has-rudder', Boolean(rudder));
 // Advanced Trim (milestone 4.5, pull request 12; docs/milestones/4.5.md, section 6). `on` is the menu's switch,
 // and `flying` whether the flight now parked or flying flies Advanced Trim (the Worker's word: an airplane whose
 // copilot cannot trim flies as it always did). `said` is what that flight last said of the copilot's trim beside its
 // state ({ has, trimming, knots, can }), and `id` its number, so a state of an earlier flight is not taken for it.
 const copilot = { on: false, flying: false, said: null, id: null };
-// The Trim button, for an airplane whose settings give it the control, shown on a flight that flies Advanced Trim:
-// held, it sends `trim`; let go after the copilot took the elevator, the phone's angle in pitch is the new level
-// (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
-const trimButton = AIRCRAFT.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
 /** The flight's word on its trim (the Worker's reply to "fly", or to the switch): the Trim button shows if it flies Advanced Trim. */
 const trimIs = (reply) => {
   Object.assign(copilot, { flying: Boolean(reply.copilotTrim && trimButton), said: reply.trim ?? null });
@@ -174,9 +181,13 @@ const trimIs = (reply) => {
   trimButton?.show(copilot.said);
   $('trim').hidden = !copilot.flying;
 };
-/** A flight has begun (the Worker's reply to "fly"): the picture takes it, and the Trim button shows if it flies Advanced Trim. */
-const began = (reply) => {
-  flight.began(reply);
+/** A flight has begun in `next` (the Worker's reply to "fly"): the picture and the controls take it, and the Trim button shows if it flies Advanced Trim. */
+const began = (reply, next) => {
+  flight.began(reply, next);
+  if (next !== aircraft) {
+    aircraft = next;
+    fitControls();
+  }
   brakesButton?.show(flight.onWheels);
   touchdown = null;
   copilot.id = reply.flight;
@@ -195,12 +206,14 @@ const tellTrim = () => {
 };
 // As every flight starts: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap lever), speedbrakes in, brakes on.
 const parkControls = () => {
-  Object.assign(pilot, { gear: PARKED.gear, flaps: PARKED.flaps, speedbrake: PARKED.speedbrake, brake: PARKED.brake });
-  throttle.set(PARKED.throttle);
+  const parked = parkedFor(aircraft);
+  Object.assign(pilot, { gear: parked.gear, flaps: parked.flaps, speedbrake: parked.speedbrake, brake: parked.brake });
+  throttle.set(parked.throttle);
   rudder?.centre();
   trimButton?.letGo();
   showButtons();
 };
+fitControls();
 parkControls();
 // The last touchdown, for the debug overlay: how hard, how fast, how much g.
 let touchdown = null;
@@ -237,14 +250,13 @@ async function prepareHawaii() {
   return opened;
 }
 
-const openGame = (start) => {
+const openGame = (next, start) => {
   game = null;
   jsbsim = null;
   stopped = null;
-  pickerLive();
   refresh();
   showDev();
-  return startGame(AIRCRAFT, start, {
+  return startGame(next, start, {
     first: { copilotTrim: copilot.on },
     onState(message) {
       flight.state(message);
@@ -258,9 +270,8 @@ const openGame = (start) => {
   }).then((opened) => {
     game = opened;
     jsbsim = { build: opened.build, why: opened.why, version: opened.version, says: opened.says };
-    pickerLive();
+    began(opened.first, next);
     refresh();
-    began(opened.first);
     if (!overrideOn) game.override(false).catch(() => {});   // a new Worker starts with the override on
     if (Boolean(opened.first.copilotTrim) !== copilot.on) tellTrim();   // the switch was changed while JSBSim started
     showDev();
@@ -311,19 +322,19 @@ function showDev() {
   const s = flight.status();
   if (s.time !== undefined) {
     lines.push(
-      `${AIRCRAFT.model}   ${mode === 'start' ? 'parked' : mode}   ${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
+      `${aircraft.model}   ${mode === 'start' ? 'parked' : mode}   ${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
       // Seconds the flight has stood still for ground that had not loaded (pull request 6): 0 on a phone that keeps up.
       `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${s.waitedSeconds.toFixed(1)} s waited for ground`,
       // And the tiles of Hawaii still to go into the picture.
       `${whole(s.states)} states, ${s.missing} missing   ${s.tilesWaiting} tiles waiting`,
       `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})`,
-      `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - AIRCRAFT.standingFt)} ft up`,
+      `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - aircraft.standingFt)} ft up`,
       `heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
         (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
         (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`) +   // a jet: both engines' thrust
         // The engine's gauge to a tenth (milestone 6.5, pull request 1), where this line has no other power number: the
         // KC-135R's N1. The F-4C's and the P-51D's would take it past the 59 characters the smallest iPhone has room for.
-        (s.gauge === null || s.propellerRpm !== null || s.engines !== null ? '' : `, ${AIRCRAFT.gauge.label} ${s.gauge.toFixed(1)}`) +
+        (s.gauge === null || s.propellerRpm !== null || s.engines !== null ? '' : `, ${aircraft.gauge.label} ${s.gauge.toFixed(1)}`) +
         // On a flight that flies Advanced Trim (pull request 12): the speed the phone level would hold.
         (copilot.flying ? `   level holds ${Number.isFinite(copilot.said?.knots) ? `${copilot.said.knots.toFixed(0)} kt` : '-'}` : ''),
       `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
@@ -415,7 +426,6 @@ let savedCopilotTrim = null;
 try { savedCopilotTrim = localStorage.getItem(COPILOT_TRIM_KEY); } catch { /* storage may be blocked */ }
 setCopilotTrim(savedCopilotTrim === 'on');
 copilotSwitch.addEventListener('click', () => { setCopilotTrim(copilotSwitch.getAttribute('aria-checked') !== 'true'); tellTrim(); });
-copilotSwitch.hidden = !(AIRCRAFT.assists?.copilotTrim && trimButton);   // only for an airplane whose copilot can trim
 
 /** Where the next flight starts: a runway end picked at random, or 8R. */
 const nextStart = () => {
@@ -425,26 +435,22 @@ const nextStart = () => {
 
 // The Airplane tab (milestone 7.1, pull request 2; to 0.0.65 the picker, a row on the pause screen: milestone 3
 // re-planned, pull request 2, #44): the names, from the one list, and since 0.0.61 Random last, a choice, not an
-// airplane (#139). Pull request 4 shows the airplanes themselves. A pick is kept as fsg.aircraft and reloads the app, to
-// the menu with that airplane (with Random, the one drawn) parked on the numbers, until pull request 3. It is live only
-// once JSBSim has started, and dead again while a fresh Worker starts: a reload while JSBSim's fast build is still
-// starting would leave its marker set (src/fdm.js, fsg.fdmStarting) and send the next launch to the slow build.
+// airplane (#139). Pull request 4 shows the airplanes themselves. A pick is kept as fsg.aircraft and changes nothing else
+// until New flight, so a paused flight is still there for Resume. It is live always, the first download included.
 const picker = $('aircraft');
 for (const { model, name } of [...LIST.map(({ aircraft, name }) => ({ model: aircraft.model, name })), RANDOM]) {
   const row = document.createElement('button');
   row.setAttribute('role', 'radio');
-  row.setAttribute('aria-checked', String(model === CHOICE));
+  row.setAttribute('aria-checked', String(model === choice));
   row.dataset.model = model;
   row.textContent = name;
-  row.disabled = true;
   row.addEventListener('click', () => {
-    if (model === CHOICE) return;   // a named airplane picked while Random flies it still ends Random: it is a different choice
-    try { localStorage.setItem(AIRCRAFT_KEY, model); } catch { /* storage may be blocked: the reload gives the first in the list */ }
-    location.reload();
+    choice = model;
+    for (const one of picker.children) one.setAttribute('aria-checked', String(one === row));
+    try { localStorage.setItem(AIRCRAFT_KEY, model); } catch { /* storage may be blocked; the choice still holds for this visit */ }
   });
   picker.append(row);
 }
-function pickerLive() { for (const row of picker.children) row.disabled = !(game && pictureReady); }
 
 // ---- the menu's map (milestone 4, pull request 7; after Wings' src/main.js, commit 6d689b7) ----
 // The islands from their photographs, north up, a dot on every airport, and the airplane where it is, pointing the
@@ -468,12 +474,11 @@ const opened = prepareHawaii().then((islands) => {
   home = runwayStart(homeFrom.way, homeFrom.from);
   showMap();
   flight.land(islands, home);
-  return openGame(home);
+  return openGame(aircraft, home);
 });
 flight.ready.then(showMap, () => {});   // the airplane is on the map once its model gives its shape
 Promise.all([flight.ready, opened]).then(() => {
   pictureReady = true;
-  pickerLive();
   refresh();
 });
 
@@ -490,8 +495,8 @@ window.fsg = Object.freeze({
   get copilotTrim() { return { on: copilot.on, flying: copilot.flying, said: copilot.said && { ...copilot.said } }; },   // the switch, and the flight's
   get touchdown() { return touchdown; },
   get hawaii() { return { ...hawaii }; },   // how much of Hawaii is on the device, and 8R's height as the Worker reads it
-  aircraft: AIRCRAFT.model,   // the airplane this visit flies: the pilot's choice (fsg.aircraft), the one Random drew, or the first in its list
-  choice: CHOICE,   // what the Airplane tab has checked: the airplane's model, or random (#139)
+  get aircraft() { return aircraft.model; },   // the airplane parked, paused or flying
+  get choice() { return choice; },   // what the Airplane tab has checked, and the next New flight flies: an airplane's model, or random (#139)
 });
 
 // ---- flying, pausing, a new flight (after Wings) ----
@@ -554,17 +559,21 @@ function crashed(why) {
   openMenu();
 }
 
-// A new flight, parked at `start` and held: in the Worker that is going, or after a failure in a fresh one. The
+// A new flight in `next`, parked at `start` and held: in the Worker that is going, or after a failure in a fresh one. Its
+// model first, so that a flight there is stays whole until both are ready. The
 // menu stays up, its buttons dimmed, until the ground there is ready and the flight is made
 // (after Wings' newFlight, src/main.js, commit 6d689b7).
-const newFlight = async (start) => {
-  if (!game || game.failed) await openGame(start);
-  else began(await game.fly({ held: true, crashOverride: overrideOn, copilotTrim: copilot.on, start }));
+const newFlight = async (next, start) => {
+  await flight.load(next);
+  pictureReady = true;
+  if (!game || game.failed) await openGame(next, start);
+  else began(await game.fly({ aircraft: next, held: true, crashOverride: overrideOn, copilotTrim: copilot.on, start }), next);
 };
 // New flight (milestone 7.1, pull request 2: it replaces Fly and Restart): always a new flight, parked on the numbers
 // (8R's, or with random runway on, another runway end's), and straight into it. One tap, with no warning. The first
-// flight of a visit is the one already parked on 8R, unless random runway moves it. After a Worker has failed, a fresh
-// Worker first.
+// flight of a visit is the one already parked on 8R, unless random runway moves it or another airplane has been picked.
+// It flies the pilot's choice, and Random draws at each one (src/sim/aircraft/list.js, aircraftOf). After a Worker has
+// failed, a fresh Worker first.
 $('new-flight').addEventListener('click', async () => {
   if (starting || mode === 'flying' || isPortrait()) return;
   // Asking for motion access must be the first thing in the tap, or iOS refuses it.
@@ -579,11 +588,14 @@ $('new-flight').addEventListener('click', async () => {
     motionAllowed = true;
     if (asked) interrupted = false;   // the motion prompt itself takes focus from the app: that alone is no reason to wait
     // (The Advanced trim switch, changed before the first flight, has told the parked flight already: `tellTrim`.)
-    if (mode !== 'start' || randomOn || !game || game.failed) {
-      await newFlight(nextStart());
+    const first = mode === 'start' && choice === launchedWith;   // the airplane parked at launch is the one to fly
+    if (!first || randomOn || !game || game.failed) {
+      await newFlight(first ? aircraft : aircraftOf(choice, flown), nextStart());
       if (!game) return;   // it did not start: the status line says so
       parkControls();
     }
+    flown = aircraft.model;
+    try { localStorage.setItem(FLOWN_KEY, flown); } catch { /* storage may be blocked; it still holds for this visit */ }
     tilt.recenter();
     starting = false;
     // The new flight is there, held. While it was being made, or while iOS asked for motion access, the app may have

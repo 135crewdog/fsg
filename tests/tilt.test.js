@@ -213,7 +213,7 @@ test('the throttle with a detent and no afterburner (the KC-135R\'s 60% N1): the
   assert.match(ui, /stripes\.hidden = mil === null;/, 'the stripes only with MIL');
   assert.match(ui, /root\.classList\.toggle\('burner', mil !== null && value > mil\);/, 'the afterburner\'s colour only past MIL');
   assert.ok(KC135R.mil === undefined && KC135R.plumes === undefined, 'the KC-135R has no MIL and no afterburner');
-  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /\{ mil: AIRCRAFT\.mil \?\? null, detent: AIRCRAFT\.detent \?\? null \}/, 'the page gives the throttle the airplane\'s detent');
+  assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /\{ mil: aircraft\.mil \?\? null, detent: aircraft\.detent \?\? null \}/, 'the page gives the throttle the airplane\'s detent');
 });
 
 test('a button shows only if the airplane has the thing, and says only its name, in title case (its colour says whether it is down, out or on)', () => {

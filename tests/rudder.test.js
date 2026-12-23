@@ -105,7 +105,7 @@ test('the slider is only for an airplane whose settings give the pilot a rudder:
   // and since 0.0.56 (milestone 6, pull request 6) the KC-135R, and since 0.0.65 (milestone 7, pull request 5) the B-26B.
   assert.deepEqual(LIST.filter(({ aircraft }) => aircraft.controls.rudder).map(({ aircraft }) => aircraft.model), ['f4c', 'p51d', 'kc135r', 'b26b'], 'of the app\'s airplanes, all four');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /const rudder = AIRCRAFT\.controls\.rudder \? createRudder\(\$\('rudder'\)/);
+  assert.match(main, /rudder = aircraft\.controls\.rudder \? createRudder\(\$\('rudder'\)/);
   assert.match(main, /\$\('rudder'\)\.hidden = !rudder;/);
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.match(page, /<div id="rudder" role="slider" aria-label="Rudder"[^>]* hidden>/, 'hidden until the app shows it');

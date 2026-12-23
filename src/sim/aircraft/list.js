@@ -22,8 +22,9 @@
 // issue #139: "Stay on random, I think", the owner, 19 December 2026). It is a choice, not an airplane: kept as
 // `random`, and each fresh start of the app draws one of the list (`draw`, below), never the one the visit before
 // flew, so picking it always changes something. The draw is made as racing and fighting games' Random slot makes it,
-// once at the start and shown as what was drawn (Reasoned, from memory; the plan, section 1). Its full version, a new
-// airplane for each flight, belongs to the screens rework (#122, with #160), which is the owner's to pick.
+// once at the start and shown as what was drawn (Reasoned, from memory; the plan, section 1).
+// Since version 0.0.67 (milestone 7.1, docs/milestones/7.1.md, pull request 3) it draws at each New flight, never the
+// airplane just flown, and an airplane is changed without a reload.
 import { B26B } from './b26b.js';
 import { F4C } from './f4c.js';
 import { KC135R } from './kc135r.js';
@@ -43,12 +44,12 @@ export const BY_MODEL = Object.freeze(Object.fromEntries(LIST.map(({ aircraft })
 /** The airplane for a saved model name: that one if it is in the list, and otherwise the first. */
 export const aircraftFor = (model) => (typeof model === 'string' && Object.hasOwn(BY_MODEL, model) ? BY_MODEL[model] : LIST[0].aircraft);
 
-/** The picker's last option, a choice and not an airplane: kept as this, and an airplane drawn from the list at each fresh start. */
+/** The picker's last option, a choice and not an airplane: kept as this, and an airplane drawn from the list at each New flight. */
 export const RANDOM = Object.freeze({ model: 'random', name: 'Random' });
 
 /**
- * Random's draw: one of the list, each as likely as another, never `last` (the model the visit before flew), so a
- * pick of Random always changes something. A list of one gives that one. `roll` is the dice, a number from 0 to
+ * Random's draw: one of the list, each as likely as another, never `last` (the model just flown), so a
+ * New flight on Random always changes something. A list of one gives that one. `roll` is the dice, a number from 0 to
  * just under 1 (Math.random; the tests give a made-up one). A `last` that is not in the list rules nothing out.
  */
 export function draw(last, roll = Math.random, list = LIST) {
@@ -57,8 +58,8 @@ export function draw(last, roll = Math.random, list = LIST) {
 }
 
 /**
- * What a visit flies, from what is saved: `choice`, the picker's choice (fsg.aircraft), and `last`, the model the
- * visit before flew (fsg.aircraftFlown). Random draws, by `draw`; any other choice is `aircraftFor`'s. The Worker is
+ * What the next flight flies: `choice`, the picker's choice (fsg.aircraft), and `last`, the model last flown, on this
+ * visit or the one before (fsg.aircraftFlown). Asked as the app opens, for the airplane parked then, and at each New flight. Random draws, by `draw`; any other choice is `aircraftFor`'s. The Worker is
  * asked for the airplane this gives, by its own name, never for "random".
  */
 export const aircraftOf = (choice, last, roll = Math.random) => (choice === RANDOM.model ? draw(last, roll) : aircraftFor(choice));

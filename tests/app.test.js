@@ -109,10 +109,13 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   assert.match(main, /^import \{ LIST, RANDOM, aircraftOf \} from '\.\/sim\/aircraft\/list\.js';$/m, 'the page takes its airplanes from the list');
   assert.deepEqual([...main.matchAll(/from '\.\/sim\/aircraft\/([^']+)'/g)].map((m) => m[1]), ['list.js'], 'and from nowhere else');
   assert.match(main, /const AIRCRAFT_KEY = 'fsg\.aircraft';\nconst FLOWN_KEY = 'fsg\.aircraftFlown';/);
-  assert.match(main, /try \{ savedAircraft = localStorage\.getItem\(AIRCRAFT_KEY\); flownBefore = localStorage\.getItem\(FLOWN_KEY\); \} catch/);
+  assert.match(main, /try \{ choice = localStorage\.getItem\(AIRCRAFT_KEY\); flown = localStorage\.getItem\(FLOWN_KEY\); \} catch/);
   // Since 0.0.61 (milestone 6.5, pull request 2; #139): Random draws one of the list (src/sim/aircraft/list.js, aircraftOf), never the one flown before.
-  assert.match(main, /const AIRCRAFT = aircraftOf\(savedAircraft, flownBefore\);/, 'the saved choice, the one Random draws, or the first in the list');
-  assert.match(main, /try \{ localStorage\.setItem\(FLOWN_KEY, AIRCRAFT\.model\); \} catch/, 'what this visit flies is kept, for the next draw');
+  // Since 0.0.67 (milestone 7.1, pull request 3) at each New flight, and a pick reloads nothing: only an update does.
+  assert.match(main, /let aircraft = aircraftOf\(choice, flown\);/, 'parked at launch: the saved choice, the one Random draws, or the first in the list');
+  assert.match(main, /await newFlight\(first \? aircraft : aircraftOf\(choice, flown\), nextStart\(\)\);/, 'and at each New flight the choice as it is then');
+  assert.match(main, /flown = aircraft\.model;\s*try \{ localStorage\.setItem\(FLOWN_KEY, flown\); \} catch/, 'what is flown is kept, for the next draw');
+  assert.deepEqual([...main.matchAll(/.*location\.reload\(\).*/g)].map((m) => m[0].includes('updateAccepted')), [true], 'the page is reloaded for an update alone');
   assert.match(main, /for \(const \{ model, name \} of \[\.\.\.LIST\.map\(\(\{ aircraft, name \}\) => \(\{ model: aircraft\.model, name \}\)\), RANDOM\]\) \{/, 'the Airplane tab shows the list, and Random last');
   assert.match(code(read('src/sim/flight-run.js')), /^import \{ BY_MODEL \} from "\.\/aircraft\/list\.js";$/m);
   assert.equal(AIRCRAFT, BY_MODEL, 'the Worker\'s list is the list');
@@ -296,8 +299,8 @@ test('Hawaii\'s store: one name, kept by every update, filled and read by the on
   // JSBSim's Worker is started only once the download is complete, so its start marker is never held through it.
   // The picture is given Hawaii and the start at the same moment (pull request 6).
   // Since pull request 8 the start is handed to openGame: 8R's here, and a new flight's (newFlight) after a Worker has failed.
-  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(home\);\s*\}\);/);
-  assert.deepEqual([...code(main).matchAll(/\bopenGame\((\w*)\)/g)].map((m) => m[1]), ['home', 'start'], 'that one, and a new flight\'s after a Worker has failed: no other');
+  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(aircraft, home\);\s*\}\);/);
+  assert.deepEqual([...code(main).matchAll(/\bopenGame\(([\w, ]*)\)/g)].map((m) => m[1]), ['aircraft, home', 'next, start'], 'that one, and a new flight\'s after a Worker has failed: no other');
   // New flight waits for it, faded as the page opens (when it is live is tests/menu.test.js's); the tabs never fade.
   assert.match(html, /<button id="new-flight" class="btn primary" disabled>New flight<\/button>/);
   assert.doesNotMatch(html, /role="tab"[^>]*disabled/);
@@ -354,8 +357,8 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, every Ne
   assert.match(m, /setRandom\(savedRandom === 'on'\);/, 'off unless the pilot turned it on');
   assert.match(m, /startedFrom = randomOn \? randomEnd\(ends, startedFrom\) : homeFrom;/, 'a random end, never the one the flight before started from; off, 8R');
   assert.match(m, /homeFrom = startedFrom = ends\.find\(/, 'the first flight starts from 8R, so the first random end is never 8R');
-  assert.equal(m.match(/newFlight\(nextStart\(\)\)/g)?.length, 1, 'New flight (to 0.0.65, Fly with the switch on, and Restart)');
-  assert.match(m, /if \(mode !== 'start' \|\| randomOn \|\| !game \|\| game\.failed\) \{\s*await newFlight\(nextStart\(\)\);/, 'the first flight of a visit is the one already parked on 8R, but with the switch on');
+  assert.equal(m.match(/newFlight\([^;]*, nextStart\(\)\);/g)?.length, 1, 'New flight (to 0.0.65, Fly with the switch on, and Restart)');
+  assert.match(m, /const first = mode === 'start' && choice === launchedWith;\s*if \(!first \|\| randomOn \|\| !game \|\| game\.failed\) \{\s*await newFlight\(/, 'the first flight of a visit is the one already parked on 8R, but with the switch on or another airplane picked');
   assert.equal(LIST.length, 4, 'the F-4C, the P-51D, since 0.0.56 the KC-135R and, since 0.0.65, the B-26B');
 });
 
@@ -365,7 +368,7 @@ test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight st
   assert.match(m, /const COPILOT_TRIM_KEY = 'fsg\.copilotTrim';/);
   assert.match(m, /setCopilotTrim\(savedCopilotTrim === 'on'\);/, 'off unless the pilot turned it on');
   assert.match(m, /first: \{ copilotTrim: copilot\.on \}/, 'the first flight, parked as the app opens, is started with it');
-  assert.match(m, /game\.fly\(\{ held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start \}\)/, 'and every new flight');
+  assert.match(m, /game\.fly\(\{ aircraft: next, held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start \}\)/, 'and every new flight');
   // To 0.0.52: "the switch itself sends nothing to a flight under way". The owner, 10 December 2026: it changes the trim right away.
   assert.match(m, /copilotSwitch\.addEventListener\('click', \(\) => \{ setCopilotTrim\(copilotSwitch\.getAttribute\('aria-checked'\) !== 'true'\); tellTrim\(\); \}\);/, 'a tap sets the switch and tells the flight that is there');
   assert.match(m, /game\.copilotTrim\(copilot\.on\)\.then\(\(reply\) => \{ if \('copilotTrim' in reply\) trimIs\(reply\); \}/, 'the flight answers with what it now flies, and the Trim button comes or goes with it');

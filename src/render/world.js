@@ -261,6 +261,8 @@ export function createWorld(scene, renderer) {
         mirror.materials.add(material);
       });
     },
+    /** An airplane is going (its `free`): its materials are no longer told of a new sky. */
+    forgetAirplane(root) { root.traverse((part) => { mirror.materials.delete(part.material); }); },
     /** Lays Hawaii and its runways under the sky, once. */
     land(hawaii) {
       if (terrain) return;
