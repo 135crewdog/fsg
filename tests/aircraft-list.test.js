@@ -24,6 +24,9 @@
 // tested in Node with a made-up dice: over every roll, each other airplane is drawn equally often, the last one
 // never, and a list of one gives that one." And: "The Worker is asked for the drawn airplane by its own name, never
 // for 'random'. A saved name that is neither an airplane nor Random gives the F-4C, as now."
+//
+// Version 0.0.67 (milestone 7.1, docs/milestones/7.1.md, pull request 3): Random draws at each New flight. The plan's line:
+// "over a thousand draws with a made-up dice, Random never gives the airplane just flown and gives each of the others".
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BY_MODEL, LIST, RANDOM, aircraftFor, aircraftOf, draw } from '../src/sim/aircraft/list.js';
@@ -81,6 +84,19 @@ test('Random: "over every roll, each other airplane is drawn equally often, the 
   }
   const one = [LIST[1]];
   for (const last of [LIST[1].aircraft.model, LIST[0].aircraft.model, null]) for (const roll of everyRoll(10)) assert.equal(draw(last, roll, one), LIST[1].aircraft, 'a list of one gives that one, even if it was flown last');
+});
+
+test('Random at each New flight: over a thousand draws with a made-up dice, never the airplane just flown, and each of the others after each', () => {
+  let seed = 1, flown = null;
+  const dice = () => (seed = (seed * 16807) % 2147483647) / 2147483647;   // Park and Miller's
+  const after = new Map(LIST.map(({ aircraft }) => [aircraft.model, new Set()]));
+  for (let k = 0; k < 1000; k++) {
+    const { model } = aircraftOf(RANDOM.model, flown, dice);
+    assert.notEqual(model, flown, `draw ${k + 1}`);
+    after.get(flown)?.add(model);
+    flown = model;
+  }
+  for (const [model, next] of after) assert.deepEqual([...next].sort(), LIST.map(({ aircraft }) => aircraft.model).filter((m) => m !== model).sort(), `after ${model}`);
 });
 
 test('Random: a choice, not an airplane. Saved, a fresh start draws, by its own name; a named airplane is itself; anything else gives the F-4C, as before', () => {

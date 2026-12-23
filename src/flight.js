@@ -5,6 +5,8 @@
 // (Rage's before it). Wings flew its own simulation here, on the page, and drew between its last two steps. FSG's
 // flies in a Worker (src/fdm.js), so the picture is drawn between the states that arrive, by its own clock
 // (src/render/between.js). The flat test field of milestones 2 and 3 has left the app.
+// Milestone 7.1, pull request 3 (docs/milestones/7.1.md): the airplane in the picture can be replaced. The next one's model
+// is loaded beside the one shown, takes its place as its flight begins, and the one before is freed: two at most.
 
 import * as THREE from 'three';
 import { FT, toWorld } from './sim/world.js';
@@ -23,13 +25,15 @@ const DEG = Math.PI / 180, KT = 1.6878;
 const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds up to this
 
 /**
- * Puts the flight on a canvas: `aircraft` (src/sim/aircraft/), under the sky. Hawaii is laid under it once it is
- * on the device (land). Until a flight has begun the airplane stands parked on the numbers, from the aircraft's settings.
+ * Puts the flight on a canvas: `first`, an airplane's settings (src/sim/aircraft/), under the sky. Hawaii is laid under it once it is
+ * on the device (land). Until a flight has begun the airplane stands parked on the numbers, from its settings.
  * Returns {
- *   ready             resolves when the airplane's model has loaded
+ *   ready             resolves when the first airplane's model has loaded
+ *   load(aircraft)    the model of the airplane to fly next, made ready beside the one shown; resolves when it is. The
+ *                     airplane shown stays as it is until began()
  *   land(hawaii, at)  Hawaii (src/hawaii.js's, all on the device) under the sky, and the airplane parked at `at`,
  *                     a start of src/sim/world.js's runwayStart, until a flight begins
- *   began(start)      a new flight: `start` is the Worker's reply to "fly", its `start` the place, heading and
+ *   began(start, aircraft)   a new flight, in `aircraft`, the one shown or the one loaded: `start` is the Worker's reply to "fly", its `start` the place, heading and
  *                     runway height the Worker parked it on. It is shown standing still
  *   state(message)    a state from the Worker; one of an earlier flight is dropped
  *   fly()             time runs: the picture moves, and every frame is drawn
@@ -48,20 +52,31 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
  * `project`, which puts a north, east, down direction on the screen as the camera sees it; and the view:
  * { looking, yaw, pitch, focal }, how far it is swung and the camera's focal length in px.
  */
-export function startFlight(canvas, aircraft, { onReadout } = {}) {
+export function startFlight(canvas, first, { onReadout } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new THREE.Scene();
   const world = createWorld(scene, renderer);
-  const airplane = createAircraft(aircraft);
-  scene.add(airplane);
   const chase = createChaseCamera(FAR);
   const look = createLook();   // a finger dragged across the view looks around; let go and the view comes back
   const between = createBetween();
-  // The model's three tyres (docs/models.md): a nosewheel airplane's, or the names its settings give (a taildragger's).
-  const wheelNames = aircraft.wheels ?? ['wheel_nose', 'wheel_left', 'wheel_right'];
+  // An airplane for the picture: its settings, its model (empty until `ready`) and, once loaded, `silhouette`, the
+  // airplane from above, for the menu's map (Wings').
+  const bring = (aircraft) => {
+    const one = { aircraft, airplane: createAircraft(aircraft), silhouette: null, loaded: false, gone: false };
+    one.ready = one.airplane.ready.then(() => {
+      if (one.gone) return;   // replaced before its model came
+      world.lightAirplane(one.airplane);   // it mirrors the drawn sky (milestone 6.5, pull request 3; #158)
+      one.silhouette = one.airplane.silhouette(renderer);
+      one.loaded = true;
+    });
+    return one;
+  };
+  const free = (one) => { one.gone = true; world.forgetAirplane(one.airplane); one.airplane.free(); };
+  let onShow = bring(first), next = null;   // the airplane in the picture, and the one loaded to take its place
+  let { aircraft, airplane } = onShow;
+  scene.add(airplane);
   let hawaii = null;    // src/hawaii.js's, once it is on the device: the page's own ground, for the camera
   let steerpoint = null;   // the HUD's steerpoint, the HNL VORTAC, once Hawaii is laid
-  let silhouette = null;   // the airplane from above, for the pause screen's map (Wings')
   let parkedY = 0;      // m: the ground the airplane is parked on before a flight, and a flight's runway: until the page reads its own
 
   // Before any flight: parked on the numbers, on the runway's heading, its centre of gravity as high and its
@@ -84,7 +99,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   const cameraGround = (place) => Math.max(groundUnderJet(), pageGround(place.x, place.z) ?? -Infinity);
 
   // ---- the flight being shown ----
-  let flight = 0, read = null, surfaces = null, at = null, newest = null, flying = false, loaded = false;
+  let flight = 0, read = null, surfaces = null, at = null, newest = null, flying = false;
   let instruments = null, names = null, reading = null, drawnParts = null, shown = null;   // drawnParts: where the moving parts were set at the last frame drawn
   const vsi = createVsi();
   // How it is running, over the whole flight: for the debug overlay. The worst of each number is kept
@@ -96,7 +111,15 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   let run = fresh();
 
   let place = null;   // the start of the flight shown: { north, east, headingDeg, groundFt }, from the Worker
-  const began = (start) => {
+  const began = (start, flown = aircraft) => {
+    if (flown !== aircraft) {
+      free(onShow);
+      onShow = next;
+      next = null;
+      ({ aircraft, airplane } = onShow);
+      scene.add(airplane);
+      frame();
+    } else if (next) { free(next); next = null; }   // loaded for a flight that was never made
     flight = start.flight;
     place = start.start;
     parkedY = place.groundFt * FT;
@@ -216,7 +239,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
       onReadout?.(reading, project, { looking: look.active, yaw: look.yaw, pitch: look.pitch, focal: focalLength(chase.camera.fov, canvas.clientHeight) });
     }
     frames++;
-    if (loaded) withModel++;
+    if (onShow.loaded) withModel++;
     settle = flying || !world.settled ? SETTLE : settle - 1;   // at rest, draw on until all the ground round the camera is in (Wings')
     waiting = settle > 0 ? requestAnimationFrame(draw) : null;
     if (waiting === null) last = null;   // resting: the next frame starts the clock afresh
@@ -237,12 +260,11 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   new ResizeObserver(wake).observe(canvas);
   for (const type of ['resize', 'orientationchange']) window.addEventListener(type, wake);
   attachLook(canvas, look, () => flying);
-  const ready = airplane.ready.then(() => {
-    world.lightAirplane(airplane);   // it mirrors the drawn sky (milestone 6.5, pull request 3; #158)
-    // Its size, how high it stands and whether it stands nose up: the camera's floor (milestone 5, feel round 2 and closeout).
-    chase.frame(airplane.size, (aircraft.standingFt ?? 0) * 0.3048, aircraft.startsNoseUp === true);
-    silhouette = airplane.silhouette(renderer);
-    loaded = true;
+  // Its size, how high it stands and whether it stands nose up: the camera's floor (milestone 5, feel round 2 and closeout).
+  function frame() { chase.frame(airplane.size, (aircraft.standingFt ?? 0) * 0.3048, aircraft.startsNoseUp === true); }
+  const launched = onShow, ready = launched.ready.then(() => {
+    if (launched.gone) return;
+    frame();
     wake();
   });
   restart();
@@ -250,8 +272,24 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
   const box = new THREE.Box3(), nose = new THREE.Vector3();
   return {
     ready, began, state,
+    async load(wanted) {
+      if (wanted === aircraft) return onShow.ready;
+      if (next?.aircraft !== wanted) {
+        if (next) free(next);
+        next = bring(wanted);
+      }
+      const one = next;
+      try {
+        await one.ready;
+        renderer.compile(one.airplane, chase.camera, scene);   // its shaders made now, not in the new flight's first frame
+      } catch (error) {
+        if (next === one) next = null;   // asked for again, it is loaded again
+        free(one);
+        throw error;
+      }
+    },
     redraw: wake,
-    silhouette: () => silhouette,
+    silhouette: () => onShow.silhouette,
     land(islands, start) {
       hawaii = islands;
       steerpoint = steerpointOf(islands.index);
@@ -284,7 +322,7 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
      * and the canvas's `width` and `height`. Null until the model has loaded. Not for the phone: it visits every point.
      */
     framed() {
-      if (!loaded) return null;
+      if (!onShow.loaded) return null;
       airplane.updateMatrixWorld(true);
       const width = canvas.clientWidth, height = canvas.clientHeight, point = new THREE.Vector3();
       const out = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity, behind: 0, width, height };
@@ -302,15 +340,17 @@ export function startFlight(canvas, aircraft, { onReadout } = {}) {
     /** For the debug overlay and the browser checks. Angles in degrees, distances in feet. */
     status() {
       // `frames` counts every frame drawn; `withModel`, those drawn since the airplane's model arrived.
-      const out = { loaded, frames, withModel, resting: waiting === null, flying, flight, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles,
-        landed: hawaii !== null, settled: world.settled, tilesWaiting: world.terrain?.queued ?? 0, start: place };
-      if (loaded) {
+      const out = { loaded: onShow.loaded, frames, withModel, resting: waiting === null, flying, flight, draws: renderer.info.render.calls, triangles: renderer.info.render.triangles,
+        landed: hawaii !== null, settled: world.settled, tilesWaiting: world.terrain?.queued ?? 0, start: place,
+        held: { geometries: renderer.info.memory.geometries, textures: renderer.info.memory.textures } };   // on the graphics chip: an airplane replaced leaves nothing
+      if (onShow.loaded) {
         airplane.updateMatrixWorld(true);
         // How far each tyre's lowest point is above the ground under the airplane, inches; and which way the nose points (x east, y up, z south).
         // Measured on the tyre's own points (`precise`): the quick box, the tyre's box turned and boxed again, reaches lower than
         // the tyre once the airplane stands nose up (the P-51D at 14.8 degrees: 3.5 in below the runway where the tyres touch it).
         const ground = groundUnderJet();
-        out.wheelsIn = wheelNames.map((name) => (box.setFromObject(airplane.getObjectByName(name), true).min.y - ground) / 0.0254);
+        // The model's three tyres (docs/models.md): a nosewheel airplane's, or the names its settings give (a taildragger's).
+        out.wheelsIn = (aircraft.wheels ?? ['wheel_nose', 'wheel_left', 'wheel_right']).map((name) => (box.setFromObject(airplane.getObjectByName(name), true).min.y - ground) / 0.0254);
         out.nose = nose.set(0, 0, -1).applyQuaternion(airplane.quaternion).toArray();
         out.sizeM = airplane.size;
         out.camera = chase.camera.position.toArray();

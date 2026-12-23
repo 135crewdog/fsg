@@ -13,7 +13,11 @@
 // before the marker is set, so it is not held while they are. The timing runs of milestones 0 and 1 are gone from the app:
 // their numbers are in docs/milestones/, and the debug overlay now shows the flight's own.
 //
+// Milestone 7.1, pull request 3 (docs/milestones/7.1.md): the Worker is given every listed airplane's files as it starts,
+// and each "fly" names its airplane, so one Worker flies them all in turn and the page is not reloaded to change.
+//
 // Nothing here runs until startGame() is called.
+import { LIST } from './sim/aircraft/list.js';
 import { buildPack } from './sim/files.js';
 import { WorkerClient } from './sim/worker-handler.js';
 
@@ -30,6 +34,8 @@ export const DATA = '../jsbsim/jsbsim-data/';
 export const OWN = '../';
 /** Where an aircraft's files are fetched from, relative to this folder. */
 export const homeOf = (aircraft) => (aircraft.own ? OWN : DATA);
+/** The files of these airplanes, each once (the shared physics is one file for all): its path under the Worker's /data, and where it is fetched from. */
+export const filesFor = (airplanes = LIST.map(({ aircraft }) => aircraft)) => new Map(airplanes.flatMap((aircraft) => aircraft.files.map((path) => [path, homeOf(aircraft) + path])));
 export const DT = 1 / 120;
 
 // Set while the fast build is starting. If the app dies there (Safari 26.0
@@ -58,9 +64,9 @@ async function fetchBytes(path) {
 }
 
 /**
- * One build, in a fresh Worker: JSBSim started, the aircraft's files given to it, and its first flight
- * started: parked at `start` (src/sim/world.js, runwayStart: { north, east, headingDeg }) and held, so no time
- * passes until it is let go. The ground round the start is read first, and only then is `starting()` called
+ * One build, in a fresh Worker: JSBSim started, every listed airplane's files given to it, and its first flight
+ * started: `aircraft` parked at `start` (src/sim/world.js, runwayStart: { north, east, headingDeg }) and held, so no time
+ * passes until it is let go. The ground round the start and the files are read first, and only then is `starting()` called
  * (the fast build's marker set) and JSBSim started: the marker is held while JSBSim starts, not while tiles are read.
  * `onState(message)` gets every state the Worker posts (src/sim/flight-run.js); `onFailure(error)` is called
  * if the Worker fails after it has started. `first` is anything more the first flight is started with
@@ -85,14 +91,12 @@ async function open(build, aircraft, why, start, { onState, onFailure, first: fi
     // The Worker reads the tiles round the start from the store before JSBSim is started: then the first "fly"
     // finds its ground there and makes the flight at once (flight-run.js).
     await request({ type: 'ground', north: start.north, east: start.east });
+    const pack = buildPack(new Map(await Promise.all([...filesFor()].map(async ([path, from]) => [path, await fetchBytes(from)]))));
     starting();
-    const files = new Map();
-    for (const path of aircraft.files) files.set(path, await fetchBytes(homeOf(aircraft) + path));
-    const pack = buildPack(files);
     const init = await request({ type: 'init', moduleUrl: new URL(BUILDS[build].module, import.meta.url).href, packs: [['/data', pack]] }, [pack.buffer]);
     const place = ({ north, east, headingDeg }) => ({ north, east, headingDeg });
-    const fly = ({ start: at = start, ...options } = {}) => request({ type: 'fly', aircraft: aircraft.model, start: place(at), ...options });
-    const first = await fly({ ...firstWith, held: true });
+    const fly = ({ aircraft: { model }, start: at, ...options }) => request({ type: 'fly', aircraft: model, start: place(at), ...options });
+    const first = await fly({ aircraft, start, ...firstWith, held: true });
     started = true;
     return {
       build, why,
@@ -102,9 +106,8 @@ async function open(build, aircraft, why, start, { onState, onFailure, first: fi
       /** The first flight's start: the reply to "fly" (its number, the state's names, its first state). */
       first,
       /**
-       * A new flight, parked on the numbers: the restart. `held: true` starts it held; `start` is where (the
-       * first flight's start if left out); `copilotTrim: true`, it starts on Advanced Trim. Resolves with its start,
-       * once the ground there has loaded.
+       * A new flight, parked on the numbers: `aircraft` is any airplane of the list, `start` where, `held: true` starts
+       * it held, and `copilotTrim: true` on Advanced Trim. Resolves with its start, once the ground there has loaded.
        */
       fly,
       /** Any of the controls (src/input/pilot.js, controlsFrom); they hold until changed. */

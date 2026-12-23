@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.67
+
+- Changing airplanes no longer starts the app again. A pick on the Airplane tab waits for New flight, so a paused flight is still there: Resume goes back to it, in the airplane you were flying.
+- Random picks a new airplane at every New flight, never the one you just flew.
+
 ## 0.0.66
 
 - One menu screen, the same at launch, on a pause and after a crash, in place of the start, pause, crashed and motion access screens. A column down the right side never changes: the tabs Map, Airplane and Settings, a line that says what is going on, Recenter, Resume and New flight. It always opens on the map, which is about three-quarters bigger.

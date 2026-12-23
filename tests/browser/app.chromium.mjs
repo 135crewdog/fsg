@@ -178,8 +178,8 @@ const onTheMap = (m) => m.up && m.tab === 'Map' && m.panel === 'tab-map';
 const isPaused = (m) => onTheMap(m) && m.resume && m.recenter && m.newFlight && m.bright === 'resume';
 /** The airplane the Airplane tab has checked: its name for the app, and as it reads. */
 const checkedOf = (p) => p.evaluate(() => { const row = document.querySelector('#aircraft [aria-checked="true"]'); return { value: row.dataset.model, reads: row.textContent }; });
-/** Pick an airplane on its tab, as a pilot does: the app opens afresh. */
-const pickOn = async (p, model) => { const loaded = p.waitForEvent('load'); await p.click('#to-airplane'); await p.click(`#aircraft [data-model="${model}"]`); await loaded; };
+/** Pick an airplane on its tab, as a pilot does: it waits for New flight (since 0.0.67; to 0.0.66 the app opened afresh). */
+const pickOn = async (p, model) => { await p.click('#to-airplane'); await p.click(`#aircraft [data-model="${model}"]`); };
 
 if (part(1)) {
 const app = on(page);
@@ -1516,6 +1516,14 @@ if (part(10)) {
 //     inside 360 points; it starts on 8R with the flaps at 30, with Gear, the flap rocker (Up, 10, 20, 30, 40), Brakes and
 //     the rudder slider, no Boards, no caution stripes and no plumes; both propellers turn; the HUD reads IDLE settled at
 //     idle, then "RPM nn%", and "RPM 100%" at full power; it flies with the network off after one visit.
+//     Version 0.0.67 (milestone 7.1, docs/milestones/7.1.md, pull request 3): an airplane is changed without a reload. The
+//     plan's lines: with the F-4C paused, a pick of the P-51D loads no page; Resume flies the F-4C on with the F-4C's
+//     buttons, and its flight's own time carries on; New flight then gives the P-51D parked on the numbers with its own
+//     buttons, HUD and wheels on the runway within an inch; after eight changes of airplane the renderer holds no more
+//     geometries and textures than after two; on Random, five New flights never fly the same airplane twice running; with
+//     the network off after one visit, every airplane still flies; no console errors. The lines above that say a pick opens
+//     the app afresh, and that the picker is dead until New flight is live (a reload then would have left JSBSim's start
+//     marker set), went with the reload.
 if (part(11)) {
   const NAMES = ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'Random'], MODELS = ['f4c', 'p51d', 'kc135r', 'b26b', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
   const AIRPLANES = MODELS.slice(0, -1), TAKEOFF_READS = { f4c: '1/2', p51d: '1/2', kc135r: '20°', b26b: '30°' };   // each airplane's rocker as a flight starts: which one is parked
@@ -1527,19 +1535,19 @@ if (part(11)) {
   k.on('pageerror', (error) => pickErrs.push(String(error)));
   k.on('console', (m) => { if (m.type() === 'error') pickErrs.push(m.text()); });
   // The first visit's files come slowly, so the time before Fly is ready can be watched: every 10 ms until Fly
-  // is enabled, whether the picker is live, and whether Fly and the picker go live in the same look. (The slow files
+  // is enabled, whether the picker is live. (The slow files
   // are everything under aircraft/.)
   let slow = true;
   await picking.route('**/aircraft/**', async (route) => { if (slow) await new Promise((done) => setTimeout(done, 1500)); await route.continue(); });
   await k.addInitScript(() => {
-    window.pickerWatch = { looks: 0, liveEarly: 0, deadLate: 0 };
+    window.pickerWatch = { looks: 0, dead: 0 };
     const id = setInterval(() => {
       const fly = document.getElementById('new-flight'), rows = [...document.querySelectorAll('#aircraft button')];
       if (!fly || !rows.length) return;
       const picker = { disabled: rows.every((b) => b.disabled) };
       window.pickerWatch.looks++;
-      if (fly.disabled && !picker.disabled) window.pickerWatch.liveEarly++;
-      if (!fly.disabled) { if (picker.disabled) window.pickerWatch.deadLate++; clearInterval(id); }
+      if (picker.disabled) window.pickerWatch.dead++;
+      if (!fly.disabled) clearInterval(id);
     }, 10);
   });
   // What the HUD writes, as part 10 reads it: every text it draws on its canvas in the last whole frame. And (milestone 6.5,
@@ -1596,13 +1604,12 @@ if (part(11)) {
   const noseUpDeg = (f) => Math.asin(f.nose[1]) * 180 / Math.PI;
 
   await k.goto(base);
-  const early = await k.evaluate(() => ({ fly: document.getElementById('new-flight').disabled, picker: [...document.querySelectorAll('#aircraft button')].every((b) => b.disabled) }));
+  const early = await k.evaluate(() => document.getElementById('new-flight').disabled);
   check(await pick.ready(), 'the picker: Fly is ready on a visit of its own');
   slow = false;
   const watched = await k.evaluate(() => window.pickerWatch);
   const live = await row();
-  check(early.fly && early.picker && watched.looks > 20 && watched.liveEarly === 0 && watched.deadLate === 0 && !live.disabled,
-    'the airplanes are faded until New flight is live, and live with it', `${watched.looks} looks every 10 ms while Fly was not ready: live early in ${watched.liveEarly}, still dead once Fly was ready in ${watched.deadLate}; then ${live.disabled ? 'DISABLED' : 'live'}`);
+  check(early && watched.looks > 20 && watched.dead === 0 && !live.disabled, 'the airplanes can be picked from the first, while New flight is still faded', `${watched.looks} looks every 10 ms while New flight was not ready: dead in ${watched.dead}`);
   check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
   // Its tab, before a flight: every airplane by name, then Random, each row a target of 44 points or more.
   const before = await row();
@@ -1621,14 +1628,38 @@ if (part(11)) {
   check((await pick.mode()) === 'paused' && paused.shown && !paused.disabled && paused.value === 'f4c' && pausedMenu.panel === 'tab-airplane' && pausedMenu.resume,
     'paused in flight: the Airplane tab is live, the F-4C checked, and Resume is there beside it', JSON.stringify(pausedMenu));
 
-  // Pick the P-51D: a new visit, opened afresh (the app reloads), on the menu with Fly ready.
-  await k.reload();
-  check(await pick.ready(), 'reopened: New flight is ready');
-  await pickOn(k, 'p51d');
-  const pickedP51d = await pick.ready();
-  check(pickedP51d && (await k.evaluate(() => window.fsg.aircraft)) === 'p51d' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'p51d' && onTheMap(await menuOf(k)),
-    'pick the P-51D on the Airplane tab: the app opens afresh on the menu with the P-51D, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
-  check(await pick.fly(), 'New flight: the P-51D\'s flight within 3 s');
+  // Pick another, paused: no page is loaded (a mark left on the window is still there), the choice is kept, and the flight
+  // is there as it was.
+  const now = () => k.evaluate(() => ({ same: window.sameVisit === true, aircraft: window.fsg.aircraft, choice: window.fsg.choice, saved: localStorage.getItem('fsg.aircraft'), checked: document.querySelector('#aircraft [aria-checked="true"]').dataset.model,
+    flight: window.fsg.picture.flight, time: window.fsg.picture.time }));
+  const pickPaused = async (model) => {
+    await k.evaluate(() => { window.sameVisit = true; });
+    const was = await now();
+    await pickOn(k, model);
+    await k.waitForTimeout(300);
+    const is = await now(), menu = await menuOf(k);
+    check(is.same && is.aircraft === was.aircraft && is.flight === was.flight && is.time === was.time && [is.choice, is.saved, is.checked].every((m) => m === model) && menu.panel === 'tab-airplane' && menu.resume && menu.newFlight && menu.bright === 'resume',
+      `pick ${NAMES[MODELS.indexOf(model)]}, the ${NAMES[MODELS.indexOf(was.aircraft)]} paused: no page is loaded, the choice is kept, and the flight is still there for Resume`, `${JSON.stringify(is)}`);
+    return was;
+  };
+  // New flight with another airplane: from the tap until it flies. (Drawn in software here: the phone's time is the owner's.)
+  const changes = [];
+  const change = async (model) => {
+    const { flight } = await now(), from = Date.now();
+    await k.click('#new-flight');
+    const flew = await k.waitForFunction(([was, m]) => window.fsg.mode === 'flying' && window.fsg.picture.flight !== was && window.fsg.picture.states > 0 && (m === 'random' || window.fsg.aircraft === m), [flight, model], { timeout: 10000, polling: 20 }).then(() => true, () => false);
+    changes.push(Date.now() - from);
+    return flew && (await now()).same;
+  };
+  const f4cWas = await pickPaused('p51d');
+  await k.click('#resume');
+  await k.waitForTimeout(1000);
+  const on1 = await now(), f4cOn = await flown();
+  check(on1.same && on1.aircraft === 'f4c' && on1.flight === f4cWas.flight && on1.time > f4cWas.time && on1.time < f4cWas.time + 5 && f4cOn.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && f4cOn.stripes && f4cOn.plumes.length === 2,
+    'Resume: the F-4C flies on, the same flight, its own time carrying on, with the F-4C\'s buttons', `flight ${f4cWas.flight} to ${on1.flight}, ${f4cWas.time.toFixed(2)} to ${on1.time.toFixed(2)} s; ${f4cOn.buttons.join(', ')}`);
+  await k.click('#pause');
+  check((await row()).value === 'p51d' && (await statusOf(k)).line === 'F-4C', 'paused again: the P-51D is still the one picked, and the status line names the F-4C');
+  check(await change('p51d'), 'New flight: the P-51D flies, with no page loaded', `${changes.at(-1)} ms`);
   await k.waitForTimeout(800);
   const p = await flown();
   check(standing(p) && Math.abs(noseUpDeg(p) - P51D_STANDING_DEG) < 0.2 && p.pilot.brake === true,
@@ -1665,28 +1696,14 @@ if (part(11)) {
   const again = await pick.jsbsim();
   check((await k.evaluate(() => window.fsg.aircraft)) === 'p51d' && (await row()).value === 'p51d' && !again.error && again.build === 'weh',
     'reopen the app: still the P-51D, on the fast build', `${await k.evaluate(() => window.fsg.aircraft)}; ${again.build}`);
-  // Offline: the P-51D's files and model are in the app's download, so a reload with the network off flies it.
-  await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
-  await picking.setOffline(true);
-  await k.reload();
-  const offlineReady = await pick.ready();
-  const offlineFlew = offlineReady && (await pick.fly());
-  await k.waitForTimeout(800);
-  const f1 = await flown();
-  check(offlineReady && offlineFlew && f1.aircraft === 'p51d' && standing(f1), 'offline: a reload flies the P-51D all the same', where(f1));
-  await picking.setOffline(false);
 
-  // The KC-135R (0.0.56): picked on the pause screen in flight, from the P-51D's.
-  await k.reload();
-  check(await pick.ready(), 'reopened: New flight is ready');
+  // The KC-135R (0.0.56): picked in flight, paused, from the P-51D's.
   check(await pick.fly(), 'New flight: the P-51D\'s flight within 3 s');
   await k.waitForTimeout(800);
   await k.click('#pause');
-  await pickOn(k, 'kc135r');
-  check(await pick.ready() && (await k.evaluate(() => window.fsg.aircraft)) === 'kc135r' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'kc135r' && onTheMap(await menuOf(k)),
-    'pick the KC-135R on the Airplane tab, paused in flight: the app opens afresh on the menu with the KC-135R, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
+  await pickPaused('kc135r');
   await k.evaluate(madeUpDevice);   // held level in landscape, as a pilot holds the phone at Fly
-  check(await pick.fly(), 'New flight: the KC-135R\'s flight within 3 s');
+  check(await change('kc135r'), 'New flight: the KC-135R flies, with no page loaded', `${changes.at(-1)} ms`);
   await k.waitForTimeout(800);
   // On the numbers of 8R as `standing` has it, but at flaps 20 (0.4 of the flaps' travel), level on its three legs.
   const atFlaps20 = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
@@ -1766,28 +1783,12 @@ if (part(11)) {
     'in the air (off with full back tilt, then the phone level, 300 ft up): all of the KC-135R, wingtips and all, is in the picture',
     `${rolled ? '' : 'NEVER REACHED 130 KT; '}${off ? '' : 'NEVER OFF; '}${(a.aboveGroundFt - 9.84).toFixed(0)} ft up at ${a.knots.toFixed(0)} kt, the nose ${a.pitchDeg.toFixed(1)} degrees up, banked ${a.rollDeg.toFixed(1)}; ${box(aFramed)}`);
   if (shots) await k.screenshot({ path: join(shots, 'kc135r-air.png') });
-  // Offline: the KC-135R's files and model are in the app's download, so a reload with the network off flies it.
-  await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
-  await picking.setOffline(true);
-  await k.reload();
-  const kcOfflineReady = await pick.ready();
-  const kcOfflineFlew = kcOfflineReady && (await pick.fly());
-  await k.waitForTimeout(800);
-  const t1 = await flown();
-  check(kcOfflineReady && kcOfflineFlew && t1.aircraft === 'kc135r' && atFlaps20(t1), 'offline: a reload flies the KC-135R all the same', where(t1));
-  await picking.setOffline(false);
 
-  // The B-26B (0.0.65): picked on the pause screen in flight, from the KC-135R's.
-  await k.reload();
-  check(await pick.ready(), 'reopened: New flight is ready');
-  check(await pick.fly(), 'New flight: the KC-135R\'s flight within 3 s');
-  await k.waitForTimeout(800);
+  // The B-26B (0.0.65): picked in flight, paused, from the KC-135R's.
   await k.click('#pause');
-  await pickOn(k, 'b26b');
-  check(await pick.ready() && (await k.evaluate(() => window.fsg.aircraft)) === 'b26b' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'b26b' && onTheMap(await menuOf(k)),
-    'pick the B-26B on the Airplane tab, paused in flight: the app opens afresh on the menu with the B-26B, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
-  await k.evaluate(madeUpDevice);
-  check(await pick.fly(), 'New flight: the B-26B\'s flight within 3 s');
+  await pickPaused('b26b');
+  await k.evaluate(() => { window.held = { back: 0, clockwise: 0 }; });
+  check(await change('b26b'), 'New flight: the B-26B flies, with no page loaded', `${changes.at(-1)} ms`);
   await k.waitForTimeout(800);
   const atFlaps30 = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
     f.surfaces.gear === 1 && f.surfaces.flaps === 0.75 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.75) < 1e-5 && f.ended === null;
@@ -1836,31 +1837,12 @@ if (part(11)) {
   const bPaused = await row();
   check(bPaused.shown && bPaused.value === 'b26b' && bPaused.names.join(' | ') === NAMES.join(' | '),
     'paused: the Airplane tab has the B-26B checked', `${bPaused.reads} of ${bPaused.names.join(', ')}`);
-  // Offline: its files and model are in the app's download, so a reload with the network off flies it.
-  await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
-  await picking.setOffline(true);
-  await k.reload();
-  const bOfflineReady = await pick.ready();
-  const bOfflineFlew = bOfflineReady && (await pick.fly());
-  await k.waitForTimeout(800);
-  const b1 = await flown();
-  check(bOfflineReady && bOfflineFlew && b1.aircraft === 'b26b' && atFlaps30(b1), 'offline: a reload flies the B-26B all the same', where(b1));
-  await picking.setOffline(false);
 
-  // Back to the F-4C: its five buttons and the caution stripes, on the numbers.
-  // Picked on the pause screen in flight (since 0.0.54; to 0.0.53 in Settings, the only place the row was): the app
-  // opens afresh on the menu with the F-4C, as a pick in Settings does. (From the P-51D's flight to 0.0.55;
-  // from 0.0.56 to 0.0.64 from the KC-135R's; since 0.0.65 from the B-26B's.)
-  await k.reload();
-  check(await pick.ready(), 'reopened: New flight is ready');
-  check(await pick.fly(), 'New flight: the B-26B\'s flight within 3 s');
-  await k.waitForTimeout(800);
-  await k.click('#pause');
-  await pickOn(k, 'f4c');
-  const pickedF4c = await pick.ready();
-  check(pickedF4c && (await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'f4c' && onTheMap(await menuOf(k)),
-    'pick the F-4C on the Airplane tab, paused in flight: the app opens afresh on the menu with the F-4C, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
-  check(await pick.fly(), 'New flight: the F-4C\'s flight within 3 s');
+  // Back to the F-4C: its five buttons and the caution stripes, on the numbers. (Picked on the pause screen in flight since
+  // 0.0.54; to 0.0.53 in Settings, the only place the row was.)
+  await pickPaused('f4c');
+  await k.evaluate(() => { window.held = { back: 0, clockwise: 0 }; });
+  check(await change('f4c'), 'New flight: the F-4C flies, with no page loaded', `${changes.at(-1)} ms`);
   await k.waitForTimeout(800);
   const f4 = await flown();
   // Its MIL detent as it was: a thumb at the mark gives MIL, the knob turns orange past it (0.0.56: the KC-135R's detent changed nothing here).
@@ -1877,43 +1859,92 @@ if (part(11)) {
   check(clearOf(f4Line), 'the F-4C\'s power line overlaps no other HUD text and no control', told(f4Line));
   check(f4.aircraft === 'f4c' && parked(f4) && f4.buttons.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && f4.stripes && f4.plumes.length === 2 && f4.propellerRpm === null,
     'pick the F-4C again: on the numbers with Gear, the flap rocker, Boards and Brakes, the throttle\'s caution stripes and its two plumes, and no propeller', `${where(f4)}; ${f4.buttons.join(', ')}`);
-  // Random (milestone 6.5, pull request 2; #139). The plan's lines: picking Random saves the choice as Random and reloads the app
-  // with an airplane drawn from the list, never the one the last visit flew; after the reload, and on later visits, the picker
-  // reads Random and the airplane parked behind the start screen is the one drawn; a fresh start draws again; Resume, Restart
-  // and Recenter keep the airplane; picking a named airplane ends it; the Worker is asked for the drawn airplane by its own
-  // name; the pause menu is no taller.
+  // What the renderer holds, the same airplane at the same place with all the ground round it in: eight changes on, no more
+  // than after two.
+  const holds = async () => { await k.waitForFunction(() => window.fsg.picture.settled, null, { timeout: 60000 }).catch(() => {}); await k.waitForTimeout(500); return k.evaluate(() => window.fsg.picture.held); };
+  const swap = async (model) => { await k.click('#pause'); await pickOn(k, model); return change(model); };
+  const swapped = [], held = [];
+  for (const model of ['p51d', 'f4c', 'kc135r', 'b26b', 'p51d', 'kc135r', 'b26b', 'f4c']) { swapped.push(await swap(model)); if (model === 'f4c') held.push(await holds()); }
+  check(swapped.every(Boolean) && held.length === 2 && held[1].geometries <= held[0].geometries && held[1].textures <= held[0].textures && held[0].geometries > 0,
+    'after eight changes of airplane the renderer holds no more geometries and textures than after two', `${JSON.stringify(held[0])} after two, ${JSON.stringify(held[1])} after eight; each change ${changes.slice(-8).join(', ')} ms from the tap until it flies, drawn in software`);
+  // The map draws the airplane that is flying, not the one before: its green on the map, zoomed in, for each of two.
+  const drawnOnMap = async () => { await k.click('#pause'); await k.waitForTimeout(500); return k.evaluate(() => {
+    const c = document.getElementById('map'), px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let green = 0;
+    for (let i = 0; i < px.length; i += 4) if (px[i] === 0x7c && px[i + 1] === 0xff && px[i + 2] === 0x4f) green++;
+    return green;
+  }); };
+  const f4cGreen = await drawnOnMap();
+  await k.click('#resume');
+  await swap('kc135r');
+  const kcGreen = await drawnOnMap();
+  await k.click('#resume');
+  await swap('f4c');
+  const f4cGreen2 = await drawnOnMap();
+  check(f4cGreen > 0 && f4cGreen === f4cGreen2 && kcGreen !== f4cGreen, 'the map draws the airplane that is flying, and changes with it', `${f4cGreen}, ${kcGreen} and ${f4cGreen2} pixels of the F-4C, the KC-135R and the F-4C again`);
+
+  // Random (milestone 6.5, pull request 2, #139; milestone 7.1, pull request 3): kept as the choice, a new airplane at each New
+  // flight, never the one just flown, by its own name to the Worker, with its own rocker; Recenter and Resume keep it. A
+  // fresh start draws too, never the one last flown, and its first New flight flies the one parked. A named airplane ends it.
   const visit = () => k.evaluate(() => ({ aircraft: window.fsg.aircraft, choice: window.fsg.choice, saved: localStorage.getItem('fsg.aircraft'), flown: localStorage.getItem('fsg.aircraftFlown'),
     value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model, reads: document.querySelector('#aircraft [aria-checked="true"]').textContent, rocker: document.getElementById('flaps-reads').textContent, same: window.sameVisit === true }));
-  const drawnOk = (v, last) => AIRPLANES.includes(v.aircraft) && v.aircraft !== last && v.choice === 'random' && v.saved === 'random' && v.flown === v.aircraft && v.value === 'random' && v.reads === 'Random';
+  const onRandom = (v) => AIRPLANES.includes(v.aircraft) && v.choice === 'random' && v.saved === 'random' && v.value === 'random' && v.reads === 'Random' && v.rocker === TAKEOFF_READS[v.aircraft];
   const told2 = (v) => `flies ${v.aircraft} (the rocker reads "${v.rocker}"); the picker reads ${v.reads} (${v.value}); saved ${v.saved}, flown ${v.flown}`;
-  await k.click('#pause');
-  await pickOn(k, 'random');
-  const randomReady = await pick.ready(), first = await visit();
-  check(randomReady && drawnOk(first, 'f4c') && onTheMap(await menuOf(k)) && first.rocker === TAKEOFF_READS[first.aircraft],
-    'pick Random on the Airplane tab, flying the F-4C: kept as random, the app opens afresh on the menu with another airplane drawn, parked, and the picker reads Random', told2(first));
-  check(await pick.fly(), 'New flight: the airplane drawn flies within 3 s');
-  await k.evaluate(() => { window.sameVisit = true; });
-  // Paused: Recenter (the menu stays), then New flight; paused again, Resume.
-  for (const buttons of [['#pause', '#recenter', '#new-flight'], ['#pause', '#resume']]) {
-    for (const button of buttons) await k.click(button);
-    await k.waitForTimeout(1500);
+  await pickPaused('random');
+  const five = [];
+  for (let n = 0; n < 5; n++) {
+    if (n) { await k.waitForTimeout(300); await k.click('#pause'); }
+    const flew = await change('random');
+    five.push({ flew, ...(await visit()) });
   }
+  check(five.every((v, n) => v.flew && v.same && onRandom(v) && v.flown === v.aircraft && v.aircraft !== (n ? five[n - 1].aircraft : 'f4c')),
+    'on Random, five New flights never fly the same airplane twice running, the picker reading Random, with no page loaded', `the F-4C, then ${five.map((v) => v.aircraft).join(', ')}`);
+  await k.waitForTimeout(300);
   await k.click('#pause');
+  await k.click('#recenter');
   const drawnSays = await statusOf(k);
+  await k.click('#resume');
+  await k.waitForTimeout(500);
   const kept = await visit();
-  check(kept.same && kept.aircraft === first.aircraft && kept.choice === 'random' && drawnSays.title === 'Paused' && drawnSays.line === NAMES[MODELS.indexOf(first.aircraft)], 'Recenter, New flight and Resume keep the airplane drawn: no reload, the same airplane, and paused the status line names it', `${told2(kept)}; "${drawnSays.title}" "${drawnSays.line}"`);
+  check(kept.same && kept.aircraft === five[4].aircraft && onRandom(kept) && drawnSays.title === 'Paused' && drawnSays.line === NAMES[MODELS.indexOf(kept.aircraft)], 'Recenter and Resume keep the airplane drawn, and paused the status line names it', `${told2(kept)}; "${drawnSays.title}" "${drawnSays.line}"`);
   await k.goto(base);
   const redrawReady = await pick.ready(), redrawn = await visit();
-  check(redrawReady && drawnOk(redrawn, first.aircraft) && redrawn.rocker === TAKEOFF_READS[redrawn.aircraft],
-    'a fresh start with Random saved draws again, never the airplane the visit before flew, and parks it; the picker still reads Random', told2(redrawn));
+  const redrawFlew = await pick.fly(), firstFlown = await visit();
+  check(redrawReady && redrawFlew && onRandom(redrawn) && redrawn.aircraft !== kept.aircraft && redrawn.flown === kept.aircraft && firstFlown.aircraft === redrawn.aircraft && firstFlown.flown === redrawn.aircraft,
+    'a fresh start with Random saved parks another airplane than the last one flown, and the first New flight flies that one', `${told2(redrawn)}; then ${told2(firstFlown)}`);
   const named = AIRPLANES.find((m) => m !== redrawn.aircraft);
-  await pickOn(k, named);
-  const namedReady = await pick.ready(), ended = await visit();
+  await k.click('#pause');
+  await pickPaused(named);
+  await change(named);
+  const ended = await visit();
   await k.goto(base);
   await pick.ready();
   const stays = await visit();
-  check(namedReady && [ended, stays].every((v) => v.aircraft === named && v.saved === named && v.choice === named && v.value === named && v.rocker === TAKEOFF_READS[named]),
-    'picking a named airplane ends Random: kept as that airplane, and the next fresh start flies it again', `${told2(ended)}; then ${told2(stays)}`);
+  check([ended, stays].every((v) => v.aircraft === named && v.saved === named && v.choice === named && v.value === named && v.rocker === TAKEOFF_READS[named]),
+    'picking a named airplane ends Random: New flight flies it, and the next fresh start parks it again', `${told2(ended)}; then ${told2(stays)}`);
+
+  // Another airplane picked before the first New flight of a visit: that one is flown, not the one parked.
+  const other = AIRPLANES.find((m) => m !== named);
+  await k.evaluate(() => { window.sameVisit = true; });
+  await pickOn(k, other);
+  check(await change(other) && (await visit()).flown === other, 'picked before the first New flight of a visit: New flight flies it', told2(await visit()));
+
+  // Offline, after that one visit's download: every airplane flies, on the numbers with its three tyres on the runway.
+  await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
+  await picking.setOffline(true);
+  await k.reload();
+  const offlineReady = await pick.ready(), offline = [];
+  await k.evaluate(() => { window.sameVisit = true; });
+  for (const model of AIRPLANES) {
+    if (offline.length) await k.click('#pause');
+    await pickOn(k, model);
+    const flew = await change(model);
+    await k.waitForTimeout(800);
+    const f = await flown();
+    offline.push({ model, ok: flew && f.aircraft === model && f.loaded && f.wheelsDown === 3 && fromStartFt(f) < 1 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) && f.reads === TAKEOFF_READS[model], wheels: f.wheelsIn });
+  }
+  check(offlineReady && offline.every(({ ok }) => ok), 'with the network off, every airplane flies, on the numbers with its three tyres on the runway within 1 in', offline.map(({ model, ok, wheels }) => `${model} ${ok ? 'flies' : 'DOES NOT'} (${wheels.map((x) => x.toFixed(2)).join(', ')} in)`).join('; '));
+  await picking.setOffline(false);
   check(pickErrs.length === 0, 'no page errors or console errors with the picker', pickErrs.join(' | '));
   await picking.close();
 

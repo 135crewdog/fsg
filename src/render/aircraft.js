@@ -6,7 +6,10 @@
 // Wings lit all of them from one number; a propeller is turned, as docs/models.md has it; and Wings' map
 // silhouette (milestone 4, pull request 7) puts the moving parts and the plumes back as they were when it is done,
 // since FSG's airplane stands parked, its gear down, before any flight sets them. An airplane may have two propellers
-// (milestone 7, pull request 2: the B-26B): every one the model has is turned, all at the one speed.
+// (milestone 7, pull request 2: the B-26B): every one the model has is turned, all at the one speed. And an airplane that
+// is replaced gives back what it holds on the graphics chip (`free`; milestone 7.1, pull request 3), as three.js's manual
+// says to (threejs.org/manual, "How to dispose of objects": nothing is released by itself, and disposing of a material
+// leaves its textures).
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -35,6 +38,8 @@ export const PROPELLERS = ['propeller', 'propeller_left', 'propeller_right'];
  * the plumes themselves (src/render/plume.js), for what they show. An airplane with no plumes has none.
  * `silhouette(renderer)`, once loaded, draws the airplane from straight above, gear and flaps up, onto a canvas
  * just its size, nose up: opaque where the airplane is, clear elsewhere (the pause screen's map, src/map.js). Wings'.
+ * `free()` takes the airplane out of its scene for good and gives back its shapes, materials and pictures; a model still
+ * loading is given back when it comes. The sky it mirrors is the world's (src/render/world.js), and stays.
  */
 export function createAircraft(aircraft) {
   const airplane = new THREE.Group();
@@ -46,7 +51,7 @@ export function createAircraft(aircraft) {
   airplane.plumes = plumes;
   airplane.burner = (afterburners, dt) => { plumes.forEach((plume, k) => plume.update(afterburners?.[k] ?? 0, dt)); };
   const actions = {};
-  let mixer = null, propellers = [];
+  let mixer = null, propellers = [], freed = false;
   airplane.size = 0;
   airplane.ready = new GLTFLoader().loadAsync(aircraft.glb).then((gltf) => {
     mixer = new THREE.AnimationMixer(gltf.scene);
@@ -69,8 +74,24 @@ export function createAircraft(aircraft) {
     airplane.add(gltf.scene);
     airplane.set({ gear: 1, flaps: 0, elevator: 0.5, aileron: 0.5, rudder: 0.5 });
     airplane.propeller(0, 0);
+    if (freed) airplane.free();
     return airplane;
   });
+  airplane.free = () => {
+    freed = true;
+    airplane.removeFromParent();
+    airplane.traverse((part) => {
+      part.geometry?.dispose();
+      for (const material of [part.material ?? []].flat()) {
+        for (const [name, value] of Object.entries(material)) {
+          if (!value?.isTexture || name === 'envMap') continue;
+          value.dispose();
+          value.source.data?.close?.();   // a picture decoded off the page (an ImageBitmap) is given back by hand too
+        }
+        material.dispose();
+      }
+    });
+  };
   airplane.set = (positions) => {
     if (!mixer) return;
     for (const [name, position] of Object.entries(positions)) {
