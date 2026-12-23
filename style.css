@@ -176,6 +176,7 @@ button:active { opacity: 0.6; }
   padding: max(6px, env(safe-area-inset-top, 0px)) max(10px, env(safe-area-inset-right, 0px))
            max(6px, env(safe-area-inset-bottom, 0px)) max(10px, env(safe-area-inset-left, 0px));
 }
+#menu[data-tab="airplane"] { background: none; }   /* that part of the picture is the airplane's */
 #panel { position: relative; flex: 1; min-width: 0; }
 #panel > section { position: absolute; inset: 0; }
 #menu button:disabled { opacity: 0.4; }
@@ -214,8 +215,24 @@ button:active { opacity: 0.6; }
 .map .about { position: absolute; left: 10px; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.75); pointer-events: none; }
 #tab-map[data-empty] :is(#map, #zoom, #photos) { visibility: hidden; }   /* before Hawaii is on the device: plain sea */
 
-/* Airplane and Settings: a list on the left, its rows 50 points tall and each all one button, as in iOS Settings; small print on the right */
-#panel > section:not(.map) { display: flex; gap: 8px; align-items: flex-start; }
+/* Airplane: the space the airplane turns in (the picture is behind the menu), and the card under it, 128 points tall, an arrow at each end */
+#tab-airplane { display: flex; flex-direction: column; }
+#airplane-space { flex: 1; min-height: 0; display: grid; place-items: center; }
+#airplane-random { margin: 0; font-size: 130px; font-weight: 700; line-height: 1; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
+#airplane { position: relative; z-index: 1; height: 128px; flex: none; display: flex; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); text-align: center; }
+#airplane > button { width: 56px; flex: none; padding: 0; background: rgba(255, 255, 255, 0.1); display: grid; place-items: center; }
+#airplane svg { width: 12px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+#airplane > div { flex: 1; min-width: 0; padding: 6px 4px 0; }
+#airplane h2 { margin: 0; font-size: 20px; line-height: 24px; }
+#airplane p { margin: 0; font-size: 14px; line-height: 18px; }
+#airplane .about { font-size: 11px; line-height: 14px; color: #aeaeb2; text-shadow: none; }
+#airplane-speeds { max-width: 290px; margin: 4px auto 5px; font-size: 15px; line-height: 21px; }
+#airplane-speeds div { display: flex; align-items: baseline; gap: 5px; }
+#airplane-speeds i { flex: 1; border-bottom: 1.5px dotted rgba(255, 255, 255, 0.35); }
+#airplane-speeds dd { margin: 0; font-weight: 600; }
+
+/* Settings: a list on the left, its rows 50 points tall and each all one switch, as in iOS Settings; small print on the right */
+#tab-settings { display: flex; gap: 8px; align-items: flex-start; }
 #panel .list { position: relative; z-index: 1; width: 260px; flex: none; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); }
 .list button { width: 100%; height: 50px; padding: 0 12px 0 16px; display: flex; align-items: center; justify-content: space-between; background: none; font-size: 17px; text-align: left; }
 .list button + button { border-top: 1px solid rgba(255, 255, 255, 0.12); }
@@ -223,9 +240,6 @@ button:active { opacity: 0.6; }
 .list i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transition: transform 0.2s; }
 .list [aria-checked="true"] i { background: #34c759; }
 .list [aria-checked="true"] i::after { transform: translateX(20px); }
-/* the airplane picked has a check mark, as a choice in iOS Settings */
-.list [role="radio"][aria-checked="true"]::after { content: ""; width: 7px; height: 14px; margin: -4px 6px 0 0; border: solid #0a84ff; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
-#tab-airplane > .about { flex: 1; min-width: 0; margin-top: 16px; text-align: center; }
 #about { flex: 1; min-width: 0; margin-top: 60px; text-align: center; }
 #about .btn { min-height: 44px; padding: 10px 8px; margin-bottom: 10px; line-height: 21px; }
 

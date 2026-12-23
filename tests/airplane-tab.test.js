@@ -1,0 +1,29 @@
+// The menu's Airplane tab (src/ui/airplane.js; milestone 7.1, pull request 4: docs/milestones/7.1.md): what each card says,
+// word for word, as the owner saw it on the mockup and left it ("Layout is right.", 23 December 2026), and the arrows'
+// round. The numbers are held to docs/speeds.md by tests/speeds.test.js. New in FSG.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cardOf, stepFrom } from '../src/ui/airplane.js';
+import { LIST, RANDOM } from '../src/sim/aircraft/list.js';
+
+const CARDS = {
+  f4c: ['F-4C Phantom II', 'Rotate speed, flaps 1/2: 150 knots', 'Approach speed, flaps full: 150 knots', 'Painted as Robin Olds’ Phantom, “SCAT XXVII”.', ''],
+  p51d: ['P-51D Mustang', 'Takeoff speed, flaps 1/2: 96 knots', 'Approach speed, flaps full: 105 knots', 'Bare metal, as delivered in March 1944.', 'Model: FlightGear, Hal Van Engel and others, GPL 2'],
+  kc135r: ['KC-135R Stratotanker', 'Rotate speed, flaps 20°: 137 knots', 'Approach speed, flaps 50°: 149 knots', 'Painted as “High Life” of the 100th ARW.', ''],
+  b26b: ['B-26B Marauder', 'Rotate speed, flaps 30°: 78 knots', 'Approach speed, flaps 40°: 122 knots', 'Painted as “Flak-Bait” of the 322nd Bomb Group.', ''],
+};
+
+test('each airplane\'s card says what the owner saw on the mockup, word for word, and every airplane in the list has one', () => {
+  assert.deepEqual(Object.keys(CARDS), LIST.map(({ aircraft }) => aircraft.model));
+  for (const [model, says] of Object.entries(CARDS)) {
+    const { name, speeds, line, credit } = cardOf(model);
+    assert.deepEqual([name, ...speeds.map((row) => row.join(': ')), line, credit], says);
+  }
+  assert.deepEqual(cardOf(RANDOM.model), { name: 'Random', speeds: [], line: 'A different airplane at each New flight.', credit: '' });
+});
+
+test('the arrows go round the four airplanes and Random, both ways', () => {
+  const round = (by) => { const seen = ['f4c']; for (let n = 0; n < 5; n++) seen.push(stepFrom(seen.at(-1), by)); return seen; };
+  assert.deepEqual(round(1), ['f4c', 'p51d', 'kc135r', 'b26b', 'random', 'f4c']);
+  assert.deepEqual(round(-1), ['f4c', 'random', 'b26b', 'kc135r', 'p51d', 'f4c']);
+});

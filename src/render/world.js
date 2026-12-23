@@ -20,6 +20,8 @@
 // the paint out. Game engines take an object's light from all round and its reflections from separate places;
 // three.js takes both from one environment, so the airplane's materials mirror the drawn sky and keep 0.0.56's
 // fill for their own colour, by one line of three.js's shader (`lightAirplane`, below; docs/milestones/6.5.md).
+//
+// And a second scene under the same sky, with no land, for the menu's Airplane tab (`stage`; milestone 7.1, pull request 4).
 
 import * as THREE from 'three';
 import { createTerrain, NOISE_GLSL } from './terrain.js';
@@ -263,6 +265,17 @@ export function createWorld(scene, renderer) {
     },
     /** An airplane is going (its `free`): its materials are no longer told of a new sky. */
     forgetAirplane(root) { root.traverse((part) => { mirror.materials.delete(part.material); }); },
+    /**
+     * A second scene under the same sky, sun and light, with no land in it: the menu's Airplane tab
+     * (src/render/turntable.js). It shares what the graphics chip holds with the first, its haze too, so an airplane
+     * moved between the two keeps its shaders. Returns { scene, follow(camera) }; call follow each frame drawn of it.
+     */
+    stage() {
+      const bare = new THREE.Scene(), dome = sky.clone();
+      Object.assign(bare, { background: scene.background, fog: scene.fog, environmentIntensity: scene.environmentIntensity });
+      bare.add(dome, sun.clone());
+      return { scene: bare, follow(camera) { dome.position.copy(camera.position); bare.environment = scene.environment; } };   // made again with the card's memory
+    },
     /** Lays Hawaii and its runways under the sky, once. */
     land(hawaii) {
       if (terrain) return;

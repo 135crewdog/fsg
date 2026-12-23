@@ -69,6 +69,7 @@ Speeds are in knots, calibrated unless a row says true; g is the load factor.
 | Rotation: the owner's speed |  | — | Not known yet |
 | Tail comes up | 80.6 kt | flown, 0.0.63, `tests/p51d-ground.test.js` | Flown: 1/2 flaps, full throttle, the phone level |
 | Liftoff | 138.4 kt | flown, 0.0.63, `tests/p51d-ground.test.js` | Flown: the same takeoff, the phone never touched |
+| Takeoff speed: off with a third of back tilt from 90 knots | 96.1 kt | flown, 0.0.68, `tests/p51d-ground.test.js` | Flown: 1/2 flaps, full throttle; the Airplane tab's 96 (the owner, 23 December 2026: "The approximate speed at which the plane lifts off") |
 | Corner speed | 248.9 kt | worked out, `aircraft/simple/aero.xml` `simple/corner-speed-kt` | The clean stall times the square root of the g limit |
 | G limit: full back tilt above corner speed | 8 g | `aircraft/p51d/p51d.xml` `simple/g-limit` | T.O. 1F-51D-1, section V: "a maximum positive load factor of 8 G", at 8,000 lb |
 | Push limit, negative: full forward tilt when fast | 4 g | `aircraft/p51d/p51d.xml` `simple/g-limit-push` | T.O. 1F-51D-1, section V: "a maximum negative load factor of 4 G" |

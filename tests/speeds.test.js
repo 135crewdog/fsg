@@ -142,6 +142,22 @@ for (const { aircraft, name } of LIST) {
   });
 }
 
+// Milestone 7.1, pull request 4 (docs/milestones/7.1.md): the two speeds the menu's Airplane tab gives, from the settings,
+// against the card's rows: rotate, the owner's rotation speed; a taildragger's takeoff, its liftoff as flown, in whole
+// knots; and approach, the owner's speed with gear and full flaps, the last of his Simple Trim rows.
+test('the Airplane tab\'s two speeds are the card\'s', () => {
+  for (const { aircraft, name } of LIST) {
+    const card = cardFor(name), row = (what) => Number(numberText(card.find((r) => r.what.startsWith(what))?.value ?? ''));
+    const { rotate, takeoff, approach } = aircraft.tab;
+    assert.ok((rotate === undefined) === Boolean(aircraft.startsNoseUp) && (takeoff === undefined) !== Boolean(aircraft.startsNoseUp), `${name}: a rotate speed, or a taildragger's takeoff speed`);
+    if (takeoff === undefined) assert.equal(rotate, row('Rotation: the owner\'s speed'), `${name}, rotate`);
+    else assert.equal(takeoff, Math.round(row('Takeoff speed')), `${name}, takeoff`);
+    const landing = card.filter((r) => /^Simple Trim, .*: the owner's speed$/.test(r.what)).at(-1);
+    assert.match(landing.what, /gear and (full flaps|flaps \d+)/, `${name}: the last is with gear and full flaps`);
+    assert.equal(approach, Number(numberText(landing.value)), `${name}, approach`);
+  }
+});
+
 test('every "Not known yet" line is a blank on a card', () => {
   for (const line of notKnown) {
     const airplane = LIST.find(({ name }) => line.startsWith(`- ${name}, `));

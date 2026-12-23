@@ -72,10 +72,20 @@
         <p id="photos" class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>
       </section>
 
-      <!-- the airplanes: their names, filled from src/sim/aircraft/list.js by src/main.js -->
+      <!-- the airplanes, one at a time: turning in the picture behind (src/render/turntable.js) in the space over a
+           card, or a question mark for Random; an arrow at each end of the card. Its words are src/ui/airplane.js's -->
       <section id="tab-airplane" role="tabpanel" aria-labelledby="to-airplane" hidden>
-        <div id="aircraft" class="list" role="radiogroup" aria-labelledby="to-airplane"></div>
-        <p class="about">P-51D model: FlightGear, Hal Van Engel and others, GPL 2</p>
+        <div id="airplane-space"><p id="airplane-random" aria-hidden="true" hidden>?</p></div>
+        <div id="airplane">
+          <button id="airplane-before" aria-label="The airplane before"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6"/></svg></button>
+          <div aria-live="polite">
+            <h2 id="airplane-name"></h2>
+            <dl id="airplane-speeds"></dl>
+            <p id="airplane-line"></p>
+            <p id="airplane-credit" class="about"></p>
+          </div>
+          <button id="airplane-next" aria-label="The next airplane"><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 2l6 6-6 6"/></svg></button>
+        </div>
       </section>
 
       <!-- each row is all one switch -->
