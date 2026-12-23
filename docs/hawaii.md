@@ -100,17 +100,17 @@ The HUD's heading tape reads magnetic, as the charts and the runway numbers do. 
 
 **Flights start on the numbers of runway 8R at Honolulu, on the Hickam side:** the 12,000 ft reef runway, the one the trade winds put in use, pointed east toward Diamond Head. Gear down, flaps at the takeoff setting (half, on the F-4C), brakes on. The Hawaii Air National Guard flew F-4C Phantoms from Hickam from 1976 to 1987.
 
-With the pause screen's **Random runway** switch on (it is off until the pilot turns it on, and kept between visits), Fly and every Restart start instead on a new runway end picked at random: both ends of all 27 runways, 54 in all, on the numbers 200 ft in, pointing down the runway. The ground under the new start is made ready before the flight begins. In Wings, `tests/runways.test.js` flies the checkride's takeoff (flaps down, full afterburner) from every one: the F-4C gets out of all 54, with less than 1,000 ft of runway left at 50 ft up at Kapalua (190 ft), Molokai 17/35, Princeville, Bradshaw, Upolu and Hana. (FSG, flown in planning on half flaps: off at about 181 knots after about 1,850 ft, with 929 ft left at liftoff at the least, Kapalua. Bradshaw's 9 is above.)
+With the **Random runway** switch in Settings on (it is off until the pilot turns it on, and kept between visits), every New flight starts instead on a new runway end picked at random: both ends of all 27 runways, 54 in all, on the numbers 200 ft in, pointing down the runway. The ground under the new start is made ready before the flight begins. In Wings, `tests/runways.test.js` flies the checkride's takeoff (flaps down, full afterburner) from every one: the F-4C gets out of all 54, with less than 1,000 ft of runway left at 50 ft up at Kapalua (190 ft), Molokai 17/35, Princeville, Bradshaw, Upolu and Hana. (FSG, flown in planning on half flaps: off at about 181 knots after about 1,850 ft, with 929 ft left at liftoff at the least, Kapalua. Bradshaw's 9 is above.)
 
 ## The download
 
-All of Hawaii is about **175 MB** (the owner agreed to as much as 300), kept on the phone so it flies with no signal. It downloads once, on Wi-Fi, from the start screen, which shows how far it has got ("Hawaii: 60 of 175 MB"). Fly waits until it is all there. If the download stops, it carries on from where it was next time.
+All of Hawaii is about **175 MB** (the owner agreed to as much as 300), kept on the phone so it flies with no signal. It downloads once, on Wi-Fi, while the menu screen's status line shows how far it has got ("Hawaii: 60 of 175 MB"). New flight waits until it is all there. If the download stops, it carries on from where it was next time.
 
 The islands live in their own store on the phone, apart from the app (FSG's is `fsg-hawaii`). An update to the app doesn't download them again; only a new version of the islands does.
 
 ## Credits
 
-On the start and pause screens, beside the version: the elevation is USGS, and the pictures are ESA WorldCover 2021 with Copernicus Sentinel-2 data. `terrain/CREDITS.md` has the full credit lines the licences ask for.
+At the foot of the menu screen's map, in small print: the pictures are ESA WorldCover 2021 with Copernicus Sentinel-2 data. The elevation is USGS. `terrain/CREDITS.md` has the full credit lines the licences ask for.
 
 ## How it's made
 

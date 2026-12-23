@@ -6,7 +6,13 @@
 //
 // It is not part of `npm test`: it needs Playwright, which Claude Code's
 // sessions have and the repo does not depend on.
-//   node tests/browser/app.chromium.mjs
+//   node tests/browser/app.chromium.mjs [folder for pictures, or -] [parts]
+// The parts are numbered below; "7,11" runs those two alone. 1 is parts 1 to 6, one visit; each of the others is visits
+// of its own. (Milestone 7.1, pull request 2: a pull request runs here only the parts it changes.)
+//
+// Since that pull request the app has one menu screen in place of its start, pause, crashed and motion-denied screens,
+// and New flight in place of Fly and Restart. The lines below that drove the old screens drive the new one, and part 19
+// is its own. Where an older note says Fly, Restart, Settings or the pause screen, it is the app of its time.
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -127,17 +133,65 @@ const visible = (selector) => page.locator(selector).isVisible();
 const text = (selector) => page.locator(selector).textContent();
 
 // `node tests/browser/app.chromium.mjs <folder>` also saves pictures of what it looks like, for the pull request.
-const shots = process.argv[2];
+const shots = process.argv[2] === '-' ? undefined : process.argv[2];
+const chosen = process.argv[3]?.split(',').map(Number);
+const part = (n) => !chosen || chosen.includes(n);
 
-// 1. It loads, and shows the start screen with the name and the version.
+// An error on the status line (docs/milestones/2.md, "Wings catch-up"): its title is not "Crashed", it has one sentence
+// of 12 words or fewer that says what to do, and none of the error's own text.
+const errorScreen = (said, error) => said.title !== 'Crashed' && said.title.length > 0 && /New flight/.test(said.line)
+  && said.line.trim().split(/\s+/).length <= 12 && !(error && (said.line.includes(error) || said.title.includes(error))) && !/Worker|JSBSim|Error/.test(said.title + said.line);
+
+const KT = 1.6878;
+const on = (p) => ({
+  // Ready: Fly is let go, and (since milestone 4, pull request 5) the Worker has read 8R's height from Hawaii's store, or said why not.
+  ready: () => p.waitForFunction(() => !document.getElementById('new-flight').disabled && (window.fsg.hawaii.eightRFt !== null || window.fsg.hawaii.error !== null), null, { timeout: 60000 }).then(() => true, () => false),
+  flight: () => p.evaluate(() => window.fsg.picture),
+  jsbsim: () => p.evaluate(() => window.fsg.jsbsim),
+  mode: () => p.evaluate(() => window.fsg.mode),
+  /** Fly, and wait for the flight to be running on screen. */
+  async fly(button = '#new-flight') {
+    await p.click(button);
+    return p.waitForFunction(() => window.fsg.picture.flying && window.fsg.picture.states > 0 && window.fsg.picture.withModel > 0, null, { timeout: 3000 }).then(() => true, () => false);
+  },
+});
+// Since milestone 4 (pull request 6) the numbers are 8R's at Honolulu, and the start is 200 ft in from its threshold,
+// the world's origin, down the runway: 200 ft east (the test field had its start at the origin itself).
+const START_EAST_FT = 200;
+const fromStartFt = (f) => Math.hypot(f.northFt, f.eastFt - START_EAST_FT);
+const parked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
+  f.surfaces.gear === 1 && f.surfaces.flaps === 0.5 && f.surfaces.speedbrake === 0 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.5) < 1e-5 &&
+  f.engines?.thrust.every((lb) => lb > 100 && lb < 1000) && f.engines.afterburner.every((x) => x === 0) && f.reading?.power === 0 && f.ended === null;
+const where = (f) => `${fromStartFt(f).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, gear ${f.surfaces.gear}, flaps ${f.surfaces.flaps}, boards ${f.surfaces.speedbrake}, engines ${f.engines?.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb at power ${f.reading?.power}`;
+// The overlay's twelve lines (since 0.0.44 packed shorter, to fit beside the Trim button: milestone 4.5, pull request 12).
+const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+ {3}(browser tab|home-screen app)\noffline ready: [a-z ]+ {3}Hawaii: all \\d+ MB, 8R \\d+\\.\\d ft\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what} {3}\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d.]+ s waited for ground\n[\\d,]+ states, \\d+ missing {3}\\d+ tiles waiting\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\)\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up\nheading \\d{3}, \\d+ kt, [\\d,]+ lb( {3}level holds (\\d+ kt|-))?\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
+
+/** What the status line says: its title, its words, and whether it is in the smaller type. */
+const statusOf = (p) => p.evaluate(() => ({ title: document.getElementById('status-title').textContent, line: document.getElementById('status-text').textContent, long: document.getElementById('status').hasAttribute('data-long') }));
+/** The menu as it stands: whether it is up, the tab open, and which of its buttons are live and bright. */
+const menuOf = (p) => p.evaluate(() => {
+  const live = (id) => !document.getElementById(id).disabled, bright = (id) => document.getElementById(id).classList.contains('primary');
+  return { up: document.getElementById('menu').checkVisibility(), tab: document.querySelector('#tabs [aria-selected="true"]').textContent, panel: [...document.querySelectorAll('#panel > section')].filter((el) => el.checkVisibility()).map((el) => el.id).join(),
+    recenter: live('recenter'), resume: live('resume'), newFlight: live('new-flight'), bright: ['recenter', 'resume', 'new-flight'].filter(bright).join(), dot: document.getElementById('dot').checkVisibility() };
+});
+const onTheMap = (m) => m.up && m.tab === 'Map' && m.panel === 'tab-map';
+const isPaused = (m) => onTheMap(m) && m.resume && m.recenter && m.newFlight && m.bright === 'resume';
+/** The airplane the Airplane tab has checked: its name for the app, and as it reads. */
+const checkedOf = (p) => p.evaluate(() => { const row = document.querySelector('#aircraft [aria-checked="true"]'); return { value: row.dataset.model, reads: row.textContent }; });
+/** Pick an airplane on its tab, as a pilot does: the app opens afresh. */
+const pickOn = async (p, model) => { const loaded = p.waitForEvent('load'); await p.click('#to-airplane'); await p.click(`#aircraft [data-model="${model}"]`); await loaded; };
+
+if (part(1)) {
+const app = on(page);
+// 1. It loads, and opens the menu on its map, with the name; the version is in Settings.
 slow = 100;   // so the download is slow enough to be seen: each sheet a tenth of a second late
 await page.goto(base);
-check(await visible('#screen-start') && !(await visible('#screen-pause')), 'the start screen shows');
-check((await text('#screen-start h1')) === 'Flight Sim Game', 'the name is Flight Sim Game');
+check(onTheMap(await menuOf(page)), 'the menu opens, on its map', JSON.stringify(await menuOf(page)));
+check((await text('#name')) === 'Flight Sim Game' && await visible('#name'), 'the name is Flight Sim Game');
 // On one line, on an iPhone 16 and on the smallest landscape iPhone (milestone 4.5, pull request 3).
 for (const size of [{ width: 852, height: 393 }, { width: 667, height: 375 }]) {
   await page.setViewportSize(size);
-  const lines = await page.locator('#screen-start h1').evaluate((h) => {
+  const lines = await page.locator('#name').evaluate((h) => {
     const range = document.createRange();
     range.selectNodeContents(h);
     return range.getClientRects().length;
@@ -145,42 +199,44 @@ for (const size of [{ width: 852, height: 393 }, { width: 667, height: 375 }]) {
   check(lines === 1, `the name is on one line at ${size.width} by ${size.height}`, `${lines} lines`);
 }
 await page.setViewportSize({ width: 852, height: 393 });
-check((await text('#screen-start .version')) === version, 'the version shows', version);
-check((await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText)) === `FSG ${version}\nJSBSim 1.3.3, LGPL 2.1`, 'under it JSBSim\'s, two lines of small print: "FSG" and the version, "JSBSim", its own and its licence', await page.evaluate(() => document.querySelector('#screen-start .card .about').innerText.replace('\n', ' | ')));
+await page.click('#to-settings');
+check((await text('#version')) === version && await visible('#version'), 'the version shows, in Settings', version);
+check((await page.evaluate(() => document.querySelector('#about .about').innerText)) === `FSG ${version}\nJSBSim 1.3.3, LGPL 2.1`, 'under it JSBSim\'s, two lines of small print: "FSG" and the version, "JSBSim", its own and its licence', await page.evaluate(() => document.querySelector('#about .about').innerText.replace('\n', ' | ')));
 check(!(await visible('#rotate')), 'no rotate screen in landscape');
-check(!(await visible('#screen-start .update')), 'no update offered on a first visit');
+check(!(await visible('#update')) && !(await visible('#dot')), 'no update offered on a first visit, and no dot on Settings');
+await page.click('#to-map');
 
-// 1a. Hawaii's download (milestone 4, pull request 5): a first visit shows the download line, with Fly and Settings
-//     dimmed until it is done; JSBSim's Worker is not started, nor its start marker set, until then.
+// 1a. Hawaii's download (milestone 4, pull request 5): a first visit counts the download on the status line, with New flight
+//     faded and the map plain sea until it is done; JSBSim's Worker is not started, nor its start marker set, until then.
 {
   const shown = await page.waitForFunction((mb) => {
-    const line = document.getElementById('download');
-    return !line.hidden && new RegExp(`^Hawaii: \\d+ of ${mb} MB$`).test(line.textContent) && Number(line.textContent.match(/\d+/)[0]) < mb;
+    const line = document.getElementById('status-text');
+    return new RegExp(`^Hawaii: \\d+ of ${mb} MB$`).test(line.textContent) && Number(line.textContent.match(/\d+/)[0]) < mb;
   }, oahuMB, { timeout: 10000 }).then(() => true, () => false);
-  const during = await page.evaluate(() => ({ line: document.getElementById('download').textContent, fly: document.getElementById('fly').disabled, settings: document.getElementById('settings').disabled,
-    marker: localStorage.getItem('fsg.fdmStarting'), jsbsim: window.fsg.jsbsim }));
-  check(shown && during.fly && during.settings, 'a first visit shows the download line, with Fly and Settings dimmed', `"${during.line}"; Fly ${during.fly ? 'dimmed' : 'NOT DIMMED'}, Settings ${during.settings ? 'dimmed' : 'NOT DIMMED'}`);
+  const during = await page.evaluate(() => ({ line: document.getElementById('status-text').textContent, sea: ['map', 'zoom', 'photos'].every((id) => !document.getElementById(id).checkVisibility({ visibilityProperty: true })),
+    marker: localStorage.getItem('fsg.fdmStarting'), jsbsim: window.fsg.jsbsim })), menu = await menuOf(page);
+  check(shown && !menu.newFlight && !menu.resume && !menu.recenter && menu.bright === 'new-flight' && during.sea, 'a first visit counts the download on the status line, with every button faded and the map plain sea', `"${during.line}"; ${JSON.stringify(menu)}`);
   if (shots) await page.screenshot({ path: join(shots, 'download.png') });
   check(page.workers().length === 0 && during.marker === null && during.jsbsim === null, 'and JSBSim\'s Worker is not started, nor its start marker set, while it downloads',
     `${page.workers().length} Workers, marker ${during.marker}`);
   // Done, and Fly let go: JSBSim's Worker starts once the download is complete, and the parked airplane it gives is
   // drawn; part 1b then looks at the picture once it rests.
-  const done = await page.waitForFunction(() => document.getElementById('download').hidden && !document.getElementById('settings').disabled && !document.getElementById('fly').disabled,
+  const done = await page.waitForFunction(() => document.getElementById('status-text').textContent === 'Hold the device like a steering wheel.' && !document.getElementById('new-flight').disabled && document.getElementById('zoom').checkVisibility({ visibilityProperty: true }),
     null, { timeout: 60000 }).then(() => true, () => false);
   const asked = new Set(sheets);
-  check(done && asked.size === Object.keys(JSON.parse(oahuIndex).sheets).length && sheets.length === asked.size, 'the download finishes: the line goes, Settings and then Fly are let go; every sheet was fetched, each once',
+  check(done && asked.size === Object.keys(JSON.parse(oahuIndex).sheets).length && sheets.length === asked.size, 'the download finishes: the status line says how to hold the device, the map shows and New flight is let go; every sheet was fetched, each once',
     `${asked.size} sheets of ${oahuMB} MB, ${sheets.length} fetches`);
   slow = 0;
 }
 
-// 1b. The picture (milestone 2, pull request 4): the airplane (the F-4C since milestone 3, pull request 8; the Cessna before it) stands on the runway's numbers behind the start
-// screen, and once it has been drawn the app rests. `node tests/browser/app.chromium.mjs <folder>` also saves
+// 1b. The picture (milestone 2, pull request 4): the airplane (the F-4C since milestone 3, pull request 8; the Cessna before it) stands on the runway's numbers behind the
+// menu, and once it has been drawn the app rests. `node tests/browser/app.chromium.mjs <folder>` also saves
 // what it looks like there, for the pull request.
 const pictureIs = async (when) => {
   // Drawn: the model has arrived and a frame has been drawn with it. (Headless Chromium draws in software, a
   // frame every 60 ms or more, so the 30 frames it draws before it rests take longer than they do on a phone.)
   const drawn = await page.waitForFunction(() => window.fsg.picture.loaded && window.fsg.picture.withModel > 0, null, { timeout: 3000 }).then(() => true, () => false);
-  check(drawn, `${when}: the picture is drawn behind the start screen within 3 s`);
+  check(drawn, `${when}: the picture is drawn behind the menu within 3 s`);
   const rested = await page.waitForFunction(() => window.fsg.picture.resting, null, { timeout: 15000 }).then(() => true, () => false);
   const p = await page.evaluate(() => window.fsg.picture);
   check(rested, `${when}: and then the app rests`, `${p.frames} frames, ${p.triangles} triangles`);
@@ -194,9 +250,9 @@ const pictureIs = async (when) => {
 await pictureIs('first visit');
 if (shots) await page.screenshot({ path: join(shots, 'start.png') });
 if (shots) {
-  await page.evaluate(() => { document.getElementById('screen-start').hidden = true; });
+  await page.evaluate(() => { document.getElementById('menu').hidden = true; });
   await page.screenshot({ path: join(shots, 'picture.png') });
-  await page.evaluate(() => { document.getElementById('screen-start').hidden = false; });
+  await page.evaluate(() => { document.getElementById('menu').hidden = false; });
 }
 // A new size is a change: it draws again for a moment, then rests again.
 {
@@ -219,47 +275,17 @@ check(caches.sort().join() === `fsg-${version},fsg-hawaii`, 'two caches: the app
   sheets.length = 0;
   let lineSeen = false;
   await page.reload();
-  const looking = setInterval(() => { page.evaluate(() => !document.getElementById('download').hidden).then((on) => { lineSeen ||= on; }, () => {}); }, 20);
-  const ready = await page.waitForFunction(() => !document.getElementById('fly').disabled, null, { timeout: 60000 }).then(() => true, () => false);
+  const looking = setInterval(() => { page.evaluate(() => /Hawaii/.test(document.getElementById('status-text').textContent)).then((on) => { lineSeen ||= on; }, () => {}); }, 20);
+  const ready = await page.waitForFunction(() => !document.getElementById('new-flight').disabled, null, { timeout: 60000 }).then(() => true, () => false);
   clearInterval(looking);
   check(ready && sheets.length === 0 && !lineSeen, 'a second visit fetches no sheet of Hawaii, and shows no download line', `${sheets.length} sheets fetched`);
 }
-
-// An error screen (docs/milestones/2.md, "Wings catch-up"): its heading is not "Crashed", it has one sentence
-// of 12 words or fewer that says what to do, and none of the error's own text.
-const errorScreen = (said, error) => said.title !== 'Crashed' && said.title.length > 0 && /Restart/.test(said.line)
-  && said.line.trim().split(/\s+/).length <= 12 && !(error && (said.line.includes(error) || said.title.includes(error))) && !/Worker|JSBSim|Error/.test(said.title + said.line);
 
 // 3. The game (milestone 2, pull request 5). JSBSim starts in its Worker when the app opens: the fast build,
 //    the airplane parked on the numbers and held. Fly lets it go. Since milestone 3, pull request 8, it is the F-4C:
 //    "parked" is the plan's PR 8 line: on the numbers, wheels on the runway within 1 in, gear down, flaps at 1/2,
 //    boards in, brakes on, engines at idle (until then it was the Cessna's propeller at 700 to 900 RPM).
-const KT = 1.6878;
-const on = (p) => ({
-  // Ready: Fly is let go, and (since milestone 4, pull request 5) the Worker has read 8R's height from Hawaii's store, or said why not.
-  ready: () => p.waitForFunction(() => !document.getElementById('fly').disabled && (window.fsg.hawaii.eightRFt !== null || window.fsg.hawaii.error !== null), null, { timeout: 60000 }).then(() => true, () => false),
-  flight: () => p.evaluate(() => window.fsg.picture),
-  jsbsim: () => p.evaluate(() => window.fsg.jsbsim),
-  mode: () => p.evaluate(() => window.fsg.mode),
-  /** Fly, and wait for the flight to be running on screen. */
-  async fly(button = '#fly') {
-    await p.click(button);
-    return p.waitForFunction(() => window.fsg.picture.flying && window.fsg.picture.states > 0 && window.fsg.picture.withModel > 0, null, { timeout: 3000 }).then(() => true, () => false);
-  },
-});
-const app = on(page);
-// Since milestone 4 (pull request 6) the numbers are 8R's at Honolulu, and the start is 200 ft in from its threshold,
-// the world's origin, down the runway: 200 ft east (the test field had its start at the origin itself).
-const START_EAST_FT = 200;
-const fromStartFt = (f) => Math.hypot(f.northFt, f.eastFt - START_EAST_FT);
-const parked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
-  f.surfaces.gear === 1 && f.surfaces.flaps === 0.5 && f.surfaces.speedbrake === 0 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.5) < 1e-5 &&
-  f.engines?.thrust.every((lb) => lb > 100 && lb < 1000) && f.engines.afterburner.every((x) => x === 0) && f.reading?.power === 0 && f.ended === null;
-const where = (f) => `${fromStartFt(f).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, gear ${f.surfaces.gear}, flaps ${f.surfaces.flaps}, boards ${f.surfaces.speedbrake}, engines ${f.engines?.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb at power ${f.reading?.power}`;
-// The overlay's twelve lines (since 0.0.44 packed shorter, to fit beside the Trim button: milestone 4.5, pull request 12).
-const overlaySays = (box, what) => new RegExp(`^FSG [^\n]+ {3}(browser tab|home-screen app)\noffline ready: [a-z ]+ {3}Hawaii: all \\d+ MB, 8R \\d+\\.\\d ft\nJSBSim 1\\.3\\.3 {3}(wasm exceptions|fallback build: [^\n]+)\nf4c {3}${what} {3}\\d+ frames/s \\(least \\d+\\) {3}\\d+ draws\n[\\d.]+ steps/s {3}[\\d.]+ s dropped {3}[\\d.]+ s waited for ground\n[\\d,]+ states, \\d+ missing {3}\\d+ tiles waiting\npicture \\d+ ms behind \\(99 in 100 within \\d+, most \\d+\\)\n-?[\\d,]+ ft N, -?[\\d,]+ ft E, -?[\\d,]+ ft up\nheading \\d{3}, \\d+ kt, [\\d,]+ lb( {3}level holds (\\d+ kt|-))?\nsensor [^\n]+\nstick [^\n]+\nlast touchdown: [^\n]+$`).test(box);
-
-check(await app.ready(), 'Fly is ready: the model has loaded and JSBSim has started');
+check(await app.ready(), 'New flight is ready: the model has loaded and JSBSim has started');
 let js = await app.jsbsim();
 check(!js.error && js.build === 'weh' && js.says === 'JSBSim 1.3.3   wasm exceptions', 'JSBSim starts in its Worker when the app opens: the fast build', js.error ?? js.says);
 check((await page.evaluate(() => localStorage.getItem('fsg.fdmStarting'))) === null, 'the starting marker is cleared once JSBSim has started');
@@ -274,28 +300,30 @@ let later = await app.flight();
 check(parked(f) && !f.flying && f.states === 0 && later.states === 0 && later.time === f.time, 'the F-4C is parked on the numbers and held: no state is posted and no time passes', where(f));
 check(rests && later.resting, 'held, the picture rests');
 
-// Settings before the first flight: the pause screen, with Fly at its top and no Restart; the Debug overlay switch.
-await page.click('#settings');
-check(await visible('#screen-pause') && !(await visible('#screen-start')), 'Settings opens the pause screen');
-check((await text('#resume')) === 'Fly' && !(await visible('#restart')), 'before the first flight its top button is Fly, and there is no Restart');
+// Settings before the first flight, with the Debug overlay switch; the column beside it is the same.
+await page.click('#to-settings');
+{
+  const m = await menuOf(page);
+  check(m.panel === 'tab-settings' && m.newFlight && !m.resume && !m.recenter && m.bright === 'new-flight', 'the Settings tab, before a flight: New flight is bright, and Resume and Recenter are faded', JSON.stringify(m));
+}
 check(!(await visible('#dev')), 'the overlay is off until it is switched on');
 await page.click('#dev-switch');
-check((await text('#dev-label')) === 'Debug overlay' && await visible('#dev'), 'the switch reads "Debug overlay", and on, it shows the overlay');
+check((await text('#dev-switch')) === 'Debug overlay' && await visible('#dev'), 'the switch reads "Debug overlay", and on, it shows the overlay');
 let box = await text('#dev');
 check(box.includes(`FSG ${version}`) && box.includes('browser tab') && box.includes('offline ready: yes') && overlaySays(box, 'parked'), 'the overlay says what it should', box.replace(/\n/g, ' | '));
 check((await page.evaluate(() => localStorage.getItem('fsg.dev'))) === 'on', 'the choice is kept as fsg.dev');
 const keys = await page.evaluate(() => Object.keys(localStorage));
 check(keys.every((k) => k.startsWith('fsg.')), 'every storage key starts with fsg.', keys.join(', '));
 
-// Fly, from that screen.
-check(await app.fly('#resume'), 'Fly shows the flight within 3 s');
+// New flight, from that tab.
+check(await app.fly(), 'New flight shows the flight within 3 s');
 f = await app.flight();
-check((await app.mode()) === 'flying' && !(await visible('#screen-pause')) && !(await visible('#screen-start')) && (await visible('#pause')), 'in flight there is no screen, only the pause button');
+check((await app.mode()) === 'flying' && !(await visible('#menu')) && (await visible('#pause')), 'in flight there is no screen, only the pause button');
 await page.waitForTimeout(500);
 later = await app.flight();
 // Milestone 3, PR 8: the F-4C (until 0.0.19 the Cessna, its propeller turning at 700 to 900 RPM and its flaps at 10 degrees, PR F's takeoff setting).
 const brakesOn = (await page.evaluate(() => window.fsg.pilot.brake)) === true && (await text('#brake')) === 'Brakes' && (await page.getAttribute('#brake', 'aria-pressed')) === 'true';
-check(parked(f) && parked(later) && brakesOn, 'Fly shows the F-4C on the numbers within 3 s, and half a second later it is still there: within 1 ft of the numbers on heading 090, wheels on the runway within 1 in, gear down, flaps at 1/2, boards in, brakes on, engines at idle',
+check(parked(f) && parked(later) && brakesOn, 'New flight shows the F-4C on the numbers within 3 s, and half a second later it is still there: within 1 ft of the numbers on heading 090, wheels on the runway within 1 in, gear down, flaps at 1/2, boards in, brakes on, engines at idle',
   `at once: ${where(f)}; half a second later: ${where(later)}; brakes ${brakesOn ? 'on' : 'NOT ON'}`);
 if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
 // Ten seconds by the Worker's own clock.
@@ -428,6 +456,7 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
     `bank ${behind.roll.toFixed(2)}: the pointer reads ${behind.read?.toFixed(2)} from behind, ${side.read?.toFixed(2)} with the view swung ${(-side.look.yaw).toFixed(0)} deg right and ${side.look.pitch.toFixed(0)} up (the arc's zero turned ${side.zero?.toFixed(1)} deg on the glass)`);
   // Off: only the airspeed and altitude, in the same places. The choice is kept as fsg.hud.
   await page.click('#pause');
+  await page.click('#to-settings');
   await page.click('#hud-switch');
   await page.click('#resume');
   await page.waitForTimeout(400);
@@ -440,12 +469,13 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
 {
   // The tap and the count of frames at that moment, in one go: this browser draws slowly, and a count read a moment before the tap would be stale.
   const atTap = await page.evaluate(() => { document.getElementById('pause').click(); return window.fsg.picture.frames; });
-  check((await app.mode()) === 'paused' && (await visible('#screen-pause')) && (await text('#resume')) === 'Resume' && (await visible('#restart')), 'the pause button opens the pause screen: Resume and Restart');
+  const m = await menuOf(page), said = await statusOf(page);
+  check((await app.mode()) === 'paused' && isPaused(m) && said.title === 'Paused' && said.line === 'F-4C', 'the pause button opens the menu on its map, whatever tab was open before (Settings): "Paused", "F-4C"; Recenter, Resume and New flight live, Resume the bright one', `${JSON.stringify(m)}; "${said.title}" "${said.line}"`);
   await page.waitForFunction(() => window.fsg.picture.resting, null, { timeout: 15000 }).catch(() => {});
   const stopped = await app.flight();
   check(stopped.resting && stopped.frames - atTap <= 30, 'paused, the picture stops within 30 frames', `${stopped.frames - atTap} frames after the tap`);
   box = await text('#dev');
-  check(overlaySays(box, 'paused') && /\(least [1-9]/.test(box), 'on the pause screen the overlay keeps the flight\'s numbers, for a screenshot', box.replace(/\n/g, ' | '));
+  check(overlaySays(box, 'paused') && /\(least [1-9]/.test(box), 'on the menu the overlay keeps the flight\'s numbers, for a screenshot', box.replace(/\n/g, ' | '));
   overlayPlaces.paused = await overlayAt(page);
   if (shots) await page.screenshot({ path: join(shots, 'paused.png') });
   await page.waitForTimeout(3000);
@@ -460,30 +490,30 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
   check(resumed.steps > held.steps && resumed.seconds > held.seconds && resumed.seconds - held.seconds < 1.8 && resumed.behindMostMs >= held.behindMostMs && resumed.leastFps <= held.leastFps && resumed.leastFps > 0,
     'the flight\'s numbers carry on across the pause, and the pause itself is not counted', `${held.steps} steps in ${held.seconds.toFixed(2)} s before, ${resumed.steps} in ${resumed.seconds.toFixed(2)} s after; least ${held.leastFps.toFixed(1)} then ${resumed.leastFps.toFixed(1)} frames a second`);
 }
-// Restart: a new flight, parked on the numbers again, and straight into it.
+// New flight from a pause: a new flight, parked on the numbers again, and straight into it.
 {
   const before = await app.flight();
   await page.click('#pause');
-  await page.click('#restart');
+  await page.click('#new-flight');
   await page.waitForFunction((n) => window.fsg.picture.flight > n && window.fsg.picture.flying && window.fsg.picture.states > 0, before.flight, { timeout: 5000 }).catch(() => {});
   const again = await app.flight();
   check((await app.mode()) === 'flying' && again.flight === before.flight + 1 && parked(again) && again.time < before.time && again.pictureTime <= again.time && again.pictureTime >= 10,
-    'Restart parks it on the numbers again, in a new flight, and no moment of the old one is shown', `flight ${again.flight}: ${where(again)}; its own time ${again.time.toFixed(2)} s`);
+    'New flight from a pause parks it on the numbers again, in a new flight, and no moment of the old one is shown', `flight ${again.flight}: ${where(again)}; its own time ${again.time.toFixed(2)} s`);
 }
 // The app is hidden while a restart is being made: the new flight waits on the pause screen, held.
 {
   const before = await app.flight();
   await page.click('#pause');
   await page.evaluate(() => {
-    document.getElementById('restart').click();   // the tap; the new flight is asked for, and is not there yet
+    document.getElementById('new-flight').click();   // the tap; the new flight is asked for, and is not there yet
     Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await page.waitForFunction((n) => window.fsg.picture.flight > n, before.flight, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(500);
   const waiting = await app.flight();
-  check((await app.mode()) === 'paused' && waiting.flight === before.flight + 1 && !waiting.flying && waiting.states === 0 && (await visible('#screen-pause')),
-    'hidden while Restart makes the new flight: it waits on the pause screen, held', `flight ${waiting.flight}, ${waiting.states} states, mode ${await app.mode()}`);
+  check((await app.mode()) === 'paused' && waiting.flight === before.flight + 1 && !waiting.flying && waiting.states === 0 && isPaused(await menuOf(page)),
+    'hidden while the new flight is made: it waits on the menu, paused', `flight ${waiting.flight}, ${waiting.states} states, mode ${await app.mode()}`);
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
   await page.click('#resume');
   check((await app.mode()) === 'flying', 'and Resume flies it');
@@ -495,22 +525,22 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
   const stopped = await app.flight();
   await page.waitForTimeout(1000);
   const held = await app.flight();
-  check((await app.mode()) === 'paused' && (await visible('#screen-pause')) && held.states === stopped.states && held.time === stopped.time,
-    'the app loses focus: the pause screen within half a second, and the Worker posts nothing more', `${held.states} states`);
+  check((await app.mode()) === 'paused' && isPaused(await menuOf(page)) && held.states === stopped.states && held.time === stopped.time,
+    'the app loses focus: the menu within half a second, and the Worker posts nothing more', `${held.states} states`);
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await page.waitForTimeout(300);
   check((await app.mode()) === 'paused', 'focus coming back does not fly it on');
   // Losing focus while a restart is being made: the new flight waits on the pause screen, held.
   const before = await app.flight();
   await page.evaluate(() => {
-    document.getElementById('restart').click();   // the tap; the new flight is asked for, and is not there yet
+    document.getElementById('new-flight').click();   // the tap; the new flight is asked for, and is not there yet
     window.dispatchEvent(new Event('blur'));
   });
   await page.waitForFunction((n) => window.fsg.picture.flight > n, before.flight, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(500);
   const waiting = await app.flight();
-  check((await app.mode()) === 'paused' && waiting.flight === before.flight + 1 && !waiting.flying && waiting.states === 0 && (await visible('#screen-pause')),
-    'focus lost while Restart makes the new flight: it waits on the pause screen, held', `flight ${waiting.flight}, ${waiting.states} states, mode ${await app.mode()}`);
+  check((await app.mode()) === 'paused' && waiting.flight === before.flight + 1 && !waiting.flying && waiting.states === 0 && isPaused(await menuOf(page)),
+    'focus lost while the new flight is made: it waits on the menu, paused', `flight ${waiting.flight}, ${waiting.states} states, mode ${await app.mode()}`);
   await page.click('#resume');
   check((await app.mode()) === 'flying', 'and Resume flies it');
 }
@@ -519,23 +549,22 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
   await page.evaluate(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')); });
   const hidden = await app.mode();
   await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event('visibilitychange')); });
-  check(hidden === 'paused' && (await app.mode()) === 'paused' && (await visible('#screen-pause')), 'a hidden page pauses the flight; it resumes only from the pause screen');
+  check(hidden === 'paused' && (await app.mode()) === 'paused' && isPaused(await menuOf(page)), 'a hidden page pauses the flight; it resumes only from the menu');
   await page.click('#resume');
 }
 await page.click('#pause');
-await page.click('#settings').catch(() => {});   // nothing: the start screen is behind us
 
 // 4. With the network off, a reload still works, the switch is still on, and the game starts and flies.
 await context.setOffline(true);
 await page.reload();
-check((await text('#screen-start .version')) === version, 'offline: a reload still opens the app');
+check((await text('#version')) === version && onTheMap(await menuOf(page)), 'offline: a reload still opens the app');
 await pictureIs('offline');
 check(await visible('#dev'), 'the Debug overlay switch is still on after a reload');
 overlayPlaces.start = await overlayAt(page);
 check((await page.getAttribute('#hud-switch', 'aria-checked')) === 'false', 'and the HUD switch is still off after a reload');
 await page.evaluate(() => document.getElementById('hud-switch').click());
 check((await page.getAttribute('#hud-switch', 'aria-checked')) === 'true' && (await page.evaluate(() => localStorage.getItem('fsg.hud'))) === 'on', 'switched on again, it says so');
-check(await app.ready(), 'offline: Fly is ready');
+check(await app.ready(), 'offline: New flight is ready');
 {
   const offlineHawaii = await page.evaluate(() => window.fsg.hawaii);
   check(Math.abs(offlineHawaii.eightRFt - 10.7) <= 0.1 && /\noffline ready: [a-z ]+ {3}Hawaii: all \d+ MB, 8R 10\.7 ft\n/.test(await text('#dev')), 'offline: Hawaii is all on the device, and the Worker reads 8R from its store all the same',
@@ -543,7 +572,7 @@ check(await app.ready(), 'offline: Fly is ready');
 }
 js = await app.jsbsim();
 check(!js.error && js.build === 'weh', 'offline: JSBSim starts in its Worker all the same', js.error ?? js.says);
-check(await app.fly(), 'offline: Fly shows the flight within 3 s');
+check(await app.fly(), 'offline: New flight shows the flight within 3 s');
 await page.waitForTimeout(2000);
 f = await app.flight();
 check(parked(f) && f.missing === 0 && Math.abs(f.stepsPerSecond - 120) < 1.2, 'offline: the game runs in the Worker all the same', `${where(f)}; ${f.stepsPerSecond.toFixed(1)} steps a second`);
@@ -555,22 +584,24 @@ check(await visible('#rotate') && (await text('#rotate h1')) === 'Rotate your de
 if (shots) await page.screenshot({ path: join(shots, 'rotate.png') });
 check((await app.mode()) === 'paused', 'and pauses the flight');
 await page.setViewportSize({ width: 852, height: 393 });
-check(!(await visible('#rotate')) && (await app.mode()) === 'paused' && (await visible('#screen-pause')), 'landscape takes it away, and the flight waits on the pause screen');
+check(!(await visible('#rotate')) && (await app.mode()) === 'paused' && isPaused(await menuOf(page)), 'landscape takes it away, and the flight waits on the menu');
 
-// 6. A newer version is offered, not taken; the tap takes it. (The pause screen asks the server for a new sw.js when it opens.)
+// 6. A newer version is offered, not taken; the tap takes it. (The menu asks the server for a new sw.js when it opens.)
 next = `${version}-next`;
 sheets.length = 0;
 await page.click('#resume');
 await page.click('#pause');
-await page.waitForFunction(() => !document.querySelector('#screen-pause .update').hidden, null, { timeout: 15000 });
-check(true, 'a newer version is offered on the pause screen');
+const dotted = await page.waitForFunction(() => document.getElementById('dot').checkVisibility(), null, { timeout: 15000 }).then(() => true, () => false);
+check(dotted && !(await visible('#update')), 'a newer version is waiting: a dot on the Settings tab, and nothing on the map');
+await page.click('#to-settings');
+check((await text('#update')) === 'New version, tap to update' && await visible('#update'), 'and it is offered in Settings');
 check((await page.evaluate(() => window.fsg.version)) === version, 'and nothing changes until it is tapped', `still ${version}`);
-await Promise.all([page.waitForEvent('load'), page.click('#screen-pause .update')]);
+await Promise.all([page.waitForEvent('load'), page.click('#update')]);
 await page.waitForFunction(() => window.fsg !== undefined);
-check((await text('#screen-start .version')) === next, 'the tap takes the update', next);
+check((await text('#version')) === next, 'the tap takes the update', next);
 const after = await page.evaluate(() => caches.keys());
 check(after.sort().join() === `fsg-${next},fsg-hawaii`, 'the old cache is gone, the new one is in, and Hawaii\'s store is still there', after.join(', '));
-check(!(await visible('#screen-start .update')), 'and the offer is gone');
+check(!(await visible('#dot')) && await page.evaluate(() => document.getElementById('update').hidden), 'and the offer is gone, with its dot');
 // That update was taken in the middle of a flight (paused, the Worker holding it): the fast build had started
 // long before, so the launch after it starts the fast build, as any launch does. (On the owner's phone the
 // launch after each of two updates once said "fallback build"; docs/milestones/1.md has what was found.)
@@ -581,8 +612,10 @@ check(!js.error && js.build === 'weh' && (await text('#dev')).includes('wasm exc
 check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawaii.eightRFt)) - 10.7) <= 0.1, 'after taking the update no sheet of Hawaii is fetched, and the Worker reads 8R from the store',
   `${sheets.length} sheets fetched`);
 
+}
+
 // 7. The fallback. Fresh visits with no service worker, so the fast build can be made to fail.
-{
+if (part(7)) {
   // (a) The fast build does not start: the app falls back to the second build by itself, and says why.
   const broken = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
   await broken.route('**/fdm-weh.wasm', (route) => route.abort());
@@ -634,29 +667,29 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const settled = await w.waitForFunction(() => window.fsg.jsbsim !== null, null, { timeout: 20000 }).then(() => true, () => false);
   const r3 = settled ? await on(w).jsbsim() : null;
   const b3 = await w.locator('#dev').textContent();
-  const said3 = { title: await w.locator('#crash-title').textContent(), line: await w.locator('#crash-why').textContent() };
-  check(settled && typeof r3.error === 'string' && b3.includes(`JSBSim did not start: ${r3?.error}`) && (await w.locator('#screen-crashed').isVisible()) && errorScreen(said3, r3?.error) && (await w.locator('#crash-restart').isVisible()),
+  const said3 = await statusOf(w), menu3 = await menuOf(w);
+  check(settled && typeof r3.error === 'string' && b3.includes(`JSBSim did not start: ${r3?.error}`) && onTheMap(menu3) && errorScreen(said3, r3?.error) && said3.long && menu3.newFlight && !menu3.resume && menu3.bright === 'new-flight',
     'the Worker itself fails to load: the screen says so in a few words and what to do, and the error\'s own words are on the overlay', settled ? b3.split('\n').slice(3).join(' | ') : `stuck at: ${b3.split('\n').slice(3).join(' | ')}`);
   if (shots) await w.screenshot({ path: join(shots, 'error-start.png') });
   overlayPlaces.crashed = await overlayAt(w);
   check((await w.evaluate(() => localStorage.getItem('fsg.fdmStarting'))) === null, 'and the marker is cleared');
   if (settled) {
     await noWorker.unroute('**/src/sim/worker.js');
-    await w.click('#crash-restart');
+    await w.click('#new-flight');
     await w.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, { timeout: 60000 }).catch(() => {});
-    check((await on(w).jsbsim())?.build === 'weh' && parked(await on(w).flight()), 'Restart tries again, and now it starts and flies');
-    check((await w.evaluate(() => window.asked)) === 1, 'and that Restart, the first tap to fly, asked for motion access', `asked ${await w.evaluate(() => window.asked)} time(s)`);
+    check((await on(w).jsbsim())?.build === 'weh' && parked(await on(w).flight()), 'New flight tries again, and now it starts and flies');
+    check((await w.evaluate(() => window.asked)) === 1, 'and that tap, the first to fly, asked for motion access', `asked ${await w.evaluate(() => window.asked)} time(s)`);
     await w.click('#pause');
-    await w.click('#restart');
+    await w.click('#new-flight');
     await w.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, { timeout: 10000 }).catch(() => {});
-    check((await w.evaluate(() => window.asked)) === 1 && (await on(w).mode()) === 'flying', 'a later Restart does not ask again');
+    check((await w.evaluate(() => window.asked)) === 1 && (await on(w).mode()) === 'flying', 'a later New flight does not ask again');
   }
   await noWorker.close();
 }
 
 // 8. A Worker made to fail in mid-flight: the crashed screen, and Restart gives a parked airplane in a fresh
 //    Worker. Its own page, so that the error it makes is not counted above.
-{
+if (part(8)) {
   const failing = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
   const g = await failing.newPage();
   await g.addInitScript(() => { try { localStorage.setItem('fsg.dev', 'on'); } catch { /* not yet on the page's origin */ } });
@@ -668,22 +701,22 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(g.workers().length === 1 && (await on(g).mode()) === 'flying', 'a Worker is running the flight');
   await first.evaluate(() => { setTimeout(() => { throw new Error('made to fail'); }, 0); });
   const shown = await g.waitForFunction(() => window.fsg.mode === 'crashed', null, { timeout: 10000 }).then(() => true, () => false);
-  const said = { title: await g.locator('#crash-title').textContent(), line: await g.locator('#crash-why').textContent() };
+  const said = await statusOf(g), menu8 = await menuOf(g);
   const box8 = await g.locator('#dev').textContent();
-  check(shown && (await g.locator('#screen-crashed').isVisible()) && errorScreen(said, 'made to fail') && box8.includes('stopped: the Worker failed: Uncaught Error: made to fail'),
+  check(shown && onTheMap(menu8) && menu8.newFlight && !menu8.resume && errorScreen(said, 'made to fail') && box8.includes('stopped: the Worker failed: Uncaught Error: made to fail'),
     'the Worker is made to fail: the screen says so in a few words and what to do, and the Worker\'s own error is on the overlay', `"${said.title}" "${said.line}" | ${box8.split('\n').find((l) => l.startsWith('stopped'))}`);
   if (shots) await g.screenshot({ path: join(shots, 'error-flight.png') });
-  await g.click('#crash-restart');
+  await g.click('#new-flight');
   await g.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, { timeout: 60000 }).catch(() => {});
   const again = await on(g).flight();
   check((await on(g).mode()) === 'flying' && parked(again) && g.workers().length === 1 && g.workers()[0] !== first && (await on(g).jsbsim()).build === 'weh',
-    'Restart: a fresh Worker on the fast build, and a parked airplane again', where(again));
+    'New flight: a fresh Worker on the fast build, and a parked airplane again', where(again));
   await failing.close();
 }
 
 // 9. The app goes away in mid-flight, with time running (the pilot closes the app): the fast build had started
 //    long before, so the next launch must use it again, not the fallback. Found on the owner's phone at 0.0.5.
-{
+if (part(9)) {
   const leaving = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
   const g = await leaving.newPage();
   await g.addInitScript(() => { try { localStorage.setItem('fsg.dev', 'on'); } catch { /* not yet on the page's origin */ } });
@@ -704,7 +737,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     tilt sensor, so the page is sent the same orientation events a device sends, sixty a second.
 //     Since milestone 3, pull request 8, the airplane is the F-4C, and these are that pull request's lines
 //     (docs/milestones/3.md, PR 8): until 0.0.19 they were flown on the Cessna, with its own numbers.
-{
+if (part(10)) {
   const F4C_STANDING_FT = 6.403;   // src/sim/aircraft/f4c.js, standingFt: its centre of gravity above the runway, parked
   const flown = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
   const c = await flown.newPage();
@@ -765,7 +798,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 
   // What is on the screen: Gear, the flap rocker (Up and Dn with the indicator between them), Boards and Brakes, each saying only its name, in
   // title case, and white when down, out or on (the owner, 7 December 2026); the throttle's groove and knob; the rudder slider.
-  check(await on(c).fly(), 'Fly: motion is allowed (Chromium does not ask), and the flight is on screen');
+  check(await on(c).fly(), 'New flight: motion is allowed (Chromium does not ask), and the flight is on screen');
   const buttons = await c.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent || b.getAttribute('aria-label')));
   const reads = () => says('#flaps-reads');
   const states = [await pressed('#gear'), await pressed('#speedbrake'), await pressed('#brake')];
@@ -972,7 +1005,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await c.click('#pause');
   const heldAt = (await now()).time;
   await c.waitForTimeout(800);
-  check((await now()).time === heldAt && await shown('#screen-pause'), 'Pause holds it');
+  check((await now()).time === heldAt && isPaused(await menuOf(c)), 'Pause holds it');
   await c.waitForTimeout(300);
   await shot('f4c-pause.png');
   await c.click('#recenter');
@@ -986,13 +1019,13 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // Restart parks it, with the throttle closed, the gear down, the flaps back at 1/2 and the brakes on.
   await hold(0, 0);
   await c.click('#pause');
-  await c.click('#restart');
+  await c.click('#new-flight');
   await until((n) => window.fsg.picture.flight > n && window.fsg.picture.flying, after.flight, 10000);
   await c.waitForTimeout(1500);
   const again = await now(), knobAgain = await groove();
   check(again.mode === 'flying' && parked(again) && again.pilot.throttle === 0 && again.pilot.brake === true && again.pilot.gear === true && again.pilot.speedbrake === false && again.pilot.flaps === 0.5 && (await reads()) === '1/2' &&
     Math.abs(knobAgain.knob - knobAgain.bottom) <= 1 && !knobAgain.burner && (await pressed('#brake')) && (await pressed('#gear')) && Math.abs(again.stick.pitch) < 0.05 && again.pilot.rudder === 0,
-    'Restart parks it with the throttle closed, the gear down, the flaps back at 1/2 (from "Full") and the brakes on', `${where(again)}; throttle ${again.pilot.throttle}; the indicator "${await reads()}"`);
+    'New flight parks it with the throttle closed, the gear down, the flaps back at 1/2 (from "Full") and the brakes on', `${where(again)}; throttle ${again.pilot.throttle}; the indicator "${await reads()}"`);
   {
     const back = await brakes();
     check(!back.dead && back.opacity === 1 && back.white && back.on === true && back.wheelsDown === 3, 'and on its wheels again the Brakes button is back: not faded, and white', JSON.stringify(back));
@@ -1040,7 +1073,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     // Parked again, for what follows.
     const n = (await now()).flight;
     await c.click('#pause');
-    await c.click('#restart');
+    await c.click('#new-flight');
     await until((m) => window.fsg.picture.flight > m && window.fsg.picture.flying, n, 10000);
     await c.waitForTimeout(1500);
   }
@@ -1081,12 +1114,13 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await hold(0, 0);
     const n = (await now()).flight;
     await c.click('#pause');
-    await c.click('#restart');
+    await c.click('#new-flight');
     await until((m) => window.fsg.picture.flight > m && window.fsg.picture.flying, n, 10000);
     await c.waitForTimeout(1500);
   }
   // With the crash override off, flown into the ground at more than 1,575 ft/min: the crashed screen.
   await c.click('#pause');
+  await c.click('#to-settings');
   await c.click('#override');
   check((await c.getAttribute('#override', 'aria-checked')) === 'false' && (await c.evaluate(() => localStorage.getItem('fsg.crashOverride'))) === 'off', 'the crash override switch goes off, kept as fsg.crashOverride');
   await c.click('#resume');
@@ -1098,9 +1132,10 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await until(() => window.fsg.picture.aboveGroundFt > 300, null, 60000);
   await hold(-55, 'level');
   const crashed = await until(() => window.fsg.mode === 'crashed', null, 60000);
-  const said = crashed ? { title: await c.locator('#crash-title').textContent(), line: await c.locator('#crash-why').textContent() } : {};
+  const said = crashed ? await statusOf(c) : {};
+  const crashMenu = await menuOf(c);
   const fpm = Number((said.line ?? '').replace(/[^\d]/g, ''));
-  check(second.off && crashed && said.title === 'Crashed' && /^Hard impact: [\d,]+ ft\/min$/.test(said.line) && fpm > 1575 && await shown('#screen-crashed'), 'crash override off: flown into the ground hard, the crashed screen shows', `"${said.title}" "${said.line}"`);
+  check(second.off && crashed && said.title === 'Crashed' && /^Hard impact: [\d,]+\sft\/min$/.test(said.line) && fpm > 1575 && onTheMap(crashMenu) && crashMenu.newFlight && !crashMenu.resume && !crashMenu.recenter && crashMenu.bright === 'new-flight', 'crash override off: flown into the ground hard, the menu opens on its map (Settings was open before) and says so, New flight the bright button', `"${said.title}" "${said.line}"`);
   await shot('f4c-crashed.png');
   // The same again with the crash override on: the same dive into the ground, and the flight carries on.
   // The device back at neutral before the tap: Restart takes the device as it is then as neutral (src/main.js, tilt.recenter), and
@@ -1109,9 +1144,10 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // the same; the F-4C, held at neutral, climbs away. The line is as it was: the same dive.)
   await hold(0, 0);
   await c.waitForTimeout(300);
-  await c.click('#crash-restart');
+  await c.click('#new-flight');
   await until(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, 10000);
   await c.click('#pause');
+  await c.click('#to-settings');
   await c.click('#override');
   await c.click('#resume');
   const third = await takeOff();
@@ -1135,7 +1171,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const sinking = await c.evaluate(() => window.sink);
   await c.waitForTimeout(2000);
   const survived = await now();
-  check(third.off && down && sinking < -1575 && survived.mode === 'flying' && !(await shown('#screen-crashed')) && (await c.getAttribute('#override', 'aria-checked')) === 'true',
+  check(third.off && down && sinking < -1575 && survived.mode === 'flying' && !(await shown('#menu')) && (await c.getAttribute('#override', 'aria-checked')) === 'true',
     'crash override on: the same dive into the ground, and the flight carries on', `arriving at ${Math.round(-sinking).toLocaleString('en-US')} ft/min; at the ground (under 10 ft): ${down}; off at ${third.liftoff.knots.toFixed(1)} kt: ${third.off}; mode ${survived.mode} two seconds later, ${Math.round(survived.aboveGroundFt)} ft up`);
   const box10 = await c.locator('#dev').textContent();
   check(/\nsensor β .+ screen \d+ +tilt .+\nstick -?[\d.]+ back -?[\d.]+ right +rudder -?[\d.]+ +throttle [\d.]+\nlast touchdown: /.test(box10), 'the overlay shows the tilt, the stick, the rudder and the last touchdown', box10.split('\n').slice(-3).join(' | '));
@@ -1408,16 +1444,19 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await sharp.close();
   }
 
-  // Motion refused: the motion-access screen, and no flight.
+  // Motion refused: the status line says so, and no flight.
   const refused = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block' });
   const r = await refused.newPage();
   // Not allowed here: the browser's own answer to the app's question is not "granted".
   await r.goto(base);
   await on(r).ready();
-  await r.click('#fly');
+  await r.click('#new-flight');
   await r.waitForTimeout(500);
-  check((await r.locator('#screen-denied').isVisible()) && (await on(r).mode()) === 'start' && (await r.locator('#screen-denied p').textContent()) === 'Reopen FSG, tap Fly and allow motion. If it doesn\'t ask, allow motion in your browser\'s settings.' && !(await on(r).flight()).flying,
-    'motion refused: the motion-access screen shows, in its few words, and nothing flies');
+  {
+    const said = await statusOf(r), m = await menuOf(r);
+    check(said.title === 'Motion access denied.' && said.line === 'Reopen FSG, tap New flight and allow motion. If it doesn’t ask, allow motion in your browser’s settings.' && said.long && onTheMap(m) && m.newFlight && (await on(r).mode()) === 'start' && !(await on(r).flight()).flying,
+      'motion refused: the status line says so, in its few words, and nothing flies', `"${said.title}" "${said.line}"`);
+  }
   if (shots) await r.screenshot({ path: join(shots, 'denied.png') });
   await refused.close();
 
@@ -1430,7 +1469,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await a.goto(base);
   await on(a).ready();
   check(await on(a).fly(), 'focus lost to the motion prompt, then Allow: the flight flies');
-  check((await on(a).mode()) === 'flying' && !(await a.locator('#screen-pause').isVisible()), 'and it is not left on the pause screen');
+  check((await on(a).mode()) === 'flying' && !(await a.locator('#menu').isVisible()), 'and it is not left on the menu');
   await asked.close();
 
   // The device is turned upright while the prompt is up, then Allow: no flight starts behind the rotate screen.
@@ -1440,7 +1479,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await t.addInitScript(() => { DeviceOrientationEvent.requestPermission = () => new Promise((allow) => { window.allow = () => allow('granted'); }); });
   await t.goto(base);
   await on(t).ready();
-  await t.click('#fly');
+  await t.click('#new-flight');
   await t.setViewportSize({ width: 393, height: 852 });
   await t.evaluate(() => window.allow());
   await t.waitForTimeout(800);
@@ -1448,27 +1487,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check((await on(t).mode()) === 'paused' && !upright.flying && upright.states === 0 && (await t.locator('#rotate').isVisible()), 'turned upright while the motion prompt is up, then Allow: nothing flies behind the rotate screen', `mode ${await on(t).mode()}, ${upright.states} states`);
   await t.setViewportSize({ width: 852, height: 393 });
   await t.waitForTimeout(300);
-  check((await t.locator('#screen-pause').isVisible()) && (await t.locator('#resume').textContent()) === 'Resume' && (await t.locator('#restart').isVisible()), 'back in landscape it is on the pause screen, with Resume');
-  // The pause menu, with an update offered, is inside an iPhone's landscape safe area: 348 points under the top margin.
-  // Since 0.0.44 (milestone 4.5, pull request 12) the menu has five switches, and Restart and Recenter share a row, half
-  // its width each (the owner, 8 December 2026), as tall as Resume; "Recentered ✓", the longest either says, fits.
-  const menu = await t.evaluate(() => {
-    for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = false;
-    const box = (q) => document.querySelector(q).getBoundingClientRect();
-    const recenter = document.getElementById('recenter'), was = recenter.textContent;
-    recenter.textContent = 'Recentered ✓';
-    const fits = recenter.scrollWidth <= recenter.clientWidth;
-    recenter.textContent = was;
-    return { card: box('#screen-pause .card').bottom, update: box('#screen-pause .update').bottom, restart: box('#restart'), recenter: box('#recenter'), resume: box('#resume'), fits, height: innerHeight };
-  });
-  const paired = Math.abs(menu.restart.top - menu.recenter.top) < 0.5 && menu.restart.right < menu.recenter.left && Math.abs(menu.restart.width - menu.recenter.width) < 0.5 && Math.abs(menu.restart.height - menu.resume.height) < 0.5;
-  // (To 0.0.53 JSBSim's credit was small print under the menu, and this line also held it on screen and clear of the menu.
-  // Since 0.0.54 it is on the start screen: the owner, 11 December 2026, milestone 5's feel round 2.)
-  check(menu.card <= 12 + 348 && menu.update < menu.card && paired && menu.fits,
-    'the pause menu with its five switches and an update offered fits an iPhone\'s landscape safe area, Restart and Recenter side by side',
-    `the menu ends ${Math.round(menu.card)} px down of ${menu.height}; Restart ${Math.round(menu.restart.width)} and Recenter ${Math.round(menu.recenter.width)} wide at ${Math.round(menu.restart.top)} and ${Math.round(menu.recenter.top)} down; "Recentered ✓" ${menu.fits ? 'fits' : 'DOES NOT FIT'}`);
-  if (shots) await t.screenshot({ path: join(shots, 'pause-menu.png') });
-  await t.evaluate(() => { for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = true; });
+  check(isPaused(await menuOf(t)), 'back in landscape it is on the menu, paused');   // (Whether the menu fits: part 19.)
   await t.click('#resume');
   check(await t.waitForFunction(() => window.fsg.picture.flying && window.fsg.picture.states > 0, null, { timeout: 3000 }).then(() => true, () => false), 'and Resume flies it');
   await turned.close();
@@ -1497,7 +1516,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     inside 360 points; it starts on 8R with the flaps at 30, with Gear, the flap rocker (Up, 10, 20, 30, 40), Brakes and
 //     the rudder slider, no Boards, no caution stripes and no plumes; both propellers turn; the HUD reads IDLE settled at
 //     idle, then "RPM nn%", and "RPM 100%" at full power; it flies with the network off after one visit.
-{
+if (part(11)) {
   const NAMES = ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'Random'], MODELS = ['f4c', 'p51d', 'kc135r', 'b26b', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
   const AIRPLANES = MODELS.slice(0, -1), TAKEOFF_READS = { f4c: '1/2', p51d: '1/2', kc135r: '20°', b26b: '30°' };   // each airplane's rocker as a flight starts: which one is parked
   const P51D_STANDING_DEG = 14.79;   // src/sim/aircraft/p51d.js, standingPitchDeg: its nose up as it stands on its three wheels
@@ -1515,8 +1534,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await k.addInitScript(() => {
     window.pickerWatch = { looks: 0, liveEarly: 0, deadLate: 0 };
     const id = setInterval(() => {
-      const fly = document.getElementById('fly'), picker = document.getElementById('aircraft');
-      if (!fly || !picker) return;
+      const fly = document.getElementById('new-flight'), rows = [...document.querySelectorAll('#aircraft button')];
+      if (!fly || !rows.length) return;
+      const picker = { disabled: rows.every((b) => b.disabled) };
       window.pickerWatch.looks++;
       if (fly.disabled && !picker.disabled) window.pickerWatch.liveEarly++;
       if (!fly.disabled) { if (picker.disabled) window.pickerWatch.deadLate++; clearInterval(id); }
@@ -1559,22 +1579,12 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const clearOf = (l) => l.count >= 1 && l.texts.length === 0 && l.controls.length === 0 && l.onScreen;
   const told = (l) => `"${l.words}" from ${l.box?.left.toFixed(0)} to ${l.box?.right.toFixed(0)} px across and ${l.box?.top.toFixed(0)} to ${l.box?.bottom.toFixed(0)} down; over ${[...l.texts, ...l.controls].join(', ') || 'nothing'}`;
   const pick = on(k);
-  const row = () => k.evaluate(() => {
-    const picker = document.getElementById('aircraft'), r = picker.closest('.row').getBoundingClientRect(), s = picker.getBoundingClientRect();
-    const sw = document.getElementById('dev-switch').closest('.row').getBoundingClientRect();
-    for (const b of document.querySelectorAll('#screen-pause .update')) b.dataset.was = String(b.hidden);
-    for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = false;   // with an update offered, the menu at its tallest
-    const card = document.querySelector('#screen-pause .card').getBoundingClientRect().bottom;
-    for (const b of document.querySelectorAll('#screen-pause .update')) b.hidden = b.dataset.was === 'true';
-    return {
-      shown: r.height > 0 && picker.checkVisibility(), label: document.getElementById('aircraft-label').textContent, names: [...picker.options].map((o) => o.text),
-      models: [...picker.options].map((o) => o.value), value: picker.value, reads: picker.selectedOptions[0].text, disabled: picker.disabled, rowHeight: r.height, switchRowHeight: sw.height,
-      font: parseFloat(getComputedStyle(picker).fontSize), inCard: s.right <= picker.closest('.card').getBoundingClientRect().right, card,
-      // how wide the widest name is in the picker's font, and the room it has inside the picker's padding
-      nameWidth: Math.max(...[...picker.options].map((o) => Object.assign(document.createElement('canvas').getContext('2d'), { font: getComputedStyle(picker).font }).measureText(o.text).width)),
-      room: s.width - parseFloat(getComputedStyle(picker).paddingLeft) - parseFloat(getComputedStyle(picker).paddingRight),
-    };
-  });
+  // The Airplane tab: opened, and its rows as they stand.
+  const row = async () => { await k.evaluate(() => document.getElementById('to-airplane').click()); return k.evaluate(() => {
+    const rows = [...document.querySelectorAll('#aircraft button')], on = rows.filter((b) => b.getAttribute('aria-checked') === 'true');
+    return { shown: rows.every((b) => b.checkVisibility()), names: rows.map((b) => b.textContent), models: rows.map((b) => b.dataset.model), checked: on.length, value: on[0]?.dataset.model, reads: on[0]?.textContent,
+      disabled: rows.some((b) => b.disabled), least: Math.min(...rows.map((b) => b.getBoundingClientRect().height)) };
+  }); };
   const flown = () => k.evaluate(() => ({ ...window.fsg.picture, pilot: window.fsg.pilot, hudSays: window.hudSays, aircraft: window.fsg.aircraft,
     buttons: [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent || b.getAttribute('aria-label')),
     reads: document.getElementById('flaps-reads').textContent, rudder: document.getElementById('rudder').checkVisibility(),
@@ -1586,24 +1596,20 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const noseUpDeg = (f) => Math.asin(f.nose[1]) * 180 / Math.PI;
 
   await k.goto(base);
-  const early = await k.evaluate(() => ({ fly: document.getElementById('fly').disabled, picker: document.getElementById('aircraft').disabled }));
+  const early = await k.evaluate(() => ({ fly: document.getElementById('new-flight').disabled, picker: [...document.querySelectorAll('#aircraft button')].every((b) => b.disabled) }));
   check(await pick.ready(), 'the picker: Fly is ready on a visit of its own');
   slow = false;
   const watched = await k.evaluate(() => window.pickerWatch);
   const live = await row();
   check(early.fly && early.picker && watched.looks > 20 && watched.liveEarly === 0 && watched.deadLate === 0 && !live.disabled,
-    'the Airplane row is disabled until Fly is enabled, and live with it', `${watched.looks} looks every 10 ms while Fly was not ready: live early in ${watched.liveEarly}, still dead once Fly was ready in ${watched.deadLate}; then ${live.disabled ? 'DISABLED' : 'live'}`);
+    'the airplanes are faded until New flight is live, and live with it', `${watched.looks} looks every 10 ms while Fly was not ready: live early in ${watched.liveEarly}, still dead once Fly was ready in ${watched.deadLate}; then ${live.disabled ? 'DISABLED' : 'live'}`);
   check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
-  // Settings: the row shows, with both airplanes, as tall as a switch's row, in a 16 px font or more, inside the menu,
-  // the longer name with room; and the menu with an update offered still fits 348 points (part 10's line, here with the row).
-  await k.click('#settings');
+  // Its tab, before a flight: every airplane by name, then Random, each row a target of 44 points or more.
   const before = await row();
-  check(before.shown && before.label === 'Airplane' && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === MODELS.join(' ') && before.reads === 'F-4C' && !before.disabled &&
-    Math.abs(before.rowHeight - before.switchRowHeight) < 1 && before.font >= 16 && before.inCard && before.nameWidth <= before.room && before.card <= 12 + 348,
-    'Settings, before a flight: the Airplane row shows "F-4C", "P-51D", "KC-135R", "B-26B" and "Random", reading the F-4C; as tall as a switch\'s row, 16 px or more, inside the menu, the longest name with room; the menu with an update offered fits 348 points',
-    `${before.names.join(', ')}; the row ${before.rowHeight.toFixed(1)} px tall (a switch's ${before.switchRowHeight.toFixed(1)}), ${before.font} px; the longer name ${before.nameWidth.toFixed(0)} px in ${before.room.toFixed(0)}; the menu ends ${Math.round(before.card)} px down`);
+  check(before.shown && before.names.join(' | ') === NAMES.join(' | ') && before.models.join(' ') === MODELS.join(' ') && before.reads === 'F-4C' && before.checked === 1 && !before.disabled && before.least >= 44,
+    'the Airplane tab, before a flight: "F-4C", "P-51D", "KC-135R", "B-26B" and "Random", the F-4C checked, each row 44 points tall or more', `${before.names.join(', ')}; ${before.reads} checked; the rows ${before.least} px tall`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
-  check(await pick.fly('#resume'), 'Fly, from that screen: the F-4C\'s flight within 3 s');
+  check(await pick.fly(), 'New flight, from that tab: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
   // Paused in flight: to 0.0.53 the row was not shown ("paused in flight: the Airplane row is not shown, Settings only").
   // Overruled by the owner, 11 December 2026 (milestone 5, feel round 2: "I should be able to pause, pick a new plane,
@@ -1611,29 +1617,18 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // and the menu with an update offered still fits 348 points, no button of it less than 34 points tall.
   await k.click('#pause');
   const paused = await row();
-  const pausedMenu = await k.evaluate(() => {
-    const box = (q) => document.querySelector(q).getBoundingClientRect();
-    return { pair: box('#pair').bottom, row: document.getElementById('aircraft').closest('.row').getBoundingClientRect().top, hud: box('#hud-switch').top,
-      buttons: [...document.querySelectorAll('#screen-pause .card .btn')].filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect().height) };
-  });
-  check((await pick.mode()) === 'paused' && paused.shown && !paused.disabled && paused.value === 'f4c' && (await k.locator('#restart').isVisible())
-    && pausedMenu.row >= pausedMenu.pair && pausedMenu.row < pausedMenu.hud && Math.abs(paused.rowHeight - paused.switchRowHeight) < 1,
-    'paused in flight: the Airplane row is shown under Restart and Recenter, live, reading the F-4C, as tall as a switch\'s row', `the row ${paused.rowHeight} px tall, ${Math.round(pausedMenu.row)} px down; "${paused.reads}"${paused.disabled ? ', DISABLED' : ''}`);
-  check(paused.card <= 12 + 348 && pausedMenu.buttons.every((h) => h >= 34),
-    'paused in flight with the Airplane row and an update offered: the menu fits 348 points, no button less than 34 points tall',
-    `the menu ends ${Math.round(paused.card)} px down; its buttons ${pausedMenu.buttons.map((h) => h.toFixed(1)).join(', ')} px tall`);
+  const pausedMenu = await menuOf(k);
+  check((await pick.mode()) === 'paused' && paused.shown && !paused.disabled && paused.value === 'f4c' && pausedMenu.panel === 'tab-airplane' && pausedMenu.resume,
+    'paused in flight: the Airplane tab is live, the F-4C checked, and Resume is there beside it', JSON.stringify(pausedMenu));
 
-  // Pick the P-51D: a new visit, opened afresh (the app reloads), on the start screen with Fly ready.
+  // Pick the P-51D: a new visit, opened afresh (the app reloads), on the menu with Fly ready.
   await k.reload();
-  check(await pick.ready(), 'reopened: Fly is ready');
-  await k.click('#settings');
-  const reloaded = k.waitForEvent('load');
-  await k.selectOption('#aircraft', 'p51d');
-  await reloaded;
+  check(await pick.ready(), 'reopened: New flight is ready');
+  await pickOn(k, 'p51d');
   const pickedP51d = await pick.ready();
-  check(pickedP51d && (await k.evaluate(() => window.fsg.aircraft)) === 'p51d' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'p51d' && (await k.locator('#screen-start').isVisible()),
-    'pick the P-51D in Settings: the app opens afresh on the start screen with the P-51D, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
-  check(await pick.fly(), 'Fly: the P-51D\'s flight within 3 s');
+  check(pickedP51d && (await k.evaluate(() => window.fsg.aircraft)) === 'p51d' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'p51d' && onTheMap(await menuOf(k)),
+    'pick the P-51D on the Airplane tab: the app opens afresh on the menu with the P-51D, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
+  check(await pick.fly(), 'New flight: the P-51D\'s flight within 3 s');
   await k.waitForTimeout(800);
   const p = await flown();
   check(standing(p) && Math.abs(noseUpDeg(p) - P51D_STANDING_DEG) < 0.2 && p.pilot.brake === true,
@@ -1661,11 +1656,11 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await k.click('#pause');
   const p51dPaused = await row();
   check(p51dPaused.shown && p51dPaused.value === 'p51d' && (await k.evaluate(() => document.getElementById('copilot-trim').checkVisibility())),
-    'paused: the Airplane row shown (since 0.0.54), reading the P-51D; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
+    'paused: the Airplane tab has the P-51D checked; the Advanced trim switch is there, the P-51D\'s copilot can trim', `${p51dPaused.reads}`);
   if (shots) await k.screenshot({ path: join(shots, 'p51d-pause.png') });
   // Reopen the app: still the P-51D, on the fast build.
   await k.reload();
-  check(await pick.ready(), 'reopened: Fly is ready');
+  check(await pick.ready(), 'reopened: New flight is ready');
   const again = await pick.jsbsim();
   check((await k.evaluate(() => window.fsg.aircraft)) === 'p51d' && (await row()).value === 'p51d' && !again.error && again.build === 'weh',
     'reopen the app: still the P-51D, on the fast build', `${await k.evaluate(() => window.fsg.aircraft)}; ${again.build}`);
@@ -1682,17 +1677,15 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 
   // The KC-135R (0.0.56): picked on the pause screen in flight, from the P-51D's.
   await k.reload();
-  check(await pick.ready(), 'reopened: Fly is ready');
-  check(await pick.fly(), 'Fly: the P-51D\'s flight within 3 s');
+  check(await pick.ready(), 'reopened: New flight is ready');
+  check(await pick.fly(), 'New flight: the P-51D\'s flight within 3 s');
   await k.waitForTimeout(800);
   await k.click('#pause');
-  const toKc135r = k.waitForEvent('load');
-  await k.selectOption('#aircraft', 'kc135r');
-  await toKc135r;
-  check(await pick.ready() && (await k.evaluate(() => window.fsg.aircraft)) === 'kc135r' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'kc135r' && (await k.locator('#screen-start').isVisible()),
-    'pick the KC-135R on the pause screen in flight: the app opens afresh on the start screen with the KC-135R, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
+  await pickOn(k, 'kc135r');
+  check(await pick.ready() && (await k.evaluate(() => window.fsg.aircraft)) === 'kc135r' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'kc135r' && onTheMap(await menuOf(k)),
+    'pick the KC-135R on the Airplane tab, paused in flight: the app opens afresh on the menu with the KC-135R, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
   await k.evaluate(madeUpDevice);   // held level in landscape, as a pilot holds the phone at Fly
-  check(await pick.fly(), 'Fly: the KC-135R\'s flight within 3 s');
+  check(await pick.fly(), 'New flight: the KC-135R\'s flight within 3 s');
   await k.waitForTimeout(800);
   // On the numbers of 8R as `standing` has it, but at flaps 20 (0.4 of the flaps' travel), level on its three legs.
   const atFlaps20 = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
@@ -1785,17 +1778,15 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 
   // The B-26B (0.0.65): picked on the pause screen in flight, from the KC-135R's.
   await k.reload();
-  check(await pick.ready(), 'reopened: Fly is ready');
-  check(await pick.fly(), 'Fly: the KC-135R\'s flight within 3 s');
+  check(await pick.ready(), 'reopened: New flight is ready');
+  check(await pick.fly(), 'New flight: the KC-135R\'s flight within 3 s');
   await k.waitForTimeout(800);
   await k.click('#pause');
-  const toB26b = k.waitForEvent('load');
-  await k.selectOption('#aircraft', 'b26b');
-  await toB26b;
-  check(await pick.ready() && (await k.evaluate(() => window.fsg.aircraft)) === 'b26b' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'b26b' && (await k.locator('#screen-start').isVisible()),
-    'pick the B-26B on the pause screen in flight: the app opens afresh on the start screen with the B-26B, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
+  await pickOn(k, 'b26b');
+  check(await pick.ready() && (await k.evaluate(() => window.fsg.aircraft)) === 'b26b' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'b26b' && onTheMap(await menuOf(k)),
+    'pick the B-26B on the Airplane tab, paused in flight: the app opens afresh on the menu with the B-26B, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
   await k.evaluate(madeUpDevice);
-  check(await pick.fly(), 'Fly: the B-26B\'s flight within 3 s');
+  check(await pick.fly(), 'New flight: the B-26B\'s flight within 3 s');
   await k.waitForTimeout(800);
   const atFlaps30 = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
     f.surfaces.gear === 1 && f.surfaces.flaps === 0.75 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.75) < 1e-5 && f.ended === null;
@@ -1842,8 +1833,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   if (shots) await k.screenshot({ path: join(shots, 'b26b-air.png') });
   await k.click('#pause');
   const bPaused = await row();
-  check(bPaused.shown && bPaused.value === 'b26b' && bPaused.card <= 12 + 348 && bPaused.names.join(' | ') === NAMES.join(' | '),
-    'paused: the Airplane row reads the B-26B; the menu with an update offered ends inside 360 points', `${bPaused.reads} of ${bPaused.names.join(', ')}; the menu ends ${bPaused.card.toFixed(1)} px down`);
+  check(bPaused.shown && bPaused.value === 'b26b' && bPaused.names.join(' | ') === NAMES.join(' | '),
+    'paused: the Airplane tab has the B-26B checked', `${bPaused.reads} of ${bPaused.names.join(', ')}`);
   // Offline: its files and model are in the app's download, so a reload with the network off flies it.
   await k.waitForFunction(() => window.fsg.offline === 'yes', null, { timeout: 30000 }).catch(() => {});
   await picking.setOffline(true);
@@ -1857,20 +1848,18 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 
   // Back to the F-4C: its five buttons and the caution stripes, on the numbers.
   // Picked on the pause screen in flight (since 0.0.54; to 0.0.53 in Settings, the only place the row was): the app
-  // opens afresh on the start screen with the F-4C, as a pick in Settings does. (From the P-51D's flight to 0.0.55;
+  // opens afresh on the menu with the F-4C, as a pick in Settings does. (From the P-51D's flight to 0.0.55;
   // from 0.0.56 to 0.0.64 from the KC-135R's; since 0.0.65 from the B-26B's.)
   await k.reload();
-  check(await pick.ready(), 'reopened: Fly is ready');
-  check(await pick.fly(), 'Fly: the B-26B\'s flight within 3 s');
+  check(await pick.ready(), 'reopened: New flight is ready');
+  check(await pick.fly(), 'New flight: the B-26B\'s flight within 3 s');
   await k.waitForTimeout(800);
   await k.click('#pause');
-  const backToF4c = k.waitForEvent('load');
-  await k.selectOption('#aircraft', 'f4c');
-  await backToF4c;
+  await pickOn(k, 'f4c');
   const pickedF4c = await pick.ready();
-  check(pickedF4c && (await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'f4c' && (await k.locator('#screen-start').isVisible()),
-    'pick the F-4C on the pause screen in flight: the app opens afresh on the start screen with the F-4C, kept as fsg.aircraft, and Fly is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
-  check(await pick.fly(), 'Fly: the F-4C\'s flight within 3 s');
+  check(pickedF4c && (await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && (await k.evaluate(() => localStorage.getItem('fsg.aircraft'))) === 'f4c' && onTheMap(await menuOf(k)),
+    'pick the F-4C on the Airplane tab, paused in flight: the app opens afresh on the menu with the F-4C, kept as fsg.aircraft, and New flight is ready', await k.evaluate(() => `${window.fsg.aircraft}; saved ${localStorage.getItem('fsg.aircraft')}`));
+  check(await pick.fly(), 'New flight: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
   const f4 = await flown();
   // Its MIL detent as it was: a thumb at the mark gives MIL, the knob turns orange past it (0.0.56: the KC-135R's detent changed nothing here).
@@ -1893,36 +1882,31 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // and Recenter keep the airplane; picking a named airplane ends it; the Worker is asked for the drawn airplane by its own
   // name; the pause menu is no taller.
   const visit = () => k.evaluate(() => ({ aircraft: window.fsg.aircraft, choice: window.fsg.choice, saved: localStorage.getItem('fsg.aircraft'), flown: localStorage.getItem('fsg.aircraftFlown'),
-    value: document.getElementById('aircraft').value, reads: document.getElementById('aircraft').selectedOptions[0].text, rocker: document.getElementById('flaps-reads').textContent, same: window.sameVisit === true }));
+    value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model, reads: document.querySelector('#aircraft [aria-checked="true"]').textContent, rocker: document.getElementById('flaps-reads').textContent, same: window.sameVisit === true }));
   const drawnOk = (v, last) => AIRPLANES.includes(v.aircraft) && v.aircraft !== last && v.choice === 'random' && v.saved === 'random' && v.flown === v.aircraft && v.value === 'random' && v.reads === 'Random';
   const told2 = (v) => `flies ${v.aircraft} (the rocker reads "${v.rocker}"); the picker reads ${v.reads} (${v.value}); saved ${v.saved}, flown ${v.flown}`;
   await k.click('#pause');
-  const randomMenu = await row();
-  const toRandom = k.waitForEvent('load');
-  await k.selectOption('#aircraft', 'random');
-  await toRandom;
+  await pickOn(k, 'random');
   const randomReady = await pick.ready(), first = await visit();
-  check(randomReady && drawnOk(first, 'f4c') && (await k.locator('#screen-start').isVisible()) && first.rocker === TAKEOFF_READS[first.aircraft],
-    'pick Random on the pause screen, flying the F-4C: kept as random, the app opens afresh on the start screen with another airplane drawn, parked, and the picker reads Random', told2(first));
-  check(Math.abs(randomMenu.card - paused.card) < 0.5 && randomMenu.names.join(' | ') === NAMES.join(' | '), 'the pause menu is no taller: Random is an option of the picker, not a row', `the menu ends ${randomMenu.card.toFixed(1)} px down with Random in the picker`);
-  check(await pick.fly(), 'Fly: the airplane drawn flies within 3 s');
+  check(randomReady && drawnOk(first, 'f4c') && onTheMap(await menuOf(k)) && first.rocker === TAKEOFF_READS[first.aircraft],
+    'pick Random on the Airplane tab, flying the F-4C: kept as random, the app opens afresh on the menu with another airplane drawn, parked, and the picker reads Random', told2(first));
+  check(await pick.fly(), 'New flight: the airplane drawn flies within 3 s');
   await k.evaluate(() => { window.sameVisit = true; });
-  // Paused: Recenter (the pause screen stays), then Restart (a new flight); paused again, Resume.
-  for (const buttons of [['#pause', '#recenter', '#restart'], ['#pause', '#resume']]) {
+  // Paused: Recenter (the menu stays), then New flight; paused again, Resume.
+  for (const buttons of [['#pause', '#recenter', '#new-flight'], ['#pause', '#resume']]) {
     for (const button of buttons) await k.click(button);
     await k.waitForTimeout(1500);
   }
+  await k.click('#pause');
+  const drawnSays = await statusOf(k);
   const kept = await visit();
-  check(kept.same && kept.aircraft === first.aircraft && kept.choice === 'random', 'Recenter, Restart and Resume keep the airplane drawn: no reload, the same airplane', told2(kept));
+  check(kept.same && kept.aircraft === first.aircraft && kept.choice === 'random' && drawnSays.title === 'Paused' && drawnSays.line === NAMES[MODELS.indexOf(first.aircraft)], 'Recenter, New flight and Resume keep the airplane drawn: no reload, the same airplane, and paused the status line names it', `${told2(kept)}; "${drawnSays.title}" "${drawnSays.line}"`);
   await k.goto(base);
   const redrawReady = await pick.ready(), redrawn = await visit();
   check(redrawReady && drawnOk(redrawn, first.aircraft) && redrawn.rocker === TAKEOFF_READS[redrawn.aircraft],
     'a fresh start with Random saved draws again, never the airplane the visit before flew, and parks it; the picker still reads Random', told2(redrawn));
   const named = AIRPLANES.find((m) => m !== redrawn.aircraft);
-  await k.click('#settings');
-  const toNamed = k.waitForEvent('load');
-  await k.selectOption('#aircraft', named);
-  await toNamed;
+  await pickOn(k, named);
   const namedReady = await pick.ready(), ended = await visit();
   await k.goto(base);
   await pick.ready();
@@ -1942,7 +1926,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await m.addInitScript((name) => { try { localStorage.setItem('fsg.aircraft', name); } catch { /* not yet on the page's origin */ } }, saved);
     await m.goto(base);
     await on(m).ready();
-    const firstIs = await m.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('aircraft').value }));
+    const firstIs = await m.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model }));
     check(firstIs.aircraft === 'f4c' && firstIs.value === 'f4c' && (await on(m).fly()) && madeErrs.length === 0, `a saved name not in the list, "${saved}", gives the first in the list, the F-4C, and it flies`, `${firstIs.aircraft}; the picker reads ${firstIs.value}${madeErrs.length ? `; ${madeErrs.join(' | ')}` : ''}`);
     await madeUp.close();
   }
@@ -1956,7 +1940,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await b.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); });
     await b.goto(base);
     const blockedReady = await on(b).ready();
-    const blockedIs = await b.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.getElementById('aircraft').value }));
+    const blockedIs = await b.evaluate(() => ({ aircraft: window.fsg.aircraft, value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model }));
     check(blockedReady && blockedIs.aircraft === 'f4c' && blockedIs.value === 'f4c' && (await on(b).fly()) && blockedErrs.length === 0, 'with storage blocked, the first in the list, the F-4C, and it flies',
       `${blockedIs.aircraft}; the picker reads ${blockedIs.value}${blockedErrs.length ? `; ${blockedErrs.join(' | ')}` : ''}`);
     await blocked.close();
@@ -1996,7 +1980,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     four seconds over a picture at two pixels to the point, so the tilt meant for a moment at 100 knots was held to
 //     135 or 158 and the full back tilt went in at 186: off at 193 and 196 knots. The airplane was not at fault: a
 //     picture is no longer taken between 100 knots and the liftoff.)
-{
+if (part(12)) {
   const fresh = await browser.newContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
   const s = await fresh.newPage();
   const errs = [];
@@ -2048,17 +2032,17 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const parts = (p) => `rudder ${p.surfaces.rudder.toFixed(3)} in JSBSim and ${p.model.rudder.toFixed(3)} on the model, ailerons ${p.surfaces.aileron.toFixed(3)} and ${p.model.aileron.toFixed(3)} (0.5 is neutral)`;
 
   check(await simple.ready(), 'the F-4C: Fly is ready on a visit with nothing saved');
-  const picked = await s.evaluate(() => ({ aircraft: window.fsg.aircraft, saved: localStorage.getItem('fsg.aircraft'), reads: document.getElementById('aircraft').selectedOptions[0].text, value: document.getElementById('aircraft').value }));
+  const picked = await s.evaluate(() => ({ aircraft: window.fsg.aircraft, saved: localStorage.getItem('fsg.aircraft'), reads: document.querySelector('#aircraft [aria-checked="true"]').textContent, value: document.querySelector('#aircraft [aria-checked="true"]').dataset.model }));
   const js12 = await simple.jsbsim();
   check(picked.aircraft === 'f4c' && picked.saved === null && picked.value === 'f4c' && picked.reads === 'F-4C' && !js12.error && js12.build === 'weh',
     'a new install flies the F-4C, on the fast build, and the picker reads "F-4C"', `${picked.aircraft}; nothing saved: ${picked.saved === null}; the picker reads "${picked.reads}"; ${js12.error ?? js12.says}`);
-  check(await simple.fly(), 'Fly shows its flight within 3 s');
+  check(await simple.fly(), 'New flight shows its flight within 3 s');
   await s.waitForTimeout(800);
   const numbers = await now();
   const buttons12 = await s.evaluate(() => [...document.querySelectorAll('#toggles button')].filter((b) => b.getClientRects().length > 0).map((b) => b.textContent || b.getAttribute('aria-label')));
   const reads12 = await s.locator('#flaps-reads').textContent();
   check(parked(numbers) && reads12 === '1/2' && buttons12.join(', ') === 'Gear, Flaps up, Flaps down, Boards, Brakes' && numbers.plumes.length === 2 && numbers.plumes.every((p) => !p.lit) && numbers.sizeM > 15,
-    'Fly shows the F-4C on the numbers, wheels within 1 in, flaps "1/2", with the owner\'s model, its five buttons and its two plumes, out at idle', `${where(numbers)}; the lever reads "${reads12}"; buttons ${buttons12.join(', ')}; ${numbers.sizeM?.toFixed(1)} m long; ${numbers.plumes.length} plumes`);
+    'New flight shows the F-4C on the numbers, wheels within 1 in, flaps "1/2", with the owner\'s model, its five buttons and its two plumes, out at idle', `${where(numbers)}; the lever reads "${reads12}"; buttons ${buttons12.join(', ')}; ${numbers.sizeM?.toFixed(1)} m long; ${numbers.plumes.length} plumes`);
   check(numbers.surfaces.rudder === 0.5 && numbers.surfaces.aileron === 0.5 && drawnAs(numbers, 'rudder') && drawnAs(numbers, 'aileron'), 'phone level, parked: the rudder and the ailerons are neutral', parts(numbers));
   await shot('f4c-first-flight-numbers.png');
 
@@ -2136,15 +2120,16 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   // docs/milestones/5.md. From 0.0.56 to 0.0.60 it failed again, still listing two airplanes where there were three:
   // since 0.0.61 it lists every option, Random last.)
   await s.click('#pause');
-  const pausedPicker = await s.evaluate(() => { const picker = document.getElementById('aircraft'); return { mode: window.fsg.mode, reads: picker.selectedOptions[0].text, value: picker.value, shown: picker.checkVisibility(), names: [...picker.options].map((o) => o.text) }; });
-  check(pausedPicker.mode === 'paused' && pausedPicker.shown && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D | KC-135R | B-26B | Random',
-    'paused: the picker, its row shown in flight (since 0.0.54), reads "F-4C", the first of the list\'s airplanes, then Random (0.0.61)', pausedPicker.names.join(', '));
+  await s.click('#to-airplane');
+  const pausedPicker = { mode: await s.evaluate(() => window.fsg.mode), ...(await checkedOf(s)), names: await s.locator('#aircraft button').allTextContents() };
+  check(pausedPicker.mode === 'paused' && pausedPicker.reads === 'F-4C' && pausedPicker.value === 'f4c' && pausedPicker.names.join(' | ') === 'F-4C | P-51D | KC-135R | B-26B | Random',
+    'paused: the Airplane tab has the F-4C checked, the first of the list\'s airplanes, then Random (0.0.61)', pausedPicker.names.join(', '));
   await shot('f4c-first-flight-pause-picker.png');
   // For the picture alone: a second roll after a Restart, the slider slid full right at 100 knots.
   if (shots) {
     const flightBefore = (await now()).flight;
     await hold(0, 0);
-    await s.click('#restart');
+    await s.click('#new-flight');
     await until((m) => window.fsg.picture.flight > m && window.fsg.picture.flying, flightBefore, 10000);
     await s.waitForTimeout(1500);
     await s.click('#brake');
@@ -2172,7 +2157,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     carries on from where it was, fetching nothing already on the device, and starts JSBSim on the fast build (the
 //     start marker is never set while it downloads). Each sheet is held back a little, so the first visit is closed
 //     with a third or more of Hawaii stored and the rest still to come.
-{
+if (part(13)) {
   const closing = await f4cContext({ viewport: { width: 852, height: 393 }, permissions: MOTION });
   const errs = [];
   const listen = (q) => { q.on('pageerror', (error) => errs.push(String(error))); q.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); };
@@ -2196,7 +2181,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const two = await closing.newPage();
   listen(two);
   await two.goto(base);
-  const line = await two.waitForFunction(() => { const l = document.getElementById('download'); return !l.hidden && /^Hawaii: \d+ of \d+ MB$/.test(l.textContent) && l.textContent; }, null, { timeout: 10000 }).then((h) => h.jsonValue(), () => null);
+  const line = await two.waitForFunction(() => { const l = document.getElementById('status-text'); return /^Hawaii: \d+ of \d+ MB$/.test(l.textContent) && l.textContent; }, null, { timeout: 10000 }).then((h) => h.jsonValue(), () => null);
   const resumed = await on(two).ready();
   slow = 0;
   const again = sheets.filter((name) => stored.has(name)), js2 = await on(two).jsbsim(), h2 = await two.evaluate(() => window.fsg.hawaii);
@@ -2210,7 +2195,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 
 // 14. The whole of Hawaii, 173 MB, once (milestone 4, pull request 5), as GitHub Pages serves it: the download
 //     finishes, every sheet fetched once and stored, and the Worker reads 8R from it.
-{
+if (part(14)) {
   whole = true;
   sheets.length = 0;
   const big = await f4cContext({ viewport: { width: 852, height: 393 }, serviceWorkers: 'block', permissions: MOTION });
@@ -2221,8 +2206,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await b.addInitScript(() => { try { localStorage.setItem('fsg.dev', 'on'); } catch { /* not yet on the page's origin */ } });
   const from = Date.now();
   await b.goto(base);
-  const line = await b.waitForFunction(() => { const l = document.getElementById('download'); return !l.hidden && l.textContent; }, null, { timeout: 10000 }).then((h) => h.jsonValue(), () => null);
-  const done = await b.waitForFunction(() => !document.getElementById('fly').disabled && window.fsg.hawaii.eightRFt !== null, null, { timeout: 600000 }).then(() => true, () => false);
+  const line = await b.waitForFunction(() => { const l = document.getElementById('status-text'); return /^Hawaii/.test(l.textContent) && l.textContent; }, null, { timeout: 10000 }).then((h) => h.jsonValue(), () => null);
+  const done = await b.waitForFunction(() => !document.getElementById('new-flight').disabled && window.fsg.hawaii.eightRFt !== null, null, { timeout: 600000 }).then(() => true, () => false);
   const seconds = (Date.now() - from) / 1000, h = await b.evaluate(() => window.fsg.hawaii);
   const kept = await b.evaluate(async () => (await (await caches.open('fsg-hawaii')).keys()).length);
   const box14 = await b.locator('#dev').textContent();
@@ -2258,7 +2243,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     numbers, swung the nose 25 degrees either side and ran into the ridge's south-east end in its turn, so it reads the
 //     newest state, damps the nose, and flies to 3,500 ft a little past half throttle, east over Honolulu to 11 km and then
 //     straight for a point 1.5 km south-west of the crest's north-west end, turning onto the ridge from the leeward side.
-{
+if (part(15)) {
   const ctx = await f4cContext({ viewport: { width: 852, height: 393 }, permissions: MOTION });
   const errs = [];
   const h = await ctx.newPage();
@@ -2271,7 +2256,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   await ctx.setOffline(true);
   await h.reload();
   const offlineReady = await on(h).ready();
-  check(offlineReady, 'Hawaii on screen: offline, the app opens and Fly is ready');
+  check(offlineReady, 'Hawaii on screen: offline, the app opens and New flight is ready');
   await h.evaluate(madeUpDevice);
   // The made-up pilot. window.ap: null, hands off; { back } holds that tilt back; { nose } holds the nose that many degrees
   // up; { feet } holds that height above the sea. With { heading } or { to: [north, east] metres } it steers in the air,
@@ -2325,7 +2310,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
     await h.evaluate(() => { document.getElementById('dev').style.visibility = ''; });
   };
 
-  check(await on(h).fly(), 'offline, Fly shows the flight within 3 s');
+  check(await on(h).fly(), 'offline, New flight shows the flight within 3 s');
   await h.waitForTimeout(800);
   const numbers = await now();
   check(parked(numbers) && Math.abs(numbers.eastFt - START_EAST_FT) < 1 && Math.abs(numbers.northFt) < 1 && Math.abs(numbers.headingDeg - 90) < 0.1 && numbers.start?.headingDeg === 90,
@@ -2394,7 +2379,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     this visit is served and the place the newest state has the jet; "at Honolulu" is the jet within 3 km of
 //     Honolulu's dot. The map is looked at from Settings before the first flight, and from Pause in flight; the turn is
 //     to portrait and back, paused. In flight the HUD's steerpoint is read: "0.9 > HNL", as tests/hud.test.js has it.
-{
+if (part(16)) {
   const { extent, wholeView, zoomView, toMap, airports } = await import('../../src/map.js');
   const served = JSON.parse(oahuIndex), chain = extent(served), honolulu = airports(served).find((f) => f.airport === 'PHNL');
   const ctx = await f4cContext({ viewport: { width: 852, height: 393 }, permissions: MOTION });
@@ -2403,7 +2388,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   h.on('pageerror', (error) => errs.push(String(error)));
   h.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await h.goto(base);
-  check(await on(h).ready(), 'the map: the app opens and Fly is ready');
+  check(await on(h).ready(), 'the map: the app opens and New flight is ready');
   // The jet on the map: the pixels of the HUD's green (#7cff4f), their middle in points, with where the map shows it.
   const looked = () => h.evaluate(() => {
     const c = document.getElementById('map'), ratio = c.width / c.clientWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
@@ -2430,12 +2415,11 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const says = (m, at) => `${m.n} green pixels, their middle ${at.off.toFixed(1)} pt from where the map puts the jet (${at.want.x.toFixed(0)}, ${at.want.y.toFixed(0)} on a ${m.width} by ${m.height} map), ${(at.toDot / 1000).toFixed(2)} km and ${at.dotPx.toFixed(0)} pt from Honolulu's dot`;
   const shot = async (name) => { if (shots) { await h.waitForTimeout(2500); await h.screenshot({ path: join(shots, name) }); } };
 
-  // From Settings, before the first flight.
-  await h.click('#settings');
+  // The map tab, before the first flight.
   const drawn = await jetDrawn();
   let m = await looked(), at = placed(m, false);
   check(drawn && await h.locator('#map').isVisible() && m.label === 'Zoom in' && at.off <= 4 && at.toDot < 3000,
-    'Settings, before the first flight: the pause screen shows the map, zoomed out, with the jet at Honolulu', says(m, at));
+    'before the first flight: the menu shows the map, zoomed out, with the jet at Honolulu', says(m, at));
   await shot('map.png');
   await h.click('#map');
   m = await looked(); at = placed(m, true);
@@ -2447,7 +2431,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 
   // In flight: the HUD's steerpoint, and the map from Pause.
   await h.evaluate(madeUpDevice);
-  check(await on(h).fly('#resume'), 'Fly from the pause screen opened with Settings');
+  check(await on(h).fly(), 'New flight');
   await h.waitForTimeout(1000);
   const steer = await h.evaluate(() => window.fsg.picture.reading?.steer ?? null);
   check(steer !== null && `${steer.range.toFixed(1)} > ${steer.name}` === '0.9 > HNL' && Math.abs(steer.bearing - 84) <= 2,
@@ -2457,12 +2441,6 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const paused = await jetDrawn();
   m = await looked(); at = placed(m, false);
   check(paused && (await on(h).mode()) === 'paused' && m.label === 'Zoom in' && at.off <= 4 && at.toDot < 3000, 'Pause in flight: the map, zoomed out, with the jet at Honolulu', says(m, at));
-  const menu = await h.evaluate(() => {
-    const box = (s) => document.querySelector(s).getBoundingClientRect();
-    return { card: box('#screen-pause .card'), map: box('#screen-pause .map'), height: innerHeight };
-  });
-  check(menu.card.bottom <= 12 + 348 && menu.map.right <= menu.card.left,
-    'the menu still fits 348 points, on the map\'s right (JSBSim\'s credit, under it to 0.0.53, is on the start screen since 0.0.54)', `the menu ${Math.round(menu.card.left)} to ${Math.round(menu.card.right)} across and down to ${Math.round(menu.card.bottom)} px; the map ${Math.round(menu.map.left)} to ${Math.round(menu.map.right)} across`);
   // A turn of the device, to portrait and back, paused.
   await h.setViewportSize({ width: 393, height: 852 });
   await h.waitForTimeout(500);
@@ -2495,7 +2473,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     jet's green within 4 pt of where src/map.js puts the jet, and the jet within 3 km of that airport's dot; "the
 //     screen it was asked from stays up until the ground there is ready" is looked at every 20 ms from the tap until
 //     the flight runs: some screen is up at every look. The made-up device is held level throughout.
-{
+if (part(17)) {
   whole = true;
   const { extent, wholeView, toMap, airports } = await import('../../src/map.js');
   const { runwayEnds, runwayStart } = await import('../../src/sim/world.js');
@@ -2507,9 +2485,9 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   r.on('pageerror', (error) => errs.push(String(error)));
   r.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await r.goto(base);
-  const ready = await r.waitForFunction(() => !document.getElementById('fly').disabled && window.fsg.hawaii.eightRFt !== null, null, { timeout: 600000 }).then(() => true, () => false);
+  const ready = await r.waitForFunction(() => !document.getElementById('new-flight').disabled && window.fsg.hawaii.eightRFt !== null, null, { timeout: 600000 }).then(() => true, () => false);
   const all = await r.evaluate(() => window.fsg.hawaii);
-  check(ready && all.have === all.total && Math.round(all.total / 1e6) === wholeMB, 'random runway: the whole of Hawaii is in the store, and Fly is ready', `${Math.round(all.have / 1e6)} of ${Math.round(all.total / 1e6)} MB`);
+  check(ready && all.have === all.total && Math.round(all.total / 1e6) === wholeMB, 'random runway: the whole of Hawaii is in the store, and New flight is ready', `${Math.round(all.have / 1e6)} of ${Math.round(all.total / 1e6)} MB`);
   await r.evaluate(madeUpDevice);
 
   // Which of the 54 starts a flight is parked on, and how well.
@@ -2528,7 +2506,8 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
         const p = window.fsg.picture;
         if (p.flying && p.flight > window.screenWatch.before && p.states > 0) { window.screenWatch.ms = performance.now() - window.screenWatch.from; clearInterval(id); return; }
         window.screenWatch.looks++;
-        if ([...document.querySelectorAll('.screen')].every((el) => el.hidden)) window.screenWatch.bare++;
+        // (Under way, but its first state not here yet, is not a bare screen: a busy machine shows that moment, on 0.0.65 too.)
+        if (document.getElementById('menu').hidden && !(p.flying && p.flight > window.screenWatch.before)) window.screenWatch.bare++;
       }, 20);
     }, before);
     await r.click(button);
@@ -2559,28 +2538,21 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   const switchIs = () => r.evaluate(() => document.getElementById('random-switch').getAttribute('aria-checked'));
   const shot = async (name) => { if (shots) { await r.waitForTimeout(2500); await r.screenshot({ path: join(shots, name) }); } };
 
-  // Settings: the switch, between HUD and Crash override, off; the menu fits. (To 0.0.51 the Airplane row was not shown,
-  // the list having one airplane; since 0.0.52 it is, in Settings, first: part 11.)
-  await r.click('#settings');
-  const menu = await r.evaluate(() => {
-    const rows = [...document.querySelectorAll('#screen-pause .card .row')].filter((el) => el.checkVisibility()).map((el) => el.querySelector('span').textContent);
-    const card = document.querySelector('#screen-pause .card').getBoundingClientRect();
-    return { rows, bottom: card.bottom, airplane: document.getElementById('aircraft').closest('.row').checkVisibility(), saved: localStorage.getItem('fsg.randomRunway') };
-  });
-  // Since 0.0.44 (milestone 4.5, pull request 12) Advanced Trim is the fifth switch, above Debug overlay.
-  check(menu.rows.join(', ') === 'Airplane, HUD, Random runway, Crash override, Advanced trim, Debug overlay' && menu.airplane && (await switchIs()) === 'false' && menu.saved === 'off',
-    'Settings: the Random runway switch, off, between HUD and Crash override; the Airplane row first, as the owner ordered them', `${menu.rows.join(', ')}; the switch ${await switchIs()}, saved ${menu.saved}`);
-  check(menu.bottom <= 12 + 348, 'the menu fits 348 points', `it ends ${Math.round(menu.bottom)} px down`);
+  // Settings: the switch, between HUD and Crash override, off.
+  await r.click('#to-settings');
+  const rows = await r.locator('#switches button').allTextContents(), savedAs = await r.evaluate(() => localStorage.getItem('fsg.randomRunway'));
+  check(rows.join(', ') === 'HUD, Random runway, Crash override, Advanced trim, Debug overlay' && (await switchIs()) === 'false' && savedAs === 'off',
+    'Settings: the Random runway switch, off, between HUD and Crash override', `${rows.join(', ')}; the switch ${await switchIs()}, saved ${savedAs}`);
   await r.click('#random-switch');
   check((await switchIs()) === 'true' && (await r.evaluate(() => localStorage.getItem('fsg.randomRunway'))) === 'on', 'a tap turns it on, and it is kept as fsg.randomRunway');
   await shot('random-settings.png');
 
   // Switch on, Fly: a runway end that is not 8R.
   let flight = (await on(r).flight()).flight;
-  const first = await tapAndWatch('#resume', flight);
+  const first = await tapAndWatch('#new-flight', flight);
   const one = parkedOn(first.f);
-  check(first.flew && one.ok && one.name !== 'PHNL 08R', 'switch on, Fly: parked on a runway end that is not 8R, tyres within 1 in of it', one.says);
-  check(first.watch.bare === 0, 'the screen it was asked from stays up until the ground there is ready', `${first.watch.looks} looks over ${first.watch.ms?.toFixed(0)} ms from the tap to the flight, ${first.watch.bare} with no screen up`);
+  check(first.flew && one.ok && one.name !== 'PHNL 08R', 'switch on, New flight: parked on a runway end that is not 8R, tyres within 1 in of it', one.says);
+  check(first.watch.bare === 0, 'the menu stays up until the ground there is ready', `${first.watch.looks} looks over ${first.watch.ms?.toFixed(0)} ms from the tap to the flight, ${first.watch.bare} with no screen up`);
   await shot('random-first.png');
   let map = await onMap(one.at);
   check(map.ok, 'the map\'s jet is on that airport', map.says);
@@ -2588,25 +2560,27 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 
   // Restart: another.
   flight = first.f.flight;
-  const second = await tapAndWatch('#restart', flight);
+  const second = await tapAndWatch('#new-flight', flight);
   const two = parkedOn(second.f);
-  check(second.flew && second.f.flight === flight + 1 && two.ok && two.name !== one.name, 'Restart: another runway end, parked on it', two.says);
-  check(second.watch.bare === 0, 'and the pause screen stays up until the ground there is ready', `${second.watch.looks} looks over ${second.watch.ms?.toFixed(0)} ms, ${second.watch.bare} with no screen up`);
+  check(second.flew && second.f.flight === flight + 1 && two.ok && two.name !== one.name, 'New flight again: another runway end, parked on it', two.says);
+  check(second.watch.bare === 0, 'and the menu stays up until the ground there is ready', `${second.watch.looks} looks over ${second.watch.ms?.toFixed(0)} ms, ${second.watch.bare} with no screen up`);
   map = await onMap(two.at);
   check(map.ok, 'the map\'s jet is on that airport', map.says);
 
-  // Switch off, Restart: 8R.
+  // Switch off, New flight: 8R.
+  await r.click('#to-settings');
   await r.click('#random-switch');
   flight = second.f.flight;
-  const third = await tapAndWatch('#restart', flight);
+  const third = await tapAndWatch('#new-flight', flight);
   const three = parkedOn(third.f);
-  check(third.flew && (await switchIs()) === 'false' && three.ok && three.name === 'PHNL 08R' && parked(third.f), 'switch off, Restart: 8R at Honolulu', `${three.says}; ${where(third.f)}`);
+  check(third.flew && (await switchIs()) === 'false' && three.ok && three.name === 'PHNL 08R' && parked(third.f), 'switch off, New flight: 8R at Honolulu', `${three.says}; ${where(third.f)}`);
 
   // Kept across a reload: on, then reload.
   await r.click('#pause');
+  await r.click('#to-settings');
   await r.click('#random-switch');
   await r.reload();
-  check(await on(r).ready(), 'reloaded: Fly is ready');
+  check(await on(r).ready(), 'reloaded: New flight is ready');
   check((await switchIs()) === 'true', 'the switch is kept across a reload', `it reads ${await switchIs()}`);
   await r.evaluate(() => { document.getElementById('random-switch').click(); });   // left off, as it was found
   check(errs.length === 0, 'no page errors or console errors with random runway', errs.join(' | '));
@@ -2629,7 +2603,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
 //     And the owner's place for it (8 December 2026): bottom left, inboard of the throttle, the word "Trim" alone, a
 //     button the size of the others (64 by 44 points). Held on the runway, where the copilot does not trim, it does
 //     not light. The debug overlay covers none of the controls, and says the speed the phone level holds.
-{
+if (part(18)) {
   const errs = [];
   const visit = async (size, inset, { trim = 'on' } = {}) => {
     const ctx = await f4cContext({ viewport: size, hasTouch: true, serviceWorkers: 'block', permissions: MOTION });
@@ -2723,6 +2697,7 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       const flightOf = () => p.evaluate(() => window.fsg.picture.flight);
       const flightWas = await flightOf();
       await p.click('#pause');
+      await p.click('#to-settings');
       await p.click('#copilot-trim');
       await p.waitForFunction(() => !window.fsg.copilotTrim.flying, null, { timeout: 5000 }).catch(() => {});
       const pausedOff = await copilotOf(p);
@@ -2731,9 +2706,10 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       const resumed = await copilotOf(p), offLine = await p.locator('#dev').textContent();
       check(!pausedOff.flying && !resumed.on && !resumed.flying && resumed.said === null && !(await p.locator('#trim').isVisible()) && (await p.evaluate(() => window.fsg.pilot.trim)) === false
         && (await on(p).mode()) === 'flying' && (await flightOf()) === flightWas && !offLine.includes('level holds'),
-        'switched off on the pause screen in flight: on Resume there is no Trim button and the flight does not fly Advanced Trim, with no Restart; the overlay says no level speed',
+        'switched off in Settings, paused in flight: on Resume there is no Trim button and the flight does not fly Advanced Trim, with no new flight; the overlay says no level speed',
         `${JSON.stringify(resumed)}; flight ${flightWas} to ${await flightOf()}; ${offLine.split('\n').find((l) => l.startsWith('heading'))}`);
       await p.click('#pause');
+      await p.click('#to-settings');
       await p.click('#copilot-trim');
       await p.waitForFunction(() => window.fsg.copilotTrim.flying, null, { timeout: 5000 }).catch(() => {});
       await p.click('#resume');
@@ -2741,29 +2717,30 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
       await p.waitForTimeout(300);
       const backOn = await copilotOf(p), onLine = await p.locator('#dev').textContent();
       check(backOn.on && backOn.flying && backOn.said && Math.abs(backOn.said.knots - 200) <= 5 && (await p.locator('#trim').isVisible()) && (await flightOf()) === flightWas && onLine.includes('level holds'),
-        'turned on again on the pause screen: on Resume the Trim button is there and the same flight flies Advanced Trim, parked in takeoff trim; the overlay says the level speed',
+        'turned on again in Settings: on Resume the Trim button is there and the same flight flies Advanced Trim, parked in takeoff trim; the overlay says the level speed',
         `${JSON.stringify(backOn)}; flight ${await flightOf()}; ${onLine.split('\n').find((l) => l.startsWith('heading'))}`);
       // Off again, then a Restart: the new flight starts as the switch is.
       await p.click('#pause');
+      await p.click('#to-settings');
       await p.click('#copilot-trim');
-      await p.click('#restart');
+      await p.click('#new-flight');
       await p.waitForFunction((was) => window.fsg.mode === 'flying' && window.fsg.picture.flight !== was, flightWas, { timeout: 15000 }).catch(() => {});
       const restarted = await copilotOf(p);
       check(!restarted.on && !restarted.flying && restarted.said === null && !(await p.locator('#trim').isVisible()) && (await flightOf()) !== flightWas,
-        'off, then Restart: the new flight starts on Simple Trim, with no Trim button', `${JSON.stringify(restarted)}; flight ${await flightOf()}`);
+        'off, then New flight: the new flight starts on Simple Trim, with no Trim button', `${JSON.stringify(restarted)}; flight ${await flightOf()}`);
       await p.reload();
       await on(p).ready();
       check((await p.evaluate(() => localStorage.getItem('fsg.copilotTrim'))) === 'off' && (await p.locator('#copilot-trim').getAttribute('aria-checked')) === 'false', 'the switch is kept across a reload (fsg.copilotTrim): still off');
       // In Settings before Fly: the flight already parked is told, and Fly flies it (to 0.0.52 Fly made a new flight for it).
       const parkedWas = await flightOf();
-      await p.click('#settings');
+      await p.click('#to-settings');
       await p.click('#copilot-trim');
       await p.waitForFunction(() => window.fsg.copilotTrim.flying, null, { timeout: 5000 }).catch(() => {});
       const told = await copilotOf(p);
-      await on(p).fly('#resume');
+      await on(p).fly();
       const flownOn = await copilotOf(p);
       check(told.flying && flownOn.on && flownOn.flying && (await p.locator('#trim').isVisible()) && (await flightOf()) === parkedWas,
-        'turned on in Settings before Fly: the flight already parked is switched, and Fly flies it on Advanced Trim', `${JSON.stringify(flownOn)}; flight ${parkedWas} to ${await flightOf()}`);
+        'turned on in Settings before New flight: the flight already parked is switched, and it is flown on Advanced Trim', `${JSON.stringify(flownOn)}; flight ${parkedWas} to ${await flightOf()}`);
     }
     await ctx.close();
   }
@@ -2783,9 +2760,144 @@ check(sheets.length === 0 && Math.abs((await page.evaluate(() => window.fsg.hawa
   check(errs.length === 0, 'no page errors or console errors with Copilot\'s Trim', errs.join(' | '));
 }
 
-{
+// 19. The one menu screen (milestone 7.1, pull request 2; docs/milestones/7.1.md, PR 2), on an iPhone 16 with its safe
+//     areas and on the smallest landscape iPhone, with an update offered: in every state that can be brought about here,
+//     and on every tab, nothing overlaps or runs off, every target is 44 points or more, every status line fits its
+//     place, and the page does not scroll. Its opening on Map, its buttons and its words are checked where parts 1 to 10
+//     come to them. The checks of the layout are the mockup's (mockup/check.chromium.mjs). And the request for motion is
+//     the first thing in the New flight tap.
+if (part(19)) {
+  // What is wrong with the screen as it stands. (The debug overlay is off: it lies over the map on purpose.)
+  const faults = (inset) => {
+    const out = [], shown = (el) => el.checkVisibility({ visibilityProperty: true });
+    const name = (el) => el.id || el.getAttribute('aria-label') || el.textContent.trim();
+    const inside = (r) => r.left >= inset.left - 0.5 && r.top >= inset.top - 0.5 && r.right <= innerWidth - inset.right + 0.5 && r.bottom <= innerHeight - inset.bottom + 0.5;
+    const targets = [...document.querySelectorAll('button')].filter(shown).map((el) => [el, el.getBoundingClientRect()]);
+    for (const [el, r] of targets) {
+      if (r.width < 44 || r.height < 44) out.push(`${name(el)} is ${r.width.toFixed(0)} by ${r.height.toFixed(0)}`);
+      if (!inside(r)) out.push(`${name(el)} is off the screen`);
+      if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) out.push(`${name(el)}'s words are cut off`);
+    }
+    // Every run of words, as drawn, and every target: none on another, but for a target's own words.
+    const words = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const el = walk.currentNode.parentElement;
+      if (!walk.currentNode.data.trim() || !shown(el) || el.closest('button, script, style')) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walk.currentNode);
+      for (const r of range.getClientRects()) words.push([el, r]);
+    }
+    for (const [el, r] of words) if (!inside(r)) out.push(`"${el.textContent.slice(0, 20)}" is off the screen`);
+    const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+    const isWords = (el) => words.some(([w]) => w === el), things = [...targets, ...words];
+    things.forEach(([a, r], i) => { for (const [b, q] of things.slice(i + 1)) if (a !== b && over(r, q) && !(isWords(a) && isWords(b))) out.push(`${name(a)} is on ${name(b)}`); });
+    const status = document.getElementById('status').getBoundingClientRect();
+    for (const [el, r] of words) if (el.closest('#status') && (r.top < status.top - 1 || r.bottom > status.bottom + 1)) out.push(`the status "${el.textContent}" does not fit`);
+    const page = document.scrollingElement;
+    scrollTo(0, 50);
+    if (page.scrollTop || page.scrollHeight > innerHeight || page.scrollWidth > innerWidth) out.push('the page scrolls');
+    return [...new Set(out)];
+  };
+  const errs = [];
+  for (const [size, inset, name] of [[{ width: 852, height: 393 }, { top: 0, right: 59, bottom: 21, left: 59 }, 'iPhone 16'], [{ width: 667, height: 375 }, { top: 0, right: 0, bottom: 0, left: 0 }, 'the smallest']]) {
+    const visit = async (options = {}) => {
+      const ctx = await f4cContext({ viewport: size, deviceScaleFactor: 2, hasTouch: true, serviceWorkers: 'block', permissions: MOTION, ...options });
+      await ctx.route('**/style.css', async (route) => {
+        const res = await route.fetch();
+        await route.fulfill({ response: res, body: (await res.text()).replace(/env\(safe-area-inset-(\w+), 0px\)/g, (_, side) => `${inset[side]}px`) });
+      });
+      const p = await ctx.newPage();
+      p.on('pageerror', (error) => errs.push(String(error)));
+      return { ctx, p };
+    };
+    // Every tab as the screen stands, an update offered; and the status line 5% wider, since the phone's own type is not this machine's.
+    const fits = async (p, state) => {
+      const wrong = [], said = await statusOf(p);
+      await p.evaluate(() => { document.getElementById('update').hidden = document.getElementById('dot').hidden = false; });
+      for (const tab of ['map', 'airplane', 'settings']) {
+        await p.click(`#to-${tab}`);
+        for (const wider of [false, true]) {
+          await p.evaluate((on) => { document.getElementById('status').style.letterSpacing = on ? '0.025em' : ''; }, wider);
+          wrong.push(...(await p.evaluate(faults, inset)).map((what) => `${tab}${wider ? ', wider type' : ''}: ${what}`));
+        }
+        await p.evaluate(() => { document.getElementById('status').style.letterSpacing = ''; });
+        if (shots) { await p.waitForTimeout(tab === 'map' ? 600 : 100); await p.screenshot({ path: join(shots, `menu-${name.replace(' ', '-')}-${state.replaceAll(' ', '-')}-${tab}.png`) }); }
+      }
+      check(!wrong.length, `the menu on ${name}, ${state}: nothing overlaps or runs off, every target is 44 points or more, and the status line fits`, wrong.join('; ') || `"${`${said.title} ${said.line}`.trim()}"`);
+      await p.click('#to-map');
+    };
+
+    // Downloading, then stopped: six sheets come and the rest are held on their way, then fail.
+    {
+      const { ctx, p } = await visit();
+      let came = 0, cut = null, back = false;
+      const lost = new Promise((done) => { cut = done; });
+      await ctx.route(/\/terrain\/hawaii\/.*\.bin/, async (route) => { if (back || came++ < 6) return route.continue(); await lost; return route.abort(); });
+      await p.goto(base);
+      await p.waitForFunction(() => /^Hawaii: [1-9]/.test(document.getElementById('status-text').textContent), null, { timeout: 20000 });
+      await fits(p, 'downloading');
+      cut();
+      const stopped = await p.waitForFunction(() => /^Hawaii’s download stopped/.test(document.getElementById('status-text').textContent), null, { timeout: 20000 }).then(() => true, () => false);
+      await p.waitForTimeout(1500);
+      const said = await statusOf(p);
+      check(stopped && said.line === 'Hawaii’s download stopped. It carries on when the device is back online.' && !(await menuOf(p)).newFlight, `${name}: the download stops, and the status line says so and goes on saying so`, `"${said.line}"`);
+      await fits(p, 'download stopped');
+      back = true;
+      await p.evaluate(() => window.dispatchEvent(new Event('online')));
+      check(await on(p).ready() && (await statusOf(p)).line === 'Hold the device like a steering wheel.', `${name}: back online it carries on, and New flight is ready`);
+      await ctx.close();
+    }
+    // Ready, refused, then allowed: paused, and with each of the crashes' words. What the tap asks for is written down in order.
+    {
+      const { ctx, p } = await visit();
+      await p.addInitScript(() => {
+        window.asked = [];
+        window.answer = 'denied';
+        DeviceOrientationEvent.requestPermission = () => { window.asked.push('motion'); return Promise.resolve(window.answer); };
+        if (navigator.wakeLock) navigator.wakeLock.request = () => { window.asked.push('wake lock'); return Promise.reject(new Error('none here')); };
+      });
+      await p.goto(base);
+      await on(p).ready();
+      await fits(p, 'ready');
+      const islands = await p.evaluate(() => { const { clientWidth: w, clientHeight: h } = document.getElementById('map'), m = Math.max(491520 / w, 327680 / h); return [491520 / m, 327680 / m]; });
+      const least = size.width === 852 ? [520, 345] : [455, 300];
+      check(islands[0] >= least[0] && islands[1] >= least[1], `${name}: the islands are drawn ${least.join(' by ')} points or more`, islands.map((x) => x.toFixed(0)).join(' by '));
+      const asked = await p.evaluate(() => { document.getElementById('new-flight').click(); return [...window.asked]; });
+      check(asked[0] === 'motion', `${name}: the request for motion is the first thing in the New flight tap, before the tap is over`, asked.join(', '));
+      await p.waitForFunction(() => /denied/.test(document.getElementById('status-title').textContent), null, { timeout: 5000 }).catch(() => {});
+      await fits(p, 'motion denied');
+      await p.evaluate(() => { window.answer = 'granted'; });
+      check(await on(p).fly(), `${name}: allowed at the next tap, it flies`);
+      await p.click('#pause');
+      await fits(p, 'paused');
+      await p.evaluate(() => { document.getElementById('recenter').textContent = 'Recentered ✓'; });
+      check(await p.evaluate(() => { const b = document.getElementById('recenter'); return b.scrollWidth <= b.clientWidth; }), `${name}: "Recentered ✓" fits its button`);
+      for (const ended of [{ reason: 'hard impact', closingFpm: 28888 }, { reason: 'water' }]) {
+        await p.evaluate(async (why) => {
+          const { status } = (await import('./src/ui/menu.js')).menuFor({ hawaii: {}, mode: 'crashed', ended: why });
+          document.getElementById('status-title').textContent = status.title;
+          document.getElementById('status-text').textContent = status.text;
+        }, ended);
+        await fits(p, `crashed ${ended.reason}`);
+      }
+      await ctx.close();
+    }
+    // Something went wrong: JSBSim's Worker does not load.
+    {
+      const { ctx, p } = await visit();
+      await ctx.route('**/src/sim/worker.js', (route) => route.abort());
+      await p.goto(base);
+      await p.waitForFunction(() => window.fsg?.mode === 'crashed', null, { timeout: 30000 }).catch(() => {});
+      await fits(p, 'something went wrong');
+      await ctx.close();
+    }
+  }
+  check(errs.length === 0, 'no page errors with the menu', errs.join(' | '));
+}
+
+if (part(1) && part(7)) {
   const places = Object.entries(overlayPlaces), [, first] = places[0];
-  check(places.length === 4 && places.every(([, at]) => Math.abs(at.left - first.left) < 1 && Math.abs(at.fromBottom - first.fromBottom) < 1), 'the debug overlay is in one place on the start, flight, pause and crashed screens',
+  check(places.length === 4 && places.every(([, at]) => Math.abs(at.left - first.left) < 1 && Math.abs(at.fromBottom - first.fromBottom) < 1), 'the debug overlay is in one place at launch, in flight, paused and after a failure',
     places.map(([name, at]) => `${name}: ${at.left.toFixed(0)} px from the left, ${at.fromBottom.toFixed(0)} from the bottom`).join('; '));
 }
 check(errors.length === 0, 'no console errors', errors.join(' | '));

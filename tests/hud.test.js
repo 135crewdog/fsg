@@ -317,11 +317,11 @@ test('in a bank, the tape follows where the swung view really looks', async () =
   }
 });
 
-test('the pause screen has the HUD and debug overlay switches, kept as fsg.hud and fsg.dev', () => {
+test('the menu\'s Settings has the HUD and debug overlay switches, kept as fsg.hud and fsg.dev', () => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  const pause = page.slice(page.indexOf('id="screen-pause"'), page.indexOf('id="screen-crashed"'));
-  assert.ok(pause.includes('id="hud-switch"') && pause.includes('id="dev-switch"'), 'both switches are on the pause screen');
+  const settings = page.slice(page.indexOf('id="tab-settings"'), page.indexOf('id="column"'));
+  assert.ok(settings.includes('id="hud-switch"') && settings.includes('id="dev-switch"'), 'both switches are in Settings');
   assert.ok(main.includes("'fsg.hud'") && main.includes("'fsg.dev'"), 'the choices are kept under fsg. keys');
 });
 
