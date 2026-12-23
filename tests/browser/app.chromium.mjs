@@ -179,7 +179,7 @@ const isPaused = (m) => onTheMap(m) && m.resume && m.recenter && m.newFlight && 
 // The Airplane tab (since 0.0.68, milestone 7.1, pull request 4, one airplane at a time, with an arrow either side; a list
 // of the names before it, and the lines that read its rows now read the card): each pick, in the arrows' order, by the
 // name on its card.
-const CARDS = { f4c: 'F-4C Phantom II', p51d: 'P-51D Mustang', kc135r: 'KC-135R Stratotanker', b26b: 'B-26B Marauder', random: 'Random' };
+const CARDS = { f4c: 'F-4C Phantom II', p51d: 'P-51D Mustang', kc135r: 'KC-135R Stratotanker', b26b: 'B-26B Marauder', f35a: 'F-35A Lightning II', random: 'Random' };
 /** The airplane the Airplane tab shows: its name for the app, and as its card reads. */
 const checkedOf = (p) => p.evaluate(() => ({ value: document.getElementById('airplane').dataset.model, reads: document.getElementById('airplane-name').textContent }));
 /** Pick an airplane on its tab, as a pilot does, by the arrow: it waits for New flight (since 0.0.67; to 0.0.66 the app opened afresh). */
@@ -1531,9 +1531,14 @@ if (part(10)) {
 //     the network off after one visit, every airplane still flies; no console errors. The lines above that say a pick opens
 //     the app afresh, and that the picker is dead until New flight is live (a reload then would have left JSBSim's start
 //     marker set), went with the reload.
+//     Version 0.0.69 (milestone 8, docs/milestones/8.md, pull request 6): the F-35A joins them, fifth. The plan's lines: it
+//     starts on 8R with the gear and flaps down and the brakes on, with Gear, Boards and Brakes, the rudder slider and the
+//     throttle's stripes above MIL; no flap rocker, no Trim button, and no Advanced trim row in Settings while it is the
+//     airplane; one plume, lit by the afterburner; the HUD reads IDLE, "RPM nn%", MIL and "AB nn%"; a change to it and from
+//     it loads no page; it flies with the network off after one visit.
 if (part(11)) {
-  const NAMES = ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'Random'], MODELS = ['f4c', 'p51d', 'kc135r', 'b26b', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
-  const AIRPLANES = MODELS.slice(0, -1), TAKEOFF_READS = { f4c: '1/2', p51d: '1/2', kc135r: '20°', b26b: '30°' };   // each airplane's rocker as a flight starts: which one is parked
+  const NAMES = ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'F-35A', 'Random'], MODELS = ['f4c', 'p51d', 'kc135r', 'b26b', 'f35a', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
+  const AIRPLANES = MODELS.slice(0, -1), TAKEOFF_READS = { f4c: '1/2', p51d: '1/2', kc135r: '20°', b26b: '30°', f35a: '' };   // each airplane's rocker as a flight starts: which one is parked (the F-35A has none, and its word is left empty)
   const P51D_STANDING_DEG = 14.79;   // src/sim/aircraft/p51d.js, standingPitchDeg: its nose up as it stands on its three wheels
   const KC135R_DETENT = Math.sqrt(((60 / 102) ** 2 - 0.07) / 0.93);   // src/sim/aircraft/kc135r.js, detent: the throttle at 60% N1
   const picking = await browser.newContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 2, permissions: MOTION });
@@ -1619,9 +1624,9 @@ if (part(11)) {
   check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
   // Its tab, before a flight: the arrow goes to every airplane by name, then Random, and round to the first again.
   const before = await row(), stepped11 = [];
-  for (let n = 0; n < 5; n++) { await k.click('#airplane-next'); stepped11.push((await checkedOf(k)).reads); }
+  for (let n = 0; n < MODELS.length; n++) { await k.click('#airplane-next'); stepped11.push((await checkedOf(k)).reads); }
   check(before.shown && before.reads === CARDS.f4c && !before.disabled && before.least >= 44 && [before.reads, ...stepped11].join(' | ') === [...Object.values(CARDS), CARDS.f4c].join(' | '),
-    'the Airplane tab, before a flight: the F-4C, and by the arrow the P-51D, the KC-135R, the B-26B, Random and the F-4C again; each arrow 44 points or more', `${before.reads}, ${stepped11.join(', ')}; the arrows ${before.least} px at the least`);
+    'the Airplane tab, before a flight: the F-4C, and by the arrow the P-51D, the KC-135R, the B-26B, the F-35A, Random and the F-4C again; each arrow 44 points or more', `${before.reads}, ${stepped11.join(', ')}; the arrows ${before.least} px at the least`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly(), 'New flight, from that tab: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
@@ -1844,6 +1849,68 @@ if (part(11)) {
   const bPaused = await row();
   check(bPaused.shown && bPaused.value === 'b26b', 'paused: the Airplane tab is on the B-26B', bPaused.reads);
 
+  // The F-35A (0.0.69): picked in flight, paused, from the B-26B's.
+  await pickPaused('f35a');
+  await k.evaluate(() => { window.held = { back: 0, clockwise: 0 }; });
+  check(await change('f35a'), 'New flight: the F-35A flies, with no page loaded', `${changes.at(-1)} ms`);
+  await k.waitForTimeout(800);
+  const flapsDown = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
+    f.surfaces.gear === 1 && f.surfaces.flaps === 1 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 1) < 1e-5 && f.ended === null;
+  const l = await flown(), lFramed = await k.evaluate(() => window.fsg.framed);
+  check(flapsDown(l) && Math.abs(noseUpDeg(l)) < 0.2 && l.pilot.brake === true,
+    'the F-35A on the numbers of 8R, level on its three wheels, its model\'s tyres on the runway within 1 in; gear and flaps down, brakes on', `${where(l)}; the nose ${noseUpDeg(l).toFixed(2)} degrees up`);
+  check(l.buttons.join(', ') === 'Gear, Boards, Brakes' && l.rudder && l.stripes && l.engines?.afterburner.length === 1 && l.plumes.length === 1 && !l.plumes[0].lit && l.propellerRpm === null,
+    'its own buttons: Gear, Boards and Brakes, no Flaps button and no rocker; the rudder slider; caution stripes on the throttle; one plume, out at idle',
+    `${l.buttons.join(', ')}; the slider ${l.rudder ? 'shown' : 'NOT SHOWN'}; stripes ${l.stripes}; ${l.plumes.length} plume`);
+  check(inPicture(lFramed), 'parked: all of the F-35A is in the picture', box(lFramed));
+  const lIdleLine = await powerLine();
+  if (shots) await k.screenshot({ path: join(shots, 'f35a-start.png') });
+  // Settings has no Advanced trim row while it is the airplane, and with that switch left on by another airplane it has no Trim button.
+  await k.click('#pause'); await k.click('#to-settings');
+  const lRow = await k.evaluate(() => ({ shown: document.getElementById('copilot-trim').checkVisibility(), others: ['hud-switch', 'random-switch', 'dev-switch'].every((id) => document.getElementById(id).checkVisibility()) }));
+  if (shots) await k.screenshot({ path: join(shots, 'f35a-settings.png') });
+  await k.evaluate(() => { document.getElementById('copilot-trim').click(); });   // on, as a visit with another airplane leaves it
+  await k.click('#new-flight');
+  await k.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, { timeout: 10000 });
+  await k.waitForTimeout(500);
+  const lTrim = await k.evaluate(() => ({ ...window.fsg.copilotTrim, button: document.getElementById('trim').checkVisibility() }));
+  check(!lRow.shown && lRow.others && lTrim.on && !lTrim.flying && !lTrim.button, 'Settings has no Advanced trim row while the F-35A is the airplane; with that switch left on by another airplane, it still has no Trim button', `${JSON.stringify(lRow)}; ${JSON.stringify(lTrim)}`);
+  await k.evaluate(() => { document.getElementById('copilot-trim').click(); });   // off again, as it was
+  // MIL, on the brakes: no plume, the HUD through its RPM to MIL. Then all of the throttle: one plume, and AB.
+  await k.evaluate(() => { window.said = new Set(); window.sayer = setInterval(() => { for (const w of window.hudSays) if (/^(RPM \d+%|AB \d+%|IDLE|MIL)$/.test(w)) window.said.add(w); }, 20); });
+  await thumbAt(0.72);
+  const lMil = await until(() => window.hudSays.includes('MIL'), null, 30000);
+  const lm = await flown(), lMilLine = await powerLine();
+  await thumbAt(1);
+  const lBurner = await until(() => window.hudSays.includes('AB 100%') && window.fsg.picture.plumes[0].lengthM > 4.7, null, 30000);
+  const lb = await flown(), lBurnerLine = await powerLine(), saidAll = await k.evaluate(() => { clearInterval(window.sayer); return [...window.said]; });
+  check(lMil && lm.pilot.throttle === 0.8 && !lm.plumes[0].lit && lBurner && lb.plumes[0].lit && saidAll.includes('IDLE') && saidAll.some((w) => /^RPM/.test(w)) && saidAll.includes('MIL') && saidAll.includes('AB 100%') && saidAll.some((w) => /^AB \d\d?%$/.test(w)),
+    'its HUD reads IDLE, "RPM nn%", MIL and "AB nn%"; its one plume is out at MIL and lit in the afterburner', `it wrote ${saidAll.slice(0, 4).join(', ')} ... ${saidAll.slice(-4).join(', ')}; the plume ${lm.plumes[0].lit ? 'LIT' : 'out'} at MIL, ${lb.plumes[0].lengthM.toFixed(2)} m long at full afterburner`);
+  check([lIdleLine, lMilLine, lBurnerLine].every(clearOf), 'the F-35A\'s power line overlaps no other HUD text and no control, at idle, MIL and in afterburner', [lIdleLine, lMilLine, lBurnerLine].map(told).join('; '));
+  if (shots) await k.screenshot({ path: join(shots, 'f35a-burner.png') });
+  // In the air: brakes off; full back tilt from 100 knots until every wheel is off, then the phone level, until it is 300 ft
+  // up (docs/milestones/8.md, pull request 5: off at 174 knots).
+  await k.click('#brake', { force: true });
+  await k.evaluate(() => { window.held = { back: 0, clockwise: 0, level: true }; });
+  const lRolled = await until(() => window.fsg.picture.knots >= 100, null, 90000);
+  await k.evaluate(() => { window.held = { back: 27, clockwise: 0, level: true }; });
+  const lOff = await until(() => window.fsg.picture.wheelsDown === 0, null, 60000);
+  await k.evaluate(() => { window.held = { back: 0, clockwise: 0, level: true }; });
+  const lUp = await until(() => window.fsg.picture.wheelsDown === 0 && window.fsg.picture.aboveGroundFt > 300 + 7.2, null, 60000);
+  const la = await flown(), laFramed = await k.evaluate(() => window.fsg.framed);
+  check(lRolled && lOff && lUp && la.ended === null && inPicture(laFramed),
+    'in the air (off with full back tilt, then the phone level, 300 ft up): all of the F-35A is in the picture',
+    `${lRolled ? '' : 'NEVER REACHED 100 KT; '}${lOff ? '' : 'NEVER OFF; '}${(la.aboveGroundFt - 7.2).toFixed(0)} ft up at ${la.knots.toFixed(0)} kt, the nose ${la.pitchDeg.toFixed(1)} degrees up, banked ${la.rollDeg.toFixed(1)}; ${box(laFramed)}`);
+  if (shots) await k.screenshot({ path: join(shots, 'f35a-air.png') });
+  // The gear up: the flaps go up with it, in JSBSim and on the model, by themselves.
+  await k.click('#gear', { force: true });
+  const lClean = await until(() => { const f = window.fsg.picture; return f.surfaces.gear === 0 && f.surfaces.flaps === 0 && Math.abs(f.model.flaps) < 1e-5; }, null, 30000);
+  const lc = await flown();
+  check(lClean, 'the Gear button up: the flaps go up with it by themselves, on the model too', `gear ${lc.surfaces.gear}, flaps ${lc.surfaces.flaps}, the model's flaps ${lc.model.flaps}`);
+  if (shots) await k.screenshot({ path: join(shots, 'f35a-clean.png') });
+  await k.click('#pause');
+  check((await row()).value === 'f35a', 'paused: the Airplane tab is on the F-35A');
+
   // Back to the F-4C: its five buttons and the caution stripes, on the numbers. (Picked on the pause screen in flight since
   // 0.0.54; to 0.0.53 in Settings, the only place the row was.)
   await pickPaused('f4c');
@@ -1870,7 +1937,7 @@ if (part(11)) {
   const holds = async () => { await k.waitForFunction(() => window.fsg.picture.settled, null, { timeout: 60000 }).catch(() => {}); await k.waitForTimeout(500); return k.evaluate(() => window.fsg.picture.held); };
   const swap = async (model) => { await k.click('#pause'); await pickOn(k, model); return change(model); };
   const swapped = [], held = [];
-  for (const model of ['p51d', 'f4c', 'kc135r', 'b26b', 'p51d', 'kc135r', 'b26b', 'f4c']) { swapped.push(await swap(model)); if (model === 'f4c') held.push(await holds()); }
+  for (const model of ['p51d', 'f4c', 'kc135r', 'b26b', 'f35a', 'kc135r', 'f35a', 'f4c']) { swapped.push(await swap(model)); if (model === 'f4c') held.push(await holds()); }
   check(swapped.every(Boolean) && held.length === 2 && held[1].geometries <= held[0].geometries && held[1].textures <= held[0].textures && held[0].geometries > 0,
     'after eight changes of airplane the renderer holds no more geometries and textures than after two', `${JSON.stringify(held[0])} after two, ${JSON.stringify(held[1])} after eight; each change ${changes.slice(-8).join(', ')} ms from the tap until it flies, drawn in software`);
   // The map draws the airplane that is flying, not the one before: its green on the map, zoomed in, for each of two.
@@ -2939,7 +3006,7 @@ if (part(19)) {
 }
 
 // 20. The Airplane tab (milestone 7.1, pull request 4; docs/milestones/7.1.md, PR 4), on both screens as part 19 has them.
-//     The plan's lines: the model drawn is the one named; the arrows step through the four and Random and round again,
+//     The plan's lines: the model drawn is the one named; the arrows step through the airplanes and Random and round again,
 //     both ways; frames are drawn while the tab is open and none after it is left or the app is hidden; leaving the tab
 //     with a flight paused, the flight's picture is back; after stepping twice round the list the renderer holds no more
 //     geometries and textures than two airplanes'; a pick is kept between visits; each airplane is whole in the space over
@@ -2984,14 +3051,14 @@ if (part(20)) {
       if (shots) await p.screenshot({ path: join(shots, `airplane-${name.replace(' ', '-')}-${model}.png`) });
       await p.click('#airplane-next');
     }
-    check(named.every(Boolean), `${name}: the arrow steps through the four and Random, the model drawn is the one named, and each pick is kept`, ORDER.map((m, n) => `${m} ${named[n] ? 'drawn' : 'NOT'}`).join(', '));
+    check(named.every(Boolean), `${name}: the arrow steps through the five and Random, the model drawn is the one named, and each pick is kept`, ORDER.map((m, n) => `${m} ${named[n] ? 'drawn' : 'NOT'}`).join(', '));
     check(rooms.every((r) => r.least >= 0 && r.turned > 60), `${name}: each airplane is whole in the space over the card as it turns`, rooms.map((r) => `${r.model} ${r.least.toFixed(0)} px to spare over ${r.turned.toFixed(0)} degrees`).join('; '));
     const back = [];
-    for (const model of ['f4c', ...ORDER.toReversed()]) { back.push(await settled(model) && (await checkedOf(p)).reads === CARDS[model]); if (back.length < 6) await p.click('#airplane-before'); }
+    for (const model of ['f4c', ...ORDER.toReversed()]) { back.push(await settled(model) && (await checkedOf(p)).reads === CARDS[model]); if (back.length <= ORDER.length) await p.click('#airplane-before'); }
     check(back.every(Boolean), `${name}: and the other arrow goes round the other way`);
     const rounds = [];
-    for (let n = 0; n < 10; n++) { const model = ORDER[n % 5]; await settled(model); await p.waitForTimeout(300); rounds.push({ model, ...(await tab()).held }); await p.click('#airplane-next'); }
-    const same = rounds.slice(0, 5).every((r, n) => rounds[n + 5].geometries <= r.geometries && rounds[n + 5].textures <= r.textures);
+    for (let n = 0; n < 2 * ORDER.length; n++) { const model = ORDER[n % ORDER.length]; await settled(model); await p.waitForTimeout(300); rounds.push({ model, ...(await tab()).held }); await p.click('#airplane-next'); }
+    const same = rounds.slice(0, ORDER.length).every((r, n) => rounds[n + ORDER.length].geometries <= r.geometries && rounds[n + ORDER.length].textures <= r.textures);
     check(same && rounds[0].geometries > 0, `${name}: twice round, the renderer holds no more geometries and textures at each airplane than the first time, two airplanes' at the most`, rounds.map((r) => `${r.model} ${r.geometries} and ${r.textures}`).join(', '));
 
     // Drawn while it is open, and not after it is left or the app is hidden.

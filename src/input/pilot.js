@@ -22,8 +22,8 @@ export const gentle = (x, e = GENTLE) => (1 - e) * x + e * x * x * x;
  */
 export const BUTTONS = [['gear', 'Gear'], ['flaps', 'Flaps'], ['speedbrake', 'Boards'], ['brake', 'Brakes']];
 
-/** The buttons an airplane has: those whose control drives something in its aircraft file. (Its flaps may be drawn as a lever instead: `flapSettings`.) */
-export const buttonsFor = (aircraft) => BUTTONS.filter(([control]) => aircraft.controls[control].to.length > 0);
+/** The buttons an airplane has: those whose control drives something in its aircraft file. A fly-by-wire airplane has no Flaps control at all: its FCS moves them. (Its flaps may be drawn as a lever instead: `flapSettings`.) */
+export const buttonsFor = (aircraft) => BUTTONS.filter(([control]) => aircraft.controls[control]?.to.length > 0);
 
 
 /**
@@ -48,7 +48,7 @@ export const buttonsFor = (aircraft) => BUTTONS.filter(([control]) => aircraft.c
  * Returns the airplane's settings, from up to fully down, each { at, reads } (src/sim/aircraft/c172p.js), or
  * null for an airplane whose flaps are only up or down (it keeps the one button) or that has none.
  */
-export const flapSettings = (aircraft) => (aircraft.controls.flaps.to.length > 0 && aircraft.flaps?.settings.length > 2 ? aircraft.flaps.settings : null);
+export const flapSettings = (aircraft) => (aircraft.controls.flaps?.to.length > 0 && aircraft.flaps?.settings.length > 2 ? aircraft.flaps.settings : null);
 
 /**
  * Which setting a flaps control means: the nearest one's place in `settings`. On (true) is fully down and off

@@ -207,8 +207,7 @@ test('f35a: the settings name its three wheels, the nosewheel first and the only
   assert.deepEqual([A.buffet.onsetDeg, A.buffet.fullDeg], BOOK.BUFFET.value, `the buffet: ${cite(BOOK.BUFFET)}`);
   assert.deepEqual(A.limits, { g: BOOK.G_LIMIT.value, knots: BOOK.TOP_KNOTS.value, gear: { knots: BOOK.GEAR.value[1], g: BOOK.G_LIMIT.value } }, 'the limits, reported and never enforced');
   assert.deepEqual(A.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: 60, mil: 100 });
-  assert.ok(!LIST.some((entry) => entry.aircraft === A || entry.aircraft?.model === A.model), 'not in the app\'s list: that is pull request 6\'s');
-  assert.equal(A.glb, './models/f35a.glb');
+  assert.ok(LIST[4].aircraft === A && A.glb === './models/f35a.glb', 'in the app\'s list since pull request 6 (0.0.69), fifth and last, wearing its model');
   report.line(`f35a: ${contacts.length} contact points, its three wheels (the nosewheel steers ${contacts[0].steer} degrees either way); the stall angle is ${f2(angle)} degrees, the trim angle ${f2(flight.get('simple/trim-angle-rad') * DEG)}, the stick's corner speed ${f0(corner)} kt; ${[...file.matchAll(/<property value="[^"]*"> simple\//g)].length} numbers in the file`);
   flight.dispose();
 });

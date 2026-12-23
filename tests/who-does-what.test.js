@@ -3,7 +3,8 @@
 // (docs/milestones/4.5.md; issue #79); one table since the owner's guide of 9 December 2026. Since version 0.0.52
 // (milestone 5, docs/milestones/5.md, pull request 7) the P-51D's column too, held to its files the same way; and
 // since 0.0.56 (milestone 6, docs/milestones/6.md, pull request 6) the KC-135R's; and since 0.0.65 (milestone 7,
-// docs/milestones/7.md, pull request 5) the B-26B's.
+// docs/milestones/7.md, pull request 5) the B-26B's; and since 0.0.69 (milestone 8, docs/milestones/8.md, pull request 6) the
+// F-35A's, the fleet's one fly-by-wire airplane.
 // The page is read as text: a number in it that no longer matches the file it names fails here.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ import { F4C } from '../src/sim/aircraft/f4c.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { B26B } from '../src/sim/aircraft/b26b.js';
+import { F35A } from '../src/sim/aircraft/f35a.js';
 import { MAPPING } from '../src/input/tilt.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -340,6 +342,65 @@ test('the B-26B\'s numbers in the table are its files\'', () => {
   has(`Limits reported: ${B26B.limits.g} g, an estimate, as the manual gives none, and ${B26B.limits.knots} knots (b26b.js)`, 'B26B.limits');
   // How it stands: the nosewheel first.
   assert.equal(B26B.contacts[0], 'nose wheel');
+  // The tilt, the same for every airplane (src/input/tilt.js).
+  has(`a ${MAPPING.pitchDeadband}° dead zone, full at ${MAPPING.pitchFull}°`, 'the pitch tilt');
+  has(`a ${MAPPING.rollDeadband}° dead zone, full at ${MAPPING.rollFull}°`, 'the roll tilt');
+});
+
+test('the F-35A\'s numbers in the table are its files\'; it is fly-by-wire: no copilot, no trim, no Flaps button; and nothing is left under "Not built yet"', () => {
+  const xml = read('aircraft/f35a/f35a.xml');
+  const declared = (name) => {
+    const m = xml.match(new RegExp(`<property value="([^"]+)"> ${name} </property>`));
+    assert.ok(m, `f35a.xml declares ${name}`);
+    return Number(m[1]);
+  };
+  const c = header.findIndex((h) => h.startsWith('F-35A '));
+  const f35 = columnFor(LIST.find(({ aircraft }) => aircraft === F35A).name);
+  const cell = (job) => rows.find((r) => r[0] === job)[c];
+  const has = (phrase, why) => assert.ok(f35.includes(phrase), `the F-35A's column says "${phrase}" (${why})`);
+
+  // Fly-by-wire: what it has not.
+  assert.equal(F35A.assists, undefined, 'no copilot');
+  assert.deepEqual([F35A.flaps, F35A.controls.flaps, F35A.controls.trim], [undefined, undefined, undefined], 'no flap settings, no Flaps or Trim control');
+  assert.equal(cell('Every control'), 'Fly-by-wire');
+  assert.ok(cell('Trim').startsWith('None') && cell('Flaps').startsWith('No Flaps button'));
+  assert.doesNotMatch(page, /## Not built yet/);
+  // The FCS: the g it asks for, the wing's angle it holds, the roll rate and how it is cut by the slip.
+  has(`full back asks for ${declared('fbw/g-limit')} g when fast, and slow for as much as the wing gives at ${declared('fbw/alpha-limit-deg')}°; full forward for -${declared('fbw/g-limit-push')} g, or ${declared('fbw/alpha-limit-push-deg')}° the other way`, 'the FCS\'s limits');
+  has(`Full tilt asks for ${declared('fbw/roll-rate-dps')}° a second`, 'fbw/roll-rate-dps');
+  const most = declared('fbw/roll-slip-most-deg');
+  has(`from ${most - declared('fbw/roll-slip-band-deg')}° of slip to none at ${most}°`, 'the slip that cuts a roll');
+  has(`asks for a slip, up to ${Math.round((declared('simple/rudder-power') / declared('simple/yaw-stiffness')) * (180 / Math.PI))}°`, 'simple/rudder-power over simple/yaw-stiffness');
+  // The travels.
+  has(`The tails, ${declared('simple/elevator-up-deg')}° nose-up and ${declared('simple/elevator-down-deg')}° nose-down`, 'the tails\' travel');
+  has(`flaperons, ${declared('simple/aileron-deg')}° each way`, 'simple/aileron-deg');
+  has(`The rudders, ${declared('simple/rudder-deg')}° each way`, 'simple/rudder-deg');
+  // The gear, the flaps with it, and the Boards.
+  const gear = Number(xml.match(/<position> 1 <\/position>\s*<time> ([\d.]+) <\/time>/)[1]);
+  assert.match(xml, /<pure_gain name="fcs\/flaps-with-the-gear">\s*<input> gear\/gear-pos-norm <\/input>\s*<gain> 1 <\/gain>\s*<output> fcs\/flap-pos-norm <\/output>/, 'the flaps are where the gear is');
+  has(`down with it and up with it, ${gear} s either way`, 'the gear\'s time');
+  has(`Gear ${gear} s, and the flaps with it; boards ${(1 / Number(xml.match(/fcs\/speedbrake-cmd-norm <\/input>\s*<rate_limit> ([\d.]+) </)[1])).toFixed(1)} s; drag; no pitch change`, 'the gear\'s and the Boards\' times');
+  assert.deepEqual(['simple/flaps-pitch', 'simple/boards-pitch'].map(declared), [0, 0]);
+  has(`The ${F35A.limits.gear.knots}-knot gear limit is reported (f35a.js)`, 'F35A.limits.gear');
+  // On the ground.
+  has(`the nosewheel, up to ${Number(xml.match(/<max_steer unit="DEG"> (-?[\d.]+) <\/max_steer>/)[1])}°, fading with speed: half at ${declared('simple/steer-fade-kt')} knots`, 'max_steer and simple/steer-fade-kt');
+  assert.deepEqual(['simple/brakes-ease-tail-ft', 'simple/brakes-ease-none-deg', 'simple/brakes-ease-all-deg'].map(declared), [0, 0, 0]);
+  has(`The whole (${declared('simple/brakes-hold')}) of JSBSim's brake on both main wheels standing still, ${declared('simple/brakes-start')} of it at the speed the Brakes went on at, a straight line between, and nothing to ease`, 'the brakes');
+  // The engine and its gauge.
+  const f135 = read('aircraft/f35a/Engines/F135.xml'), engine = (name) => Number(f135.match(new RegExp(`<${name}>\\s*([\\d.]+)\\s*</${name}>`))[1]);
+  has(`One F135: ${engine('milthrust').toLocaleString('en-US')} lb at MIL and ${engine('maxthrust').toLocaleString('en-US')} in full afterburner`, 'F135.xml');
+  assert.equal(declared('fcs/mil-throttle-norm'), F35A.mil);
+  has(`MIL at ${Math.round(F35A.mil * 100)}%`, 'fcs/mil-throttle-norm');
+  assert.deepEqual(F35A.gauge, { label: 'RPM', from: 'propulsion/engine[0]/n2', idle: engine('idlen2'), mil: engine('maxn2') });
+  has(`from "RPM ${engine('idlen2')}%" to "RPM ${engine('maxn2')}%": IDLE once it is settled at idle, MIL once settled at MIL`, 'F135.xml, idlen2 and maxn2; f35a.js, the gauge');
+  // The stall the FCS holds it short of, its speeds, the buffet and the limits.
+  const weight = Number(xml.match(/<emptywt unit="LBS"> (\d+) </)[1]) + Number(xml.match(/<contents unit="LBS"> (\d+) </)?.[1] ?? 0);
+  const wing = Number(xml.match(/<wingarea unit="FT2"> ([\d.]+) </)[1]);
+  const stallDeg = (weight / (0.0033855 * declared('simple/stall-clean-kt') ** 2 * wing) / declared('simple/lift-slope')) * (180 / Math.PI);
+  has(`holds the wing to ${declared('fbw/alpha-limit-deg')}°, short of its stall at ${stallDeg.toFixed(1)}°, and the g to ${declared('fbw/g-limit')}`, 'the FCS\'s limits and the stall angle');
+  has(`stall is ${declared('simple/stall-clean-kt')} knots clean, ${declared('simple/stall-landing-kt')} with gear and flaps down`, 'the stall speeds');
+  has(`The camera shakes from ${F35A.buffet.onsetDeg}°, all of it at ${F35A.buffet.fullDeg}°`, 'F35A.buffet');
+  has(`Limits reported: ${F35A.limits.g} g, ${F35A.limits.knots} knots (f35a.js)`, 'F35A.limits');
   // The tilt, the same for every airplane (src/input/tilt.js).
   has(`a ${MAPPING.pitchDeadband}° dead zone, full at ${MAPPING.pitchFull}°`, 'the pitch tilt');
   has(`a ${MAPPING.rollDeadband}° dead zone, full at ${MAPPING.rollFull}°`, 'the roll tilt');
