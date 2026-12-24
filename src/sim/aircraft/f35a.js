@@ -137,10 +137,10 @@ export const F35A = {
   },
   /**
    * What the menu's Airplane tab says of it (src/ui/airplane.js), as the F-4C's: his own two speeds, with no flap setting
-   * beside them, since the FCS has the flaps. The line on its paint is his (23 December 2026): the 65th Aggressor Squadron's
-   * splinter scheme, the paint his own model will wear, from a picture he chose; the stand-in wears its author's grey
-   * (models/CREDITS.md). The credit is the stand-in's.
+   * beside them, since the FCS has the flaps. The line on its paint is the stand-in's, whose tails read EG, 33FW
+   * and 08-0747 (models/CREDITS.md): "like the P-51, the line should match the model" (the owner, 24 December 2026; 0.0.69 had
+   * the 65th Aggressor Squadron's splinter, the paint his own model will wear). The credit is the stand-in's.
    */
-  tab: { name: 'F-35A Lightning II', rotate: 150, approach: 150, paint: 'Painted as a splinter Aggressor of the 65th AGRS.',
+  tab: { name: 'F-35A Lightning II', rotate: 150, approach: 150, paint: 'Painted as a jet of the 33rd Fighter Wing, Eglin.',
     credit: 'Model: Yi Tsung Lee, CC BY 4.0' },
 };
