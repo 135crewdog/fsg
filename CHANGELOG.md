@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.70
+
+- The F-35A's card says what its picture wears: a jet of the 33rd Fighter Wing, Eglin.
+
 ## 0.0.69
 
 - The F-35A Lightning II joins the fleet, fifth and last, and the only fly-by-wire one. Tilt asks for g and for a roll rate; with the phone level it holds the climb or dive you set, at any speed and power. It will not stall or over-g. It has no trim.

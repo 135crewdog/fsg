@@ -1,7 +1,7 @@
 // The menu's Airplane tab (src/ui/airplane.js; milestone 7.1, pull request 4: docs/milestones/7.1.md): what each card says,
 // word for word, as the owner saw it on the mockup and left it ("Layout is right.", 23 December 2026), and the arrows'
 // round. Since 0.0.69 (milestone 8, pull request 6) a fifth, the F-35A's: its speeds name no flap setting, as it has none (its FCS
-// moves them), and the line on its paint is the owner's (23 December 2026). The numbers are held to docs/speeds.md by tests/speeds.test.js. New in FSG.
+// moves them), and since 0.0.70 the line on its paint is the stand-in's (the owner, 24 December 2026: "the line should match the model"). The numbers are held to docs/speeds.md by tests/speeds.test.js. New in FSG.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cardOf, stepFrom } from '../src/ui/airplane.js';
@@ -12,7 +12,7 @@ const CARDS = {
   p51d: ['P-51D Mustang', 'Takeoff speed, flaps 1/2: 96 knots', 'Approach speed, flaps full: 105 knots', 'Bare metal, as delivered in March 1944.', 'Model: FlightGear, Hal Van Engel and others, GPL 2'],
   kc135r: ['KC-135R Stratotanker', 'Rotate speed, flaps 20°: 137 knots', 'Approach speed, flaps 50°: 149 knots', 'Painted as “High Life” of the 100th ARW.', ''],
   b26b: ['B-26B Marauder', 'Rotate speed, flaps 30°: 78 knots', 'Approach speed, flaps 40°: 122 knots', 'Painted as “Flak-Bait” of the 322nd Bomb Group.', ''],
-  f35a: ['F-35A Lightning II', 'Rotate speed: 150 knots', 'Approach speed: 150 knots', 'Painted as a splinter Aggressor of the 65th AGRS.', 'Model: Yi Tsung Lee, CC BY 4.0'],
+  f35a: ['F-35A Lightning II', 'Rotate speed: 150 knots', 'Approach speed: 150 knots', 'Painted as a jet of the 33rd Fighter Wing, Eglin.', 'Model: Yi Tsung Lee, CC BY 4.0'],
 };
 
 test('each airplane\'s card says what the owner saw on the mockup, word for word, and every airplane in the list has one', () => {
