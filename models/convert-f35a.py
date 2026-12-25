@@ -31,16 +31,26 @@ and the canopy's glass. The script writes one binary glTF to docs/models.md:
     which puts the bare skin at 112, 117, 122 (about the real jet's grey, FS 36170, as far as a chart on a screen
     gives it: an approximation), and keeps the author's panel lines and markings; and the two are 0.43 metal with a
     roughness of 0.55, where the author's were 0.66 and 0.5. The canopy is as it was. The bay doors take the skin's
-    sheen.
+    sheen;
+  - the nozzle, burnt metal (the owner, 25 December 2026, after flying 0.0.70: "Nozzle too bright"; he chose it from four
+    on side-by-side pictures, the mid titanium grey). The author painted his nozzle copper, with a red-brown inside.
+    It is on the skin's picture, so the step above made it lighter with the skin: the petals white and pink, most of
+    them on a screen's last number with his shading gone, and the inside orange, the brightest thing on the airplane
+    from behind. So the nozzle's place on the picture is painted again from the AUTHOR's pixels: each one's light,
+    over his petals' mean light, times a grey, 95, 92, 90. His petals, lines, rivets and shading stay, his colour goes,
+    and the inside stays as dark beside the petals as he had it. And the nozzle's 140 triangles leave the skin's
+    primitive for one of their own, with a fourth material, `nozzle`, the skin's picture at 0.2 metal and 0.8 rough:
+    burnt metal is matte, and in the game's light a dark metal is drawn as the blue sky it mirrors, nearly black.
 
 Run it from anywhere:  python3 models/convert-f35a.py --source low_poly_11_usaf_f35a.glb
 It needs Python 3 with Pillow (which the two scripts it borrows from import) and the download. Run again it makes the
 same file byte for byte; tests/model.test.js checks the result.
 
-The paint is the script's last step, on the file it has built with the author's paint, whose fingerprint is on record
-below (it is models/f35a.glb as milestone 8's pull request 2 committed it, commit 91c1b5e). So the paint alone can be
-done again without the download:  python3 models/convert-f35a.py --built <that file>
-Both ways check the fingerprint first and then do the same step, so both make the same file.
+The paint is the script's last two steps, the skin and then the nozzle, on the file it has built with the author's
+paint, whose fingerprint is on record below (it is models/f35a.glb as milestone 8's pull request 2 committed it,
+commit 91c1b5e on its branch, 2180af3 on main). So the paint alone can be done again without the download:
+  git show 2180af3:models/f35a.glb > built.glb;  python3 models/convert-f35a.py --built built.glb
+Both ways check the fingerprint first and then do the same steps, so both make the same file.
 """
 import argparse, collections, hashlib, importlib.util, json, math, os, struct, sys
 
@@ -61,6 +71,19 @@ BUILT = '2620ff3b6d09a5e4517ca981c58f8849906e9b1205c270f9b12076dca573d27f'    # 
 BARE, GREY = (43, 45, 41), (112, 117, 122)
 PAINTED = ('skin', 'bay_doors')
 METAL, ROUGH = 0.43, 0.55
+
+# ---- The nozzle (the owner, 25 December 2026). Its place on the skin's picture (1,024 pixels square, x right, y down)
+# is in two boxes: the petals' fan with the lip and its teeth, and above it the inside wall's arc and the disc at the
+# nozzle's front end. The boxes cannot be painted whole: the author laid other parts (the left tail, the left aileron)
+# over the bare skin in them, 4 pixels from the nozzle at the nearest. So the nozzle is every pixel in the boxes that is
+# not bare skin, and every pixel within NEAR of one: all that the nozzle's triangles reach, and nothing any other
+# triangle reaches (checked by drawing every triangle onto the picture; one pixel further and it would).
+NOZZLE = ((748, 288, 1024, 412), (856, 122, 1024, 290))
+NEAR = 3
+PETALS = 0.1253                      # the author's petals' light, their mean: a grey of 99 of 255 (a screen's curve taken as 2.2)
+LIGHT = (0.2126, 0.7152, 0.0722)     # how much of a pixel's light each colour is (Rec. 709)
+BURNT = (95, 92, 90)                 # the grey his petals' mean becomes: titanium, heat-darkened
+BURNT_METAL, BURNT_ROUGH = 0.2, 0.8  # matte. More of a metal is drawn blue-black: 0.9 metal put a grey of 60 on screen as 42, 43, 55
 
 # ---- The surfaces' travel, degrees. No public source gives the F-35's. These are estimates: the tails' up, the
 # ailerons' and the rudders' are near the F-16's (JSBSim's own f16, after NASA TP-1538), the rest is ours. Pull request 3
@@ -278,10 +301,7 @@ def lighter(built):
     """The file as built with the author's paint, its skin's and bay doors' pictures made lighter and less of a metal."""
     import io
     from PIL import Image
-    size, = struct.unpack('<I', built[12:16])
-    j, binary = json.loads(built[20:20 + size]), built[20 + size + 8:]
-    views = j['bufferViews']
-    held = [binary[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in views]
+    j, held = opened(built)
     # Light adds up as light, not as a screen's numbers: each colour is scaled there (a screen's curve taken as 2.2).
     table = [round(255 * min(1.0, (v / 255) ** 2.2 * (grey / bare) ** 2.2) ** (1 / 2.2)) for bare, grey in zip(BARE, GREY) for v in range(256)]
     for material in j['materials']:
@@ -292,8 +312,81 @@ def lighter(built):
         Image.open(io.BytesIO(held[view])).convert('RGB').point(table).save(out, 'PNG')
         held[view] = out.getvalue()
         material['pbrMetallicRoughness'].update(metallicFactor=METAL, roughnessFactor=ROUGH)
-    binary = bytearray()   # the same views in the same order, each on a multiple of four, the new pictures in the old ones' places
-    for view, data in zip(views, held):
+    return packed(j, held)
+
+
+def burnt(built, painted):
+    """`lighter`'s file with the nozzle burnt metal: painted from the author's own pixels, which `built` still has, and on a material of its own."""
+    import io
+    from PIL import Image, ImageFilter
+    (was, old), (j, held) = opened(built), opened(painted)
+    skin = next(k for k, m in enumerate(j['materials']) if m['name'] == 'skin')
+    view = j['images'][j['textures'][j['materials'][skin]['pbrMetallicRoughness']['baseColorTexture']['index']]['source']]['bufferView']
+    author, picture = (Image.open(io.BytesIO(data)).convert('RGB') for data in (old[view], held[view]))
+    # The nozzle's place: what is not bare skin in the boxes, and what is NEAR it.
+    place = Image.new('L', author.size, 0)
+    seen, put, mark = author.load(), picture.load(), place.load()
+    for x0, y0, x1, y1 in NOZZLE:
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if seen[x, y] != BARE:
+                    mark[x, y] = 255
+    place = place.filter(ImageFilter.MaxFilter(2 * NEAR + 1))
+    # Each pixel of it: the author's light there over his petals' mean, times the grey. As light, as the skin's is. Only
+    # his light is read, so his copper and red-brown go and his petals, lines and shading stay; the inside wall and the
+    # disc come out at 0.43 and 0.24 of the grey, as dark beside the petals as he had them.
+    mark = place.load()
+    left, top, right, bottom = place.getbbox()
+    for y in range(top, bottom):
+        for x in range(left, right):
+            if mark[x, y]:
+                light = sum(w * (c / 255) ** 2.2 for w, c in zip(LIGHT, seen[x, y])) / PETALS
+                put[x, y] = tuple(round(255 * min(1.0, (grey / 255) ** 2.2 * light) ** (1 / 2.2)) for grey in BURNT)
+    out = io.BytesIO()
+    picture.save(out, 'PNG')
+    held[view] = out.getvalue()
+    # The nozzle's triangles: the airframe's whose three corners are all in the boxes on the picture. They leave the skin's
+    # primitive for one of their own, last in the mesh, with the same corners and picture and the fourth material. No
+    # corner moves, so what models/measure.mjs finds (the exit among it) is what it found.
+    airframe = j['meshes'][next(n for n in j['nodes'] if n['name'] == 'airframe')['mesh']]
+    primitive = next(p for p in airframe['primitives'] if p['material'] == skin)
+    corners, uvs = j['accessors'][primitive['indices']], j['accessors'][primitive['attributes']['TEXCOORD_0']]
+    code = {5125: 'I', 5123: 'H'}[corners['componentType']]
+    if corners.get('byteOffset', 0) or uvs['componentType'] != 5126 or sum(a.get('bufferView') == corners['bufferView'] for a in j['accessors']) != 1:
+        sys.exit('the airframe\'s triangles are not written as this script writes them')
+    index = struct.unpack(f'<{corners["count"]}{code}', held[corners['bufferView']])
+    step = j['bufferViews'][uvs['bufferView']].get('byteStride', 8)
+    uv = [struct.unpack_from('<2f', held[uvs['bufferView']], uvs.get('byteOffset', 0) + k * step) for k in range(uvs['count'])]
+    inside = lambda k: any(x0 <= uv[k][0] * 1024 <= x1 and y0 <= uv[k][1] * 1024 <= y1 for x0, y0, x1, y1 in NOZZLE)
+    stays, goes = [], []
+    for k in range(0, len(index), 3):
+        (goes if all(inside(i) for i in index[k:k + 3]) else stays).extend(index[k:k + 3])
+    if len(goes) != 3 * 140:
+        sys.exit(f'the nozzle is 140 triangles, and {len(goes) // 3} are in its place on the picture')
+    held[corners['bufferView']] = struct.pack(f'<{len(stays)}{code}', *stays)
+    corners['count'] = len(stays)
+    j['bufferViews'].append({'buffer': 0, 'byteOffset': 0, 'byteLength': 0, 'target': 34963})
+    held.append(struct.pack(f'<{len(goes)}{code}', *goes))
+    j['accessors'].append({'bufferView': len(j['bufferViews']) - 1, 'componentType': corners['componentType'], 'count': len(goes), 'type': 'SCALAR'})
+    material = json.loads(json.dumps(j['materials'][skin]))
+    material['name'] = 'nozzle'
+    material['pbrMetallicRoughness'].update(metallicFactor=BURNT_METAL, roughnessFactor=BURNT_ROUGH)
+    j['materials'].append(material)
+    airframe['primitives'].append({**primitive, 'indices': len(j['accessors']) - 1, 'material': len(j['materials']) - 1})
+    return packed(j, held)
+
+
+def opened(file):
+    """A binary glTF's description and what each of its views holds."""
+    size, = struct.unpack('<I', file[12:16])
+    j, binary = json.loads(file[20:20 + size]), file[20 + size + 8:]
+    return j, [binary[v.get('byteOffset', 0):v.get('byteOffset', 0) + v['byteLength']] for v in j['bufferViews']]
+
+
+def packed(j, held):
+    """The file again: the views in their order, each on a multiple of four, new contents in the old ones' places."""
+    binary = bytearray()
+    for view, data in zip(j['bufferViews'], held):
         binary += b'\0' * (-len(binary) % 4)
         view.update(byteOffset=len(binary), byteLength=len(data))
         binary += data
@@ -305,13 +398,13 @@ def lighter(built):
 
 
 def repaint(path, out):
-    """The last step: the file built with the author's paint, checked against its fingerprint, then painted."""
+    """The last steps: the file built with the author's paint, checked against its fingerprint, then painted: the skin lighter, the nozzle burnt."""
     built = open(path, 'rb').read()
     if hashlib.sha256(built).hexdigest() != BUILT:
         sys.exit(f'{path} is not the build with the author\'s paint on record ({BUILT[:12]}...): {hashlib.sha256(built).hexdigest()[:12]}...')
-    painted = lighter(built)
+    painted = burnt(built, lighter(built))
     open(out, 'wb').write(painted)
-    print(f'{out}: painted lighter, {len(painted):,} bytes, SHA-256 {hashlib.sha256(painted).hexdigest()[:12]}...')
+    print(f'{out}: painted lighter, its nozzle burnt, {len(painted):,} bytes, SHA-256 {hashlib.sha256(painted).hexdigest()[:12]}...')
 
 
 def main():

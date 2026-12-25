@@ -108,6 +108,25 @@
 //   Out of speed. The line written in the place of "at idle from 300 knots" said the wing never passes its stall
 //                 angle with 60 knots or more, from memory of the throwaway flights (47 to 63). It is past it at
 //                 up to 64.7 knots, as it gets its speed back. NOT MET. In its place: with 70 knots or more.
+//
+// Feel round 1 (0.0.71; docs/milestones/8.md, "Feel round 1", part A: the flaperons). The owner's recording of
+// 0.0.70 showed the flaperons going from stop to stop many times a second in a slow, hard roll. Its lines,
+// written in the plan before any change, are the last test of each build below: five flights from level flight
+// at 5,000 ft, and in each, counted in each whole second of the flight (0 to 1 s, 1 to 2 s and so on, as the
+// throwaway flights that found 0.0.70's 19 to 23 counted them):
+//   "No hunting": no flaperon, rudder or tail turns back after a swing of 5 degrees or more, more than 3 times;
+//                 the roll rate about the line of flight turns back after a swing of 10 degrees a second or
+//                 more no more than 3 times.
+//   "The roll at the limit still slips no more than it did": in flights 1, 2, 3 and 5 never more than 10
+//                 degrees either way, and the wing never passes its stall angle in any of the five.
+//   "A real actuator's speed" ([80] and [120] degrees a second) is NOT BUILT, at the owner's word, on record in
+//                 the plan: no actuator speed a real airplane has keeps "let go, it stops within 15 degrees",
+//                 he was told what each costs and chose today's stop. How fast each surface moves is reported.
+//   A roll under full forward tilt (added for Codex's review of pull request 202): pushing, the wing's angle is
+//                 below nothing and a roll slips the other way; the slip is read by the tilt's sign times the
+//                 angle of attack's, as 0.0.70 read it. Its line: within 10 degrees either way, 3 reversals or fewer.
+//   The flaps stay where the gear is, up, in all five (the owner's worry on seeing it: "I was worried it was
+//                 flaperons acting as flaps").
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -171,6 +190,34 @@ const inTheAir = async (variant, heightFt, knots, options) => P.inTheAir(await m
 const rollTo = (r, deg) => P.clamp(0.02 * ((((deg - r.bank) % 360) + 540) % 360 - 180) - 0.001 * r.rollRate, -1, 1);
 /** A pitch tilt that takes the flight path to an angle, for a law that asks for g. */
 const pathTo = (r, deg, mostTilt = 0.3) => P.clamp(0.05 * (deg - r.path), -mostTilt, mostTilt);
+
+/**
+ * How often something turns back after a swing of `swing` or more, in each whole second of a flight (the most
+ * of them), and the fastest it moves, a second.
+ */
+function reversals(rows, key, swing) {
+  const per = new Array(Math.ceil(rows.at(-1).t - rows[0].t) + 1).fill(0);
+  let fastest = 0, way = 0, turn = rows[0][key];
+  for (let i = 1; i < rows.length; i++) {
+    const moved = rows[i][key] - rows[i - 1][key], now = Math.sign(moved);
+    fastest = Math.max(fastest, Math.abs(moved) / DT);
+    if (!now || now === way) continue;
+    if (way) { if (Math.abs(rows[i - 1][key] - turn) >= swing) per[Math.floor(rows[i - 1].t - rows[0].t + 1e-9)]++; turn = rows[i - 1][key]; }
+    way = now;
+  }
+  return { most: Math.max(...per), fastest };
+}
+/**
+ * Feel round 1's five flights (docs/milestones/8.md): a name, the speed it starts level at, the power, its
+ * seconds, the hand (the pitch and the roll tilt by the time), and whether its slip is judged.
+ */
+const HUNTS = [
+  ['1, the recording\'s hand', 250, 'MIL', 10, (t) => (t < 2 ? [1, 0] : t < 3.5 ? [0.2, 1] : t < 8 ? [1, -0.3] : [0.3, 1]), true],
+  ['2, full back tilt and from 2 s full roll tilt', 250, 'MIL', 10, (t) => [1, t >= 2 ? 1 : 0], true],
+  ['3, full back tilt and from 1 s full roll tilt', 450, 'AB', 8, (t) => [1, t >= 1 ? 1 : 0], true],
+  ['4, half back tilt with 0.6 of roll tilt reversed each second', 200, 'MIL', 10, (t) => [0.5, Math.floor(t + 1e-9) % 2 ? 0.6 : -0.6], false],
+  ['5, full roll tilt with the phone level in pitch', 180, 'MIL', 7, () => [0, 1], true],
+];
 
 // ---- 1. What it is ----
 
@@ -535,6 +582,42 @@ for (const variant of VARIANTS) {
     assert.ok(up.every((r) => r.path > 80), 'it stays straight up');
     assert.ok(stopped && slowest.kt < 60 && out.length * DT < 89 && out.at(-1).t - slowest.t < 20, 'it ran out of speed, and is flying again within 20 s of its slowest');
     flight.dispose();
+  });
+
+  test(`${variant}, f35a fcs, feel round 1: "No hunting": in five hard, slow flights no flaperon, rudder or tail reverses more than 3 times in any second, nor does the roll rate; "The roll at the limit still slips no more than it did": never more than 10° in flights 1, 2, 3 and 5, and the wing never passes its stall angle; the flaps stay up with the gear`, async () => {
+    for (const [name, knots, power, seconds, hand, slipJudged] of HUNTS) {
+      const flight = await inTheAir(variant, 5000, knots), throttle = power === 'MIL' ? A.mil : AB, stall = P.stallAngle(flight);
+      const surfaces = (r) => Object.assign(r, {
+        flaperon: flight.get('fcs/left-aileron-pos-deg'), rudder: flight.get('fcs/rudder-pos-rad') * DEG, tail: flight.get('fcs/elevator-pos-rad') * DEG,
+        flaps: flight.get('fcs/flap-pos-norm'), gear: flight.get('gear/gear-pos-norm'),
+      });
+      const rows = fly(flight, seconds, (r, t) => { surfaces(r); const [pitch, roll] = hand(t); return { throttle, pitch, roll }; });
+      surfaces(rows.at(-1));
+      const seen = { flaperon: reversals(rows, 'flaperon', 5), rudder: reversals(rows, 'rudder', 5), tail: reversals(rows, 'tail', 5), roll: reversals(rows, 'about', 10) };
+      report.line(`f35a fcs, ${variant}, feel round 1, ${name}, ${seconds} s from level flight at ${knots} kt at ${power === 'MIL' ? 'MIL' : 'full afterburner'}: reversals in the worst second (the line: 3 or fewer): the flaperons ${seen.flaperon.most}, the rudders ${seen.rudder.most}, the tails ${seen.tail.most}, the roll rate ${seen.roll.most}`);
+      say(`${variant}: the slip ${span(rows, 'slip', f1)} degrees${slipJudged ? ' (the line: never more than 10)' : ' (reported: the hand reverses the roll each second)'}, the angle of attack ${f1(most(rows, 'alpha'))} at the most (the stall angle: ${f1(stall)}), ${f1(most(rows, 'g'))} g at the most, ${f0(rows.at(-1).kt)} kt at the end; the fastest each surface moves, degrees a second (reported; the control run has no actuators, as on every airplane of the fleet): the flaperons ${f0(seen.flaperon.fastest)}, the rudders ${f0(seen.rudder.fastest)}, the tails ${f0(seen.tail.fastest)}`);
+      for (const [what, counted] of Object.entries(seen)) assert.ok(counted.most <= 3, `${name}: the ${what} reverses ${counted.most} times in one second`);
+      if (slipJudged) assert.ok(most(rows, 'slip') <= BOOK.SLIP.value + 2 && least(rows, 'slip') >= -(BOOK.SLIP.value + 2), `${name}: it slips ${span(rows, 'slip', f1)} degrees`);
+      assert.ok(most(rows, 'alpha') < stall, `${name}: the wing reached ${most(rows, 'alpha')} degrees`);
+      assert.ok(rows.every((r) => r.flaps === 0 && r.gear === 0), `${name}: the flaps and the gear stay up`);
+      flight.dispose();
+    }
+  });
+
+  test(`${variant}, f35a fcs, feel round 1: a roll under full forward tilt slips no more than the slider's 8°, give or take 2, either way (Codex's review of pull request 202: pushing, a roll slips the other way, and the first build read the slip by the tilt's sign alone, 19.9°)`, async () => {
+    for (const knots of [180, 250]) {
+      for (const way of [1, -1]) {
+        const flight = await inTheAir(variant, 15000, knots);
+        const rows = fly(flight, 8, (r, t) => { r.flaperon = flight.get('fcs/left-aileron-pos-deg'); return { throttle: A.mil, pitch: -1, roll: t >= 1 ? way : 0 }; });
+        rows.at(-1).flaperon = flight.get('fcs/left-aileron-pos-deg');
+        const counted = reversals(rows, 'flaperon', 5), rolled = at(rows, 3).about * way;
+        report.line(`f35a fcs, ${variant}, feel round 1: full forward tilt at MIL from level flight at ${knots} kt at 15,000 ft, and from 1 s full roll tilt to the ${way > 0 ? 'right' : 'left'}, 8 s: the slip ${span(rows, 'slip', f1)} degrees (the line: within 10 either way), the angle of attack ${f1(least(rows, 'alpha'))} at the least, ${f1(least(rows, 'g'))} g at the least, ${f0(rolled)} degrees a second the way asked 2 s into the roll, the flaperons reversing ${counted.most} times in the worst second (the line: 3 or fewer)`);
+        assert.ok(most(rows, 'slip') <= BOOK.SLIP.value + 2 && least(rows, 'slip') >= -(BOOK.SLIP.value + 2), `it slips ${span(rows, 'slip', f1)} degrees`);
+        assert.ok(counted.most <= 3, `the flaperons reverse ${counted.most} times in one second`);
+        assert.ok(rolled > 30, `it rolls ${rolled} degrees a second the way asked`);
+        flight.dispose();
+      }
+    }
   });
 }
 

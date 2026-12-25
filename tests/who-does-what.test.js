@@ -365,11 +365,11 @@ test('the F-35A\'s numbers in the table are its files\'; it is fly-by-wire: no c
   assert.equal(cell('Every control'), 'Fly-by-wire');
   assert.ok(cell('Trim').startsWith('None') && cell('Flaps').startsWith('No Flaps button'));
   assert.doesNotMatch(page, /## Not built yet/);
-  // The FCS: the g it asks for, the wing's angle it holds, the roll rate and how it is cut by the slip.
+  // The FCS: the g it asks for, the wing's angle it holds, the roll rate and the slip it builds under.
   has(`full back asks for ${declared('fbw/g-limit')} g when fast, and slow for as much as the wing gives at ${declared('fbw/alpha-limit-deg')}°; full forward for -${declared('fbw/g-limit-push')} g, or ${declared('fbw/alpha-limit-push-deg')}° the other way`, 'the FCS\'s limits');
   has(`Full tilt asks for ${declared('fbw/roll-rate-dps')}° a second`, 'fbw/roll-rate-dps');
   const most = declared('fbw/roll-slip-most-deg');
-  has(`from ${most - declared('fbw/roll-slip-band-deg')}° of slip to none at ${most}°`, 'the slip that cuts a roll');
+  has(`all of its pace at ${most - declared('fbw/roll-slip-band-deg')}° of slip or less and none at ${most}°, and eases it past ${most}°`, 'the slip a roll builds under (since 0.0.71; to 0.0.70 "from 5° of slip to none at 8°", the slip that cut the roll asked for)');
   has(`asks for a slip, up to ${Math.round((declared('simple/rudder-power') / declared('simple/yaw-stiffness')) * (180 / Math.PI))}°`, 'simple/rudder-power over simple/yaw-stiffness');
   // The travels.
   has(`The tails, ${declared('simple/elevator-up-deg')}° nose-up and ${declared('simple/elevator-down-deg')}° nose-down`, 'the tails\' travel');
