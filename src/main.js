@@ -214,6 +214,7 @@ const parkControls = () => {
   const parked = parkedFor(aircraft);
   Object.assign(pilot, { gear: parked.gear, flaps: parked.flaps, speedbrake: parked.speedbrake, brake: parked.brake });
   throttle.set(parked.throttle);
+  throttle.letGo();
   rudder?.centre();
   trimButton?.letGo();
   showButtons();
@@ -562,6 +563,7 @@ const pause = () => {
   if (starting) interrupted = true;
   if (mode !== 'flying') return;
   mode = 'paused';
+  throttle.letGo();   // it stays where it was set; a thumb still on it when the app was left has it no more
   rudder?.centre();   // and sent so as the flight resumes (takeOff): a thumb on the slider when the app was left asks for nothing
   trimButton?.letGo();   // the same for the Trim button: let go as a lifted thumb lets go
   game?.hold(true).catch(() => {});
@@ -575,6 +577,7 @@ function crashed(why) {
   mode = 'crashed';
   ended = why;
   denied = false;
+  throttle.letGo();
   rudder?.centre();
   trimButton?.letGo();
   flight.hold();

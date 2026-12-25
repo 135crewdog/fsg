@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.72
+
+- The throttle always takes your next touch, even if the iPhone lost track of the last one. The newest finger on it has it.
+
 ## 0.0.71
 
 - The F-35A's flaperons no longer flash from stop to stop when it is thrown about slow and pulling hard. They move with your hand; the roll and where it stops are as they were.
