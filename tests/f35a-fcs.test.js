@@ -122,6 +122,9 @@
 //   "A real actuator's speed" ([80] and [120] degrees a second) is NOT BUILT, at the owner's word, on record in
 //                 the plan: no actuator speed a real airplane has keeps "let go, it stops within 15 degrees",
 //                 he was told what each costs and chose today's stop. How fast each surface moves is reported.
+//   A roll under full forward tilt (added for Codex's review of pull request 202): pushing, the wing's angle is
+//                 below nothing and a roll slips the other way; the slip is read by the tilt's sign times the
+//                 angle of attack's, as 0.0.70 read it. Its line: within 10 degrees either way, 3 reversals or fewer.
 //   The flaps stay where the gear is, up, in all five (the owner's worry on seeing it: "I was worried it was
 //                 flaperons acting as flaps").
 import { test } from 'node:test';
@@ -598,6 +601,22 @@ for (const variant of VARIANTS) {
       assert.ok(most(rows, 'alpha') < stall, `${name}: the wing reached ${most(rows, 'alpha')} degrees`);
       assert.ok(rows.every((r) => r.flaps === 0 && r.gear === 0), `${name}: the flaps and the gear stay up`);
       flight.dispose();
+    }
+  });
+
+  test(`${variant}, f35a fcs, feel round 1: a roll under full forward tilt slips no more than the slider's 8°, give or take 2, either way (Codex's review of pull request 202: pushing, a roll slips the other way, and the first build read the slip by the tilt's sign alone, 19.9°)`, async () => {
+    for (const knots of [180, 250]) {
+      for (const way of [1, -1]) {
+        const flight = await inTheAir(variant, 15000, knots);
+        const rows = fly(flight, 8, (r, t) => { r.flaperon = flight.get('fcs/left-aileron-pos-deg'); return { throttle: A.mil, pitch: -1, roll: t >= 1 ? way : 0 }; });
+        rows.at(-1).flaperon = flight.get('fcs/left-aileron-pos-deg');
+        const counted = reversals(rows, 'flaperon', 5), rolled = at(rows, 3).about * way;
+        report.line(`f35a fcs, ${variant}, feel round 1: full forward tilt at MIL from level flight at ${knots} kt at 15,000 ft, and from 1 s full roll tilt to the ${way > 0 ? 'right' : 'left'}, 8 s: the slip ${span(rows, 'slip', f1)} degrees (the line: within 10 either way), the angle of attack ${f1(least(rows, 'alpha'))} at the least, ${f1(least(rows, 'g'))} g at the least, ${f0(rolled)} degrees a second the way asked 2 s into the roll, the flaperons reversing ${counted.most} times in the worst second (the line: 3 or fewer)`);
+        assert.ok(most(rows, 'slip') <= BOOK.SLIP.value + 2 && least(rows, 'slip') >= -(BOOK.SLIP.value + 2), `it slips ${span(rows, 'slip', f1)} degrees`);
+        assert.ok(counted.most <= 3, `the flaperons reverse ${counted.most} times in one second`);
+        assert.ok(rolled > 30, `it rolls ${rolled} degrees a second the way asked`);
+        flight.dispose();
+      }
     }
   });
 }

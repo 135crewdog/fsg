@@ -1039,8 +1039,9 @@
     </function>
    </fcs_function>
    <!--
-    The slip a roll is making, degrees, the way the nose lags in a roll the way the tilt asks, counted from the
-    slip the slider asks for, and reckoned ahead (fbw/roll-slip-lead-sec) by how fast it is growing. How fast
+    The slip a roll is making, degrees, the way the nose lags in a roll the way the tilt asks (with the wing's
+    angle below nothing, pushing, a roll slips the other way, so the sign is the tilt's times the angle of
+    attack's, as to 0.0.70), counted from the slip the slider asks for, and reckoned ahead (fbw/roll-slip-lead-sec) by how fast it is growing. How fast
     it is growing is JSBSim's own figure with the roll the airplane has in it changed for the roll asked for
     (a roll at an angle of attack swings the wing's angle into slip at the roll rate times its sine), so the
     reckoning does not move with the roll the ailerons got this step.
@@ -1062,7 +1063,7 @@
         </sum>
        </product>
       </sum>
-      <quotient> <property> fbw/roll-tilt-norm </property> <max> <value> 0.000001 </value> <abs> <property> fbw/roll-tilt-norm </property> </abs> </max> </quotient>
+      <ifthen> <gt> <product> <property> fbw/roll-tilt-norm </property> <property> aero/alpha-rad </property> </product> <value> 0 </value> </gt> <value> 1 </value> <value> -1 </value> </ifthen>
      </product>
     </function>
    </fcs_function>
