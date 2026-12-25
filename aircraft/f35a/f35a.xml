@@ -573,8 +573,9 @@
     The roll is about the line of flight, with the rudders' share worked out from it, and the turning one
     axis gives another when two are turning at once is fed forward (Euler's equations; Stevens, Lewis and
     Johnson, "Aircraft Control and Simulation", chapters 1 and 4). TP-1538's known failure, a roll at a high
-    angle of attack pitching the jet past its limiter, is met by those and by asking for less roll as the
-    airplane slips: "cured by cutting the roll command there".
+    angle of attack pitching the jet past its limiter, is met by those and by letting the roll asked for
+    build only while the airplane slips little ("cured by cutting the roll command there"; the numbers
+    below, "Roll").
 
   Where it stands in a step. JSBSim works its systems in the order they are written, each channel in turn,
   and this one is written before the control run, so the stick it asks for moves the tails in the same step.
@@ -630,16 +631,30 @@
    go hard against the roll until it is nearly stopped. No gain stops it shorter than the ailerons can (flown at
    4, 8 and 16 with the airframe's roll damping at -0.29: about 20 degrees at 350 knots each time), so where a
    roll stops is the airframe's number, simple/roll-damping, above: 13.4 degrees.
-   The slip a roll may make: the roll asked for is cut from all of it at 5 degrees of slip to none at 8, the
-   slip the slider's own full travel holds, reckoned a quarter of a second ahead by how fast the slip is
-   growing. At a high angle of attack a roll about the nose swings the wing's angle into a slip faster than
-   the rudders can bring the nose round, so the roll waits for them (flown with no such limit: 25 degrees of
-   slip in a roll at the 30 degree limit, and 20 at 200 knots).
+   The slip a roll may make: 8 degrees, the slip the slider's own full travel holds. At a high angle of attack
+   a roll about the nose swings the wing's angle into a slip faster than the rudders can bring the nose round,
+   so the roll waits for them (flown with no such limit: 25 degrees of slip in a roll at the 30 degree limit,
+   and 20 at 200 knots). The F-16's builders met the same and limited the roll rate the pilot commands, warning
+   that a limit which follows what the roll itself moves "can manifest itself as oscillations" (NASA TP-1538).
+   To 0.0.70 the roll asked for was itself cut, from all of it at 5 degrees of slip to none at 8, by the slip
+   reckoned a quarter of a second ahead. Slow and pulling, where the slip grows as fast as the airplane
+   rolls, that cut the roll asked for by the roll it had just got, and the roll stick went from stop to stop
+   20 times a second (the owner's recording of 25 December 2026: "the flaps flash in and out impossibly
+   fast"). Since 0.0.71 the slip moves how fast the roll asked for changes, and never the roll asked for
+   itself: it builds while the slip ahead is under 8 degrees, all of the pace at 5 or less, and eases past 8,
+   all of it at 11. The numbers were set by flying it (docs/milestones/8.md, feel round 1): the slip is
+   reckoned 0.4 s ahead (0.25: 10.1 degrees of slip in a roll at the limit as it ran out of speed); the
+   pace is six times what the rudders alone can turn the nose with (3: a roll at the limit in full
+   afterburner was 29 degrees a second after 2 s, where 0.0.70's was 35; 6: 34); and easing, a roll comes
+   off at 4 times itself each second besides (none: 10.5 degrees of slip at 70 knots).
   -->
   <property value="8"> fbw/roll-gain </property>
   <property value="8"> fbw/roll-slip-most-deg </property>
   <property value="3"> fbw/roll-slip-band-deg </property>
-  <property value="0.25"> fbw/roll-slip-lead-sec </property>
+  <property value="0.4"> fbw/roll-slip-lead-sec </property>
+  <property value="6"> fbw/roll-pace-share </property>
+  <property value="4"> fbw/roll-ease-per-sec </property>
+  <property value="0.1"> fbw/roll-alpha-floor </property>
   <!-- Yaw. The rudders against the slip, for each radian of it, and against the slip growing, for each radian a second. -->
   <property value="5"> fbw/slip-gain </property>
   <property value="5"> fbw/slip-rate-gain </property>
@@ -1024,31 +1039,100 @@
     </function>
    </fcs_function>
    <!--
-    The roll rate asked for: the tilt's share of 200 degrees a second, cut as the roll slips the airplane (the
-    numbers above). The slip counted is the one this roll makes: toward the roll with the nose above the
-    flight path, away from it with the nose below; and it is counted from the slip the slider asks for.
+    The slip a roll is making, degrees, the way the nose lags in a roll the way the tilt asks, counted from the
+    slip the slider asks for, and reckoned ahead (fbw/roll-slip-lead-sec) by how fast it is growing. How fast
+    it is growing is JSBSim's own figure with the roll the airplane has in it changed for the roll asked for
+    (a roll at an angle of attack swings the wing's angle into slip at the roll rate times its sine), so the
+    reckoning does not move with the roll the ailerons got this step.
    -->
-   <fcs_function name="fbw/roll-rate-asked">
+   <fcs_function name="fbw/roll-slip-ahead-deg">
     <function>
      <product>
-      <property> fbw/roll-tilt-norm </property> <property> fbw/roll-rate-dps </property> <value> 0.0174533 </value>
-      <max> <value> 0 </value> <min> <value> 1 </value>
-       <quotient>
-        <difference>
-         <property> fbw/roll-slip-most-deg </property>
+      <value> 57.29578 </value>
+      <sum>
+       <difference> <property> aero/beta-rad </property> <property> fbw/slip-asked-rad </property> </difference>
+       <product>
+        <property> fbw/roll-slip-lead-sec </property>
+        <sum>
+         <property> aero/betadot-rad_sec </property>
          <product>
-          <value> 57.29578 </value>
-          <sum>
-           <difference> <property> aero/beta-rad </property> <property> fbw/slip-asked-rad </property> </difference>
-           <product> <property> fbw/roll-slip-lead-sec </property> <property> aero/betadot-rad_sec </property> </product>
-          </sum>
-          <ifthen> <gt> <product> <property> fbw/roll-tilt-norm </property> <property> aero/alpha-rad </property> </product> <value> 0 </value> </gt> <value> 1 </value> <value> -1 </value> </ifthen>
+          <difference> <product> <property> fbw/roll-rate-asked </property> <cos> <property> aero/alpha-rad </property> </cos> </product> <property> velocities/p-rad_sec </property> </difference>
+          <sin> <property> aero/alpha-rad </property> </sin>
          </product>
-        </difference>
-        <property> fbw/roll-slip-band-deg </property>
-       </quotient>
-      </min> </max>
+        </sum>
+       </product>
+      </sum>
+      <quotient> <property> fbw/roll-tilt-norm </property> <max> <value> 0.000001 </value> <abs> <property> fbw/roll-tilt-norm </property> </abs> </max> </quotient>
      </product>
+    </function>
+   </fcs_function>
+   <!-- 1 to -1: build the roll (5 degrees of slip ahead or less), hold it (8, the most a roll may slip), ease it (11 or more). -->
+   <fcs_function name="fbw/roll-push">
+    <function>
+     <max> <value> -1 </value> <min> <value> 1 </value>
+      <quotient> <difference> <property> fbw/roll-slip-most-deg </property> <property> fbw/roll-slip-ahead-deg </property> </difference> <property> fbw/roll-slip-band-deg </property> </quotient>
+     </min> </max>
+    </function>
+   </fcs_function>
+   <!--
+    The pace the roll asked for builds at, radians a second each second. A roll about the line of flight is
+    part yaw, the roll rate times the sine of the angle of attack, and the pace is what the rudders' whole
+    travel can push the airframe's yaw inertia round with, so many times over (fbw/roll-pace-share). It is slow
+    where a roll needs the nose brought round and the rudders have little air, and at once flat out and fast.
+   -->
+   <fcs_function name="fbw/roll-pace">
+    <function>
+     <quotient>
+      <product> <property> fbw/roll-pace-share </property> <property> simple/rudder-power </property> <property> simple/qs </property> <property> metrics/bw-ft </property> </product>
+      <product> <property> inertia/izz-slugs_ft2 </property> <max> <property> fbw/roll-alpha-floor </property> <abs> <sin> <property> aero/alpha-rad </property> </sin> </abs> </max> </product>
+     </quotient>
+    </function>
+   </fcs_function>
+   <!--
+    The roll rate asked for a step ago (a function may read its own channel's last answer, as the brakes do in
+    aircraft/simple/controls.xml), held to what the tilt asks of 200 degrees a second: let go, or tilted the
+    other way, it is nothing at once, so a roll stops when the tilt is let go as it did.
+   -->
+   <fcs_function name="fbw/roll-rate-kept">
+    <function>
+     <ifthen>
+      <gt> <product> <property> fbw/roll-tilt-norm </property> <property> fbw/roll-rate-asked </property> </product> <value> 0 </value> </gt>
+      <ifthen>
+       <gt> <property> fbw/roll-rate-asked </property> <value> 0 </value> </gt>
+       <min> <property> fbw/roll-rate-asked </property> <product> <property> fbw/roll-tilt-norm </property> <property> fbw/roll-rate-dps </property> <value> 0.0174533 </value> </product> </min>
+       <max> <property> fbw/roll-rate-asked </property> <product> <property> fbw/roll-tilt-norm </property> <property> fbw/roll-rate-dps </property> <value> 0.0174533 </value> </product> </max>
+      </ifthen>
+      <value> 0 </value>
+     </ifthen>
+    </function>
+   </fcs_function>
+   <!-- How far the size of the roll asked for moves this step, radians a second: building at the pace; easing at the pace and a share of the roll itself each second, so a roll at the limit comes off faster than it went on. -->
+   <fcs_function name="fbw/roll-rate-step">
+    <function>
+     <product>
+      <property> simulation/dt </property> <property> fbw/roll-push </property>
+      <ifthen>
+       <gt> <property> fbw/roll-push </property> <value> 0 </value> </gt>
+       <property> fbw/roll-pace </property>
+       <sum> <property> fbw/roll-pace </property> <product> <property> fbw/roll-ease-per-sec </property> <abs> <property> fbw/roll-rate-kept </property> </abs> </product> </sum>
+      </ifthen>
+     </product>
+    </function>
+   </fcs_function>
+   <!-- The roll rate asked for, radians a second: the one kept and this step's move, never past what the tilt asks of 200 degrees a second, never the other way. -->
+   <fcs_function name="fbw/roll-rate-asked">
+    <function>
+     <ifthen>
+      <gt> <property> fbw/roll-tilt-norm </property> <value> 0 </value> </gt>
+      <max> <value> 0 </value> <min>
+       <product> <property> fbw/roll-tilt-norm </property> <property> fbw/roll-rate-dps </property> <value> 0.0174533 </value> </product>
+       <sum> <property> fbw/roll-rate-kept </property> <property> fbw/roll-rate-step </property> </sum>
+      </min> </max>
+      <min> <value> 0 </value> <max>
+       <product> <property> fbw/roll-tilt-norm </property> <property> fbw/roll-rate-dps </property> <value> 0.0174533 </value> </product>
+       <difference> <property> fbw/roll-rate-kept </property> <property> fbw/roll-rate-step </property> </difference>
+      </max> </min>
+     </ifthen>
     </function>
    </fcs_function>
    <!-- The roll rate the control run's full stick gives at this speed, by the airframe's own numbers (aircraft/simple/aero.xml, the aileron's power against the roll damping), radians a second. -->
