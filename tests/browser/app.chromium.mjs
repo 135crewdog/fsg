@@ -173,6 +173,8 @@ const keepsBoxes = (p) => p.addInitScript(() => {
   new MutationObserver(() => { const said = document.getElementById('dev')?.textContent; if (said && said !== window.boxes.at(-1)) window.boxes.push(said); }).observe(document, { childList: true, subtree: true });
 });
 const boxSays = (p, pattern, there, timeout) => p.waitForFunction(([source, wanted]) => new RegExp(source, 'm').test(document.getElementById('dev').textContent) === wanted, [pattern, there], { timeout }).then(() => true, () => false);
+/** The overlay once the ground round the airplane is all drawn, which takes this browser seconds and a phone a third of one. */
+const settledBox = async (p) => { await boxSays(p, '^tiles still arriving', false, 60000); return p.locator('#dev').textContent(); };
 
 /** What the status line says: its title, its words, and whether it is in the smaller type. */
 const statusOf = (p) => p.evaluate(() => ({ title: document.getElementById('status-title').textContent, line: document.getElementById('status-text').textContent, long: document.getElementById('status').hasAttribute('data-long') }));
@@ -639,7 +641,7 @@ if (part(7)) {
   await p.goto(base);
   await on(p).ready();
   const r = await on(p).jsbsim();
-  const b = await p.locator('#dev').textContent();
+  const b = await settledBox(p);
   check(!r.error && r.build === 'jseh' && overlaySays(b, 'parked', `${NOT_OFFLINE}JSBSim fallback build: [^\n]+\n`), 'the fast build fails to start: the fallback build runs', r.error ?? r.says);
   check(/^JSBSim fallback build: the fast build did not start \(.+\)$/m.test(b), 'and the overlay has a line for it, which says why: the fast build did not start', b.split('\n').find((line) => line.includes('fallback build')));
   check((await p.evaluate(() => localStorage.getItem('fsg.fdmStarting'))) === null, 'and the marker is cleared');
@@ -666,7 +668,7 @@ if (part(7)) {
   check((await q.evaluate(() => localStorage.getItem('fsg.fdmStarting'))) === null, 'and the next launch will try the fast build again');
   await q.reload();
   await on(q).ready();
-  check((await on(q).jsbsim()).build === 'weh' && overlaySays(await q.locator('#dev').textContent(), 'parked', NOT_OFFLINE), 'which it does, and the line is gone');
+  check((await on(q).jsbsim()).build === 'weh' && overlaySays(await settledBox(q), 'parked', NOT_OFFLINE), 'which it does, and the line is gone');
   await died.close();
 
   // (c) The Worker's own file fails to load, and fails while the aircraft files are still on their way.
@@ -693,7 +695,7 @@ if (part(7)) {
     await w.click('#new-flight');
     await w.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, { timeout: 60000 }).catch(() => {});
     check((await on(w).jsbsim())?.build === 'weh' && parked(await on(w).flight()), 'New flight tries again, and now it starts and flies');
-    check(await boxSays(w, '^JSBSim', false, 5000) && overlaySays(await w.locator('#dev').textContent(), 'flying', NOT_OFFLINE), 'and the line that said it did not start is gone', (await w.locator('#dev').textContent()).replaceAll('\n', ' | '));
+    check(await boxSays(w, '^JSBSim', false, 5000) && overlaySays(await settledBox(w), 'flying', NOT_OFFLINE), 'and the line that said it did not start is gone', (await w.locator('#dev').textContent()).replaceAll('\n', ' | '));
     check((await w.evaluate(() => window.asked)) === 1, 'and that tap, the first to fly, asked for motion access', `asked ${await w.evaluate(() => window.asked)} time(s)`);
     await w.click('#pause');
     await w.click('#new-flight');
@@ -2324,7 +2326,7 @@ if (part(14)) {
   const done = await b.waitForFunction(() => !document.getElementById('new-flight').disabled && window.fsg.hawaii.eightRFt !== null, null, { timeout: 600000 }).then(() => true, () => false);
   const seconds = (Date.now() - from) / 1000, h = await b.evaluate(() => window.fsg.hawaii);
   const kept = await b.evaluate(async () => (await (await caches.open('fsg-hawaii')).keys()).length);
-  const box14 = await b.locator('#dev').textContent();
+  const box14 = await settledBox(b);
   const count = Object.keys(JSON.parse(fullIndex).sheets).length;
   check(new RegExp(`^Hawaii: \\d+ of ${wholeMB} MB$`).test(line ?? ''), `the whole of Hawaii: the line reads "of ${wholeMB} MB"`, `"${line}"`);
   check(done && h.have === h.total && Math.round(h.total / 1e6) === wholeMB && sheets.length === count && new Set(sheets).size === count && kept === count,
@@ -2760,7 +2762,7 @@ if (part(18)) {
       `on ${name}, the owner's place: bottom left, 20 points clear inboard of the throttle, on the line of its knob at idle; the word "Trim" alone, the size of Gear`, `"${laid.word}", ${laid.clear.toFixed(0)} points clear, ${laid.lined.toFixed(1)} off the knob's line`);
     check(laid.devOver.length === 0, `on ${name}, the debug overlay covers none of the controls`, laid.devOver.join(', '));
     if (size.width === 852) {
-      const box = await p.locator('#dev').textContent();
+      const box = await settledBox(p);
       check(/ {2}throttle [\d.]+ {2}level \d+ kt\n/.test(box), 'the overlay says the speed the phone level holds', box.split('\n').find((l) => l.startsWith('tilt')));
       check(overlaySays(box, 'flying', NOT_OFFLINE), 'and it is still the four lines', box.replaceAll('\n', ' | '));
       if (shots) await p.screenshot({ path: join(shots, 'copilot-trim.png') });
