@@ -30,13 +30,17 @@ const MOST_MS = 250;   // the picture's delay is counted in whole milliseconds u
 /**
  * Frames a second, by the half second: `fps` now, and `least` since it was made. `rest()` when the drawing stops: the
  * first second after it is not counted in the least, as the start is not the running (`warm` counts its half seconds).
+ * `slowest` is the longest a frame took, ms: [while no new ground was arriving, while some was] (milestone 8.5, pull request
+ * 3: whether the dips are the ground's).
  */
 const createRate = () => {
-  let count = 0, since = null;
+  let count = 0, since = null, before = null;
   return {
-    fps: 0, least: Infinity, warm: 0,
-    rest() { count = 0; since = null; this.warm = 0; },
-    tick(time) {
+    fps: 0, least: Infinity, warm: 0, slowest: [0, 0],
+    rest() { count = 0; since = before = null; this.warm = 0; },
+    tick(time, ground = false) {
+      if (before !== null && this.warm >= 2) this.slowest[Number(ground)] = Math.max(this.slowest[Number(ground)], time - before);
+      before = time;
       since ??= time;
       count++;
       if (time - since < 500) return;
@@ -207,6 +211,7 @@ export function startFlight(canvas, first, { onReadout, space } = {}) {
   // One loop at most: a frame still waiting when the app is hidden is cancelled, so coming back never starts
   // a second loop beside it.
   const SETTLE = 30;   // frames drawn after a change: the camera eases in, and iOS can report a new size late
+  let arriving = 0;   // more than nothing within three frames of new ground going in, for `slowest`: the graphics chip can be a frame or two behind the page
   let last = null, waiting = null, settle = SETTLE, frames = 0, withModel = 0;
   const pose = { position: [0, 0, 0], quaternion: [0, 0, 0, 1] };
   // The menu's Airplane tab: the airplane it is open on, null for none (Random), or undefined while it is closed; how
@@ -252,7 +257,7 @@ export function startFlight(canvas, first, { onReadout, space } = {}) {
       airplane.burner(newest.engines?.afterburner, flying ? elapsed : 0);
       if (flying) {
         // For the overlay: frames a second, and how far the picture is behind the newest state.
-        run.rate.tick(time);
+        run.rate.tick(time, arriving > 0);
         const behind = Math.max(0, (newest.state[at.time] - pictureTime) * 1000);
         run.behindNow = behind;
         if (run.rate.warm >= 2) { run.behind[Math.min(MOST_MS, Math.round(behind))]++; run.behindCount++; run.behindMost = Math.max(run.behindMost, behind); }
@@ -270,7 +275,9 @@ export function startFlight(canvas, first, { onReadout, space } = {}) {
       const under = pageGround(chase.camera.position.x, chase.camera.position.z);
       if (under === null) run.clearanceUnread++; else run.clearance = Math.min(run.clearance, chase.camera.position.y - under);
     }
+    const waited = !world.settled;
     world.follow(chase.camera);
+    arriving = waited || !world.settled ? 3 : Math.max(0, arriving - 1);
     renderer.render(scene, chase.camera);
     drawn = { airplane, camera: chase.camera };
     if (instruments) {
@@ -432,7 +439,7 @@ export function startFlight(canvas, first, { onReadout, space } = {}) {
           groundKt: Math.hypot(s[at.vn], s[at.ve]) / KT, wheelsDown: at.wheels.filter((i) => s[i] === 1).length, propellerRpm: newest.propellerRpm,
           engines: newest.engines, gauge: newest.gauge ?? null, surfaces: surfaces(s, newest.parts), ended: newest.ended,
           states: run.states, missing: run.missing, outOfOrder: run.outOfOrder, steps: run.steps, seconds: run.seconds, stepsPerSecond: run.seconds > 0 ? run.steps / run.seconds : 0, droppedSeconds: run.dropped,
-          fps: run.rate.fps, leastFps: Number.isFinite(run.rate.least) ? run.rate.least : 0, behindMs: run.behindNow, behindWithinMs: run.behindCount ? within : 0, behindMostMs: run.behindMost,
+          slowestMs: run.rate.slowest, fps: run.rate.fps, leastFps: Number.isFinite(run.rate.least) ? run.rate.least : 0, behindMs: run.behindNow, behindWithinMs: run.behindCount ? within : 0, behindMostMs: run.behindMost,
           look: { yaw: look.yaw, pitch: look.pitch },
           reading,
         });
