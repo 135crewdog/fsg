@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.73
+
+- Smoother over land: as you cross into new ground the game takes it in a little each frame, not all at once, so the frame rate should no longer dip for a moment.
+- The debug overlay says how long the slowest frame took while new ground was coming in, and while none was.
+
 ## 0.0.72
 
 - The throttle always takes your next touch, even if the iPhone lost track of the last one. The newest finger on it has it.

@@ -333,8 +333,9 @@ function showDev() {
       `${aircraft.model}   ${mode === 'start' ? 'parked' : mode}   ${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
       // Seconds the flight has stood still for ground that had not loaded (pull request 6): 0 on a phone that keeps up.
       `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${s.waitedSeconds.toFixed(1)} s waited for ground`,
-      // And the tiles of Hawaii still to go into the picture.
-      `${whole(s.states)} states, ${s.missing} missing   ${s.tilesWaiting} tiles waiting`,
+      // The tiles of Hawaii still to go into the picture; and, for issue #180, the slowest frame while some were and while
+      // none were (milestone 8.5, pull request 3: in the place of the states' count, and gone again with pull request 4).
+      `${s.tilesWaiting} tiles waiting   slowest frame ${s.slowestMs[1].toFixed(0)} ms with them, ${s.slowestMs[0].toFixed(0)} not`,
       `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})`,
       `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - aircraft.standingFt)} ft up`,
       `heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +

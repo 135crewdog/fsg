@@ -1,7 +1,8 @@
 // After 135crewdog/wings, src/render/terrain.js, commit 6d689b7 (milestone 4, pull request 6). Changed for FSG:
 // Wings' rule for water on level ground (`STEEP`) is src/sim/ground.js's, where FSG's rules keep it; and the
 // height under the camera, which picks the finest ring drawn, is the page's own reading of the finest tiles
-// (src/hawaii.js, heightAt), sea level until its tile is decoded. Everything else is Wings', as it is.
+// (src/hawaii.js, heightAt), sea level until its tile is decoded. And since 0.0.73 new ground arrives a picture
+// a frame (`FILLING`, below; issue #180). Everything else is Wings', as it is.
 //
 // Hawaii, drawn. The ground is a geometry clipmap, the usual way to put a big
 // landscape on a small device (from 135crewdog/rage, src/render/terrain.js;
@@ -45,7 +46,12 @@ import { STEEP } from '../sim/ground.js';
 const MESH_LEVELS = 7;   // with 10 m cells at the finest: 3.2, 6.4, 13, 26, 51, 102 and 205 km across
 const N = 320;           // cells along each side of every mesh level: enough to keep every summit within 5 pixels
 const WINDOW = 4;        // tiles along each side of a level's window
-const UPLOADS = 6;       // tiles put on the GPU each frame at most
+// How new ground is taken in (since 0.0.73, issue #180; docs/milestones/8.5.md, pull request 3). In Safari unpacking a
+// tile's pictures and putting one on the GPU both stop the page while they last, and to 0.0.72 a crossing's four tiles
+// came all at once, eight pictures in a frame, which cost the owner's phone a few frames each time. So while there is
+// ground to see already, one picture goes on the GPU each frame and one tile is unpacked at a time. A level that
+// has nothing it can keep (the first ground, a new flight elsewhere) is filled as fast as Wings fills it.
+const FILLING = 6;       // tiles put on the GPU each frame at most, while a level is filled from nothing
 
 // Value noise (Rage's), for the ground's grain, the water's ripple and the sky's clouds.
 export const NOISE_GLSL = `
@@ -373,25 +379,46 @@ export function createTerrain(scene, renderer, hawaii, sun, fog) {
     } else setHeld(l, 1, 1, 0, 0);
     const wanted = fresh.filter(([i, j]) => !keep.has(`${i}/${j}`));
     w.waiting = wanted.length;
-    for (const [i, j] of wanted) {
-      const ticket = { l, i, j, i0, j0, pictures: hawaii.has(l, i, j) ? null : seaTile };
-      queue.push(ticket);
-      if (!ticket.pictures) hawaii.pictures(l, i, j).then((p) => { ticket.pictures = p ?? seaTile; }, () => { ticket.pictures = seaTile; });
-    }
+    for (const [i, j] of wanted) queue.push({ l, i, j, i0, j0, filling: keep.size === 0, asked: false, pictures: null, on: 0 });
   };
 
+  const stale = (ticket) => ticket.i0 !== windows[ticket.l].i0 || ticket.j0 !== windows[ticket.l].j0;
+  // Has a tile's pictures unpacked; the sea's are here already.
+  const ask = (ticket) => {
+    const { l, i, j } = ticket;
+    ticket.asked = true;
+    if (!hawaii.has(l, i, j)) { ticket.pictures = seaTile; return; }
+    hawaii.pictures(l, i, j).then((p) => { ticket.pictures = p ?? seaTile; }, () => { ticket.pictures = seaTile; });
+  };
+  // Puts a tile's next picture on the GPU, its height and then its colour. True once the tile is all there.
   const place = (ticket) => {
-    const { l, i, j } = ticket, w = windows[l];
-    if (ticket.i0 !== w.i0 || ticket.j0 !== w.j0) return true;   // the window moved on: drop it
-    if (!renderer.properties.get(heights).__webglTexture || !renderer.properties.get(colours).__webglTexture) return false;
+    const { l, i, j, pictures: p } = ticket, w = windows[l];
     const x = mod(j, WINDOW) * TILE, y = mod(-(i + 1), WINDOW) * TILE;
-    const p = ticket.pictures;
-    put(heights, l, x, y, p.height);
-    put(colours, l, x, y, p.colour);
-    if (p !== seaTile) { p.height.close(); p.colour.close(); }
+    const picture = ticket.on++ === 0 ? p.height : p.colour;
+    put(picture === p.height ? heights : colours, l, x, y, picture);
+    if (p !== seaTile) picture.close();
+    if (ticket.on < 2) return false;
     w.loaded.add(`${i}/${j}`);
     if (--w.waiting === 0) setHeld(l, w.i0, w.j0, w.i0 + WINDOW - 1, w.j0 + WINDOW - 1);
     return true;
+  };
+  // A frame's share of the queue (FILLING, above).
+  const take = () => {
+    for (let k = queue.length - 1; k >= 0; k--) if (stale(queue[k])) queue.splice(k, 1);   // the window moved on: dropped
+    if (queue.some((ticket) => ticket.filling)) {
+      for (const ticket of queue) if (!ticket.asked) ask(ticket);
+    } else if (!queue.some((ticket) => ticket.asked && !ticket.pictures)) {
+      const next = queue.find((ticket) => !ticket.asked);
+      if (next) ask(next);
+    }
+    if (!renderer.properties.get(heights).__webglTexture || !renderer.properties.get(colours).__webglTexture) return;   // not on the GPU yet: the first frame drawn puts them there
+    let left = queue.some((ticket) => ticket.filling) ? 2 * FILLING : 1;
+    for (let k = 0; k < queue.length && left > 0;) {
+      const ticket = queue[k];
+      if (!ticket.pictures) { k++; continue; }
+      left--;
+      if (place(ticket)) queue.splice(k, 1);
+    }
   };
 
   // If the phone takes the GPU's memory away and gives it back, three.js
@@ -416,14 +443,7 @@ export function createTerrain(scene, renderer, hawaii, sun, fog) {
         const w = windows[l];
         if (w.i0 !== i0 || w.j0 !== j0) move(l, i0, j0);
       }
-      let placed = 0;
-      for (let k = 0; k < queue.length && placed < UPLOADS; ) {
-        const ticket = queue[k];
-        if (!ticket.pictures) { k++; continue; }
-        if (!place(ticket)) break;   // the textures aren't on the GPU yet: the first frame draws them
-        queue.splice(k, 1);
-        placed++;
-      }
+      take();
       const view = sectorsInView(camera);
       // How far the camera can see: its far limit is a depth straight ahead, so toward a corner of the screen it sees farther.
       const ty = Math.tan((camera.fov * Math.PI) / 360) / camera.zoom, reach = camera.far * Math.hypot(1, ty * camera.aspect, ty);
