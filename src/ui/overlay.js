@@ -40,7 +40,7 @@ const fdmSays = (jsbsim, hawaii) => {
  *   touchdown  the last one, { sinkFpm, knots, g }, or null
  */
 export function createOverlay() {
-  let flightNow, lost, waited, waitingSince = null;
+  let flightNow, timeNow, lost, waited, waitingSince = null;
   // A total that only grows, over one flight: when it last did, by the flight's own clock, so that a pause holds it for a screenshot.
   const growing = () => {
     let most = 0, at = -Infinity;
@@ -51,7 +51,10 @@ export function createOverlay() {
   };
   return ({ now, version, installed, airplane, mode, offline, hawaii, jsbsim, stopped, flight, tilt, rudder, throttle, level, touchdown }) => {
     const begun = flight.time !== undefined;
-    if (flight.flight !== flightNow) { flightNow = flight.flight; lost = growing(); waited = growing(); }
+    // A new flight: another number, or the flight's clock gone back, since a fresh Worker, after one has failed, numbers its flights from 1 again.
+    if (flight.flight !== flightNow || flight.time < timeNow) { lost = growing(); waited = growing(); }
+    flightNow = flight.flight;
+    timeNow = flight.time;
     waitingSince = flight.tilesWaiting > 0 ? waitingSince ?? now : null;
     const faults = [
       offline !== 'yes' && `not ready offline${offline === 'no' ? '' : ' yet'}`,

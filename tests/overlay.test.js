@@ -69,6 +69,9 @@ for (const [what, key, line] of [
   assert.deepEqual(look(80, 0.8), [line(0.8)], 'and again');
   assert.deepEqual(look(10, 0, 2), [], 'a new flight begins with none');
   assert.deepEqual(look(11, 0.1, 2), [line(0.1)], 'and counts its own');
+  assert.deepEqual(look(600, 0.9, 2), [line(0.9)]);
+  assert.deepEqual(look(10, 0, 2), [], 'and so does the first flight of a fresh Worker, which may have the same number');
+  assert.deepEqual(look(11, 0.2, 2), [line(0.2)]);
 });
 
 test(`tiles still arriving: a line once some have been on their way for ${LATE} second, and none when they are in`, () => {
