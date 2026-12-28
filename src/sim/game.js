@@ -193,8 +193,10 @@ export class Flight {
    * `module` is a loaded FdmModule holding the aircraft's files. Returns null if the ground at the start has
    * not loaded: a flight never starts over ground that is not there.
    *
-   * For the checkride only, `airborne: { heightFt, knots }` starts it in the air instead: clean, level and
-   * steady at that height and speed by JSBSim's own trim. The game never does: every flight starts parked.
+   * `airborne: { heightFt, knots }` starts it in the air instead: clean, level and steady at that height and
+   * speed by JSBSim's own trim. For the checkride, and since milestone 8.5's pull request 5 for the game's starts in
+   * cruise and on final (src/sim/starts.js; src/sim/flight-run.js), which give its gear and flaps as `controls`
+   * and its path as `sets` (`ic/gamma-deg`).
    *
    * `assists` replaces the aircraft's own assist settings, and `assists: null` flies with none: for tests that
    * compare. The game always flies with the aircraft's own.

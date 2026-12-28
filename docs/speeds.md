@@ -11,6 +11,8 @@ Every airplane's speeds in one public place, a speed card for each (the owner, 1
 - **Not in a file** is the owner's word, with its date. The airplane's file holds the number that makes the airplane fly it.
 - A blank value is not known yet, and is listed at the foot of the page.
 
+**Starts in the air** (milestone 8.5, `src/sim/starts.js`). A flight started in cruise is at the card's cruise start speed; one started on final is at the approach speed with gear and full flaps, the last of the owner's Simple Trim speeds (the F-35A's, his approach speed), which is also the Airplane tab's.
+
 **Simple Trim and the file's numbers.** On an analog airplane the phone held level holds the owner's speed for each flap setting. The file's number beside it is a little different, because the thrust, along the nose, carries a little of the weight: each is set by flying it so that the airplane holds the owner's speed.
 
 **Advanced Trim.** The copilot starts every flight in takeoff trim, Simple Trim's at the takeoff flap setting. By himself he never trims nose-up to slower than the slowest trim for the flaps, which is the approach speed for that setting.
@@ -22,6 +24,7 @@ Speeds are in knots, calibrated unless a row says true; g is the load factor.
 | What | Value | Where it lives | Where it came from |
 |---|---|---|---|
 | Simple Trim, clean: the owner's speed | 350 kt | `tests/checkride/f4c-book.js` `WINGS_NEUTRAL_SPEED.value` | 135crewdog/wings, commit 6d689b7: Wings' card (`neutral_speed_kt`), the owner's figure |
+| Cruise start: the owner's speed | 350 kt | `src/sim/aircraft/f4c.js` `starts.cruiseKt` | The owner, 25 December 2026 (#160): a flight started in cruise flies the clean speed the phone level holds, at 10,000 ft |
 | Simple Trim, clean: the file's number | 350 kt | `aircraft/f4c/f4c.xml` `simple/trim-speed-kt` | The owner's speed, as it is |
 | Simple Trim, 1/2 flaps: the owner's speed | 200 kt | Not in a file | The owner, 28 November 2026: "1/2: about 200" |
 | Simple Trim, 1/2 flaps: the file's number | 203.3 kt | `aircraft/f4c/f4c.xml` `simple/trim-speed-half-flaps-kt` | Set by flying it: level flight at 200 knots takes no tilt (`f4c.xml`) |
@@ -54,6 +57,7 @@ Speeds are in knots, calibrated unless a row says true; g is the load factor.
 | What | Value | Where it lives | Where it came from |
 |---|---|---|---|
 | Simple Trim, clean: the owner's speed | 220 kt | `tests/checkride/p51d-book.js` `TRIM_SPEEDS.value[0]` | docs/milestones/5.md: the owner, 9 December 2026 |
+| Cruise start: the owner's speed | 220 kt | `src/sim/aircraft/p51d.js` `starts.cruiseKt` | The owner, 25 December 2026 (#160): a flight started in cruise flies the clean speed the phone level holds, at 10,000 ft |
 | Simple Trim, clean: the file's number | 220 kt | `aircraft/p51d/p51d.xml` `simple/trim-speed-kt` | The owner's speed, as it is |
 | Simple Trim, 1/2 flaps: the owner's speed | 140 kt | `tests/checkride/p51d-book.js` `TRIM_SPEEDS.value[1]` | docs/milestones/5.md: the owner, 9 December 2026 |
 | Simple Trim, 1/2 flaps: the file's number | 141.0 kt | `aircraft/p51d/p51d.xml` `simple/trim-speed-half-flaps-kt` | Set by flying it: level flight at 140 knots takes no tilt (`tests/p51d.test.js`) |
@@ -87,6 +91,7 @@ Speeds are in knots, calibrated unless a row says true; g is the load factor.
 | What | Value | Where it lives | Where it came from |
 |---|---|---|---|
 | Simple Trim, clean: the owner's speed | 275 kt | `tests/checkride/kc135r-book.js` `TRIM_SPEEDS.value[0]` | docs/milestones/6.md: the owner, 14 December 2026: "Maybe 275?" |
+| Cruise start: the owner's speed | 275 kt | `src/sim/aircraft/kc135r.js` `starts.cruiseKt` | The owner, 25 December 2026 (#160): a flight started in cruise flies the clean speed the phone level holds, at 10,000 ft |
 | Simple Trim, clean: the file's number | 280 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-kt` | Set by flying it: the speed the phone level holds with no thrust; level flight holds 275 (`kc135r.xml`) |
 | Simple Trim, flaps 20: the owner's speed | 180 kt | `tests/checkride/kc135r-book.js` `TRIM_SPEEDS.value[1]` | docs/milestones/6.md: the owner, 14 December 2026: "Downwind is usually flown around 180" |
 | Simple Trim, flaps 20: the file's number | 186.1 kt | `aircraft/kc135r/kc135r.xml` `simple/trim-speed-flaps-20-kt` | Set by flying it: level at 180 knots, the gear up (`tests/kc135r.test.js`) |
@@ -124,6 +129,7 @@ Speeds are in knots, calibrated unless a row says true; g is the load factor.
 | What | Value | Where it lives | Where it came from |
 |---|---|---|---|
 | Simple Trim, clean: the owner's speed | 174 kt | `tests/checkride/b26b-book.js` `TRIM_SPEEDS.value[0]` | docs/milestones/7.md: the owner, 22 December 2026 |
+| Cruise start: the owner's speed | 174 kt | `src/sim/aircraft/b26b.js` `starts.cruiseKt` | The owner, 25 December 2026 (#160): a flight started in cruise flies the clean speed the phone level holds, at 10,000 ft |
 | Simple Trim, clean: the file's number | 174 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-kt` | That speed, as it is: its thrust acts at the centre of gravity's height, so power does not move it (`tests/b26b.test.js`) |
 | Simple Trim, flaps 10°: the owner's speed | 145 kt | `tests/checkride/b26b-book.js` `TRIM_SPEEDS.value[1]` | docs/milestones/7.md: the owner, 22 December 2026 |
 | Simple Trim, flaps 10°: the file's number | 145 kt | `aircraft/b26b/b26b.xml` `simple/trim-speed-flaps-10-kt` | That speed, as it is: its thrust acts at the centre of gravity's height, so power does not move it (`tests/b26b.test.js`) |
@@ -171,6 +177,7 @@ The fleet's fly-by-wire airplane has no trim, so no trim speeds: with the phone 
 | Nosewheel lifts | 147.3 kt | flown, 0.0.69, `tests/f35a-ground.test.js` | Flown: full afterburner, full back tilt from 100 knots |
 | Liftoff | 173.6 kt | flown, 0.0.69, `tests/f35a-ground.test.js` | Flown: the same takeoff; 1,358 ft of runway |
 | Approach, gear down: the owner's speed | 150 kt | `tests/checkride/f35a-book.js` `APPROACH.value` | docs/milestones/8.md: the owner, 23 December 2026; the wing is then at 13° and the nose 10° above the horizon on a 3° final |
+| Cruise start: the owner's speed | 350 kt | `src/sim/aircraft/f35a.js` `starts.cruiseKt` | The owner, 25 December 2026 (#160): a flight started in cruise is at 350 knots, at 10,000 ft |
 | Stall, clean: the wing's own, which the FCS never lets it reach with air over it | 126 kt | `aircraft/f35a/f35a.xml` `simple/stall-clean-kt` | Set by flying it: no stall speed is public, and with this it flies level at the FCS's 30° at 120 knots, the demo's slow pass (`docs/milestones/8.md`, pull request 3) |
 | Stall, gear and flaps down: the same | 112 kt | `aircraft/f35a/f35a.xml` `simple/stall-landing-kt` | Set by flying it: with this the wing is at 13° at the approach speed (`docs/milestones/8.md`, pull request 3) |
 | Least level speed, at the FCS's 30°, clean | 120.1 kt | flown, 0.0.69, `tests/f35a.test.js` | Flown level at 1,000 ft with the power that takes, 53% throttle |

@@ -169,6 +169,21 @@ test('the Airplane tab\'s two speeds are the card\'s', () => {
   }
 });
 
+// Milestone 8.5, pull request 5 (docs/milestones/8.5.md; src/sim/starts.js): the speed a flight started in cruise has,
+// from the settings, is on the card; on an analog airplane it is the owner's clean Simple Trim speed. A flight started
+// on final has the Airplane tab's approach speed, held to the card above.
+test('the cruise start\'s speed is on every card, and is the clean Simple Trim speed', () => {
+  for (const { aircraft, name } of LIST) {
+    const card = cardFor(name), row = card.find((r) => r.what === 'Cruise start: the owner\'s speed');
+    assert.ok(row, `${name}'s card has its cruise start`);
+    assert.deepEqual(spans(row.lives), [`src/sim/aircraft/${aircraft.model}.js`, 'starts.cruiseKt'], name);
+    assert.equal(Number(numberText(row.value)), aircraft.starts.cruiseKt, name);
+    if (!aircraft.assists) continue;
+    const clean = card.find((r) => r.what === 'Simple Trim, clean: the owner\'s speed');
+    assert.equal(aircraft.starts.cruiseKt, Number(numberText(clean.value)), `${name}: the clean speed the phone level holds`);
+  }
+});
+
 test('every "Not known yet" line is a blank on a card', () => {
   for (const line of notKnown) {
     const airplane = LIST.find(({ name }) => line.startsWith(`- ${name}, `));

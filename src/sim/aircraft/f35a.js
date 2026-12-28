@@ -136,6 +136,12 @@ export const F35A = {
     rudder: { from: 'fcs/rudder-pos-rad', at: [30 * DEG, 0, -30 * DEG] },
   },
   /**
+   * A flight started in the air (src/sim/starts.js; milestone 8.5, pull request 5; the owner, 25 December 2026): in
+   * cruise it starts at this calibrated speed, knots, the owner's own: it has no trim, so no trim speed, and its FCS holds the line at any speed. A start on final is at
+   * `tab.approach`, below. tests/speeds.test.js holds it to its card in docs/speeds.md.
+   */
+  starts: { cruiseKt: 350 },
+  /**
    * What the menu's Airplane tab says of it (src/ui/airplane.js), as the F-4C's: his own two speeds, with no flap setting
    * beside them, since the FCS has the flaps. The line on its paint is the stand-in's, whose tails read EG, 33FW
    * and 08-0747 (models/CREDITS.md): "like the P-51, the line should match the model" (the owner, 24 December 2026; 0.0.69 had
