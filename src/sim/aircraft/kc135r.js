@@ -163,6 +163,12 @@ export const KC135R = {
    */
   gauge: { label: 'N1', from: 'fcs/n1-percent', idle: 27 },
   /**
+   * A flight started in the air (src/sim/starts.js; milestone 8.5, pull request 5; the owner, 25 December 2026): in
+   * cruise it starts at this calibrated speed, knots, the speed the phone level holds clean on Simple Trim, the owner's own. A start on final is at
+   * `tab.approach`, below. tests/speeds.test.js holds it to its card in docs/speeds.md.
+   */
+  starts: { cruiseKt: 275 },
+  /**
    * What the menu's Airplane tab says of it (src/ui/airplane.js; milestone 7.1, pull request 4): its name,
    * the speeds the pilot takes action on, knots (the owner, 23 December 2026: "When to lift the nose. When to let the
    * airplane fly rather than hold it on the runway. The speed to fly down final"), and a line on its paint.

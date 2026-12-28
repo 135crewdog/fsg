@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.75
+
+- Nothing to see yet: the groundwork for starting a flight in cruise or on final. The Start setting comes next.
+
 ## 0.0.74
 
 - The debug overlay is four lines: the version, airplane and whether it is flying; frames and steps a second; tilt, rudder and throttle; and the last touchdown.

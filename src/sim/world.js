@@ -83,6 +83,17 @@ export function earthHeadingDeg(mapHeadingDeg, north, east) {
 }
 
 /**
+ * The other way round: a heading on JSBSim's Earth as the heading of the same line on the game's map, at a place.
+ * Milestone 8.5, pull request 5 (src/sim/starts.js): a final is laid back along the runway's line on the map,
+ * and the Worker is given only the runway's heading on the Earth.
+ */
+export function mapHeadingDeg(earthDeg, north, east) {
+  const { lat } = toLatLon(north, east), { M, N } = radii(lat / RAD), a = earthDeg * RAD;
+  const map = Math.atan2((Math.sin(a) * METRES_PER_RAD_LON) / (N * Math.cos(lat)), (Math.cos(a) * METRES_PER_RAD_LAT) / M) / RAD;
+  return (map + 360) % 360;
+}
+
+/**
  * A runway end of Hawaii's as a start (src/sim/game.js, Flight.start's `at`): on the numbers, 200 ft in from
  * the end, pointing down the runway. `way` is an entry of terrain/hawaii/index.json's runways; `from` 0
  * takes off from its first end, 1 from its second. After Wings' runwayField and startState (135crewdog/wings,

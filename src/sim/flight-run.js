@@ -3,7 +3,7 @@
 // the state out. New in FSG, milestone 1 (pull request 11); it replaces the clock measurement of pull request 3.
 //
 // After "init" (FDM's, which loads JSBSim and the aircraft's files):
-//   request   { type: "fly", aircraft, start?, crashOverride?, copilotTrim?, held? }   a new flight, parked; a
+//   request   { type: "fly", aircraft, start?, kind?, crashOverride?, copilotTrim?, held? }   a new flight, parked; a
 //                                                            flight already going is ended first, so this is
 //                                                            also the restart.
 //                                                            held: it starts held, and runs no step until let go.
@@ -13,9 +13,20 @@
 //                                                            start: { north, east, headingDeg }, a place in Hawaii
 //                                                            (src/sim/world.js, runwayStart); with none it is
 //                                                            parked on the flat test field's runway
-//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, gauge, parts, copilotTrim, trim, start }
+//                                                            kind: "takeoff" (or none), parked on the numbers, as
+//                                                            every flight was to 0.0.74; "cruise" or "final", a
+//                                                            start in the air off that runway end (milestone 8.5,
+//                                                            pull request 5; src/sim/starts.js; below)
+//   reply     { aircraft, flight, dt, stateNames, inputNames, state, propellerRpm, engines, gauge, parts, copilotTrim, trim, start, kind, controls, throttle }
 //             start: { north, east, headingDeg, groundFt }: where the flight was parked, and the height of the
 //             ground there, feet above sea level (the runway's height), as the terrain has it
+//             kind: the kind of start it was; controls: the controls the flight has as it is handed over (the
+//             gear, the flaps, the brakes, the throttle and the rest: src/sim/game.js, `controls`), for the page to
+//             set its slider and buttons by; throttle: the throttle among them, 0 to 1
+//             A start in the air: `start` is where the flight starts, with the ground under that place, and has
+//             besides { heightFt, knots, pathDeg, raised, numbers }: its height above sea level, its calibrated
+//             speed, how steeply it descends (degrees; nothing in cruise), whether the 300 ft rule raised a final,
+//             and the runway's own numbers, { north, east, headingDeg, groundFt }
 //             copilotTrim: whether the flight flies Advanced Trim; trim: as beside every state, below
 //   request   { type: "copilot-trim", on }                   the Advanced trim switch, changed in flight (milestone
 //                                                            5, feel round 1: docs/milestones/5.md): it takes
@@ -25,6 +36,20 @@
 //                                                            copilot says of his trim, as beside every state; or
 //                                                            {} while the flight still waits for its ground: its
 //                                                            "fly" is answered with both
+//
+// A start in the air (docs/milestones/8.5.md, pull request 5; issue #160): the place, height, speed, path and
+// controls are src/sim/starts.js's, from the runway end asked for, the airplane's settings and the ground's height at
+// the numbers and under the start, read from the tiles; the flight is Flight.start's `airborne`, trimmed on its path
+// by JSBSim's own trim, as the checkride's flights always were. Then, before it is handed over:
+//   - with `copilotTrim`, the flight is started on Simple Trim and switched at once (`switchTrim`), so the copilot
+//     takes the trim where the configuration has it. Started with Advanced Trim on, an airborne flight starts at the
+//     clean trim whatever its flaps (Flight.start's own meaning, not changed here), and a final dives: the F-4C
+//     to 54 ft, the P-51D into the ground (Supported, throwaway flights, the plan).
+//   - the stick is let go: the phone level, as the owner has it. JSBSim's trim leaves a little stick (the KC-135R's
+//     final: 2% back), since the file's trim speed is not quite the speed flown; the throttle stays where the
+//     trim found it.
+// A flight that waits for its ground waits for the ground at the numbers and under the start both. A trim that fails
+// refuses the "fly", as any start that throws does.
 //
 // A flight with a start waits for its ground (milestone 4, pull request 4; docs/milestones/4.md): the tiles
 // round the start are read first and the flight is made only then, as FlightGear holds its flight model
@@ -78,9 +103,10 @@ import { BY_MODEL } from "./aircraft/list.js";
 import { CLOCK_PERIOD_MS, startClock } from "./clock.js";
 import { StepResult } from "./codes.js";
 import { DT, Flight } from "./game.js";
-import { heightAt } from "./ground.js";
+import { flatSource, heightAt } from "./ground.js";
 import { storedHawaii } from "./hawaii.js";
 import { FixedStepLoop } from "./loop.js";
+import { airStart, inTheAir, placeOf } from "./starts.js";
 import { FIELD } from "./world.js";
 
 /**
@@ -155,8 +181,22 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
 
   /** Makes the flight asked for, its ground being there, and starts its clock unless it is held. Returns the reply to "fly". */
   const make = (ask, held, terrain) => {
-    const now = flight = Flight.start(held.module(), ask.aircraft, { crashOverride: ask.crashOverride, copilotTrim: ask.copilotTrim, ...(terrain ? { at: ask.at, terrain } : null) });
+    let air = null;
+    if (inTheAir(ask.kind)) {
+      // A start in the air: over the flat test field, with no start asked for, the ground is the field's.
+      const ground = terrain ?? flatSource(FIELD.heightFt), numbers = ask.at ?? FIELD.start, place = placeOf(ask.kind, numbers);
+      const numbersFt = heightAt(ground, numbers.north, numbers.east), groundFt = heightAt(ground, place.north, place.east);
+      if (numbersFt === null || groundFt === null) throw new Error("the ground at the start did not load");
+      air = { ...airStart(ask.kind, numbers, ask.aircraft, { numbersFt, groundFt }), ground, groundFt, numbers: { north: numbers.north, east: numbers.east, headingDeg: numbers.headingDeg, groundFt: numbersFt } };
+    }
+    const now = flight = air
+      ? Flight.start(held.module(), ask.aircraft, { crashOverride: ask.crashOverride, at: air.at, terrain: air.ground, airborne: air.airborne, controls: air.controls, sets: air.sets })
+      : Flight.start(held.module(), ask.aircraft, { crashOverride: ask.crashOverride, copilotTrim: ask.copilotTrim, ...(terrain ? { at: ask.at, terrain } : null) });
     if (!now) throw new Error("the ground at the start did not load");
+    if (air) {
+      if (ask.copilotTrim) now.switchTrim(true);   // started on Simple Trim and switched at once (above)
+      now.fly({ pitch: 0, roll: 0 });              // the phone level
+    }
     if (ask.controls) now.fly(ask.controls);
     // The loop drives the flight as it would drive JSBSim itself. A flight that has ended, or that waits
     // for ground, runs fewer steps than asked: the steps counted are the ones it ran, and the ones a
@@ -195,15 +235,17 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
     };
     if (ask.held) loop.pause();
     else start();
-    const at = ask.at ? { north: ask.at.north, east: ask.at.east, headingDeg: ask.at.headingDeg } : FIELD.start;
+    const at = air ? air.at : ask.at ? { north: ask.at.north, east: ask.at.east, headingDeg: ask.at.headingDeg } : FIELD.start;
+    const more = air ? { heightFt: air.airborne.heightFt, knots: air.airborne.knots, pathDeg: air.pathDeg, raised: air.raised, numbers: air.numbers } : null;
     return { aircraft: ask.name, flight: id, dt: DT, stateNames: now.stateNames, inputNames: now.inputNames, state: Float64Array.from(now.state), propellerRpm: readRpm(), engines: readEngines(), gauge: readGauge(), parts: readParts(), copilotTrim: now.copilotTrim, trim: now.trim,
-      start: { ...at, groundFt: heightAt(now.terrain, at.north, at.east) } };
+      start: { ...at, groundFt: heightAt(now.terrain, at.north, at.east), ...more }, kind: ask.kind, controls: { ...now.controls }, throttle: now.controls.throttle };
   };
 
   return (req, held) => {
     switch (req.type) {
       case "fly": {
-        const ask = { name: req.aircraft, aircraft: named(req.aircraft), at: req.start ?? null, crashOverride: req.crashOverride ?? true, copilotTrim: Boolean(req.copilotTrim), held: Boolean(req.held), controls: null, periodMs: req.periodMs };
+        const ask = { name: req.aircraft, aircraft: named(req.aircraft), at: req.start ?? null, kind: req.kind ?? "takeoff", crashOverride: req.crashOverride ?? true, copilotTrim: Boolean(req.copilotTrim), held: Boolean(req.held), controls: null, periodMs: req.periodMs };
+        inTheAir(ask.kind);   // a kind that is none of the three is refused here, before anything is ended
         if (ask.at && !env.terrain) throw new Error("this Worker has no ground but the test field: fly with no start");
         // A "fly" that is waiting for its ground already: this one takes its place, and both get the flight that is made.
         if (ask.at && wanted) { wanted.ask = ask; wanted.changed?.(); return wanted.made; }
@@ -223,7 +265,9 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
             for (;;) {
               gone();
               const now = mine.ask;
-              await or(terrain.near(now.at.north, now.at.east));
+              // A start in the air: the ground at the numbers and under the start, both.
+              if (inTheAir(now.kind)) { const place = placeOf(now.kind, now.at); await or(Promise.all([terrain.near(now.at.north, now.at.east), terrain.near(place.north, place.east)])); }
+              else await or(terrain.near(now.at.north, now.at.east));
               gone();
               if (mine.ask !== now) continue;   // a later "fly" took its place: its ground, then
               wanted = null;
