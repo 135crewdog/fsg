@@ -55,7 +55,7 @@ Then open <http://localhost:8000/>.
 - Every one of those files is in `sw.js`, so it all works offline.
 - The Worker holds one flight at a time (`src/sim/flight-run.js`): the chosen airplane parked on the numbers of a runway in Hawaii (8R at Honolulu, or one picked at random), made only once the ground there is read from the store, held until New flight is tapped, then stepped 120 times a second by the Worker's own clock (`src/sim/clock.js`), with the state posted to the page after every batch of steps. Paused, the Worker's timer is stopped. Each New flight takes the last one's place. The Worker keeps the tiles round the airplane decoded and hands JSBSim a height patch of them; if a tile is not read yet, the flight waits rather than fly over ground that has not loaded.
 - The page draws it (`src/flight.js`): the picture's clock (`src/render/between.js`) trails the newest state by two steps, and the airplane is drawn between the two states either side of it.
-- With the debug overlay on (Settings), the overlay shows how the flight is running: frames a second, steps a second, time dropped, how far the picture is behind, and where the airplane is.
+- With the debug overlay on (Settings), four lines (`src/ui/overlay.js`) show how the flight is running: frames a second, steps a second, how far the picture is behind, the controls and the last touchdown. Anything wrong adds a line of its own while it is wrong.
 - The Worker's own clock was chosen over ticks from the page on the owner's phone (`docs/milestones/1.md`): it kept 120.0 steps a second, in Low Power Mode too.
 
 ## The one build

@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.74
+
+- The debug overlay is four lines: the version, airplane and whether it is flying; frames and steps a second; tilt, rudder and throttle; and the last touchdown.
+- Anything wrong adds a line of its own on top, and the line goes when it clears.
+
 ## 0.0.73
 
 - Smoother over land: as you cross into new ground the game takes it in a little each frame, not all at once.

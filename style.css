@@ -150,11 +150,12 @@ button:active { opacity: 0.6; }
    advice, milestone 3): clear of the throttle on the left edge, and under the menu's column and lists. In 10 px type since
    0.0.41 (11 before), so on an iPhone its widest line ends short of the rudder slider and the buttons. Since 0.0.44
    it starts inboard of the Trim button, 10 points clear of it, and its lines are packed shorter to fit there
-   (src/main.js, showDev); until then it started 64 points in, 10 clear of the throttle. */
+   (src/ui/overlay.js); until then it started 64 points in, 10 clear of the throttle. An error's own words may be longer
+   than its readings: they go on to a second line. */
 #dev {
   position: absolute; left: calc(env(safe-area-inset-left, 0px) + 148px); bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
   margin: 0; padding: 6px 8px; font: 10px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; color: #fff;
-  background: rgba(0, 0, 0, 0.45); border-radius: 6px; pointer-events: none; white-space: pre;
+  background: rgba(0, 0, 0, 0.45); border-radius: 6px; pointer-events: none; white-space: pre-wrap; max-width: 60ch;
 }
 
 /* the HUD: a canvas over the whole view, its numbers inside the safe area,

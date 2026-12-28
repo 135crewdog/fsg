@@ -43,6 +43,9 @@ export const LIST = Object.freeze([
   Object.freeze({ aircraft: F35A, name: 'F-35A' }),
 ]);
 
+/** The name the pilot reads, for an airplane of the list. */
+export const nameOf = (aircraft) => LIST.find((one) => one.aircraft === aircraft).name;
+
 /** The same airplanes by their model name, as the Worker is asked for them ("fly", { aircraft: model }). */
 export const BY_MODEL = Object.freeze(Object.fromEntries(LIST.map(({ aircraft }) => [aircraft.model, aircraft])));
 
