@@ -107,7 +107,7 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   // choice (fsg.aircraft) from the one list, and its picker is filled from that list; the Worker's list is that
   // list. (From milestone 3's pull request 8 until then the app flew the F-4C alone: "const AIRCRAFT = F4C".)
   const main = code(read('src/main.js'));
-  assert.match(main, /^import \{ LIST, RANDOM, aircraftOf \} from '\.\/sim\/aircraft\/list\.js';$/m, 'the page takes its airplanes from the list');
+  assert.match(main, /^import \{ LIST, RANDOM, aircraftOf, nameOf \} from '\.\/sim\/aircraft\/list\.js';$/m, 'the page takes its airplanes from the list');
   assert.deepEqual([...main.matchAll(/from '\.\/sim\/aircraft\/([^']+)'/g)].map((m) => m[1]), ['list.js'], 'and from nowhere else');
   assert.match(main, /const AIRCRAFT_KEY = 'fsg\.aircraft';\nconst FLOWN_KEY = 'fsg\.aircraftFlown';/);
   assert.match(main, /try \{ choice = localStorage\.getItem\(AIRCRAFT_KEY\); flown = localStorage\.getItem\(FLOWN_KEY\); \} catch/);

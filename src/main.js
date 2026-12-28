@@ -14,13 +14,14 @@ import { createTilt } from './input/tilt.js';
 import { cardOf, stepFrom } from './ui/airplane.js';
 import { createBrakesButton } from './ui/brakes.js';
 import { crashSays, menuFor } from './ui/menu.js';
+import { createOverlay } from './ui/overlay.js';
 import { createRudder } from './ui/rudder.js';
 import { createThrottle } from './ui/throttle.js';
 import { createTrimButton } from './ui/trim.js';
 import { parkedFor } from './sim/game.js';
 import { FT, homeEnd, randomEnd, runwayEnds, runwayStart } from './sim/world.js';
 import { readouts } from './readouts.js';
-import { LIST, RANDOM, aircraftOf } from './sim/aircraft/list.js';
+import { LIST, RANDOM, aircraftOf, nameOf } from './sim/aircraft/list.js';
 
 const $ = (id) => document.getElementById(id);
 $('version').textContent = APP_VERSION;
@@ -52,7 +53,7 @@ let starting = false, interrupted = false;   // a new flight being made (from th
 let pictureReady = false;   // the airplane's model has loaded: with the game started, New flight is ready
 let waiting = null;   // the new version's service worker, waiting to be taken
 function refresh() {
-  const says = menuFor({ hawaii, jsbsim: Boolean(game), model: pictureReady, mode, airplane: LIST.find((one) => one.aircraft === aircraft).name, ended, denied, making: starting, update: Boolean(waiting) });
+  const says = menuFor({ hawaii, jsbsim: Boolean(game), model: pictureReady, mode, airplane: nameOf(aircraft), ended, denied, making: starting, update: Boolean(waiting) });
   $('status-title').textContent = says.status.title;
   $('status-text').textContent = says.status.text;
   $('status').toggleAttribute('data-long', says.status.long);
@@ -293,10 +294,10 @@ const openGame = (next, start) => {
 // ---- the debug overlay ----
 // A small box of plain facts, for troubleshooting and for screenshots sent to
 // Claude Code. Switched on and off in Settings, off until the pilot
-// turns it on, and the choice is kept between visits. It is written when
-// something changes, and four times a second in flight: nothing here runs every frame.
-// In flight it shows how the flight is running, with the worst of each number since
-// New flight; on the menu screen those numbers stay, for a screenshot.
+// turns it on, and the choice is kept between visits. While it is on it is written
+// four times a second, and when something changes: nothing here runs every frame.
+// What it says is src/ui/overlay.js's: four lines, and one more for each fault while it is wrong.
+// On the menu screen the flight's numbers stay, for a screenshot.
 const DEV_KEY = 'fsg.dev';
 const devSwitch = $('dev-switch');
 let devOn = false, devTimer = null;
@@ -304,68 +305,22 @@ let offline = 'not yet';   // yes once the service worker has every file cached
 let stopped = null;        // the error's own words, when the flight model or its Worker has failed: read here, not on the screen
 // Opened from the home screen, or in a browser tab? iOS says with navigator.standalone.
 const installed = () => navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-const fixed = (x, n = 1) => (Number.isFinite(x) ? x.toFixed(n) : '-');
-const whole = (x) => (Math.round(x) || 0).toLocaleString('en-US');   // never "-0"
-const hawaiiSays = () => {
-  const mb = (bytes) => Math.round(bytes / 1e6);
-  if (hawaii.total === null) return 'Hawaii: looking';
-  if (hawaii.have < hawaii.total) return `Hawaii: ${mb(hawaii.have)} of ${mb(hawaii.total)} MB`;
-  const eightR = hawaii.eightRFt !== null ? `, 8R ${hawaii.eightRFt.toFixed(1)} ft` : hawaii.error ? `, 8R: ${hawaii.error}` : '';
-  return `Hawaii: all ${mb(hawaii.total)} MB${eightR}`;
-};
+const says = createOverlay();
 function showDev() {
   if (!devOn) return;
-  // Twelve lines, none longer than about 59 characters, so the box fits between the Trim button and the rudder slider
-  // on an iPhone, the smallest landscape one too (since 0.0.44: the same readings as before, packed shorter).
-  const lines = [
-    `FSG ${APP_VERSION}   ${installed() ? 'home-screen app' : 'browser tab'}`,
-    // What is on the device: the app, and Hawaii with 8R's height as the Worker reads it (one line, so the box still
-    // fits below the HUD's airspeed and altitude).
-    `offline ready: ${offline}   ${hawaiiSays()}`,
-    jsbsim === null ? (hawaii.ready ? 'JSBSim: starting' : 'JSBSim: starts once Hawaii is here') : jsbsim.error ? `JSBSim did not start: ${jsbsim.error}` : jsbsim.says,
-  ];
-  if (stopped && !jsbsim?.error) lines.push(`stopped: ${stopped}`);
-  const s = flight.status();
-  // On the Airplane tab, first, over the card: how its turntable is running (milestone 7.1, pull request 4).
-  if (s.turntable?.model) lines.unshift(`${s.turntable.model} turning   ${s.turntable.fps.toFixed(0)} frames/s (least ${s.turntable.leastFps.toFixed(0)})   ${s.draws} draws`);
-  if (s.time !== undefined) {
-    lines.push(
-      `${aircraft.model}   ${mode === 'start' ? 'parked' : mode}   ${s.fps.toFixed(0)} frames/s (least ${s.leastFps.toFixed(0)})   ${s.draws} draws`,
-      // Seconds the flight has stood still for ground that had not loaded (pull request 6): 0 on a phone that keeps up.
-      `${s.stepsPerSecond.toFixed(1)} steps/s   ${s.droppedSeconds.toFixed(2)} s dropped   ${s.waitedSeconds.toFixed(1)} s waited for ground`,
-      // The tiles of Hawaii still to go into the picture; and, for issue #180, the slowest frame while some were and while
-      // none were (milestone 8.5, pull request 3: in the place of the states' count, and gone again with pull request 4).
-      `${s.tilesWaiting} tiles waiting   slowest frame ${s.slowestMs[1].toFixed(0)} ms with them, ${s.slowestMs[0].toFixed(0)} not`,
-      `picture ${s.behindMs.toFixed(0)} ms behind (99 in 100 within ${s.behindWithinMs}, most ${s.behindMostMs.toFixed(0)})`,
-      `${whole(s.northFt)} ft N, ${whole(s.eastFt)} ft E, ${whole(s.aboveGroundFt - aircraft.standingFt)} ft up`,
-      `heading ${String(Math.round(s.headingDeg) % 360).padStart(3, '0')}, ${s.knots.toFixed(0)} kt` +
-        (s.propellerRpm === null ? '' : `, ${whole(s.propellerRpm)} RPM`) +
-        (s.engines === null ? '' : `, ${whole(s.engines.thrust.reduce((a, b) => a + b, 0))} lb`) +   // a jet: both engines' thrust
-        // The engine's gauge to a tenth (milestone 6.5, pull request 1), where this line has no other power number: the
-        // KC-135R's N1. The F-4C's and the P-51D's would take it past the 59 characters the smallest iPhone has room for.
-        (s.gauge === null || s.propellerRpm !== null || s.engines !== null ? '' : `, ${aircraft.gauge.label} ${s.gauge.toFixed(1)}`) +
-        // On a flight that flies Advanced Trim (pull request 12): the speed the phone level would hold.
-        (copilot.flying ? `   level holds ${Number.isFinite(copilot.said?.knots) ? `${copilot.said.knots.toFixed(0)} kt` : '-'}` : ''),
-      `sensor β ${fixed(tilt.raw.beta)} γ ${fixed(tilt.raw.gamma)} screen ${tilt.raw.screen}   tilt ${fixed(tilt.raw.pitch)}/${fixed(tilt.raw.roll)}`,
-      // The stick and the rudder as held; what is sent has its middle made gentler, or not, as the airplane's settings say (controlsFrom).
-      `stick ${fixed(tilt.stick.pitch, 2)} back ${fixed(tilt.stick.roll, 2)} right   ${rudder ? `rudder ${fixed(pilot.rudder, 2)}   ` : ''}throttle ${fixed(pilot.throttle, 2)}`,
-      touchdown ? `last touchdown: ${whole(touchdown.sinkFpm)} ft/min, ${whole(touchdown.knots)} kt, ${fixed(touchdown.g)} g` : 'last touchdown: none yet',
-    );
-  }
-  $('dev').textContent = lines.join('\n');
+  $('dev').textContent = says({
+    now: performance.now() / 1000, version: APP_VERSION, installed: installed(), airplane: nameOf(aircraft), mode,
+    offline, hawaii, jsbsim, stopped, flight: flight.status(), tilt: tilt.raw, rudder: rudder ? pilot.rudder : null, throttle: pilot.throttle,
+    level: copilot.flying ? copilot.said?.knots ?? NaN : null, touchdown,
+  }).join('\n');
 }
-// The overlay's clock: only with the debug overlay on, and only in flight or with the Airplane tab open.
-const devClock = () => {
-  const wanted = devOn && (mode === 'flying' || flight.status().turntable !== undefined);
-  if (wanted && devTimer === null) devTimer = setInterval(showDev, 250);
-  if (!wanted && devTimer !== null) { clearInterval(devTimer); devTimer = null; }
-};
 const setDev = (on) => {
   devOn = on;
   devSwitch.setAttribute('aria-checked', String(on));
   $('dev').hidden = !on;
   showDev();
-  devClock();
+  clearInterval(devTimer);
+  if (on) devTimer = setInterval(showDev, 250);
   try { localStorage.setItem(DEV_KEY, on ? 'on' : 'off'); } catch { /* storage may be blocked; the choice still holds for this visit */ }
 };
 let savedDev = null;
@@ -464,8 +419,6 @@ const showCard = () => {
 function showAirplane() {
   const open = !$('menu').hidden && !$('tab-airplane').hidden;
   flight.show(open ? (choice === RANDOM.model ? null : aircraftOf(choice)) : undefined);
-  showDev();
-  devClock();
 }
 for (const [id, by] of [['airplane-before', -1], ['airplane-next', 1]]) {
   $(id).addEventListener('click', () => {
@@ -549,14 +502,12 @@ const takeOff = () => {
   game.hold(false).catch(() => {});   // a Worker that has failed says so itself (onFailure)
   send();   // the controls as they stand now
   flight.fly();
-  devClock();
 };
 /** The menu opens, on its map: a pause or a crash. */
 const openMenu = () => {
   letSleep();
   showMenu(true);
   showMap();
-  devClock();
   showDev();
   checkForUpdate();
 };
