@@ -28,6 +28,7 @@
 // once at the start and shown as what was drawn (Reasoned, from memory; the plan, section 1).
 // Since version 0.0.67 (milestone 7.1, docs/milestones/7.1.md, pull request 3) it draws at each New flight, never the
 // airplane just flown, and an airplane is changed without a reload.
+import { drawOne } from '../draw.js';
 import { B26B } from './b26b.js';
 import { F35A } from './f35a.js';
 import { F4C } from './f4c.js';
@@ -57,12 +58,11 @@ export const RANDOM = Object.freeze({ model: 'random', name: 'Random' });
 
 /**
  * Random's draw: one of the list, each as likely as another, never `last` (the model just flown), so a
- * New flight on Random always changes something. A list of one gives that one. `roll` is the dice, a number from 0 to
+ * New flight on Random always changes something (the rule is src/sim/draw.js's). A list of one gives that one. `roll` is the dice, a number from 0 to
  * just under 1 (Math.random; the tests give a made-up one). A `last` that is not in the list rules nothing out.
  */
 export function draw(last, roll = Math.random, list = LIST) {
-  const left = list.length > 1 ? list.filter(({ aircraft }) => aircraft.model !== last) : list;
-  return left[Math.min(left.length - 1, Math.floor(roll() * left.length))].aircraft;
+  return drawOne(list, list.find(({ aircraft }) => aircraft.model === last), roll).aircraft;
 }
 
 /**

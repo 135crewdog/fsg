@@ -19,6 +19,7 @@ import { P51D } from '../src/sim/aircraft/p51d.js';
 import { B26B } from '../src/sim/aircraft/b26b.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { INDEX, STORE } from '../src/sim/hawaii.js';
+import { KINDS, RANDOM_START } from '../src/sim/starts.js';
 import { cardOf } from '../src/ui/airplane.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -114,8 +115,8 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   // Since 0.0.61 (milestone 6.5, pull request 2; #139): Random draws one of the list (src/sim/aircraft/list.js, aircraftOf), never the one flown before.
   // Since 0.0.67 (milestone 7.1, pull request 3) at each New flight, and a pick reloads nothing: only an update does.
   assert.match(main, /let aircraft = aircraftOf\(choice, flown\);/, 'parked at launch: the saved choice, the one Random draws, or the first in the list');
-  assert.match(main, /await newFlight\(first \? aircraft : aircraftOf\(choice, flown\), nextStart\(\)\);/, 'and at each New flight the choice as it is then');
-  assert.match(main, /flown = aircraft\.model;\s*try \{ localStorage\.setItem\(FLOWN_KEY, flown\); \} catch/, 'what is flown is kept, for the next draw');
+  assert.match(main, /await newFlight\(first \? aircraft : aircraftOf\(choice, flown\), nextStart\(\), kind\);/, 'and at each New flight the choice as it is then');
+  assert.match(main, /flown = aircraft\.model;\s*try \{ localStorage\.setItem\(FLOWN_KEY, flown\); localStorage\.setItem\(START_FLOWN_KEY, kindFlown\); \} catch/, 'what is flown is kept, for the next draw');
   assert.deepEqual([...main.matchAll(/.*location\.reload\(\).*/g)].map((m) => m[0].includes('updateAccepted')), [true], 'the page is reloaded for an update alone');
   // Since 0.0.68 (milestone 7.1, pull request 4) the tab shows one at a time, and its arrows go round the list and Random (tests/airplane-tab.test.js).
   assert.match(main, /choice = stepFrom\(choice, by\);/, 'the Airplane tab\'s arrows go round the list, and Random last');
@@ -306,8 +307,8 @@ test('Hawaii\'s store: one name, kept by every update, filled and read by the on
   // JSBSim's Worker is started only once the download is complete, so its start marker is never held through it.
   // The picture is given Hawaii and the start at the same moment (pull request 6).
   // Since pull request 8 the start is handed to openGame: 8R's here, and a new flight's (newFlight) after a Worker has failed.
-  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(aircraft, home\);\s*\}\);/);
-  assert.deepEqual([...code(main).matchAll(/\bopenGame\(([\w, ]*)\)/g)].map((m) => m[1]), ['aircraft, home', 'next, start'], 'that one, and a new flight\'s after a Worker has failed: no other');
+  assert.match(code(main), /const opened = prepareHawaii\(\)\.then\(\(islands\) => \{[^}]*flight\.land\(islands, home\);\s*return openGame\(aircraft, home, KINDS\[0\]\);\s*\}\);/, 'parked on the runway, whatever Start says: New flight makes the start in the air');
+  assert.deepEqual([...code(main).matchAll(/\bopenGame\(([\w, [\]]*)\)/g)].map((m) => m[1]), ['aircraft, home, KINDS[0]', 'next, start, kind'], 'that one, and a new flight\'s after a Worker has failed: no other');
   // New flight waits for it, faded as the page opens (when it is live is tests/menu.test.js's); the tabs never fade.
   assert.match(html, /<button id="new-flight" class="btn primary" disabled>New flight<\/button>/);
   assert.doesNotMatch(html, /role="tab"[^>]*disabled/);
@@ -364,9 +365,20 @@ test('random runway: off until turned on, kept as fsg.randomRunway; on, every Ne
   assert.match(m, /setRandom\(savedRandom === 'on'\);/, 'off unless the pilot turned it on');
   assert.match(m, /startedFrom = randomOn \? randomEnd\(ends, startedFrom\) : homeFrom;/, 'a random end, never the one the flight before started from; off, 8R');
   assert.match(m, /homeFrom = startedFrom = ends\.find\(/, 'the first flight starts from 8R, so the first random end is never 8R');
-  assert.equal(m.match(/newFlight\([^;]*, nextStart\(\)\);/g)?.length, 1, 'New flight (to 0.0.65, Fly with the switch on, and Restart)');
-  assert.match(m, /const first = mode === 'start' && choice === launchedWith;\s*if \(!first \|\| randomOn \|\| !game \|\| game\.failed\) \{\s*await newFlight\(/, 'the first flight of a visit is the one already parked on 8R, but with the switch on or another airplane picked');
+  assert.equal(m.match(/newFlight\([^;]*, nextStart\(\), kind\);/g)?.length, 1, 'New flight (to 0.0.65, Fly with the switch on, and Restart)');
+  assert.match(m, /const first = mode === 'start' && choice === launchedWith;\s*const kind = kindOf\(startChoice, kindFlown\);\s*if \(!first \|\| randomOn \|\| kind !== KINDS\[0\] \|\| !game \|\| game\.failed\) \{\s*await newFlight\(/, 'the first flight of a visit is the one already parked on 8R, but with the switch on, a start in the air or another airplane picked');
   assert.equal(LIST.length, 5, 'the F-4C, the P-51D, since 0.0.56 the KC-135R, since 0.0.65 the B-26B and, since 0.0.69, the F-35A');
+});
+
+// Milestone 8.5, pull request 6 (docs/milestones/8.5.md; #160). What each choice gives is tests/draw.test.js's and tests/starts.test.js's.
+test('Start: the menu\'s own select over a row of Settings, Takeoff, Cruise, Final and Random; kept as fsg.start; the controls are set to what the Worker says the flight has', () => {
+  const m = code(main), select = html.match(/<select id="start" aria-label="Start">(.*)<\/select>/)[1];
+  assert.deepEqual([...select.matchAll(/<option value="(\w+)">(\w+)<\/option>/g)].map(([, value, reads]) => [value, reads]), [['takeoff', 'Takeoff'], ['cruise', 'Cruise'], ['final', 'Final'], ['random', 'Random']]);
+  assert.deepEqual([...select.matchAll(/value="(\w+)"/g)].map(([, value]) => value), [...KINDS, RANDOM_START], 'the kinds of start there are, and Random');
+  assert.match(m, /const START_KEY = 'fsg\.start';/);
+  assert.match(m, /const START_FLOWN_KEY = 'fsg\.startFlown';/, 'what Random never draws next, kept as the airplane\'s is');
+  assert.match(m, /setControls\(reply\.controls\);/, 'every new flight, on the runway or in the air');
+  assert.equal(m.match(/\bsetControls\(/g).length, 2, 'there, and as the page opens');
 });
 
 test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight starts with it as it is, and a tap tells the flight that is there (milestone 5, feel round 1; to 0.0.52 it was read only when a flight started); the Trim button only on a flight that flies it', () => {
@@ -374,8 +386,8 @@ test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight st
   assert.match(html, /<button id="copilot-trim" role="switch" aria-checked="false">/, 'off in the page as it opens');
   assert.match(m, /const COPILOT_TRIM_KEY = 'fsg\.copilotTrim';/);
   assert.match(m, /setCopilotTrim\(savedCopilotTrim === 'on'\);/, 'off unless the pilot turned it on');
-  assert.match(m, /first: \{ copilotTrim: copilot\.on \}/, 'the first flight, parked as the app opens, is started with it');
-  assert.match(m, /game\.fly\(\{ aircraft: next, held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start \}\)/, 'and every new flight');
+  assert.match(m, /first: \{ copilotTrim: copilot\.on, kind \}/, 'the first flight, parked as the app opens, is started with it');
+  assert.match(m, /game\.fly\(\{ aircraft: next, held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start, kind \}\)/, 'and every new flight');
   // To 0.0.52: "the switch itself sends nothing to a flight under way". The owner, 10 December 2026: it changes the trim right away.
   assert.match(m, /copilotSwitch\.addEventListener\('click', \(\) => \{ setCopilotTrim\(copilotSwitch\.getAttribute\('aria-checked'\) !== 'true'\); tellTrim\(\); \}\);/, 'a tap sets the switch and tells the flight that is there');
   assert.match(m, /game\.copilotTrim\(copilot\.on\)\.then\(\(reply\) => \{ if \('copilotTrim' in reply\) trimIs\(reply\); \}/, 'the flight answers with what it now flies, and the Trim button comes or goes with it');

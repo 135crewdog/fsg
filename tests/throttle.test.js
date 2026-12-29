@@ -74,8 +74,8 @@ test('letGo(): paused, crashed or a new flight, a finger still down has it no mo
   // The app lets go in the three places it centres the rudder slider; only a new flight sets the throttle.
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   const body = (from, to) => { const start = main.indexOf(from); assert.ok(start >= 0, from); return main.slice(start, main.indexOf(to, start)); };
-  const pause = body('const pause = () => {', '\n};'), crash = body('function crashed(why) {', '\n}'), park = body('const parkControls = () => {', '\n};');
-  for (const place of [pause, crash, park]) assert.match(place, /throttle\.letGo\(\);/);
+  const pause = body('const pause = () => {', '\n};'), crash = body('function crashed(why) {', '\n}'), start = body('const setControls = (', '\n};');
+  for (const place of [pause, crash, start]) assert.match(place, /throttle\.letGo\(\);/);
   for (const place of [pause, crash]) assert.doesNotMatch(place, /throttle\.set\(/);
-  assert.match(park, /throttle\.set\(parked\.throttle\);/);
+  assert.match(start, /throttle: power \}\) => \{[\s\S]*throttle\.set\(power\);/, 'to the one the flight starts with (milestone 8.5, pull request 6)');
 });

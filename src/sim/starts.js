@@ -26,6 +26,7 @@
 //   No end is left out, and at the five ends where ground just short of the runway stands above that straight
 //   line (Molokai 23, Bradshaw 27, Princeville 05, Kahului 02, Lihue 03) it is left honest: the pilot flies over
 //   the rise and lands a little long.
+import { drawOne } from './draw.js';
 import { FT, earthHeadingDeg, mapHeadingDeg } from './world.js';
 
 const RAD = Math.PI / 180;
@@ -34,6 +35,16 @@ export const NM = 1852;
 
 /** The kinds of start, the first the default: on the runway, as every flight was to 0.0.74. */
 export const KINDS = Object.freeze(['takeoff', 'cruise', 'final']);
+/** The Start setting's last choice (milestone 8.5, pull request 6): not a kind, but one of the kinds drawn at each New flight. */
+export const RANDOM_START = 'random';
+/** The Start setting's choice for a saved one (fsg.start): itself if it is a kind or Random, and otherwise Takeoff. */
+export const choiceFor = (saved) => (saved === RANDOM_START || KINDS.includes(saved) ? saved : KINDS[0]);
+/**
+ * The kind of start the next flight has: `choice`, and `last`, the kind last flown, on this visit or the one before. Random
+ * draws one of the kinds, never `last` (src/sim/draw.js). The Worker is asked for the kind this gives, never for "random".
+ */
+export const kindOf = (choice, last, roll = Math.random) => (choice === RANDOM_START ? drawOne(KINDS, last, roll) : choiceFor(choice));
+
 /** Cruise: this high above sea level, over the numbers. */
 export const CRUISE_FT = 10000;
 /** Final: this far back on the centreline, on this glideslope, and never lower than this above the ground under it. */

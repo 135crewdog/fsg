@@ -13,6 +13,7 @@
 // 0.03% anywhere on the map. East-west distances are true at one latitude, the middle of the map (the owner's
 // choice, 20 November 2026), and drift by 0.65% for each degree of latitude away from it: 0.5% at Honolulu,
 // 0.9% at the map's north and south ends. tests/world.test.js measures it against JSBSim's own Earth.
+import { drawOne } from './draw.js';
 
 /** WGS84, as JSBSim has it (FGInertial.cpp, in feet there). */
 const A = 6378137, F = 1 / 298.257223563, E2 = F * (2 - F);
@@ -124,8 +125,7 @@ export function homeEnd(index) {
   throw new Error(`Hawaii has no runway ${airport} ${ident}`);
 }
 
-/** A runway end picked at random from `ends`, never `not`: the one the flight before started from. Wings'. */
+/** A runway end picked at random from `ends`, never `not`: the one the flight before started from. Wings'; the rule itself is src/sim/draw.js's. */
 export function randomEnd(ends, not = null, random = Math.random) {
-  const others = ends.filter((end) => end !== not);
-  return others[Math.floor(random() * others.length)];
+  return drawOne(ends, not, random);
 }
