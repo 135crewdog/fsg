@@ -21,6 +21,13 @@
 // airplane that stands nose up on its wheels (a taildragger, `startsNoseUp` in its settings), whose stance it undoes;
 // one that stands level on its wheels already has that view parked, and keeps Wings' 1.2 m. One rule, by the kind of
 // landing gear, which each airplane's settings already say.
+// Milestone 8.5, pull request 7 (docs/milestones/8.5.md, issue #185; the owner: "Just after liftoff", "The airplane
+// slides"): that floor held the camera down until well after liftoff and then let go in one frame. It is let go by
+// the airspeed now: all of it to a taxi's (HELD_TO), none of it slower than a taildragger lifts off (GONE_BY), and
+// back the same way as a landing slows. "Directly constraining the camera position may lead to non-continuous
+// motion" (Haigh-Hutchinson, Real-Time Cameras), and one quantity drives it (Nesky, "50 Game Camera Mistakes").
+// Three-point, 15 degrees and more nose up, a taildragger's camera then meets the 1.2 m itself, so that is eased onto
+// too, and what lifts the camera there tips the view about the airplane, which keeps its place on the screen.
 // Milestone 4 (pull request 6): the ground it keeps clear of may be given as a function of where the camera is,
 // so over Hawaii it is the ground at the camera's own new place (Wings reads it where the camera was a frame before).
 
@@ -34,16 +41,30 @@ export const CLEAR = 1.2;          // m: the camera never goes lower than this a
 const NEAR = 0.5;                  // m: the nearest thing it draws (Wings had 1 m, behind a jet twice as far off)
 
 const DEG = Math.PI / 180;
+// A taildragger's floor, by calibrated airspeed, knots. The P-51D, the fleet's one: it is off three-point at 89 with full
+// flaps and 92 at 1/2 (tests/camera.test.js). Between the two the view goes from the parked one to the ordinary one.
+const HELD_TO = 55, GONE_BY = 88;
+const SOFT = 1.5;                  // m: how far to either side a taildragger's camera eases onto a floor and off it
+const PIVOT = AHEAD / BEHIND;      // the point looked at goes down this much for each metre the camera goes up, and the airplane between them stays put
+
+/** How much of a taildragger's floor there is at an airspeed, 1 to 0: a smooth step (Perlin's), no corner at either end. */
+const floorHeld = (knots) => {
+  const x = Math.min(1, Math.max(0, (GONE_BY - knots) / (GONE_BY - HELD_TO)));
+  return x * x * (3 - 2 * x);
+};
+/** The larger of x and nothing, its corner rounded over SOFT either side; never less than either. */
+const over = (x) => (x >= SOFT ? x : x <= -SOFT ? 0 : (x + SOFT) ** 2 / (4 * SOFT));
 const SHAKE = 0.14 / F4C;          // airplane sizes: how far buffet moves the camera at its worst (Wings' 0.14 m, for its F-4C)
 
 /**
- * Returns { camera, reset(), update(position, quaternion, dt, groundY, buffet, look) }.
+ * Returns { camera, reset(), update(position, quaternion, dt, groundY, buffet, look, knots) }.
  * `buffet` (0 none to 1 stalled) shakes the camera, as the airframe shakes
  * near the stall. The shake is after Rage's: a few fast sine waves, so it
  * looks rough but is the same on every phone. `look` is the look-around:
  * { yaw, pitch } in degrees, positive left and up, in the airplane's frame.
  * `groundY` is the height of the ground in metres, or a function that gives it for a place: groundY(position),
  * where the camera would stand (three.js axes). The camera stays CLEAR above it.
+ * `knots` is the calibrated airspeed: how much of a taildragger's floor there is; no other airplane reads it.
  * `far` is how far it sees (metres): as far as the haze lets it. `size` is the airplane's, in metres (the
  * larger of its length and span), and can be set again when the model has loaded, with how high its centre of
  * gravity stands on its wheels (metres) and whether it stands nose up there, which set the floor.
@@ -52,7 +73,7 @@ export function createChaseCamera(far, size = F4C) {
   const camera = new THREE.PerspectiveCamera(55, 1, NEAR, far);
   const q = new THREE.Quaternion(), offset = new THREE.Vector3(), aim = new THREE.Vector3(), shake = new THREE.Vector3();
   const turned = new THREE.Quaternion(), swing = new THREE.Quaternion(), euler = new THREE.Euler();
-  let first = true, t = 0, floor = CLEAR;
+  let first = true, t = 0, floor = CLEAR, eases = false;
   const shaking = { buffet: 0, metres: 0 };
   return {
     camera,
@@ -61,18 +82,20 @@ export function createChaseCamera(far, size = F4C) {
     /**
      * The airplane's size, metres: the camera stands off in proportion. `standing` is how high its centre of
      * gravity stands on its wheels, metres, and `noseUp` whether it stands nose up there (a taildragger): if so,
-     * the camera's floor is where it stands with the airplane level on its wheels, and otherwise Wings' 1.2 m.
+     * the camera's floor, to a taxi's speed, is where it stands with the airplane level on its wheels, and
+     * otherwise Wings' 1.2 m.
      */
     frame(metres, standing = 0, noseUp = false) {
       size = metres;
-      floor = Math.max(CLEAR, noseUp && standing > 0 ? standing + ABOVE * size : 0);
+      eases = noseUp && standing > 0;
+      floor = Math.max(CLEAR, eases ? standing + ABOVE * size : 0);
       first = true;
     },
-    /** How far above the ground the camera stays, metres. */
+    /** How far above the ground the camera stays, metres: a taildragger's, parked. */
     get floor() { return floor; },
     /** The next update snaps to the airplane instead of easing: for a new flight. */
     reset() { first = true; },
-    update(position, quaternion, dt, groundY, buffet = 0, look = { yaw: 0, pitch: 0 }) {
+    update(position, quaternion, dt, groundY, buffet = 0, look = { yaw: 0, pitch: 0 }, knots = 0) {
       q.slerp(quaternion, first ? 1 : 1 - Math.exp(-dt / LAG));
       first = false;
       turned.copy(q).multiply(swing.setFromEuler(euler.set(look.pitch * DEG, look.yaw * DEG, 0, 'YXZ')));
@@ -85,9 +108,16 @@ export function createChaseCamera(far, size = F4C) {
         camera.position.add(shake.multiplyScalar(SHAKE * size * buffet * buffet).applyQuaternion(q));
         shaking.metres = shake.length();
       }
-      camera.position.y = Math.max(camera.position.y, (typeof groundY === 'function' ? groundY(camera.position) : groundY) + floor);
+      aim.set(0, AIM_ABOVE * size, -AHEAD * size).applyQuaternion(turned).add(position);
+      const ground = typeof groundY === 'function' ? groundY(camera.position) : groundY;
+      if (eases) {
+        const free = camera.position.y - ground, held = floorHeld(knots);
+        const y = CLEAR + over(free + held * over(floor - free) - CLEAR);
+        aim.y -= (1 - held) * (y - free) * PIVOT;
+        camera.position.y = ground + y;
+      } else camera.position.y = Math.max(camera.position.y, ground + floor);
       camera.up.set(0, 1, 0).applyQuaternion(turned);
-      camera.lookAt(aim.set(0, AIM_ABOVE * size, -AHEAD * size).applyQuaternion(turned).add(position));
+      camera.lookAt(aim);
     },
   };
 }

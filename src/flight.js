@@ -264,7 +264,7 @@ export function startFlight(canvas, first, { onReadout, space } = {}) {
     const buffet = read && flying ? buffetOf(aircraft.buffet, newest.state[at.alpha] * 180 / Math.PI, newest.state[at.knots], newest.state[at.flaps]) : 0;
     // The tiles round the airplane, decoded for the camera's ground, ahead of it.
     hawaii?.near(-airplane.position.z, airplane.position.x);
-    chase.update(airplane.position, airplane.quaternion, elapsed, cameraGround, buffet, look);
+    chase.update(airplane.position, airplane.quaternion, elapsed, cameraGround, buffet, look, read ? shown.hud[at.knots] : 0);
     if (flying) {
       // For the browser checks: how high the camera has been over the page's ground at its own place, at the least.
       const under = pageGround(chase.camera.position.x, chase.camera.position.z);
