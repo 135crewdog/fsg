@@ -3272,7 +3272,8 @@ if (part(22)) {
     }
     // On Advanced trim, one of them: the Trim button is there and live, and the phone level holds the speed.
     await pickOn(p, 'f4c');
-    await p.click('#to-settings'); await p.click('#copilot-trim');
+    await newFlight(p);   // the switch is there once the F-4C is the airplane
+    await p.click('#pause'); await p.click('#to-settings'); await p.click('#copilot-trim');
     await newFlight(p);
     const c = await controls(p), knots = kind === 'cruise' ? 350 : 150, later = await after20(p);
     check(c.trim && c.said?.can && Math.abs(later.knots - knots) <= 3, `${kind}, F-4C on Advanced trim: the Trim button is live, and 20 s on the speed is within 3 knots`, `${later.knots.toFixed(1)} kt; the phone level holds ${c.said?.knots?.toFixed(0)}`);
