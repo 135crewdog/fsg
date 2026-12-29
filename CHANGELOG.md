@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.77
+
+- The P-51D stays put on the screen as it lifts off, where it used to slide up it. The raised view that shows the runway over its nose is there parked and at a taxi, eases away between 55 and 88 knots on the takeoff roll, and comes back the same way as a landing slows. The other airplanes' views are as they were.
+
 ## 0.0.76
 
 - Settings has a Start row: Takeoff, Cruise, Final or Random. Cruise is 10,000 ft over the runway, clean and level. Final is 3 miles out on a 3° glideslope, gear and flaps down, at approach speed. The airplane starts trimmed, with the throttle where it needs to be and the brakes off.
