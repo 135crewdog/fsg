@@ -88,10 +88,14 @@
         </div>
       </section>
 
-      <!-- each row is all one switch -->
+      <!-- each row is all one switch, but Start's, which is all the phone's own select, unseen over the row it says its
+           choice on (milestone 8.5, pull request 6): a tap opens the phone's own menu -->
       <section id="tab-settings" role="tabpanel" aria-labelledby="to-settings" hidden>
         <div id="switches" class="list">
           <button id="hud-switch" role="switch" aria-checked="true">HUD<i></i></button>
+          <div class="choice"><span aria-hidden="true">Start</span><span id="start-reads" aria-hidden="true">Takeoff</span><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M2 6l3-3.5L8 6M2 10l3 3.5L8 10"/></svg>
+            <select id="start" aria-label="Start"><option value="takeoff">Takeoff</option><option value="cruise">Cruise</option><option value="final">Final</option><option value="random">Random</option></select>
+          </div>
           <button id="random-switch" role="switch" aria-checked="false">Random runway<i></i></button>
           <button id="override" role="switch" aria-checked="true">Crash override<i></i></button>
           <button id="copilot-trim" role="switch" aria-checked="false">Advanced trim<i></i></button>

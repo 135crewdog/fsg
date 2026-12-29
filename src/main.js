@@ -19,6 +19,7 @@ import { createRudder } from './ui/rudder.js';
 import { createThrottle } from './ui/throttle.js';
 import { createTrimButton } from './ui/trim.js';
 import { parkedFor } from './sim/game.js';
+import { KINDS, choiceFor, kindOf } from './sim/starts.js';
 import { FT, homeEnd, randomEnd, runwayEnds, runwayStart } from './sim/world.js';
 import { readouts } from './readouts.js';
 import { LIST, RANDOM, aircraftOf, nameOf } from './sim/aircraft/list.js';
@@ -102,7 +103,7 @@ let game = null, jsbsim = null, home = null;
 // The throttle and the buttons live here; the stick comes from tilt. They go to the Worker as each sensor
 // reading and each touch arrives, not once a frame, so a slow screen adds no delay to the hands.
 // `flaps` is down or up (true or false), or for an airplane with a flap lever the setting chosen, 0 to 1.
-const pilot = { throttle: 0, gear: true, flaps: 0, speedbrake: false, brake: true, rudder: 0, trim: false };   // as the airplane parks: parkControls
+const pilot = { throttle: 0, gear: true, flaps: 0, speedbrake: false, brake: true, rudder: 0, trim: false };   // as the flight starts: setControls
 // Returns the request, which settles once the flight has the controls (the Trim button waits on it), or nothing.
 const send = () => {
   if (mode !== 'flying' || !game) return undefined;
@@ -187,13 +188,14 @@ const trimIs = (reply) => {
   trimButton?.show(copilot.said);
   $('trim').hidden = !copilot.flying;
 };
-/** A flight has begun in `next` (the Worker's reply to "fly"): the picture and the controls take it, and the Trim button shows if it flies Advanced Trim. */
+/** A flight has begun in `next` (the Worker's reply to "fly"): the picture takes it, the controls stand as the flight has them, and the Trim button shows if it flies Advanced Trim. */
 const began = (reply, next) => {
   flight.began(reply, next);
   if (next !== aircraft) {
     aircraft = next;
     fitControls();
   }
+  setControls(reply.controls);
   brakesButton?.show(flight.onWheels);
   touchdown = null;
   copilot.id = reply.flight;
@@ -210,18 +212,19 @@ const tellTrim = () => {
   if (!game || game.failed || !trimButton) return;
   game.copilotTrim(copilot.on).then((reply) => { if ('copilotTrim' in reply) trimIs(reply); }, () => {});
 };
-// As every flight starts: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap lever), speedbrakes in, brakes on.
-const parkControls = () => {
-  const parked = parkedFor(aircraft);
-  Object.assign(pilot, { gear: parked.gear, flaps: parked.flaps, speedbrake: parked.speedbrake, brake: parked.brake });
-  throttle.set(parked.throttle);
+// The slider and the buttons as a flight starts, from the controls the Worker says it has (milestone 8.5, pull request 6;
+// to 0.0.75 always as parked). On the runway: throttle closed, gear down, flaps down (or at the takeoff setting, with a flap
+// lever), speedbrakes in, brakes on. In the air, src/sim/starts.js's, with the throttle where JSBSim's trim found it.
+const setControls = ({ gear, flaps, speedbrake, brake, throttle: power }) => {
+  Object.assign(pilot, { gear, flaps, speedbrake, brake });
+  throttle.set(power);
   throttle.letGo();
   rudder?.centre();
   trimButton?.letGo();
   showButtons();
 };
 fitControls();
-parkControls();
+setControls(parkedFor(aircraft));
 // The last touchdown, for the debug overlay: how hard, how fast, how much g.
 let touchdown = null;
 
@@ -257,14 +260,14 @@ async function prepareHawaii() {
   return opened;
 }
 
-const openGame = (next, start) => {
+const openGame = (next, start, kind) => {
   game = null;
   jsbsim = null;
   stopped = null;
   refresh();
   showDev();
   return startGame(next, start, {
-    first: { copilotTrim: copilot.on },
+    first: { copilotTrim: copilot.on, kind },
     onState(message) {
       flight.state(message);
       brakesButton?.show(flight.onWheels);
@@ -375,6 +378,26 @@ let savedRandom = null;
 try { savedRandom = localStorage.getItem(RANDOM_KEY); } catch { /* storage may be blocked */ }
 setRandom(savedRandom === 'on');
 randomSwitch.addEventListener('click', () => setRandom(randomSwitch.getAttribute('aria-checked') !== 'true'));
+// Start (milestone 8.5, pull request 6; #160): how the next flight begins, on the runway or in the air off that runway end
+// (src/sim/starts.js): Takeoff, Cruise, Final, or Random, which draws one of the three at each New flight, never the one
+// just flown (`kindFlown`, kept too, as the airplane's is). Apart from Random runway: each is its own. Takeoff until the pilot picks another, kept
+// between visits; it changes nothing until New flight. The row is drawn by the page, and the phone's own select lies
+// over all of it, unseen, so a tap anywhere on the row opens the phone's own menu.
+const START_KEY = 'fsg.start';
+const START_FLOWN_KEY = 'fsg.startFlown';
+const startSelect = $('start');
+let startChoice = null, kindFlown = null;
+try { startChoice = localStorage.getItem(START_KEY); kindFlown = localStorage.getItem(START_FLOWN_KEY); } catch { /* storage may be blocked: Takeoff */ }
+const setStart = (wanted) => {
+  startChoice = choiceFor(wanted);
+  startSelect.value = startChoice;
+  $('start-reads').textContent = startSelect.selectedOptions[0].textContent;
+};
+setStart(startChoice);
+startSelect.addEventListener('change', () => {
+  setStart(startSelect.value);
+  try { localStorage.setItem(START_KEY, startChoice); } catch { /* storage may be blocked; the choice still holds for this visit */ }
+});
 // Advanced Trim (milestone 4.5, pull request 12): off, the flight flies Simple Trim, the configuration's trim speeds;
 // on, the copilot trims off the tilt the pilot holds steady, and the Trim button shows. Off until the pilot turns it
 // on, kept between visits. A flight starts with it as it is, and a tap tells the flight that is there (`tellTrim`):
@@ -391,7 +414,7 @@ try { savedCopilotTrim = localStorage.getItem(COPILOT_TRIM_KEY); } catch { /* st
 setCopilotTrim(savedCopilotTrim === 'on');
 copilotSwitch.addEventListener('click', () => { setCopilotTrim(copilotSwitch.getAttribute('aria-checked') !== 'true'); tellTrim(); });
 
-/** Where the next flight starts: a runway end picked at random, or 8R. */
+/** The runway end the next flight starts from: one picked at random, or 8R. */
 const nextStart = () => {
   startedFrom = randomOn ? randomEnd(ends, startedFrom) : homeFrom;
   return runwayStart(startedFrom.way, startedFrom.from);
@@ -452,7 +475,7 @@ const opened = prepareHawaii().then((islands) => {
   home = runwayStart(homeFrom.way, homeFrom.from);
   showMap();
   flight.land(islands, home);
-  return openGame(aircraft, home);
+  return openGame(aircraft, home, KINDS[0]);
 });
 flight.ready.then(showMap, () => {});   // the airplane is on the map once its model gives its shape
 Promise.all([flight.ready, opened]).then(() => {
@@ -474,6 +497,7 @@ window.fsg = Object.freeze({
   get touchdown() { return touchdown; },
   get hawaii() { return { ...hawaii }; },   // how much of Hawaii is on the device, and 8R's height as the Worker reads it
   get aircraft() { return aircraft.model; },   // the airplane parked, paused or flying
+  get start() { return { choice: startChoice, flown: kindFlown }; },   // the Start setting, and the kind of start last flown (src/sim/starts.js)
   get choice() { return choice; },   // what the Airplane tab shows, and the next New flight flies: an airplane's model, or random (#139)
 });
 
@@ -537,19 +561,20 @@ function crashed(why) {
   openMenu();
 }
 
-// A new flight in `next`, parked at `start` and held: in the Worker that is going, or after a failure in a fresh one. Its
+// A new flight in `next`, held, from the runway end `start`, parked on it or in the air off it as `kind` has it: in the Worker that is going, or after a failure in a fresh one. Its
 // model first, so that a flight there is stays whole until both are ready. The
 // menu stays up, its buttons dimmed, until the ground there is ready and the flight is made
 // (after Wings' newFlight, src/main.js, commit 6d689b7).
-const newFlight = async (next, start) => {
+const newFlight = async (next, start, kind) => {
   await flight.load(next);
   pictureReady = true;
-  if (!game || game.failed) await openGame(next, start);
-  else began(await game.fly({ aircraft: next, held: true, crashOverride: overrideOn, copilotTrim: copilot.on, start }), next);
+  if (!game || game.failed) await openGame(next, start, kind);
+  else began(await game.fly({ aircraft: next, held: true, crashOverride: overrideOn, copilotTrim: copilot.on, start, kind }), next);
 };
-// New flight (milestone 7.1, pull request 2: it replaces Fly and Restart): always a new flight, parked on the numbers
-// (8R's, or with random runway on, another runway end's), and straight into it. One tap, with no warning. The first
-// flight of a visit is the one already parked on 8R, unless random runway moves it or another airplane has been picked.
+// New flight (milestone 7.1, pull request 2: it replaces Fly and Restart): always a new flight, at 8R or with random
+// runway on another runway end, on its numbers or in the air as Start has it, and straight into it. One tap, with no
+// warning. The first flight of a visit is the one already parked on 8R, unless random runway moves it, it starts in the
+// air, or another airplane has been picked.
 // It flies the pilot's choice, and Random draws at each one (src/sim/aircraft/list.js, aircraftOf). After a Worker has
 // failed, a fresh Worker first.
 $('new-flight').addEventListener('click', async () => {
@@ -567,13 +592,14 @@ $('new-flight').addEventListener('click', async () => {
     if (asked) interrupted = false;   // the motion prompt itself takes focus from the app: that alone is no reason to wait
     // (The Advanced trim switch, changed before the first flight, has told the parked flight already: `tellTrim`.)
     const first = mode === 'start' && choice === launchedWith;   // the airplane parked at launch is the one to fly
-    if (!first || randomOn || !game || game.failed) {
-      await newFlight(first ? aircraft : aircraftOf(choice, flown), nextStart());
+    const kind = kindOf(startChoice, kindFlown);
+    if (!first || randomOn || kind !== KINDS[0] || !game || game.failed) {
+      await newFlight(first ? aircraft : aircraftOf(choice, flown), nextStart(), kind);
       if (!game) return;   // it did not start: the status line says so
-      parkControls();
     }
+    kindFlown = kind;
     flown = aircraft.model;
-    try { localStorage.setItem(FLOWN_KEY, flown); } catch { /* storage may be blocked; it still holds for this visit */ }
+    try { localStorage.setItem(FLOWN_KEY, flown); localStorage.setItem(START_FLOWN_KEY, kindFlown); } catch { /* storage may be blocked; it still holds for this visit */ }
     tilt.recenter();
     starting = false;
     // The new flight is there, held. While it was being made, or while iOS asked for motion access, the app may have

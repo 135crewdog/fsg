@@ -102,6 +102,8 @@ The HUD's heading tape reads magnetic, as the charts and the runway numbers do. 
 
 With the **Random runway** switch in Settings on (it is off until the pilot turns it on, and kept between visits), every New flight starts instead on a new runway end picked at random: both ends of all 27 runways, 54 in all, on the numbers 200 ft in, pointing down the runway. The ground under the new start is made ready before the flight begins. In Wings, `tests/runways.test.js` flies the checkride's takeoff (flaps down, full afterburner) from every one: the F-4C gets out of all 54, with less than 1,000 ft of runway left at 50 ft up at Kapalua (190 ft), Molokai 17/35, Princeville, Bradshaw, Upolu and Hana. (FSG, flown in planning on half flaps: off at about 181 knots after about 1,850 ft, with 929 ft left at liftoff at the least, Kapalua. Bradshaw's 9 is above.)
 
+**The Start row** in Settings (since 0.0.76, #160) says how a flight begins at that runway end: Takeoff, as above; Cruise, 10,000 ft over the numbers; Final, 3 nautical miles out on a 3° glideslope; or Random, one of the three. Where the ground under a final's start is high, it starts 300 ft above it and comes down steeper, 4.8° at the most (`src/sim/starts.js`; `docs/milestones/8.5.md`, pull request 5).
+
 ## The download
 
 All of Hawaii is about **175 MB** (the owner agreed to as much as 300), kept on the phone so it flies with no signal. It downloads once, on Wi-Fi, while the menu screen's status line shows how far it has got ("Hawaii: 60 of 175 MB"). New flight waits until it is all there. If the download stops, it carries on from where it was next time.

@@ -2,6 +2,11 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.76
+
+- Settings has a Start row: Takeoff, Cruise, Final or Random. Cruise is 10,000 ft over the runway, clean and level. Final is 3 miles out on a 3° glideslope, gear and flaps down, at approach speed. The airplane starts trimmed, with the throttle where it needs to be and the brakes off.
+- Random picks a different start at every New flight. Start works together with Random runway.
+
 ## 0.0.75
 
 - Nothing to see yet: the groundwork for starting a flight in cruise or on final. The Start setting comes next.

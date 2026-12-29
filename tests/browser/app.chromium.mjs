@@ -2887,7 +2887,7 @@ if (part(19)) {
     const out = [], shown = (el) => el.checkVisibility({ visibilityProperty: true });
     const name = (el) => el.id || el.getAttribute('aria-label') || el.textContent.trim();
     const inside = (r) => r.left >= inset.left - 0.5 && r.top >= inset.top - 0.5 && r.right <= innerWidth - inset.right + 0.5 && r.bottom <= innerHeight - inset.bottom + 0.5;
-    const targets = [...document.querySelectorAll('button')].filter(shown).map((el) => [el, el.getBoundingClientRect()]);
+    const targets = [...document.querySelectorAll('button, select')].filter(shown).map((el) => [el, el.getBoundingClientRect()]);
     for (const [el, r] of targets) {
       if (r.width < 44 || r.height < 44) out.push(`${name(el)} is ${r.width.toFixed(0)} by ${r.height.toFixed(0)}`);
       if (!inside(r)) out.push(`${name(el)} is off the screen`);
@@ -2897,7 +2897,7 @@ if (part(19)) {
     const words = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const el = walk.currentNode.parentElement;
-      if (!walk.currentNode.data.trim() || !shown(el) || el.closest('button, script, style')) continue;
+      if (!walk.currentNode.data.trim() || !shown(el) || el.closest('button, script, style, select')) continue;
       const range = document.createRange();
       range.selectNodeContents(walk.currentNode);
       for (const r of range.getClientRects()) words.push([el, r]);
@@ -2905,7 +2905,7 @@ if (part(19)) {
     for (const [el, r] of words) if (!inside(r)) out.push(`"${el.textContent.slice(0, 20)}" is off the screen`);
     const over = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
     const isWords = (el) => words.some(([w]) => w === el), things = [...targets, ...words];
-    things.forEach(([a, r], i) => { for (const [b, q] of things.slice(i + 1)) if (a !== b && over(r, q) && !(isWords(a) && isWords(b))) out.push(`${name(a)} is on ${name(b)}`); });
+    things.forEach(([a, r], i) => { for (const [b, q] of things.slice(i + 1)) if (a !== b && over(r, q) && !(isWords(a) && isWords(b)) && !(a.closest('.choice') && a.closest('.choice') === b.closest('.choice'))) out.push(`${name(a)} is on ${name(b)}`); });
     const status = document.getElementById('status').getBoundingClientRect();
     for (const [el, r] of words) if (el.closest('#status') && (r.top < status.top - 1 || r.bottom > status.bottom + 1)) out.push(`the status "${el.textContent}" does not fit`);
     const card = document.getElementById('airplane').getBoundingClientRect();
@@ -2980,6 +2980,11 @@ if (part(19)) {
       await p.goto(base);
       await on(p).ready();
       await fits(p, 'ready');
+      // Six rows since 0.0.76 (milestone 8.5, pull request 6): "the six rows fit and a seventh row still would".
+      await p.click('#to-settings');
+      const list = await p.evaluate((under) => { const rows = [...document.querySelectorAll('#switches > *')].map((el) => el.getBoundingClientRect()); return { rows: rows.length, least: Math.min(...rows.map((r) => r.height)), end: rows.at(-1).bottom, room: innerHeight - under }; }, inset.bottom);
+      check(list.rows === 6 && list.least >= 50 && list.end + 50 <= list.room, `${name}: Settings has six rows, and a seventh would fit`, `they end ${list.end.toFixed(0)} points down, a seventh would at ${(list.end + 50).toFixed(0)}, of ${list.room}`);
+      await p.click('#to-map');
       const islands = await p.evaluate(() => { const { clientWidth: w, clientHeight: h } = document.getElementById('map'), m = Math.max(491520 / w, 327680 / h); return [491520 / m, 327680 / m]; });
       const least = size.width === 852 ? [520, 345] : [455, 300];
       check(islands[0] >= least[0] && islands[1] >= least[1], `${name}: the islands are drawn ${least.join(' by ')} points or more`, islands.map((x) => x.toFixed(0)).join(' by '));
@@ -3169,6 +3174,121 @@ if (part(21)) {
   check(widest.right <= slider && widest.height < 30, 'on the smallest landscape iPhone a line of 59 characters stays on one line, clear of the rudder slider', `it ends at ${widest.right.toFixed(0)}, the slider starts at ${slider.toFixed(0)}`);
   check(errs.length === 0, 'no page errors with the overlay\'s faults', errs.join(' | '));
   await faulty.close();
+}
+
+// 22. Start (0.0.76, milestone 8.5, pull request 6, #160; docs/milestones/8.5.md): the row, Random over 50 New flights, and each
+//     start in the air in each airplane: in the air at the first frame, the slider and the buttons as the Worker's reply had
+//     them, 20 s on with nothing touched the speed within 3 knots, and a pause, Recenter and Resume change nothing. The
+//     rule and all 54 ends are tests/starts.test.js's.
+if (part(22)) {
+  const { positionFromThrottle } = await import(join(root, 'src/ui/throttle.js')), { LIST } = await import(join(root, 'src/sim/aircraft/list.js'));
+  const errs = [];
+  // Every reply to "fly", as it reaches the page, and the first picture of each flight once it runs.
+  const visit = async () => {
+    const ctx = await f4cContext({ viewport: { width: 852, height: 393 }, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: 'block', permissions: MOTION });
+    await ctx.addInitScript(() => {
+      window.replies = [];
+      const Made = window.Worker;
+      window.Worker = class extends Made { constructor(...how) { super(...how); this.addEventListener('message', ({ data }) => { if (data?.kind) window.replies.push({ kind: data.kind, flight: data.flight, controls: data.controls, throttle: data.throttle, start: data.start }); }); } };
+      window.firsts = {};
+      const look = () => { const s = window.fsg?.picture; if (window.fsg?.mode === 'flying' && s.reading && !window.firsts[s.flight]) window.firsts[s.flight] = { wheels: s.wheelsDown, above: s.aboveGroundFt, time: s.time, height: s.heightFt, knots: s.knots, pilot: window.fsg.pilot }; requestAnimationFrame(look); };
+      requestAnimationFrame(look);
+    });
+    const p = await ctx.newPage();
+    p.on('pageerror', (error) => errs.push(String(error)));
+    p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+    await p.goto(base);
+    return { ctx, p };
+  };
+  const newFlight = async (p) => {
+    // Tapped from the page: this tool's own click waits for frames, 6 s a flight in this browser's software drawing.
+    const was = await p.evaluate(() => {
+      if (window.fsg.mode === 'flying') document.getElementById('pause').click();
+      const { flight } = window.fsg.picture, first = window.fsg.mode === 'start';
+      document.getElementById('new-flight').click();
+      return first ? null : flight;
+    });
+    return p.waitForFunction((flight) => window.fsg.mode === 'flying' && window.fsg.picture.flight !== flight && window.firsts[window.fsg.picture.flight], was, { timeout: 30000 }).then(() => true, () => false);
+  };
+  const choose = async (p, start) => { await p.click('#to-settings'); await p.selectOption('#start', start); };
+  const after20 = (p) => p.waitForFunction(() => { const s = window.fsg.picture; return s.time - window.firsts[s.flight].time >= 20; }, null, { timeout: 90000, polling: 50 }).then(() => p.evaluate(() => window.fsg.picture));
+  const controls = (p) => p.evaluate(() => ({ now: Number(document.getElementById('throttle').getAttribute('aria-valuenow')), knob: parseFloat(document.querySelector('#throttle .thumb').style.top), pilot: window.fsg.pilot, stick: window.fsg.stick, reads: document.getElementById('flap-lever').hidden ? null : document.getElementById('flaps-reads').textContent,
+    gear: document.getElementById('gear').getAttribute('aria-pressed'), brake: document.getElementById('brake').getAttribute('aria-pressed'), faded: document.getElementById('brake').getAttribute('aria-disabled'), trim: document.getElementById('trim').checkVisibility(), said: window.fsg.copilotTrim.said, reply: window.replies.at(-1) }));
+
+  const row = async () => {
+    const { ctx, p } = await visit();
+    await on(p).ready();
+    await p.click('#to-settings');
+    const reads = () => p.evaluate(() => ({ says: document.getElementById('start-reads').textContent, value: document.getElementById('start').value, saved: localStorage.getItem('fsg.start') }));
+    const as = await reads();
+    const under = await p.evaluate(() => { const r = document.querySelector('.choice').getBoundingClientRect(); return [8, r.width / 2, r.width - 8].every((x) => document.elementFromPoint(r.left + x, r.top + r.height / 2)?.id === 'start'); });
+    check(as.says === 'Takeoff' && as.value === 'takeoff' && under, 'the Start row reads Takeoff, and the phone\'s own select is under a finger anywhere on it', JSON.stringify(as));
+    if (shots) await p.screenshot({ path: join(shots, 'start-row.png') });
+    const all = [];
+    for (const [value, says] of [['cruise', 'Cruise'], ['final', 'Final'], ['random', 'Random']]) { await p.selectOption('#start', value); const r = await reads(); all.push(r.says === says && r.saved === value); }
+    await p.reload();
+    await on(p).ready();
+    await p.click('#to-settings');
+    const kept = await reads();
+    check(all.every(Boolean) && kept.says === 'Random' && kept.value === 'random', 'it reads each choice made, and Random is still there after a reload', JSON.stringify(kept));
+    const flown = [];
+    let made = true;
+    for (let n = 0; n < 50; n++) { made = (await newFlight(p)) && made; flown.push(await p.evaluate(() => window.replies.at(-1).kind)); }
+    const counts = Object.fromEntries(['takeoff', 'cruise', 'final'].map((kind) => [kind, flown.filter((k) => k === kind).length]));
+    check(made && flown.every((kind, n) => kind !== flown[n - 1]) && Object.values(counts).every((n) => n > 0), 'Random: over 50 New flights never the same start twice running, and each of the three comes up', JSON.stringify(counts));
+    // Back to Takeoff: parked as ever, the throttle closed and the Brakes on, whatever was flown before.
+    await p.click('#pause'); await choose(p, 'takeoff'); await newFlight(p);
+    const f = await on(p).flight(), c = await controls(p);
+    check(parked(f) && c.now === 0 && c.pilot.brake && c.brake === 'true' && c.gear === 'true' && c.reads === '1/2', 'Takeoff again: on the numbers, idle, gear down, flaps 1/2, Brakes on', where(f));
+    await ctx.close();
+  };
+  const inTheAir = async (kind) => {
+    const { ctx, p } = await visit();
+    await on(p).ready();
+    await choose(p, kind);
+    for (const { aircraft, name } of LIST) {
+      await pickOn(p, aircraft.model);
+      const made = await newFlight(p), c = await controls(p), first = await p.evaluate(() => window.firsts[window.fsg.picture.flight]), { reply } = c;
+      const cruise = kind === 'cruise', knots = cruise ? aircraft.starts.cruiseKt : aircraft.tab.approach, height = cruise ? 10000 : reply.start.heightFt;
+      check(made && reply.kind === kind && first.wheels === 0 && first.time < 1 && Math.abs(first.knots - knots) < 1 && Math.abs(first.height - height) < 20, `${kind}, ${name}: in the air at the first frame`, `${first.knots.toFixed(1)} kt at ${first.height.toFixed(0)} ft, ${first.above.toFixed(0)} above the ground, ${first.time.toFixed(2)} s in`);
+      const knob = (1 - positionFromThrottle(reply.throttle, aircraft.mil ?? null, aircraft.detent ?? null)) * 100;
+      check(first.pilot.throttle === reply.throttle && c.pilot.throttle === reply.throttle && c.now === Math.round(reply.throttle * 100) && Math.abs(c.knob - knob) < 0.01, `${kind}, ${name}: the slider is where the reply said`, `${(reply.throttle * 100).toFixed(1)}%, the knob ${(100 - c.knob).toFixed(1)}% up${aircraft.detent ? `, its detent ${(aircraft.detent * 100).toFixed(1)}%` : ''}`);
+      const flaps = aircraft.flaps ? aircraft.flaps.settings.at(cruise ? 0 : -1).reads : null;
+      check(c.gear === String(!cruise) && c.reads === flaps && c.brake === 'false' && c.faded === 'true' && !c.pilot.speedbrake && !c.trim, `${kind}, ${name}: Gear ${cruise ? 'up' : 'down'}, flaps ${flaps ?? '(its FCS\'s)'}, Brakes off and faded`, `${c.gear}, ${c.reads}, ${c.brake}`);
+      if (shots) { await p.waitForTimeout(1500); await p.screenshot({ path: join(shots, `start-${kind}-${aircraft.model}.png`) }); }
+      if (aircraft === LIST[0].aircraft) {
+        // Paused, Recenter, Resume: the flight, its speed and the controls are as they were.
+        await p.click('#pause');
+        const still = () => p.evaluate(() => { const { flight, time, heightFt, knots } = window.fsg.picture; return JSON.stringify({ flight, time, heightFt, knots, pilot: window.fsg.pilot }); });
+        await p.waitForTimeout(300);
+        const held = await still();
+        await p.click('#recenter');
+        await p.waitForTimeout(500);
+        const again = await still();
+        await p.click('#resume');
+        await p.waitForTimeout(500);
+        const on1 = await p.evaluate(() => ({ flight: window.fsg.picture.flight, time: window.fsg.picture.time, pilot: window.fsg.pilot })), was = JSON.parse(held);
+        check(held === again && on1.flight === was.flight && on1.time > was.time && JSON.stringify(on1.pilot) === JSON.stringify(was.pilot), `${kind}, ${name}: paused, Recenter and Resume leave the flight and its controls alone`, held);
+      }
+      const later = await after20(p);
+      check(Math.abs(later.knots - knots) <= 3 && later.wheelsDown === 0 && !later.ended, `${kind}, ${name}: 20 s on with nothing touched, the speed is within 3 knots`, `${later.knots.toFixed(1)} kt of ${knots}, ${later.heightFt.toFixed(0)} ft, ${later.climbFpm.toFixed(0)} ft/min`);
+      await p.click('#pause');
+    }
+    // On Advanced trim, one of them: the Trim button is there and live, and the phone level holds the speed.
+    await pickOn(p, 'f4c');
+    await newFlight(p);   // the switch is there once the F-4C is the airplane
+    await p.click('#pause'); await p.click('#to-settings'); await p.click('#copilot-trim');
+    await newFlight(p);
+    const c = await controls(p), knots = kind === 'cruise' ? 350 : 150, later = await after20(p);
+    check(c.trim && c.said?.can && Math.abs(later.knots - knots) <= 3, `${kind}, F-4C on Advanced trim: the Trim button is live, and 20 s on the speed is within 3 knots`, `${later.knots.toFixed(1)} kt; the phone level holds ${c.said?.knots?.toFixed(0)}`);
+    // The first flight of a visit too: reopened, Start still in the air, New flight makes that start.
+    await p.reload(); await on(p).ready(); await newFlight(p);
+    const reopened = await p.evaluate(() => ({ kinds: window.replies.map((r) => r.kind), first: window.firsts[window.fsg.picture.flight] }));
+    check(reopened.kinds.join() === `takeoff,${kind}` && reopened.first.wheels === 0, `${kind}: kept, the first New flight of the next visit starts there`, reopened.kinds.join());
+    await ctx.close();
+  };
+  await Promise.all([row(), inTheAir('cruise'), inTheAir('final')]);
+  check(errs.length === 0, 'no page errors or console errors with the starts', errs.join(' | '));
 }
 
 if (part(1) && part(7)) {

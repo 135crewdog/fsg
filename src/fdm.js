@@ -19,6 +19,7 @@
 // Nothing here runs until startGame() is called.
 import { LIST } from './sim/aircraft/list.js';
 import { buildPack } from './sim/files.js';
+import { KINDS, placeOf } from './sim/starts.js';
 import { WorkerClient } from './sim/worker-handler.js';
 
 // The two builds of the same JSBSim (CLAUDE.md, "Known facts"). Each .mjs
@@ -70,7 +71,8 @@ async function fetchBytes(path) {
  * (the fast build's marker set) and JSBSim started: the marker is held while JSBSim starts, not while tiles are read.
  * `onState(message)` gets every state the Worker posts (src/sim/flight-run.js); `onFailure(error)` is called
  * if the Worker fails after it has started. `first` is anything more the first flight is started with
- * (`copilotTrim`: it starts on Advanced Trim; milestone 4.5, pull request 12). Rejects if it does not start.
+ * (`copilotTrim`: it starts on Advanced Trim; milestone 4.5, pull request 12; `kind`: it starts in the air, as fly below;
+ * milestone 8.5, pull request 6). Rejects if it does not start.
  */
 async function open(build, aircraft, why, start, { onState, onFailure, first: firstWith = {} }, starting = () => {}) {
   const worker = new Worker(new URL('./sim/worker.js', import.meta.url), { type: 'module' });
@@ -89,8 +91,8 @@ async function open(build, aircraft, why, start, { onState, onFailure, first: fi
   const request = (body, transfer) => (dead ? Promise.reject(dead) : client.request(body, transfer));
   try {
     // The Worker reads the tiles round the start from the store before JSBSim is started: then the first "fly"
-    // finds its ground there and makes the flight at once (flight-run.js).
-    await request({ type: 'ground', north: start.north, east: start.east });
+    // finds its ground there and makes the flight at once (flight-run.js). A start in the air has ground under it too.
+    await Promise.all([start, placeOf(firstWith.kind ?? KINDS[0], start)].map(({ north, east }) => request({ type: 'ground', north, east })));
     const pack = buildPack(new Map(await Promise.all([...filesFor()].map(async ([path, from]) => [path, await fetchBytes(from)]))));
     starting();
     const init = await request({ type: 'init', moduleUrl: new URL(BUILDS[build].module, import.meta.url).href, packs: [['/data', pack]] }, [pack.buffer]);
@@ -106,8 +108,9 @@ async function open(build, aircraft, why, start, { onState, onFailure, first: fi
       /** The first flight's start: the reply to "fly" (its number, the state's names, its first state). */
       first,
       /**
-       * A new flight, parked on the numbers: `aircraft` is any airplane of the list, `start` where, `held: true` starts
-       * it held, and `copilotTrim: true` on Advanced Trim. Resolves with its start, once the ground there has loaded.
+       * A new flight: `aircraft` is any airplane of the list, `start` the runway end, `kind` how it starts there, parked on
+       * the numbers ('takeoff', or none), or in the air ('cruise', 'final': src/sim/starts.js), `held: true` starts it
+       * held, and `copilotTrim: true` on Advanced Trim. Resolves with its start, once the ground there has loaded.
        */
       fly,
       /** Any of the controls (src/input/pilot.js, controlsFrom); they hold until changed. */
