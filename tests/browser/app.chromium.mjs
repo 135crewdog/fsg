@@ -3201,9 +3201,13 @@ if (part(22)) {
     return { ctx, p };
   };
   const newFlight = async (p) => {
-    if ((await on(p).mode()) === 'flying') await p.click('#pause');
-    const was = await p.evaluate(() => window.fsg.mode === 'start' ? null : window.fsg.picture.flight);
-    await p.click('#new-flight');
+    // Tapped from the page: this tool's own click waits for frames, 6 s a flight in this browser's software drawing.
+    const was = await p.evaluate(() => {
+      if (window.fsg.mode === 'flying') document.getElementById('pause').click();
+      const { flight } = window.fsg.picture, first = window.fsg.mode === 'start';
+      document.getElementById('new-flight').click();
+      return first ? null : flight;
+    });
     return p.waitForFunction((flight) => window.fsg.mode === 'flying' && window.fsg.picture.flight !== flight && window.firsts[window.fsg.picture.flight], was, { timeout: 30000 }).then(() => true, () => false);
   };
   const choose = async (p, start) => { await p.click('#to-settings'); await p.selectOption('#start', start); };
