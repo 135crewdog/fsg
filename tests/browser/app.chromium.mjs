@@ -3142,7 +3142,8 @@ if (part(21)) {
     'at launch the overlay says JSBSim waits for Hawaii, then that it is starting, and that the app is not ready offline yet; each line goes, and three are left', `${[...new Set(launch.flatMap((said) => said.split('\n')).filter((line) => /^(JSBSim|not)/.test(line)))].join(' | ')}; then ${await now()}`);
   check(await on(g).fly(), 'and it flies');
   await g.waitForTimeout(1500);
-  check(overlaySays(await g.locator('#dev').textContent(), 'flying'), 'nothing wrong: three lines', await now());
+  await boxSays(g, '^tiles still arriving', false, 60000);   // true for a while where the browser draws in software, and a fault while it is
+  { const read = await g.locator('#dev').textContent(); check(overlaySays(read, 'flying'), 'nothing wrong: three lines', read.replaceAll('\n', ' | ')); }
   // Its foot stays where it is, and its three lines with it, as a fault comes; and its widest line keeps clear of the slider.
   const four = await overlayAt(g), slider = await g.evaluate(() => document.getElementById('rudder').getBoundingClientRect().left);
   // Steps lost: the Worker is kept busy for a second and a half, longer than it may catch up.
