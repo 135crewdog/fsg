@@ -25,7 +25,7 @@
 //             set its slider and buttons by; throttle: the throttle among them, 0 to 1
 //             A start in the air: `start` is where the flight starts, with the ground under that place, and has
 //             besides { heightFt, knots, pathDeg, raised, numbers }: its height above sea level, its calibrated
-//             speed, how steeply it descends (degrees; nothing in cruise), whether the 300 ft rule raised a final,
+//             speed, how steeply it descends (degrees; nothing in cruise), whether the 304 ft rule raised a final,
 //             and the runway's own numbers, { north, east, headingDeg, groundFt }
 //             copilotTrim: whether the flight flies Advanced Trim; trim: as beside every state, below
 //   request   { type: "copilot-trim", on }                   the Advanced trim switch, changed in flight (milestone

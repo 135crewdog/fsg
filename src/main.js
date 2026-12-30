@@ -225,7 +225,7 @@ const setControls = ({ gear, flaps, speedbrake, brake, throttle: power }) => {
 };
 fitControls();
 setControls(parkedFor(aircraft));
-// The last touchdown, for the debug overlay: how hard, how fast, how much g.
+// The last touchdown, for the browser checks (window.fsg; on the debug overlay to 0.0.77): how hard, how fast, how much g.
 let touchdown = null;
 
 // ---- Hawaii: downloaded once, then always on the device (milestone 4, pull request 5; after Wings' prepareHawaii, src/main.js, commit 6d689b7) ----
@@ -299,7 +299,7 @@ const openGame = (next, start, kind) => {
 // Claude Code. Switched on and off in Settings, off until the pilot
 // turns it on, and the choice is kept between visits. While it is on it is written
 // four times a second, and when something changes: nothing here runs every frame.
-// What it says is src/ui/overlay.js's: four lines, and one more for each fault while it is wrong.
+// What it says is src/ui/overlay.js's: three lines, and one more for each fault while it is wrong.
 // On the menu screen the flight's numbers stay, for a screenshot.
 const DEV_KEY = 'fsg.dev';
 const devSwitch = $('dev-switch');
@@ -314,7 +314,7 @@ function showDev() {
   $('dev').textContent = says({
     now: performance.now() / 1000, version: APP_VERSION, installed: installed(), airplane: nameOf(aircraft), mode,
     offline, hawaii, jsbsim, stopped, flight: flight.status(), tilt: tilt.raw, rudder: rudder ? pilot.rudder : null, throttle: pilot.throttle,
-    level: copilot.flying ? copilot.said?.knots ?? NaN : null, touchdown,
+    level: copilot.flying ? copilot.said?.knots ?? NaN : null,
   }).join('\n');
 }
 const setDev = (on) => {
