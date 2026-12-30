@@ -2763,7 +2763,7 @@ if (part(18)) {
     check(laid.devOver.length === 0, `on ${name}, the debug overlay covers none of the controls`, laid.devOver.join(', '));
     if (size.width === 852) {
       const box = await settledBox(p);
-      check(/ {2}throttle [\d.]+ {2}level \d+ kt\n/.test(box), 'the overlay says the speed the phone level holds', box.split('\n').find((l) => l.startsWith('tilt')));
+      check(/ {2}throttle [\d.]+ {2}level \d+ kt$/.test(box), 'the overlay says the speed the phone level holds', box.split('\n').find((l) => l.startsWith('tilt')));
       check(overlaySays(box, 'flying', NOT_OFFLINE), 'and it is still the three lines', box.replaceAll('\n', ' | '));
       if (shots) await p.screenshot({ path: join(shots, 'copilot-trim.png') });
 
