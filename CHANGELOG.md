@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.81
+
+- The Airplane tab goes from the oldest airplane to the youngest, then Random: B-26B, P-51D, F-4C, KC-135R, F-35A.
+
 ## 0.0.80
 
 - The Airplane tab says what each airplane is as well as how it is painted, and its card is as tall as its words need.

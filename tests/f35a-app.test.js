@@ -31,8 +31,8 @@ const THREE = await three();
 const { createAircraft } = await import('../src/render/aircraft.js');
 const FT = 0.3048, IN = 1 / 12, LENGTH_M = 15.73;   // its model's length (docs/models.md)
 
-test('f35a in the app: fifth in the picker, last before Random; its buttons are Gear, Boards and Brakes, with no Flaps button or rocker, and the rudder slider; no Trim button and no Advanced trim switch; MIL at 80%; what the page sends it', () => {
-  assert.deepEqual([...LIST, RANDOM].map(({ name }) => name), ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'F-35A', 'Random']);
+test('f35a in the app: last in the picker before Random; its buttons are Gear, Boards and Brakes, with no Flaps button or rocker, and the rudder slider; no Trim button and no Advanced trim switch; MIL at 80%; what the page sends it', () => {
+  assert.deepEqual([...LIST, RANDOM].map(({ name }) => name), ['B-26B', 'P-51D', 'F-4C', 'KC-135R', 'F-35A', 'Random']);
   assert.deepEqual(buttonsFor(F35A).map(([, name]) => name), ['Gear', 'Boards', 'Brakes']);
   assert.equal(flapSettings(F35A), null, 'no rocker');
   assert.ok(F35A.controls.rudder && !F35A.controls.trim && !F35A.assists, 'the rudder slider; no Trim button, and no copilot, so the page hides the switch (src/main.js, fitControls)');

@@ -6,7 +6,7 @@
 // aircraft file, which works the shared control run's stick and rudder, so these settings have no `assists`,
 // no trim and no flap settings. Flown headless in the air (tests/f35a-fcs.test.js), on its wheels
 // (tests/f35a-ground.test.js) and as the bare airframe, with the FCS switched off (tests/f35a.test.js). In the app since
-// 0.0.69 (pull request 6): fifth and last in the picker (src/sim/aircraft/list.js).
+// 0.0.69 (pull request 6; src/sim/aircraft/list.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;

@@ -29,20 +29,23 @@
 //
 // Version 0.0.67 (milestone 7.1, docs/milestones/7.1.md, pull request 3): Random draws at each New flight. The plan's line:
 // "over a thousand draws with a made-up dice, Random never gives the airplane just flown and gives each of the others".
+//
+// Version 0.0.81 (the owner, 31 December 2026: "Oldest to youngest, then random"): the B-26B, the P-51D, the F-4C, the KC-135R,
+// the F-35A. The F-4C is no longer first and is still what a new install gets, or a saved name not in the list.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BY_MODEL, LIST, RANDOM, aircraftFor, aircraftOf, draw } from '../src/sim/aircraft/list.js';
+import { BY_MODEL, DEFAULT, LIST, RANDOM, aircraftFor, aircraftOf, draw } from '../src/sim/aircraft/list.js';
 import { B26B } from '../src/sim/aircraft/b26b.js';
 import { F35A } from '../src/sim/aircraft/f35a.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 
-test('the list is the fleet, with their names: the F-4C first, as "F-4C", the P-51D, as "P-51D", the KC-135R, as "KC-135R", the B-26B, as "B-26B", and the F-35A, as "F-35A"', () => {
-  assert.deepEqual(LIST.map(({ name }) => name), ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'F-35A']);
-  assert.deepEqual(LIST.map(({ aircraft }) => aircraft), [F4C, P51D, KC135R, B26B, F35A]);
-  assert.deepEqual(LIST.map(({ aircraft }) => aircraft.model), ['f4c', 'p51d', 'kc135r', 'b26b', 'f35a'], 'kept as the airplane\'s JSBSim name');
-  assert.deepEqual(Object.keys(BY_MODEL), ['f4c', 'p51d', 'kc135r', 'b26b', 'f35a']);
+test('the list is the fleet, with their names: oldest to youngest, the B-26B, the P-51D, the F-4C, the KC-135R and the F-35A', () => {
+  assert.deepEqual(LIST.map(({ name }) => name), ['B-26B', 'P-51D', 'F-4C', 'KC-135R', 'F-35A']);
+  assert.deepEqual(LIST.map(({ aircraft }) => aircraft), [B26B, P51D, F4C, KC135R, F35A]);
+  assert.deepEqual(LIST.map(({ aircraft }) => aircraft.model), ['b26b', 'p51d', 'f4c', 'kc135r', 'f35a'], 'kept as the airplane\'s JSBSim name');
+  assert.deepEqual(Object.keys(BY_MODEL), ['b26b', 'p51d', 'f4c', 'kc135r', 'f35a']);
   assert.ok(Object.isFrozen(LIST) && LIST.every(Object.isFrozen) && Object.isFrozen(BY_MODEL), 'nothing can change it');
   for (const { aircraft } of LIST) assert.ok(aircraft.glb && aircraft.files.length > 0, `${aircraft.model} has a model and its files`);
 });
@@ -56,11 +59,11 @@ test('each saved name gives its airplane: a saved "f4c" is the F-4C, a saved "p5
   assert.equal(aircraftFor('f35a'), F35A, 'a saved "f35a" is the F-35A');
 });
 
-test('nothing saved, or a saved name that is not in the list, gives the first in the list: the F-4C, what a new install gets', () => {
+test('nothing saved, or a saved name that is not in the list, gives the F-4C, what a new install gets', () => {
   for (const saved of [null, undefined, '', 'f-16', 'F4C', 'P51D', 'p-51d', 'KC135R', 'kc-135r', 'kc135', 'B26B', 'b-26b', 'b26', 'F35A', 'f-35a', 'f35', 'c172x', 'f4c-simple', 'c172p', 'constructor', '__proto__', 'toString', 42]) {
-    assert.equal(aircraftFor(saved), LIST[0].aircraft, String(saved));
+    assert.equal(aircraftFor(saved), F4C, String(saved));
   }
-  assert.equal(LIST[0].aircraft, F4C);
+  assert.equal(DEFAULT, F4C);
 });
 
 // A made-up dice: every roll in turn, n of them evenly from 0 to just under 1.
@@ -107,11 +110,11 @@ test('Random: a choice, not an airplane. Saved, a fresh start draws, by its own 
   assert.deepEqual(RANDOM, { model: 'random', name: 'Random' });
   assert.ok(Object.isFrozen(RANDOM));
   assert.ok(!Object.hasOwn(BY_MODEL, RANDOM.model), 'the Worker knows no airplane called random: it is asked for the one drawn');
-  assert.equal(aircraftFor(RANDOM.model), LIST[0].aircraft, 'aircraftFor alone knows no Random');
+  assert.equal(aircraftFor(RANDOM.model), F4C, 'aircraftFor alone knows no Random');
   for (const roll of everyRoll(30)) for (const last of [null, 'f4c', 'p51d', 'kc135r', 'b26b', 'f35a']) {
     const got = aircraftOf(RANDOM.model, last, roll);
     assert.ok(Object.values(BY_MODEL).includes(got) && got.model !== last, `Random, ${last} last: ${got.model}, by its own name`);
   }
   for (const { aircraft } of LIST) for (const last of [null, aircraft.model]) assert.equal(aircraftOf(aircraft.model, last, () => 0.5), aircraft, `a named airplane, ${aircraft.model}, is itself, whatever was flown last`);
-  for (const saved of [null, '', 'Random', 'RANDOM', 'f111', '__proto__', 42]) assert.equal(aircraftOf(saved, 'f4c', () => 0.99), LIST[0].aircraft, `${String(saved)}: the F-4C`);
+  for (const saved of [null, '', 'Random', 'RANDOM', 'f111', '__proto__', 42]) assert.equal(aircraftOf(saved, 'f4c', () => 0.99), F4C, `${String(saved)}: the F-4C`);
 });

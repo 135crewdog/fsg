@@ -4,7 +4,7 @@
 // setting is.
 //
 // Flown headless in the air (tests/b26b.test.js) since pull request 3 and on its wheels (tests/b26b-ground.test.js)
-// since pull request 4. In the app since 0.0.65 (pull request 5): fourth in the picker (src/sim/aircraft/list.js).
+// since pull request 4. In the app since 0.0.65 (pull request 5; src/sim/aircraft/list.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
 
 const DEG = Math.PI / 180;
