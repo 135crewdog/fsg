@@ -160,14 +160,14 @@ The P-51D's aircraft file has its wheels and contact points where this model has
 
 ### The owner's KC-135R
 
-`models/kc135r.glb` is the owner's own KC-135R, built in Blender with Claude in his model chat (milestone 6, pull request 2). Its Blender file, `KC-135R.blend`, is in the owner's Drive, and exports with its own script, `kcfsg.py`, which bakes the motions from the model's rig: not File → Export. It is 41.53 m long and 39.88 m in span (the USAF fact sheet's 136 ft 3 in and 130 ft 10 in), 6,788 triangles in 1.4 MB, with one material and two textures of 2,048 pixels. Its origin is a quarter of the way back on the wing's mean chord: the wing it is drawn with is 226.7 m² with a mean chord of 6.19 m (the public 226.0 m² and 6.14 m), and the origin is 0.12 m ahead of its quarter point, at 23% of it. Its aircraft file came in pull request 4, and it is in the app since version 0.0.56 (pull request 6), third in the airplane picker.
+`models/kc135r.glb` is the owner's own KC-135R, built in Blender with Claude in his model chat (milestone 6, pull request 2). Its Blender file, `KC-135R.blend`, is in the owner's Drive, and exports with its own script, `kcfsg.py`, which bakes the motions from the model's rig: not File → Export. It is 41.53 m long and 39.88 m in span (the USAF fact sheet's 136 ft 3 in and 130 ft 10 in), 6,998 triangles in 1.4 MB, with one material and two textures of 2,048 pixels. Its origin is a quarter of the way back on the wing's mean chord: the wing it is drawn with is 226.7 m² with a mean chord of 6.19 m (the public 226.0 m² and 6.14 m), and the origin is 0.12 m ahead of its quarter point, at 23% of it. Its aircraft file came in pull request 4, and it is in the app since version 0.0.56 (pull request 6). Since 0.0.82 it is the owner's redesigned model of 30 December 2026 (milestone 9, pull request 2; #216), its wheels and engine exits where they were.
 
 It has seven motions, each one second, with a key for every frame at 24 frames a second. The deflections are the model chat's, most of them estimates from drawings: if the aircraft file's data says otherwise, the rig changes in one place.
 
 | Motion | What it moves | Travel |
 |---|---|---|
 | `gear` | both main legs, braces and trucks, the nose leg and its tyres, and eleven doors | up and closed to down and locked, the real sequence: going down the main inboard doors open over the first quarter, the legs swing through the middle half and the inboard doors close over the last quarter; the nose leg is down two thirds of the way through |
-| `flaps` | inboard and outboard flaps | 50° down, 25° at 0.5 s |
+| `flaps` | inboard and outboard flaps; the fillet flaps under the wing roots; a leading-edge flap inboard of each outboard nacelle | 50° down, 25° at 0.5 s; the fillet flaps 45°, 20° when the main flaps are at 30°; the leading-edge flaps 105°, out between flaps 8 and 18. The last two are picture only: the flight's flaps are the main flaps |
 | `elevator` | the two elevators (the stabilizer does not move) | 15° trailing edge down (forward stick) to 20° up (back stick) |
 | `aileron` | inboard and outboard ailerons | 20° each way |
 | `rudder` | the rudder | 25° each way |
@@ -179,6 +179,7 @@ What `models/measure.mjs` finds on it, in feet forward, right and down from its 
 - **Its wheels.** With the gear down the airplane sits level on its tyres. The nose pair is 41.83 ft ahead of the origin, 2.62 ft wide; each main truck 3.94 ft behind it and 11.04 ft out, 4.40 ft wide. All three meet the ground 9.84 ft below it.
 - **Its engine exits,** the fan nozzles: the inboard pair 6.19 ft ahead of the origin, 26.25 ft out and 4.31 ft below it; the outboard pair 8.73 ft behind it, 45.41 ft out and 1.75 ft below it; each opening 6.56 ft across.
 - **Its spoilers,** both wings' fully up: their middle 8.87 ft behind the origin and 2.64 ft above it.
+- **Its boom operator's pod:** its lowest point 39.86 ft behind the origin and 3.81 ft below it. Standing on its wheels it is on the runway at 9.5° nose up, the tail's underside behind it at 9.6°; the aircraft file has the tail's underside.
 - **Its pods.** The inboard nacelles hang 1.37 ft above the tyres' ground line, as the real jet's nearly do: with the gear up they are the lowest things on it, so the test's "gear up, the airplane is half a metre shallower" is of the airframe without them (with them it is 1.37 ft).
 
 

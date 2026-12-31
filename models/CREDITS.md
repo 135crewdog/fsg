@@ -52,6 +52,8 @@ The owner's own model, built in Blender with Claude in his model chat, from his 
 
 It came into FSG on 14 December 2026 (milestone 6, pull request 2), checked against `docs/models.md` by `tests/model.test.js`. Its airplane's file, `aircraft/kc135r/`, is written on its wheels and engines in pull request 4.
 
+Since version 0.0.82 (31 December 2026; milestone 9, pull request 2) it is his redesigned model, exported on 30 December 2026 (SHA-256 `eee7c71af65ca4ea0f210717285c83198c3a37864bd7f927a5a7e250e7c4718a`), taken as he finished it: fillet flaps and leading-edge flaps, a rounder boom pod and engine inlets, dark spinners, a duller silver, and its lettering and nose art redrawn.
+
 ## `b26b.glb`: the B-26B Marauder, "Flak-Bait" (milestone 7)
 
 The owner's own model, built in Blender with Claude in his model chat, from drawings and photographs. Its Blender file, `B-26B.blend`, is in the owner's Google Drive, with the script that exports it (`b26fsg.py`, a text in the Blender file): it bakes the five motions from the model's rig and writes only the `FSG` collection.

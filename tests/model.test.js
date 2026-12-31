@@ -119,7 +119,9 @@ const MODELS = [
     motions: {
       gear: ['Brace_Main_L', 'Brace_Main_R', 'Door_Main_Fold_L', 'Door_Main_Fold_R', 'Door_Main_In_L', 'Door_Main_In_R', 'Door_Main_Out_Fold_L', 'Door_Main_Out_Fold_R',
         'Door_Main_Out_L', 'Door_Main_Out_R', 'Door_Nose_Aft', 'Door_Nose_L', 'Door_Nose_R', 'Gear_Main_L', 'Gear_Main_R', 'Gear_Nose', 'wheel_left', 'wheel_right'],
-      flaps: { Flap_Inbd_L: [[0, 0], [-1, 50]], Flap_Inbd_R: [[0, 0], [-1, 50]], Flap_Outbd_L: [[0, 0], [-1, 50]], Flap_Outbd_R: [[0, 0], [-1, 50]] },
+      // The leading-edge flaps hinge on the wing's leading edge, so the edge that moves is their rear one: they are not in `leading`.
+      flaps: { Flap_Inbd_L: [[0, 0], [-1, 50]], Flap_Inbd_R: [[0, 0], [-1, 50]], Flap_Outbd_L: [[0, 0], [-1, 50]], Flap_Outbd_R: [[0, 0], [-1, 50]],
+        Flap_Fillet_L: [[0, 0], [-1, 45]], Flap_Fillet_R: [[0, 0], [-1, 45]], Flap_LE_L: [[0, 0], [-1, 105]], Flap_LE_R: [[0, 0], [-1, 105]] },
       elevator: { Elevator_L: [[-1, 15], [1, 20]], Elevator_R: [[-1, 15], [1, 20]] },
       aileron: {
         Aileron_Inbd_L: [[1, 20], [-1, 20]], Aileron_Outbd_L: [[1, 20], [-1, 20]],
