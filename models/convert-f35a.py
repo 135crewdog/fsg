@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Makes models/f35a.glb, the stand-in F-35A Lightning II, from Yi Tsung Lee's "Low poly 1:1 USAF F35A".
+"""Made the stand-in F-35A Lightning II, models/f35a.glb from version 0.0.69 to 0.0.85, from Yi Tsung Lee's "Low poly 1:1 USAF F35A".
+
+Kept as the record of how it was made. Since version 0.0.86 models/f35a.glb is the owner's own model (milestone 9, pull request 6):
+do not run this, it would write over his.
 
 New in FSG, milestone 8 (docs/milestones/8.md, pull request 2), after models/convert-c172p.py (milestone 2) and
 models/convert-p51d.py (milestone 5), whose glTF writer and turns it uses. The owner's exception to "models are never

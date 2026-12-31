@@ -436,7 +436,6 @@ const showCard = () => {
     return row;
   }));
   $('airplane-line').textContent = card.line;
-  $('airplane-credit').textContent = card.credit;
   $('airplane-random').hidden = choice !== RANDOM.model;
 };
 /** The picture behind the menu: the airplane picked, turning, while its tab is open, and otherwise the flight. */

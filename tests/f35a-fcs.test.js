@@ -659,7 +659,7 @@ test('f35a fcs: from the runway the tilt is direct and the integral is nothing o
   assert.deepEqual(tape.stepping, A.stepping, 'and carries its stepping');
   assert.deepEqual([...moved].sort(), ['brake', 'gear', 'pitch', 'roll', 'rudder', 'speedbrake', 'throttle'], 'every control it has was moved');
   assert.equal(rollIntegral, 0, 'the integral is nothing with a wheel on the runway: it does not wind on the takeoff roll');
-  assert.ok(stick.length > 10 && stick.every((x) => x === -1), 'on its wheels full back tilt is full back stick: the tilt is direct there');
+  assert.ok(stick.length > 10 && stick.every((x) => Math.abs(x + declared('fbw/ground-pull')) < 1e-9), 'on its wheels full back tilt is the back stick the file gives it there: the tilt is direct');
   assert.ok(integral <= declared('fbw/pitch-integral-most') + 1e-12, 'and never more than its most in the air');
   assert.ok(off > 100 && highest > 2500 && mostAlpha < 25, `it took off and climbed, never near the stall (off at ${off} kt, up to ${highest} ft, ${mostAlpha} degrees at the most)`);
   const levelled = rows.filter((r) => r.t - rows[0].t > 45 && r.t - rows[0].t < 50);

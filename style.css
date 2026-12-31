@@ -227,7 +227,6 @@ button:active { opacity: 0.6; }
 #airplane > div { flex: 1; min-width: 0; padding: 6px 4px; }
 #airplane h2 { margin: 0; font-size: 20px; line-height: 24px; }
 #airplane p { margin: 0; font-size: 14px; line-height: 18px; }
-#airplane .about { font-size: 11px; line-height: 14px; color: #aeaeb2; text-shadow: none; }
 #airplane-speeds { max-width: 290px; margin: 4px auto 5px; font-size: 15px; line-height: 21px; }
 #airplane-speeds div { display: flex; align-items: baseline; gap: 5px; }
 #airplane-speeds i { flex: 1; border-bottom: 1.5px dotted rgba(255, 255, 255, 0.35); }

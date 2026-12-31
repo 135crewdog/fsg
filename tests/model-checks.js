@@ -20,7 +20,7 @@ const BUDGET = {
 };
 // Where each motion rests: gear down, flaps up, speedbrakes in, controls centred. An airplane whose spoilers are its
 // speedbrakes has a motion for each wing's (milestone 6, pull request 2: the KC-135R), and they rest flush.
-const REST = { gear: 1, flaps: 0, speedbrake: 0, elevator: 0.5, aileron: 0.5, rudder: 0.5, spoiler_left: 0, spoiler_right: 0 };
+const REST = { gear: 1, flaps: 0, leflap: 0, speedbrake: 0, elevator: 0.5, aileron: 0.5, rudder: 0.5, spoiler_left: 0, spoiler_right: 0 };
 
 /**
  * The owner's F-4C model's own particulars, for a row of the table (tests/model.test.js says what each holds): all
@@ -221,7 +221,7 @@ export function checkModel(model) {
           if (way) assert.ok((now[edge][axis] - rest[edge][axis]) * way > 0.01, `${part} at ${t} s: its ${edge === rear ? 'trailing' : 'leading'} edge goes ${way > 0 ? (axis ? 'up' : 'right') : (axis ? 'down' : 'left')}`);
           else assert.ok(Math.hypot(...now[edge].map((x, k) => x - rest[edge][k])) < 0.001, `${part} at ${t} s has not moved`);
           // A hinge: the points on the hinge line do not move. The part's foremost point stays within 8 cm.
-          if (model.hinged.includes(motion)) assert.ok(Math.hypot(...now[front].map((x, k) => x - rest[front][k])) < 0.08, `${part} turns about its leading edge`);
+          if (model.hinged.includes(motion) && !model.allMoving?.includes(part)) assert.ok(Math.hypot(...now[front].map((x, k) => x - rest[front][k])) < 0.08, `${part} turns about its leading edge`);
           travels.push(`${part} ${angle.toFixed(1)}${way ? (way > 0 ? (axis ? ' up' : ' right') : (axis ? ' down' : ' left')) : ''} at ${t} s`);
         });
       }
@@ -254,7 +254,8 @@ export function checkModel(model) {
       assert.ok(sides.includes(-1) && sides.includes(1), 'a speedbrake panel each side');
       const lowest = (t) => Math.min(...partsOf('speedbrake').map((part) => bounds(points(part, { speedbrake: t })).min[1]));
       say(`speedbrake: open, the panels hang ${((lowest(0) - lowest(1)) / FT).toFixed(2)} ft lower than shut`);
-      assert.ok(lowest(1) < lowest(0) - 0.2, 'open, the panels hang well below where they sit shut');
+      // An airplane whose speedbrakes are its control surfaces (the F-35A: its rudders toe in) has no panels to hang.
+      if (model.brakes !== 'surfaces') assert.ok(lowest(1) < lowest(0) - 0.2, 'open, the panels hang well below where they sit shut');
     }
     if (motions.spoiler_left || motions.spoiler_right) {
       // Spoilers that are the speedbrakes too (milestone 6, pull request 2): each wing's in a motion of its own, on its own

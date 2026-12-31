@@ -174,8 +174,8 @@ The fleet's fly-by-wire airplane has no trim, so no trim speeds: with the phone 
 | What | Value | Where it lives | Where it came from |
 |---|---|---|---|
 | Rotation: the owner's speed | 150 kt | `tests/checkride/f35a-book.js` `ROTATION.value[0]` | docs/milestones/8.md: the owner, 23 December 2026 |
-| Nosewheel lifts | 147.3 kt | flown, 0.0.69, `tests/f35a-ground.test.js` | Flown: full afterburner, full back tilt from 100 knots |
-| Liftoff | 173.6 kt | flown, 0.0.69, `tests/f35a-ground.test.js` | Flown: the same takeoff; 1,358 ft of runway |
+| Nosewheel lifts | 147.5 kt | flown, 0.0.86, `tests/f35a-ground.test.js` | Flown: full afterburner, full back tilt from 100 knots, on the owner's model's wheels (0.0.69 to 0.0.85, on the stand-in's: 147.3) |
+| Liftoff | 174.8 kt | flown, 0.0.86, `tests/f35a-ground.test.js` | Flown: the same takeoff; 1,381 ft of runway (0.0.69 to 0.0.85: 173.6 knots, 1,358 ft) |
 | Approach, gear down: the owner's speed | 150 kt | `tests/checkride/f35a-book.js` `APPROACH.value` | docs/milestones/8.md: the owner, 23 December 2026; the wing is then at 13° and the nose 10° above the horizon on a 3° final |
 | Cruise start: the owner's speed | 350 kt | `src/sim/aircraft/f35a.js` `starts.cruiseKt` | The owner, 25 December 2026 (#160): a flight started in cruise is at 350 knots, at 10,000 ft |
 | Stall, clean: the wing's own, which the FCS never lets it reach with air over it | 126 kt | `aircraft/f35a/f35a.xml` `simple/stall-clean-kt` | Set by flying it: no stall speed is public, and with this it flies level at the FCS's 30° at 120 knots, the demo's slow pass (`docs/milestones/8.md`, pull request 3) |
