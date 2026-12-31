@@ -294,7 +294,10 @@ test('f35a: it loads in native JSBSim from its listed files: the shared physics 
     assert.ok(Math.abs(number('inertia/cg-x-in')) <= 0.1 && Math.abs(number('inertia/cg-z-in')) <= 0.1, 'the centre of gravity reads back');
     assert.ok(number('propulsion/engine[0]/thrust-lbs') > 100, 'the engine idling');
     assert.deepEqual([0, 1, 2].map((k) => number(`gear/unit[${k}]/WOW`)), [1, 1, 1], 'on its wheels');
-    assert.ok(Math.abs(number('attitude/theta-deg')) < 1, 'level, as it stands');
+    // To 0.0.85 this read "level, as it stands", within 1 degree of nothing. On the owner's model's wheels it stands 1.05 degrees nose up
+    // (milestone 9, pull request 6: the parked angle, the fourth line on record there; GitHub's run, the only one with native JSBSim,
+    // read 1.05 and failed it). The same 1 degree, about the angle its settings say it stands at.
+    assert.ok(Math.abs(number('attitude/theta-deg') - A.standingPitchDeg) < 1, 'nose up as it stands in the game, within a degree');
     assert.ok(number('simple/stall-angle-rad') * DEG > BOOK.LIMIT_ANGLE.value && number('simple/pitch-gearing') === 1, 'the shared physics and control run are loaded');
   }
 });
