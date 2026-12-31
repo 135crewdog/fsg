@@ -3114,10 +3114,12 @@ if (part(20)) {
     const back = [];
     for (const model of ['f4c', ...ORDER.toReversed()]) { back.push(await settled(model) && (await checkedOf(p)).reads === CARDS[model]); if (back.length <= ORDER.length) await p.click('#airplane-before'); }
     check(back.every(Boolean), `${name}: and the other arrow goes round the other way`);
+    // The one shown before is held on the F-4C (it is the flight's own), so a first look, come to by the other arrow, is not counted.
     const rounds = [];
-    for (let n = 0; n < 2 * ORDER.length; n++) { const model = ORDER[n % ORDER.length]; await settled(model); await p.waitForTimeout(300); rounds.push({ model, ...(await tab()).held }); await p.click('#airplane-next'); }
+    for (let n = 0; n <= 2 * ORDER.length; n++) { const model = ORDER[n % ORDER.length]; await settled(model); await p.waitForTimeout(300); rounds.push({ model, ...(await tab()).held }); if (n < 2 * ORDER.length) await p.click('#airplane-next'); }
+    rounds.shift();
     const same = rounds.slice(0, ORDER.length).every((r, n) => rounds[n + ORDER.length].geometries <= r.geometries && rounds[n + ORDER.length].textures <= r.textures);
-    check(same && rounds[0].geometries > 0, `${name}: twice round, the renderer holds no more geometries and textures at each airplane than the first time, two airplanes' at the most`, rounds.map((r) => `${r.model} ${r.geometries} and ${r.textures}`).join(', '));
+    check(same && rounds.length === 2 * ORDER.length && rounds[0].geometries > 0, `${name}: twice round, the renderer holds no more geometries and textures at each airplane than the first time, two airplanes' at the most`, rounds.map((r) => `${r.model} ${r.geometries} and ${r.textures}`).join(', '));
 
     // Drawn while it is open, and not after it is left or the app is hidden.
     await settled('f4c');
