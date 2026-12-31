@@ -27,13 +27,11 @@
 //                     request, and the F-4C's circuit is held bit for bit to native JSBSim by tests/tape.test.js as
 //                     before; against main's own code, a throwaway comparison (the plan, pull request 5's results).
 // Milestone 8.5's feel round (30 December 2026, the owner; docs/milestones/8.5.md, "Feel round 1"): a final starts 2 nm out,
-// where it was 3, and never lower than 304 ft above the ground under it, where it was 300. Four ends are raised, not
-// seven, Bradshaw 27 the steepest at 4.9 degrees (the line is 5; it was 4.8). "Never lower than 50 ft above the ground in
-// the first 20 s" stands at the raised ends but Wheeler 06, whose ridge 1.8 miles out he left honest: there no wheel
-// touches, and the lowest is printed. And "within 5 knots" is not met by the KC-135R at Bradshaw 27, 5.07 fast on its 4.9
-// degree path: the owner, told, kept his rule ("Fine, keep the rule"), and that one start's line is 5.5.
-//   "Reported, not lines: the ground under each final's path, with the five ends above where it stands higher than the
-//    line just short of the runway."   printed.
+// where it was 3. Feel round 2, the same day (0.0.79): "48 feet per NM for the whole glideslope in from 2NM", aimed 1,000 ft
+// down the runway as a real one is. That rule takes the place of "300 ft or more above the ground under it" (304 in 0.0.78),
+// of the seven raised ends (two now), of "steepest 4.8" (3.9), and of the reported ground above the line: none does, a line
+// of its own below. The two lines 0.0.78 did not meet as written stand again for every start: "within 5 knots" (the KC-135R
+// at Bradshaw 27 was 5.07 fast) and "never lower than 50 ft in the first 20 s" (47 ft over Wheeler 06's ridge).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -44,7 +42,7 @@ import { buildPack } from '../src/sim/files.js';
 import { flightRun } from '../src/sim/flight-run.js';
 import { DT, Flight } from '../src/sim/game.js';
 import { flatSource, heightAt } from '../src/sim/ground.js';
-import { CRUISE_FT, FINAL, KINDS, NM, airStart, inTheAir, placeOf } from '../src/sim/starts.js';
+import { CRUISE_FT, FINAL, KINDS, NM, airStart, inTheAir, placeOf, underFinal } from '../src/sim/starts.js';
 import { WorkerClient, createHandler } from '../src/sim/worker-handler.js';
 import { FIELD, FT, earthHeadingDeg, homeEnd, mapHeadingDeg, runwayEnds, runwayStart } from '../src/sim/world.js';
 import { moduleWith } from './checkride/files.js';
@@ -62,10 +60,10 @@ const ends = runwayEnds(index.runways).map((end) => { const at = runwayStart(end
 const home = (() => { const h = homeEnd(index); return ends.find((e) => e.way === h.way && e.from === h.from); })();
 /** What the page sends as a start: the place and the heading, and nothing else (src/fdm.js). */
 const sent = ({ north, east, headingDeg }) => ({ north, east, headingDeg });
-/** The ends the 304 ft rule raises, 2 nm out (the feel round). */
-const RAISED = ['Princeville 05', 'Wheeler 06', 'Hana 08', 'Bradshaw 27'];
-/** Its line to the numbers crosses a ridge 1.8 miles out by some 50 ft: "Leave it honest" (the owner). */
-const RIDGE = 'Wheeler 06';
+/** The ends the clearance rule raises, and two plain 3 degree finals over high ground, asked the same (feel round 2). */
+const RAISED = ['Wheeler 06', 'Bradshaw 27'], LOW = ['Princeville 05', 'Hana 08'];
+/** What airStart is given for a final over ground that is `ft` everywhere under it. */
+const level = (ft) => [2, 1, 0.05].map((nm) => ({ nm, ft }));
 /** Each airplane on each trim it has: Simple Trim, and Advanced trim for one whose copilot can trim. */
 const FLOWN = LIST.flatMap(({ aircraft, name }) => [false, ...(aircraft.assists?.copilotTrim ? [true] : [])].map((advanced) => ({ aircraft, name, advanced, on: advanced ? 'Advanced trim' : aircraft.assists ? 'Simple Trim' : 'its FCS' })));
 const AIR = KINDS.filter(inTheAir);
@@ -127,7 +125,8 @@ async function expected(source, end, kind, aircraft) {
   const place = placeOf(kind, end.at);
   await Promise.all([source.near(end.at.north, end.at.east), source.near(place.north, place.east)]);
   const numbersFt = heightAt(source, end.at.north, end.at.east), groundFt = heightAt(source, place.north, place.east);
-  return { ...airStart(kind, sent(end.at), aircraft, { numbersFt, groundFt }), numbersFt, groundFt };
+  const under = kind === 'final' ? underFinal(sent(end.at), (north, east) => heightAt(source, north, east)) : null;
+  return { ...airStart(kind, sent(end.at), aircraft, { numbersFt, groundFt, under }), numbersFt, groundFt };
 }
 
 /** The flight a "fly" made is what its start says. `why` names it. */
@@ -157,11 +156,11 @@ function assertStarted({ reply, first }, want, { aircraft, advanced }, kind, why
 
 // ---- the rule ----
 
-test('the rule: three kinds, takeoff the first; a cruise is over the numbers at 10,000 ft, clean, at the airplane\'s cruise speed; a final is 2 nm back, 637 ft above the numbers on 3 degrees, gear and flaps down, at its approach speed', () => {
+test('the rule: three kinds, takeoff the first; a cruise is over the numbers at 10,000 ft, clean, at the airplane\'s cruise speed; a final is 2 nm back, 679 ft above the numbers on 3 degrees, gear and flaps down, at its approach speed', () => {
   assert.deepEqual(KINDS, ['takeoff', 'cruise', 'final']);
   assert.ok(!inTheAir('takeoff') && inTheAir('cruise') && inTheAir('final'));
   assert.throws(() => inTheAir('hover'), /unknown start: hover/);
-  assert.deepEqual([CRUISE_FT, FINAL.backNm, FINAL.slopeDeg, FINAL.leastAboveGroundFt, NM], [10000, 2, 3, 304, 1852]);
+  assert.deepEqual([CRUISE_FT, FINAL.backNm, FINAL.slopeDeg, FINAL.aimFt, FINAL.clearFtPerNm, NM], [10000, 2, 3, 800, 48, 1852]);
   const at = sent(home.at);
   assert.deepEqual(placeOf('takeoff', at), at);
   assert.deepEqual(placeOf('cruise', at), at);
@@ -170,17 +169,20 @@ test('the rule: three kinds, takeoff the first; a cruise is over the numbers at 
     const cruise = airStart('cruise', at, aircraft, { numbersFt: 13, groundFt: 13 }), flaps = (down) => (aircraft.flaps ? (down ? 1 : 0) : down);
     assert.deepEqual(cruise, { kind: 'cruise', at, airborne: { heightFt: 10000, knots: aircraft.starts.cruiseKt }, pathDeg: 0, raised: false, aboveGroundFt: 9987,
       controls: { gear: false, flaps: flaps(false), speedbrake: false, brake: false }, sets: [] }, name);
-    const final = airStart('final', at, aircraft, { numbersFt: 13, groundFt: 0 });
-    assert.ok(Math.abs(final.airborne.heightFt - 13 - 636.9) < 0.1, `${name}: 637 ft above the numbers (${final.airborne.heightFt - 13})`);
+    const final = airStart('final', at, aircraft, { numbersFt: 13, groundFt: 0, under: level(0) });
+    assert.ok(Math.abs(final.airborne.heightFt - 13 - 678.8) < 0.1, `${name}: 679 ft above the numbers (${final.airborne.heightFt - 13})`);
     assert.deepEqual({ ...final, airborne: null }, { kind: 'final', at: placeOf('final', at), airborne: null, pathDeg: 3, raised: false, aboveGroundFt: final.airborne.heightFt,
       controls: { gear: true, flaps: flaps(true), speedbrake: false, brake: false }, sets: [['ic/gamma-deg', -3]] }, name);
     assert.equal(final.airborne.knots, aircraft.tab.approach, `${name}: its approach speed`);
-    // The 304 ft rule: ground 700 ft above the numbers under the start raises it to 1,004 ft above them, on the straight line to the numbers.
-    const high = airStart('final', at, aircraft, { numbersFt: 13, groundFt: 713 });
-    assert.ok(high.raised && high.airborne.heightFt === 1017 && high.aboveGroundFt === 304, name);
-    assert.ok(Math.abs(Math.tan(high.pathDeg / DEG) * 2 * NM / FT - 1004) < 1e-9 && high.sets[0][1] === -high.pathDeg && high.pathDeg > 3, `${name}: aimed at the numbers, ${high.pathDeg} degrees`);
-    // Ground that leaves it 304 ft or more is no raise.
-    assert.ok(!airStart('final', at, aircraft, { numbersFt: 13, groundFt: 345 }).raised, name);
+    // The clearance rule. Ground 700 ft above the numbers under the start raises it to 796 ft above them: 48 ft for each of its 2 miles.
+    const high = airStart('final', at, aircraft, { numbersFt: 13, groundFt: 713, under: [{ nm: 2, ft: 713 }, { nm: 1, ft: 13 }] });
+    assert.ok(high.raised && Math.abs(high.airborne.heightFt - 809) < 1e-9 && Math.abs(high.aboveGroundFt - 96) < 1e-9, name);
+    assert.ok(Math.abs(Math.tan(high.pathDeg / DEG) * (2 * NM / FT + 800) - 796) < 1e-9 && high.sets[0][1] === -high.pathDeg && high.pathDeg > 3, `${name}: aimed 800 ft past the numbers, ${high.pathDeg} degrees`);
+    // A ridge a mile out, 400 ft above the numbers, is crossed 48 ft up, whatever the ground is under the start.
+    const ridge = airStart('final', at, aircraft, { numbersFt: 13, groundFt: 13, under: [{ nm: 2, ft: 13 }, { nm: 1, ft: 413 }] });
+    assert.ok(ridge.raised && Math.abs(Math.tan(ridge.pathDeg / DEG) * (NM / FT + 800) - 448) < 1e-9, name);
+    // Ground that leaves 3 degrees its clearance is no raise.
+    assert.ok(!airStart('final', at, aircraft, { numbersFt: 13, groundFt: 590, under: [{ nm: 2, ft: 590 }, { nm: 1, ft: 320 }] }).raised, name);
   }
   // The cruise speeds are the owner's (25 December 2026).
   assert.deepEqual(LIST.map(({ aircraft }) => aircraft.starts.cruiseKt), [350, 220, 275, 174, 350]);
@@ -261,7 +263,7 @@ for (const build of Object.keys(BUILDS)) {
 
 // ---- every end ----
 
-test('every airplane, cruise and final, at each of the 54 ends, on Simple Trim and Advanced trim: the flight starts, with no failed trim, and the g stays between 0.8 and 1.2 in its first 5 s; every final starts 304 ft or more above the ground under it, and exactly four are raised', async () => {
+test('every airplane, cruise and final, at each of the 54 ends, on Simple Trim and Advanced trim: the flight starts, with no failed trim, and the g stays between 0.8 and 1.2 in its first 5 s; every final starts 96 ft or more above the ground under it, and exactly two are raised', async () => {
   const w = await worker('weh');
   let flights = 0, gLeast = Infinity, gMost = -Infinity;
   const finals = new Map();
@@ -272,8 +274,8 @@ test('every airplane, cruise and final, at each of the 54 ends, on Simple Trim a
         const made = await w.fly(one.aircraft, end, kind, one.advanced);   // a trim that fails refuses the "fly"
         assertStarted(made, want, one, kind, why);
         if (kind === 'final') {
-          assert.ok(want.aboveGroundFt >= 304 - 1e-9 && made.first.agl >= 303, `${why}: ${want.aboveGroundFt} ft above the ground under it (JSBSim's own: ${made.first.agl})`);
-          assert.ok(want.pathDeg >= 3 && want.pathDeg <= 5, `${why}: ${want.pathDeg} degrees`);
+          assert.ok(want.aboveGroundFt >= 96 - 1e-9 && made.first.agl >= 95, `${why}: ${want.aboveGroundFt} ft above the ground under it (JSBSim's own: ${made.first.agl})`);
+          assert.ok(want.pathDeg >= 3 && want.pathDeg <= 3.9, `${why}: ${want.pathDeg} degrees`);
           finals.set(end.name, want);
         }
         const rows = await w.run(made.read, 5);
@@ -289,24 +291,24 @@ test('every airplane, cruise and final, at each of the 54 ends, on Simple Trim a
   assert.deepEqual(raised.map(([name]) => name).toSorted(), RAISED.toSorted(), 'exactly these are raised');
   const overWater = [...finals.values()].filter((f) => f.groundFt === 0).length, steepest = raised.toSorted((a, b) => b[1].pathDeg - a[1].pathDeg)[0];
   console.log(`  ${flights} starts (54 ends, ${FLOWN.length} airplanes and trims, cruise and final): every one trimmed; ${gLeast.toFixed(2)} to ${gMost.toFixed(2)} g over every first 5 s`);
-  console.log(`  ${overWater} finals start over ground at sea level; raised by the 304 ft rule: ${raised.map(([name, f]) => `${name} (${f.pathDeg.toFixed(1)} deg, ${feet(f.airborne.heightFt - f.numbersFt)} ft above the numbers)`).join(', ')}; the steepest ${steepest[0]}`);
+  console.log(`  ${overWater} finals start over ground at sea level; raised by the clearance rule: ${raised.map(([name, f]) => `${name} (${f.pathDeg.toFixed(1)} deg, ${feet(f.airborne.heightFt - f.numbersFt)} ft above the numbers)`).join(', ')}; the steepest ${steepest[0]}`);
 });
 
-test('at the raised ends, every airplane on each trim, phone level for 20 s: within 5 knots (the KC-135R at Bradshaw 27, 5.5) and 0.75 degrees of its path, never on the ground, and never within 50 ft of it but over Wheeler\'s ridge', async () => {
+test('at the raised ends, and two more over high ground, every airplane on each trim, phone level for 20 s: within 5 knots and 0.75 degrees of its path, and never within 50 ft of the ground', async () => {
   const w = await worker('weh'), worst = { knots: 0, deg: 0, low: Infinity };
-  for (const name of RAISED) {
+  for (const name of [...RAISED, ...LOW]) {
     const end = ends.find((e) => e.name === name);
     assert.ok(end, name);
     const told = [];
     for (const one of FLOWN) {
       const why = `${name}: ${one.name}, ${one.on}`, want = await expected(w.source, end, 'final', one.aircraft);
-      assert.ok(want.raised, why);
+      assert.equal(want.raised, RAISED.includes(name), why);
       const made = await w.fly(one.aircraft, end, 'final', one.advanced);
       const rows = await w.run(made.read, 20), last = rows.at(-1), lowest = Math.min(...rows.map((r) => r.agl));
       assert.ok(last.t >= 19.9, why);
-      assert.ok(Math.abs(last.knots - want.airborne.knots) <= (name === 'Bradshaw 27' && one.aircraft.model === 'kc135r' ? 5.5 : 5), `${why}: ${last.knots} knots after 20 s, started at ${want.airborne.knots}`);
+      assert.ok(Math.abs(last.knots - want.airborne.knots) <= 5, `${why}: ${last.knots} knots after 20 s, started at ${want.airborne.knots}`);
       assert.ok(Math.abs(last.pathDeg - want.pathDeg) <= 0.75, `${why}: descending ${last.pathDeg} degrees after 20 s, started on ${want.pathDeg}`);
-      assert.ok(rows.every((r) => !r.wheels) && (name === RIDGE || lowest > 50), `${why}: never lower than ${lowest} ft above the ground`);
+      assert.ok(rows.every((r) => !r.wheels) && lowest > 50, `${why}: never lower than ${lowest} ft above the ground`);
       worst.knots = Math.max(worst.knots, Math.abs(last.knots - want.airborne.knots)); worst.deg = Math.max(worst.deg, Math.abs(last.pathDeg - want.pathDeg)); worst.low = Math.min(worst.low, lowest);
       told.push(`${one.name}${one.advanced ? ' (Adv)' : ''} ${last.knots.toFixed(0)} kt ${last.pathDeg.toFixed(1)}`);
     }
@@ -326,7 +328,7 @@ test('the Worker: a kind it does not know is refused and the flight there is goe
   assert.equal(parked.kind, 'takeoff');
   // The flat test field: no start asked for, so its ground is the field's, at sea level.
   for (const kind of AIR) {
-    const made = await w.fly(F4C, null, kind), want = airStart(kind, FIELD.start, F4C, { numbersFt: 0, groundFt: 0 });
+    const made = await w.fly(F4C, null, kind), want = airStart(kind, FIELD.start, F4C, { numbersFt: 0, groundFt: 0, under: level(0) });
     assert.ok(heightAt(flatSource(0), 0, 0) === 0);
     assertStarted(made, { ...want, numbersFt: 0, groundFt: 0 }, { aircraft: F4C, advanced: false }, kind, `the test field, ${kind}`);
   }
@@ -335,27 +337,23 @@ test('the Worker: a kind it does not know is refused and the flight there is goe
   await w.request({ type: 'end' });
 });
 
-// ---- reported ----
+// ---- the ground under the whole path ----
 
-test('reported: the ground under each final\'s straight line to the numbers, every 10 m, at all 54 ends', async () => {
-  const source = hawaii({ most: 400 }), F4C = LIST[0].aircraft, above = [];
-  let clearAt = 0;
+test('at all 54 ends the ground under the final, every 5 m from the start to the runway\'s end, is 48 ft or more below the path for each mile to go', async () => {
+  const source = hawaii({ most: 400 }), F4C = LIST[0].aircraft, close = [];
   for (const end of ends) {
     const want = await expected(source, end, 'final', F4C), { at } = want, dist = FINAL.backNm * NM;
-    let worst = { over: -Infinity };
-    for (let d = 0; d <= dist; d += 10) {
+    let least = { spare: Infinity };
+    for (let d = 200 * FT; d <= dist; d += 5) {
       const k = d / dist, north = end.at.north + (at.north - end.at.north) * k, east = end.at.east + (at.east - end.at.east) * k;
       await source.near(north, east);
-      const ground = heightAt(source, north, east), line = want.numbersFt + (want.airborne.heightFt - want.numbersFt) * k, over = ground - line;
-      // Short of the runway only: the first 200 ft from the numbers are the runway itself, back to its end.
-      // (and only ground that stands 20 ft or more above the runway: the line itself is 10 ft up at the runway's end.)
-      if (d > 200 * FT && ground - want.numbersFt >= 20 && over > worst.over) worst = { over, d, ground, line };
-      if (d > 200 * FT && over > 0) clearAt = Math.max(clearAt, d);
+      const line = want.numbersFt + (d / FT + 800) * Math.tan(want.pathDeg / DEG), clear = line - heightAt(source, north, east), spare = clear - 48 * d / NM;
+      if (spare < least.spare) least = { spare, clear, nm: d / NM };
     }
-    if (worst.over > -25) above.push({ name: end.name, ...worst, numbersFt: want.numbersFt });
+    // The rule reads the ground every 10 m, and this between those places too: a foot is the ground's own bumps there.
+    assert.ok(least.spare > -1, `${end.name}: ${least.clear} ft above the ground ${least.nm} nm from the numbers, ${-least.spare} ft short`);
+    if (least.spare < 25) close.push({ name: end.name, deg: want.pathDeg, ...least });
   }
-  above.sort((a, b) => b.over - a.over);
-  const higher = above.filter((a) => a.over > 0);
-  console.log(`  the ground stands above the straight line to the numbers at ${higher.length} of 54 ends, nowhere further out than ${feet(clearAt / FT, 10)} ft from the numbers; at ${above.length - higher.length} more the line clears a rise by less than 25 ft:`);
-  for (const a of above) console.log(`    ${a.name.padEnd(16)} the ground ${feet(a.ground - a.numbersFt)} ft above the runway, ${feet(a.d / FT - 200, 10)} ft short of its end: ${a.over > 0 ? `${a.over.toFixed(0)} ft above the line` : `the line ${(-a.over).toFixed(0)} ft above it`}`);
+  console.log('  the finals with the least to spare over the rule:');
+  for (const c of close.sort((a, b) => a.spare - b.spare)) console.log(`    ${c.name.padEnd(16)} ${c.deg.toFixed(2)} deg, ${c.clear.toFixed(0)} ft above the ground ${c.nm.toFixed(2)} nm from the numbers, where the rule asks ${(48 * c.nm).toFixed(0)}`);
 });

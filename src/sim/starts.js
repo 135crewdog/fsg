@@ -18,15 +18,17 @@
 //             Simple Trim clean speed (its settings' `starts.cruiseKt`; the F-35A's, which has no trim, is 350 knots).
 //             The highest ground within 25 nm ahead of any runway end is 8,658 ft.
 //   Final     2 nautical miles back on the centreline (3 to 0.0.77; the owner, 30 December 2026, after flying it:
-//             "2 miles, every plane"), on a 3 degree glideslope: 637 ft above the numbers; gear down, landing flaps, the
+//             "2 miles, every plane"), on a 3 degree glideslope; gear down, landing flaps, the
 //             approach speed (the settings' `tab.approach`, the Airplane tab's), descending. His rule for hills, the same
-//             day: "3 degree glideslope or 304 feet AGL (152 feet per NM) over the starting ground", the higher (300 ft to
-//             0.0.77): where that raises it, the flight starts already descending on the straight line from there to
-//             the numbers, steeper than 3 degrees ("Aimed at the numbers"; 4.9 at the most, Bradshaw 27).
+//             day: "48ft per NM (96 feet at 2 NM) of clearance on final", the standard climbout's turned round (200 ft
+//             a mile, over an obstacle surface of 152): 48 ft for each mile still to go, above the ground under the
+//             whole path, in to the runway's end. The path aims 1,000 ft down the runway, as a real glideslope does
+//             (his choice, the same day; to 0.0.78 it aimed at the numbers), so 3 degrees is 679 ft above the runway
+//             at the start and 52 ft over its end. Where 3 degrees has less clearance, the flight starts higher, already
+//             descending on the least steep straight line to that point that has it: Wheeler 06 (3.7) and Bradshaw 27
+//             (3.8). (To 0.0.78 the rule was the ground under the start alone: 304 ft above it, and 300 to 0.0.77.)
 //   Brakes off; the phone level; the throttle where JSBSim's trim found it.
-//   No end is left out, and at the five ends where ground just short of the runway stands above that straight
-//   line (Molokai 23, Bradshaw 27, Princeville 05, Kahului 02, Lihue 03) it is left honest: the pilot flies over
-//   the rise and lands a little long. So is Wheeler 06, whose line crosses a ridge 1.8 miles out by some 50 ft.
+//   No end is left out.
 import { drawOne } from './draw.js';
 import { FT, earthHeadingDeg, mapHeadingDeg } from './world.js';
 
@@ -48,8 +50,15 @@ export const kindOf = (choice, last, roll = Math.random) => (choice === RANDOM_S
 
 /** Cruise: this high above sea level, over the numbers. */
 export const CRUISE_FT = 10000;
-/** Final: this far back on the centreline, on this glideslope, and never lower than this above the ground under it: 152 ft for each mile back. */
-export const FINAL = Object.freeze({ backNm: 2, slopeDeg: 3, leastAboveGroundFt: 2 * 152 });
+/**
+ * Final: this far back from the numbers on the centreline, on this glideslope, aimed this far past the numbers (they are
+ * RUNWAY_IN_FT in from the runway's end, so 1,000 ft down the runway), with this much clearance for each mile still to go.
+ */
+export const FINAL = Object.freeze({ backNm: 2, slopeDeg: 3, aimFt: 800, clearFtPerNm: 48 });
+/** The numbers are this far in from the runway's end (runwayStart, src/sim/world.js): under a final the rule stops at the end. */
+const RUNWAY_IN_FT = 200;
+/** Metres between the places the ground under a final is read at: closer than the finest tiles' own heights. */
+const EVERY = 10;
 
 /** True for a start in the air. Anything that is not one of the kinds is refused. */
 export function inTheAir(kind) {
@@ -71,19 +80,34 @@ export function placeOf(kind, at) {
 }
 
 /**
+ * The ground under a final, from its start in to the runway's end: [{ nm, ft }], how far from the numbers each place
+ * is and its height, feet above sea level. `heightOf(north, east)` gives a height on the map, or null where no ground has
+ * loaded, which is refused. Every place is within 2 nm (3.7 km) of the numbers and of the start.
+ */
+export function underFinal(at, heightOf) {
+  const from = placeOf('final', at), back = FINAL.backNm * NM, places = [];
+  for (let d = back; d >= RUNWAY_IN_FT * FT; d -= EVERY) {
+    const k = d / back, ft = heightOf(at.north + (from.north - at.north) * k, at.east + (from.east - at.east) * k);
+    if (ft === null) throw new Error('the ground under the final did not load');
+    places.push({ nm: d / NM, ft });
+  }
+  return places;
+}
+
+/**
  * A start in the air, for Flight.start: `kind` is 'cruise' or 'final', `at` the numbers, `aircraft` its settings,
  * `numbersFt` the runway's height at the numbers and `groundFt` the ground's under the start's own place
- * (placeOf), both feet above sea level. Returns
+ * (placeOf), both feet above sea level, and for a final `under`, the ground under its path (underFinal). Returns
  *   at         the place and heading (placeOf)
  *   airborne   { heightFt, knots }: the height above sea level and the calibrated speed
  *   pathDeg    how steeply it descends, degrees below level: nothing in cruise, 3 on final, more where the
- *              304 ft rule raised the start
+ *              clearance rule raised the start
  *   raised     true where it did
  *   aboveGroundFt   how high above the ground under it the flight starts
  *   controls   the gear, the flaps, the speedbrakes and the brakes it starts with
  *   sets       the path, as JSBSim's initial condition: its trim then finds the flight that holds the speed on it
  */
-export function airStart(kind, at, aircraft, { numbersFt, groundFt }) {
+export function airStart(kind, at, aircraft, { numbersFt, groundFt, under }) {
   if (!inTheAir(kind)) throw new Error('a takeoff is no start in the air');
   const place = placeOf(kind, at);
   // An airplane with flap settings has its flaps as a number, 0 to 1; one whose flaps are a switch, or its FCS's, as a switch.
@@ -96,9 +120,11 @@ export function airStart(kind, at, aircraft, { numbersFt, groundFt }) {
   }
   const knots = aircraft.tab?.approach;
   if (typeof knots !== 'number') throw new Error(`${aircraft.model} has no approach speed (its settings' tab.approach)`);
-  const backFt = (FINAL.backNm * NM) / FT, onSlopeFt = numbersFt + backFt * Math.tan(FINAL.slopeDeg * RAD), leastFt = groundFt + FINAL.leastAboveGroundFt;
-  const raised = leastFt > onSlopeFt, heightFt = raised ? leastFt : onSlopeFt;
-  const pathDeg = raised ? Math.atan2(heightFt - numbersFt, backFt) / RAD : FINAL.slopeDeg;
+  // Feet up for each foot back from the point it aims at: the glideslope's, or the most any place under the path asks for.
+  const toAimFt = (nm) => (nm * NM) / FT + FINAL.aimFt;
+  const slope = Math.tan(FINAL.slopeDeg * RAD), asked = Math.max(...under.map(({ nm, ft }) => (ft - numbersFt + FINAL.clearFtPerNm * nm) / toAimFt(nm)));
+  const raised = asked > slope, heightFt = numbersFt + toAimFt(FINAL.backNm) * (raised ? asked : slope);
+  const pathDeg = raised ? Math.atan(asked) / RAD : FINAL.slopeDeg;
   return { kind, at: place, airborne: { heightFt, knots }, pathDeg, raised, aboveGroundFt: heightFt - groundFt,
     controls: { gear: true, flaps: flaps(true), speedbrake: false, brake: false }, sets: [['ic/gamma-deg', -pathDeg]] };
 }

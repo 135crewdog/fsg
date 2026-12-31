@@ -25,7 +25,7 @@
 //             set its slider and buttons by; throttle: the throttle among them, 0 to 1
 //             A start in the air: `start` is where the flight starts, with the ground under that place, and has
 //             besides { heightFt, knots, pathDeg, raised, numbers }: its height above sea level, its calibrated
-//             speed, how steeply it descends (degrees; nothing in cruise), whether the 304 ft rule raised a final,
+//             speed, how steeply it descends (degrees; nothing in cruise), whether the clearance rule raised a final,
 //             and the runway's own numbers, { north, east, headingDeg, groundFt }
 //             copilotTrim: whether the flight flies Advanced Trim; trim: as beside every state, below
 //   request   { type: "copilot-trim", on }                   the Advanced trim switch, changed in flight (milestone
@@ -106,7 +106,7 @@ import { DT, Flight } from "./game.js";
 import { flatSource, heightAt } from "./ground.js";
 import { storedHawaii } from "./hawaii.js";
 import { FixedStepLoop } from "./loop.js";
-import { airStart, inTheAir, placeOf } from "./starts.js";
+import { airStart, inTheAir, placeOf, underFinal } from "./starts.js";
 import { FIELD } from "./world.js";
 
 /**
@@ -185,9 +185,9 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
     if (inTheAir(ask.kind)) {
       // A start in the air: over the flat test field, with no start asked for, the ground is the field's.
       const ground = terrain ?? flatSource(FIELD.heightFt), numbers = ask.at ?? FIELD.start, place = placeOf(ask.kind, numbers);
-      const numbersFt = heightAt(ground, numbers.north, numbers.east), groundFt = heightAt(ground, place.north, place.east);
+      const heightOf = (north, east) => heightAt(ground, north, east), numbersFt = heightOf(numbers.north, numbers.east), groundFt = heightOf(place.north, place.east);
       if (numbersFt === null || groundFt === null) throw new Error("the ground at the start did not load");
-      air = { ...airStart(ask.kind, numbers, ask.aircraft, { numbersFt, groundFt }), ground, groundFt, numbers: { north: numbers.north, east: numbers.east, headingDeg: numbers.headingDeg, groundFt: numbersFt } };
+      air = { ...airStart(ask.kind, numbers, ask.aircraft, { numbersFt, groundFt, under: ask.kind === "final" ? underFinal(numbers, heightOf) : null }), ground, groundFt, numbers: { north: numbers.north, east: numbers.east, headingDeg: numbers.headingDeg, groundFt: numbersFt } };
     }
     const now = flight = air
       ? Flight.start(held.module(), ask.aircraft, { crashOverride: ask.crashOverride, at: air.at, terrain: air.ground, airborne: air.airborne, controls: air.controls, sets: air.sets })
@@ -265,7 +265,7 @@ export function flightRun(env = workerEnv(), aircraftByName = AIRCRAFT) {
             for (;;) {
               gone();
               const now = mine.ask;
-              // A start in the air: the ground at the numbers and under the start, both.
+              // A start in the air: the ground at the numbers and under the start, both, and with them all of it between (each has 4 km round it).
               if (inTheAir(now.kind)) { const place = placeOf(now.kind, now.at); await or(Promise.all([terrain.near(now.at.north, now.at.east), terrain.near(place.north, place.east)])); }
               else await or(terrain.near(now.at.north, now.at.east));
               gone();
