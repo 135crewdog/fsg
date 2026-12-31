@@ -114,11 +114,12 @@ const send = () => {
 const recenterButton = $('recenter');
 let recenterTimer = null;
 const tilt = createTilt({
-  // Recenter happened: the button says so for a second.
+  // Recenter happened: the button says so, in the switches' green, for a little over a second, counted from the last tap.
   onNeutral() {
-    recenterButton.textContent = 'Recentered ✓';
+    const says = (done) => { recenterButton.textContent = done ? 'Recentered ✓' : 'Recenter'; recenterButton.classList.toggle('done', done); };
+    says(true);
     clearTimeout(recenterTimer);
-    recenterTimer = setTimeout(() => { recenterButton.textContent = 'Recenter'; }, 1200);
+    recenterTimer = setTimeout(says, 1200, false);
   },
   onStick: send,
 });

@@ -158,11 +158,11 @@ export const P51D = {
   /**
    * What the menu's Airplane tab says of it (src/ui/airplane.js; milestone 7.1, pull request 4): its name,
    * the speeds the pilot takes action on, knots (the owner, 23 December 2026: "When to lift the nose. When to let the
-   * airplane fly rather than hold it on the runway. The speed to fly down final"), and a line on its paint,
-   * with its model's credit. It lifts its tail and flies off, so its first is its takeoff speed: off at 96.1 with a
+   * airplane fly rather than hold it on the runway. The speed to fly down final"), and a line on what it is
+   * and how it is painted (what it is by #220, 31 December 2026; its paint is this model's until #214), with its model's credit. It lifts its tail and flies off, so its first is its takeoff speed: off at 96.1 with a
    * third of back tilt from 90 knots, flown (tests/p51d-ground.test.js), at the takeoff flaps. Approach, with gear and full flaps, is the owner's own.
    * tests/speeds.test.js holds them to its card in docs/speeds.md.
    */
-  tab: { name: 'P-51D Mustang', takeoff: 96, approach: 105, paint: 'Bare metal, as delivered in March 1944.',
+  tab: { name: 'P-51D Mustang', takeoff: 96, approach: 105, paint: 'WWII single-engine long-range escort fighter. Bare metal, as delivered in March 1944.',
     credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
 };
