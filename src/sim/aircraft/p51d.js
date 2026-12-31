@@ -26,15 +26,16 @@ export const P51D = {
     'aircraft/simple/controls.xml',
   ],
   /**
-   * Its picture: FlightGear's P-51D, converted to docs/models.md by models/convert-p51d.py (pull request 6; GPL 2,
-   * models/CREDITS.md), as the app's page finds it. The Mustang's stand-in until the owner builds his own.
+   * Its picture: the owner's own model, "Glamorous Glen III", built to docs/models.md (since version 0.0.85, milestone 9,
+   * pull request 5; models/CREDITS.md), as the app's page finds it. To 0.0.84 it was FlightGear's P-51D, converted
+   * (milestone 5, pull request 6), and this one's wheels are where that one's were.
    */
   glb: './models/p51d.glb',
   /** The model's three tyres, the steered wheel first (docs/models.md): a taildragger's. The page measures them against the runway (src/flight.js). */
   wheels: ['wheel_tail', 'wheel_left', 'wheel_right'],
   /**
    * Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a
-   * parked flight). Since pull request 6 it stands on the model's wheels (models/p51d.glb), FlightGear's P-51D's.
+   * parked flight). Since pull request 6 it stands on the model's wheels (models/p51d.glb).
    */
   standingFt: 5.505,
   /**
@@ -159,10 +160,10 @@ export const P51D = {
    * What the menu's Airplane tab says of it (src/ui/airplane.js; milestone 7.1, pull request 4): its name,
    * the speeds the pilot takes action on, knots (the owner, 23 December 2026: "When to lift the nose. When to let the
    * airplane fly rather than hold it on the runway. The speed to fly down final"), and a line on what it is
-   * and how it is painted (what it is by #220, 31 December 2026; its paint is this model's until #214), with its model's credit. It lifts its tail and flies off, so its first is its takeoff speed: off at 96.1 with a
+   * and how it is painted (the owner's wording, #220, 31 December 2026). Its model is his own, so it has no credit, as his others have none
+   * ("Credits file only", the same day). It lifts its tail and flies off, so its first is its takeoff speed: off at 96.1 with a
    * third of back tilt from 90 knots, flown (tests/p51d-ground.test.js), at the takeoff flaps. Approach, with gear and full flaps, is the owner's own.
    * tests/speeds.test.js holds them to its card in docs/speeds.md.
    */
-  tab: { name: 'P-51D Mustang', takeoff: 96, approach: 105, paint: 'WWII single-engine long-range escort fighter. Bare metal, as delivered in March 1944.',
-    credit: 'Model: FlightGear, Hal Van Engel and others, GPL 2' },
+  tab: { name: 'P-51D Mustang', takeoff: 96, approach: 105, paint: 'WWII single-engine long-range escort fighter. Painted as double ace Captain Chuck Yeager’s “Glamorous Glen III.”' },
 };

@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.85
+
+- The P-51D is the owner's own model: Captain Chuck Yeager's "Glamorous Glen III", in bare metal with red and yellow checks on the nose. It flies exactly as it did.
+
 ## 0.0.84
 
 - The F-4C is the owner's finished model: new Southeast Asia camouflage and markings for Robin Olds's "SCAT XXVII", and the gap under its wing roots closed. It flies exactly as it did.

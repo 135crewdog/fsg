@@ -225,7 +225,7 @@ test('p51d: every number the shared physics asks for is declared once in the air
   assert.ok(!controls.replace(/<!--[^]*?-->/g, '').includes('<value> 28 </value>'), 'the control run has no 28 knots of its own');
   const f4c = bytesOf(F4C, F4C.files[0]).toString();
   assert.equal(Number(f4c.match(/<property value="([^"]+)"> simple\/steer-fade-kt <\/property>/)[1]), 28, 'the F-4C\'s is the 28 knots it always had');
-  // The wheels are the model's (models/p51d.glb, FlightGear's P-51D: pull request 6), not JSBSim's own P-51D's
+  // The wheels are the model's (models/p51d.glb: pull request 6; the owner's since milestone 9, its wheels in the same places), not JSBSim's own P-51D's
   // moved by its centre of gravity as they were to pull request 5: tests/model.test.js holds them to the model.
 });
 

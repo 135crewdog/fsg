@@ -3,7 +3,7 @@
      stand-in's budget, and the stand-in Cessna. In milestone 3 (docs/milestones/3.md, pull request 4) Wings'
      speedbrake and engine-exit rules came back, written for a JSBSim aircraft file where Wings has its card,
      with the owner's F-4C. In milestone 5 (docs/milestones/5.md, pull request 6): a taildragger's wheels, a
-     propeller's size, and the stand-in P-51D. In milestone 6 (docs/milestones/6.md, pull request 2): the airframe's
+     propeller's size, and the stand-in P-51D (the owner's own since milestone 9). In milestone 6 (docs/milestones/6.md, pull request 2): the airframe's
      name, a hinge's rotation, spoilers that are the speedbrakes too, a fan engine's exit, a truck's tyres, and the
      owner's KC-135R. In milestone 7 (docs/milestones/7.md, pull request 2): two propellers, a disc's own material,
      and the owner's B-26B. In milestone 8 (docs/milestones/8.md, pull request 2): surfaces that are flap and aileron in
@@ -112,7 +112,7 @@ Claude Code puts the file in `models/` and runs `tests/model.test.js`. If the te
 
 ### The stand-in Cessna, no longer in the app
 
-`models/c172p.glb` is milestone 2's stand-in, in the app until the F-4C took its place (milestone 3, pull request 8, version 0.0.19), and again in the airplane picker from version 0.0.23 to 0.0.27; it stays in the repo for the headless tests of `c172p`: FlightGear's Cessna 172P, licence GPL version 2, converted by `models/convert-c172p.py`. It and the stand-in P-51D are the exceptions to "models are built in a model chat": `models/CREDITS.md` says whose each is and what its script changed. It flies as JSBSim's `c172p`, which came from the same FlightGear airplane, so its wheels are where the flight model's are.
+`models/c172p.glb` is milestone 2's stand-in, in the app until the F-4C took its place (milestone 3, pull request 8, version 0.0.19), and again in the airplane picker from version 0.0.23 to 0.0.27; it stays in the repo for the headless tests of `c172p`: FlightGear's Cessna 172P, licence GPL version 2, converted by `models/convert-c172p.py`. It, the stand-in F-35A and, to version 0.0.84, a stand-in P-51D are the exceptions to "models are built in a model chat": `models/CREDITS.md` says whose each is and what its script changed. It flies as JSBSim's `c172p`, which came from the same FlightGear airplane, so its wheels are where the flight model's are.
 
 Two things about it are not as this page asks, and are on record, not fixed:
 - Its gear is drawn hanging free, as FlightGear models it. So that the tyres still stand on the ground, the airplane is sat about 2° more nose-up than FlightGear draws it.
@@ -140,23 +140,23 @@ Against the F-4C's aircraft file, `aircraft/f4c/f4c.xml`, stood in JSBSim:
 
 The F-4C built from NASA data (milestone 3), set aside in `archive/f4c-nasa/` in version 0.0.28, wears the same model, with the same wheels. Its file's thrust line is NASA CR-2144's, which passes 6 in below the model's exits, and its speedbrake point is the panels' middle above (its `tests/checkride/f4c-reference.js`); its own row of the model's checks, `archive/f4c-nasa/tests/model.test.js`, holds both within an inch.
 
-### The stand-in P-51D
+### The owner's P-51D
 
-`models/p51d.glb` is the Mustang's picture until the owner builds his own (milestone 5, pull request 6; in the app since version 0.0.52, pull request 7): FlightGear's P-51D, by Hal Van Engel after Jim Wilson's first, with Jon Berndt and onox, licence GPL version 2, in its "Delivery Day - March 1944" paint, converted by `models/convert-p51d.py`. `models/CREDITS.md` says whose it is and what the script changed. Unlike the Cessna it is built to this page: its origin is the centre of gravity FlightGear's own P-51D flies about, and its gear is drawn at its loaded length. It is 9.86 m long and 11.33 m in span (a real P-51D's are 9.83 m and 11.28 m), 34,473 triangles in 1.7 MB, with its own eleven materials and four textures of 1,024 pixels. Its propeller is 3.48 m across at the disc and 3.45 m at the blades (a real one, 3.40 m).
+`models/p51d.glb` is the owner's own P-51D, "Glamorous Glen III", built in Blender with Claude in his model chat, in the app since version 0.0.85 (milestone 9, pull request 5; #214). Its Blender file, `P-51D.blend`, is in the owner's Drive, and exports with its own script, `p51fsg.py`: not File → Export. It took the place of FlightGear's P-51D, converted by `models/convert-p51d.py` (milestone 5; to 0.0.84); `models/CREDITS.md` says what was measured from that one. It is 9.84 m long and 11.29 m in span (a real P-51D's are 9.83 m and 11.28 m), 3,204 triangles in 0.8 MB, with two textures of 1,024 pixels, the skin's one material and the propeller disc's see-through one. Its origin is the centre of gravity the airplane flies about, and its gear is drawn at its loaded length. Its propeller is 3.40 m across, the disc and the blades, as the real one is; the spinner is a part of its own and does not turn.
 
 It has five motions, each one second, with a key for every frame at 24 frames a second:
 
 | Motion | What it moves | Travel |
 |---|---|---|
-| `gear` | two main legs with their wheels, links and three doors each side, the landing light, and the tailwheel's leg, wheel and two doors | up and closed to down and locked, by FlightGear's own tables (the inner doors close again once the gear is down) |
+| `gear` | two main legs and the tailwheel's leg, their wheels their children, and six doors | up and closed to down and locked: the inner doors open over the first third, the main legs swing down 89° over the rest with the outer doors, and the inner doors close again over the last third; the tailwheel's doors open first, then its leg swings down 58° |
 | `flaps` | two flaps | 47° down |
-| `elevator` | the elevators and their trim tabs, one piece | 10° trailing edge down (forward stick) to 25° up (back stick) |
+| `elevator` | the elevators, one piece | 10° trailing edge down (forward stick) to 25° up (back stick) |
 | `aileron` | two ailerons | 15° each way |
 | `rudder` | the rudder | 30° each way |
 
-The surfaces turn about FlightGear's own hinge lines, to the travel the game flies them to (`aircraft/p51d/p51d.xml`). Its flaps hinge below their leading edge, as FlightGear draws them.
+The surfaces turn to the travel the game flies them to (`aircraft/p51d/p51d.xml`). Its flaps hinge below their leading edge.
 
-The P-51D's aircraft file has its wheels and contact points where this model has them: the main tyres meet the runway 6.19 ft below the origin, 1.89 ft ahead of it and 6.0 ft out; the tailwheel 1.89 ft below it and 14.41 ft behind. On them it stands 14.8° nose-up, as FlightGear drew it: no source that opened gives the real airplane's angle, and the owner's answer was to match the model (10 December 2026). Every tyre is within half an inch of the file's wheel, fore and aft, sideways and in height. Level, its propeller's tips clear the runway by 11.4 in.
+Its wheels are where the P-51D's aircraft file has them, which took them from the model before it, and it is unchanged: the main tyres meet the runway 6.19 ft below the origin, 1.89 ft ahead of it and 6.0 ft out; the tailwheel 1.89 ft below it and 14.41 ft behind. On them it stands 14.8° nose-up: no source that opened gives the real airplane's angle, and the owner's answer was to match the model (10 December 2026). Every tyre is within a twentieth of an inch of the file's wheel, fore and aft, sideways and in height.
 
 ### The owner's KC-135R
 
