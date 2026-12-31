@@ -82,25 +82,24 @@ const MODELS = [
     hinged: ['elevator', 'aileron', 'rudder'], slides: ['flaps'], propeller: { name: 'a 172P\'s, about 75 in', diameterM: 75 * IN, within: 0.1 },
     leftOut: /interior|panel|seat|tie|plug|fairing|hotspot|ski|float/i, script: 'models/convert-c172p.py',
   },
-  // FlightGear's P-51D, the Mustang's stand-in until the owner builds his own (milestone 5, pull request 6): made by
-  // models/convert-p51d.py, its origin at the centre of gravity as loaded, as the handoff asks, so the aircraft file's
-  // wheels and its settings' standing height and angle are checked against it directly. The plan's lines
-  // (docs/milestones/5.md, pull request 6): span 11.28 m and length 9.83 m within 2%, the propeller 3.40 m within 5%.
-  // The degrees are the aircraft file's travel, on FlightGear's hinge lines; the flaps' 47 is the file's too.
+  // The owner's P-51D, "Glamorous Glen III" (milestone 9, pull request 5), built in his model chat, in the place of the
+  // converted FlightGear model of milestone 5 (its pull request 6). Its origin is the centre of gravity as loaded, as that one's was, so the
+  // aircraft file's wheels and its settings' standing height and angle are checked against it directly. The lines are
+  // milestone 5's: span 11.28 m and length 9.83 m within 2%, the propeller 3.40 m within 5%. The degrees are the
+  // aircraft file's travel. The wheels are children of the legs, so the gear's motion does not name them.
   {
-    file: 'models/p51d.glb', aircraft: P51D, kind: 'borrowed',
+    file: 'models/p51d.glb', aircraft: P51D, kind: 'built',
     real: { name: 'a P-51D\'s', lengthM: 9.83, spanM: 11.28, lengthWithin: 0.02, spanWithin: 0.02 },
-    textures: ['fuselage', 'propeller', 'wing1', 'wing2'], keys: 25, wheels: P51D.wheels,   // its settings' names, which the page measures too (src/flight.js)
+    textures: ['P51_skin', 'P51_skin_orm'], keys: 25, wheels: P51D.wheels,   // its settings' names, which the page measures too (src/flight.js)
     motions: {
-      gear: ['links_left', 'links_right', 'door_inner_left', 'door_inner_right', 'landing_light', 'leg_left', 'leg_right', 'wheel_left', 'wheel_right',
-        'door_outer_left', 'door_outer_right', 'wheel_tail', 'door_tail_left', 'door_tail_right', 'leg_tail'],
+      gear: ['door_inner_left', 'door_inner_right', 'door_outer_left', 'door_outer_right', 'door_tail_left', 'door_tail_right', 'leg_left', 'leg_right', 'leg_tail'],
       flaps: { flap_left: [[0, 0], [-1, 47]], flap_right: [[0, 0], [-1, 47]] },
       elevator: { elevator: [[-1, 10], [1, 25]] },
       aileron: { aileron_left: [[1, 15], [-1, 15]], aileron_right: [[-1, 15], [1, 15]] },
       rudder: { rudder: [[-1, 30], [1, 30]] },
     },
     hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the P-51D\'s, 11 ft 2 in', diameterM: 3.40, within: 0.05, blades: true },   // its flaps hinge below their leading edge
-    leftOut: /inside|instrument|panel|shroud|seat|cockpit|pilot|baffle|hydraulic|piston|retract|gun|sight/i,
+    doors: ['door_inner_left', 'door_inner_right', 'door_outer_left', 'door_outer_right', 'door_tail_left', 'door_tail_right'],
   },
   // The owner's KC-135R (milestone 6, pull request 2), built in his model chat. The plan's lines (docs/milestones/6.md):
   // 41.53 m long and 39.88 m in span (the USAF fact sheet's 136 ft 3 in and 130 ft 10 in) within 2%. The degrees are

@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Makes models/p51d.glb, the stand-in P-51D Mustang, from FlightGear's P-51D.
+"""Made the stand-in P-51D Mustang, models/p51d.glb from version 0.0.52 to 0.0.84, from FlightGear's P-51D.
+
+Kept as the record of how it was made, and because models/convert-f35a.py uses parts of it. Since version 0.0.85 models/p51d.glb is
+the owner's own model (milestone 9, pull request 5): do not run this, it would write over his.
 
 New in FSG, milestone 5 (docs/milestones/5.md, pull request 6), after models/convert-c172p.py (milestone 2), whose
 AC3D reader and glTF writer it uses. The owner's exception to "models are never built by Claude Code": a borrowed
