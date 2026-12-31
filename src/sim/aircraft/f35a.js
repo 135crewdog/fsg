@@ -27,14 +27,16 @@ export const F35A = {
     'aircraft/simple/controls.xml',
   ],
   /**
-   * Its picture: a stand-in until the owner builds his own, "Low poly 1:1 USAF F35A" by Yi Tsung Lee, CC BY 4.0,
-   * converted by models/convert-f35a.py (milestone 8, pull request 2; models/CREDITS.md).
+   * Its picture: the owner's own model, of the 65th Aggressor Squadron, built to docs/models.md (since version 0.0.86,
+   * milestone 9, pull request 6; models/CREDITS.md), as the app's page finds it. To 0.0.85 it was a stand-in, "Low poly 1:1
+   * USAF F35A" by Yi Tsung Lee, CC BY 4.0, converted by models/convert-f35a.py (milestone 8, pull request 2), whose wheels
+   * were elsewhere: the aircraft file has this one's.
    */
   glb: './models/f35a.glb',
-  /** Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a parked flight). The model's tyres are 7.16 and 7.18 ft below its origin. */
-  standingFt: 7.164,
-  /** How far its nose is up as it stands there, degrees (read back the same way): level, as the model is drawn, but for the legs' give. */
-  standingPitchDeg: 0.06,
+  /** Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a parked flight). The model's tyres are 7.12 ft (the nose) and 6.76 ft (the mains) below its origin. */
+  standingFt: 6.8202,
+  /** How far its nose is up as it stands there, degrees (read back the same way): the model is drawn so on its wheels, its nose tyre lower than its mains (to 0.0.85 the stand-in stood level). */
+  standingPitchDeg: 1.049,
   /**
    * For a flight started in the air, which only the tests do: the angle of attack, degrees, at which JSBSim's own
    * trim stops looking for level flight. The limit the FCS holds it to, 30 degrees, a little short of its
@@ -70,17 +72,17 @@ export const F35A = {
   },
   /**
    * The afterburner plume (src/render/plume.js), one, lit by `afterburner` above; the F-4C's settings say what each number is.
-   *   exits     the middle of the engine's exit, the tips of the nozzle's teeth, ft forward, right and down from the centre
+   *   exits     the middle of the engine's exit, the nozzle's lip, ft forward, right and down from the centre
    *             of gravity: the model's, as models/measure.mjs finds it (docs/models.md). tests/plume.test.js holds it to the
    *             model within an inch.
-   *   radiusFt  half of the exit's 2.93 ft
+   *   radiusFt  half of the exit's 2.73 ft
    *   flame     the F135's, by the plan (section 4, "Plume"): from two DVIDS photographs at dusk, pale pink-orange, whiter
    *             at the nozzle, a quarter to a third of the jet's length (3.9 to 5.2 m of its 15.7), faint diamonds. The
    *             colours are matched by eye: the owner's phone is their test.
    */
   plumes: {
-    exits: [[-17.87, 0, 0]],
-    radiusFt: 1.465,
+    exits: [[-16.6, 0, 0]],
+    radiusFt: 1.363,
     flame: {
       minLength: 1.6, maxLength: 4.8,
       sheath: 0xff8a6a,     // the flame's body: pale pink-orange
@@ -126,11 +128,15 @@ export const F35A = {
    * The model's moving parts (src/render/surfaces.js), as the F-4C's: JSBSim's own position of each part as the
    * shared control run leaves it. The angles are the aircraft file's travel and the model's: the tails 15 degrees
    * trailing edge down (JSBSim's positive) to 25 up, the flaperons 20 each way (the left less the right: 40), the
-   * rudders 30 each way. No speedbrake: the model has no panels to show.
+   * rudders 30 each way. The speedbrake has no panels: the real jet's is its control surfaces, and the model's `speedbrake` toes its
+   * rudders in (the model chat, 29 December 2026). The leading-edge flaps are a motion of their own, `leflap`, so that they can follow
+   * the angle of attack as the real jet's do: until the aircraft file has a number for that, they go with the flaps, as before.
    */
   surfaces: {
     gear: { from: 'gear/gear-pos-norm', at: [0, 0.5, 1] },
     flaps: { from: 'fcs/flap-pos-norm', at: [0, 0.5, 1] },
+    leflap: { from: 'fcs/flap-pos-norm', at: [0, 0.5, 1] },
+    speedbrake: { from: 'fcs/speedbrake-pos-norm', at: [0, 0.5, 1] },
     elevator: { from: 'fcs/elevator-pos-rad', at: [15 * DEG, 0, -25 * DEG] },
     aileron: { from: 'fcs/left-aileron-pos-rad', minus: 'fcs/right-aileron-pos-rad', at: [-40 * DEG, 0, 40 * DEG] },
     rudder: { from: 'fcs/rudder-pos-rad', at: [30 * DEG, 0, -30 * DEG] },
@@ -143,10 +149,10 @@ export const F35A = {
   starts: { cruiseKt: 350 },
   /**
    * What the menu's Airplane tab says of it (src/ui/airplane.js), as the F-4C's: his own two speeds, with no flap setting
-   * beside them, since the FCS has the flaps. What it is, is #220's (31 December 2026); how it is painted is the stand-in's, whose tails read EG, 33FW
-   * and 08-0747 (models/CREDITS.md): "like the P-51, the line should match the model" (the owner, 24 December 2026; 0.0.69 had
-   * the 65th Aggressor Squadron's splinter, the paint his own model will wear, #213). The credit is the stand-in's.
+   * beside them, since the FCS has the flaps. What it is and how it is painted are the owner's wording (#220, 31 December 2026): his own model wears the 65th
+   * Aggressor Squadron's splinter (#213; since 0.0.86), and "the line should match the model" (the owner, 24 December 2026; from 0.0.70 to 0.0.85 it named
+   * the stand-in's paint, a jet of the 33rd Fighter Wing, Eglin). His model, so no credit, as his others have none (the owner, 31 December 2026:
+   * "Make sure the credit line in the F-35 disappears"): no card has one since.
    */
-  tab: { name: 'F-35A Lightning II', rotate: 150, approach: 150, paint: 'Low-observable multirole fighter with fly-by-wire flight controls. Painted as a jet of the 33rd Fighter Wing, Eglin.',
-    credit: 'Model: Yi Tsung Lee, CC BY 4.0' },
+  tab: { name: 'F-35A Lightning II', rotate: 150, approach: 150, paint: 'Low-observable multirole fighter with fly-by-wire flight controls. Painted as an adversary aircraft of the 65th Aggressor Squadron.' },
 };

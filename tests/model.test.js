@@ -50,6 +50,9 @@ const IN = 0.0254;
 //           taildragger's (milestone 5, pull request 6).
 // propeller its propeller's size: whose, metres across, and how close the disc must be to it (and the blades, with `blades`);
 //           and a twin's `hubs`, by name, if it is not the one `propeller` (docs/models.md).
+// allMoving the parts of a hinged motion that turn about their own axis, not a leading edge: tails that also move in a roll
+//           (milestone 9, pull request 6; docs/models.md).
+// brakes    'surfaces' for an airplane whose `speedbrake` motion moves its control surfaces and has no panels to hang (the same).
 // leftOut   what a borrowed model must not have brought with it.
 // script    the script that made a borrowed model, which holds the numbers it was sat to.
 // engines   how many jet engines: the model has that many exits and the aircraft file that many thrust points.
@@ -153,27 +156,38 @@ const MODELS = [
     },
     hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the B-26B\'s, 13 ft 6 in', diameterM: 13.5 * 12 * IN, within: 0.05, hubs: ['propeller_left', 'propeller_right'] },
   },
-  // Yi Tsung Lee's low-poly F-35A, the Lightning II's stand-in until the owner builds his own (milestone 8, pull request 2):
-  // made by models/convert-f35a.py. The plan's lines (docs/milestones/8.md, pull request 2): 15.67 m long and 10.67 m in
-  // span, each within 2%. Since pull request 3 its airplane's file (aircraft/f35a/) has this model's wheels and its thrust
-  // point at this model's exit, along the body's axis through the centre of gravity, and flies the script's travels: no public source
-  // gives the real ones, and these are the script's estimates. Each flaperon is two parts, so that a part has one motion:
-  // `flaperon_` droops with the flaps and carries `aileron_`, which has the skin. The tails turn about their middles.
+  // The owner's own F-35A, of the 65th Aggressor Squadron (milestone 9, pull request 6; #213; docs/models.md, "The owner's
+  // F-35A"), in the place of Yi Tsung Lee's stand-in (milestone 8, pull request 2; 0.0.69 to 0.0.85). This row is the model
+  // chat's, from its patch of 30 December 2026, as docs/milestones/9.md has it (section 3). The lines of milestone 8 that
+  // stand: 15.67 m long and 10.67 m in span, each within 2%. Its airplane's file (aircraft/f35a/) has this model's wheels
+  // and its thrust point at this model's exit, along the body's axis through the centre of gravity, and flies the tails',
+  // ailerons' and rudders' travels: no public source gives the real ones. Each flaperon is two parts, so that a part has one
+  // motion: `flaperon_` droops with the flaps and carries `aileron_`, which has the skin. The tails turn about their middles.
+  // Three things the stand-in's row had are gone, each for a reason: `level` (the real jet stands 1.05 degrees nose up, its
+  // nose tyre lower than its mains; "the wheels are where JSBSim's f35a has them" still holds each tyre to its wheel within
+  // an inch), `leftOut` (nothing was borrowed) and the leading-edge flaps in `flaps`. And three are new, the rules the owner
+  // accepted on 31 December 2026 (docs/models.md): `leflap`, `allMoving` and `brakes: 'surfaces'`.
   {
-    file: 'models/f35a.glb', aircraft: F35A, kind: 'borrowed',
+    file: 'models/f35a.glb', aircraft: F35A, kind: 'built',
     thrust: { tilt: { value: 0 }, aboveCg: { value: 0 }, whose: 'the fleet\'s rule for a jet with its engine on the centreline', line: 'the F-35A\'s thrust point is within 1 in of the model\'s engine exit fore and aft and sideways; in height and direction the thrust is along the body\'s axis through the centre of gravity' },
     real: { name: 'an F-35A\'s', lengthM: 15.67, spanM: 10.67, lengthWithin: 0.02, spanWithin: 0.02 },
-    textures: ['bay_doors', 'canopy', 'skin'], keys: 25, level: true, doors: ['door_main_left', 'door_main_right', 'door_nose_left', 'door_nose_right'],
+    textures: ['F35_skin', 'F35_skin_orm'], keys: 25, doors: ['door_main_left', 'door_main_right', 'door_main_fwd_left', 'door_main_fwd_right', 'door_nose_left', 'door_nose_right'],
     motions: {
-      gear: ['door_main_left', 'door_main_right', 'door_nose_left', 'door_nose_right', 'leg_left', 'leg_nose', 'leg_right', 'link_lower', 'link_upper'],
-      flaps: { flaperon_left: [[0, 0], [-1, 20]], flaperon_right: [[0, 0], [-1, 20]], leflap_left: [[0, 0], [-1, 25]], leflap_right: [[0, 0], [-1, 25]] },
+      gear: ['door_main_fwd_left', 'door_main_fwd_right', 'door_main_left', 'door_main_right', 'door_nose_left', 'door_nose_right', 'leg_left', 'leg_nose', 'leg_right'],
+      flaps: { flaperon_left: [[0, 0], [-1, 30]], flaperon_right: [[0, 0], [-1, 30]] },
       elevator: { tail_left: [[-1, 15], [1, 25]], tail_right: [[-1, 15], [1, 25]] },
-      aileron: { aileron_left: [[1, 20], [-1, 20]], aileron_right: [[-1, 20], [1, 20]] },
+      // The real jet rolls with its tails as well as its flaperons, the two moving apart (the owner, 29 December 2026): each tail's parent,
+      // a rod inside its root, turns it 6 degrees, an estimate, and the tail pitches from there. They turn about the tails' axis, not a leading edge (`allMoving`).
+      aileron: { aileron_left: [[1, 20], [-1, 20]], aileron_right: [[-1, 20], [1, 20]], tailroll_left: [[1, 6], [-1, 6]], tailroll_right: [[-1, 6], [1, 6]] },
       rudder: { rudder_left: [[-1, 30], [1, 30]], rudder_right: [[-1, 30], [1, 30]] },
+      // The leading-edge flaps alone (the owner, 29 December 2026): the real jet's follow its angle of attack, not its gear, so they are out of `flaps`.
+      leflap: { leflap_left: [[0, 0], [-1, 25]], leflap_right: [[0, 0], [-1, 25]] },
+      // The real jet's speedbrake is its control surfaces, the rudders toed in among them (the model chat, 29 December 2026): each rudder's
+      // parent, a rod inside its nose, toes it in 25 degrees, an estimate, and on its canted hinge its trailing edge rises as it goes.
+      speedbrake: { rudderbrake_left: [[0, 0], [1, 25]], rudderbrake_right: [[0, 0], [1, 25]] },
     },
-    asBuilt: { flaps: 'no public figure found', elevator: 'no public figure found', aileron: 'no public figure found', rudder: 'no public figure found' },
-    leading: ['leflap_left', 'leflap_right'], hinged: ['aileron', 'rudder'], engines: 1, exitM: { across: 0.894, within: 0.02 },
-    leftOut: /weapon|store|bomb|missile|pylon|pilot/i,
+    asBuilt: { flaps: '30: an F-35C\'s half flap is 15 (Tegler, 2012)', elevator: 'no public figure found', aileron: 'no public figure found', rudder: 'no public figure found', leflap: 'no public figure found', speedbrake: 'no public figure found' },
+    leading: ['leflap_left', 'leflap_right'], hinged: ['aileron', 'rudder'], allMoving: ['tailroll_left', 'tailroll_right'], brakes: 'surfaces', engines: 1, exitM: { across: 0.832, within: 0.02 },
   },
   // The owner's F-4C as the F-4C wears it (since version 0.0.28 its first and only airplane; from milestone 3 re-planned,
   // pull request 3, the simple F-4C wore it as a second row, after the NASA F-4C's): the model's own particulars

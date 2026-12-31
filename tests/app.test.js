@@ -177,7 +177,7 @@ test('each JSBSim build is an Emscripten file with its .wasm beside it, and both
   assert.deepEqual(Object.keys(BUILDS), ['weh', 'jseh'], 'the fast build and the fallback');
 });
 
-test('the credits name the JSBSim that is pinned (in Settings), Hawaii\'s photographs (on the map) and the F-35A\'s model (on the Airplane tab)', () => {
+test('the credits name the JSBSim that is pinned (in Settings), and Hawaii\'s photographs (on the map); no airplane\'s card has a credit, and models/CREDITS.md says whose each model is', () => {
   const tag = read('jsbsim/pins.env').match(/^JSBSIM_TAG=v(.+)$/m)[1];
   // The credits are the small print at the pause screen's foot (they left its menu so the menu fits a phone's screen).
   // The Cessna's model and its credit left the app with the Cessna (milestone 3, pull request 8), came back with it
@@ -199,18 +199,22 @@ test('the credits name the JSBSim that is pinned (in Settings), Hawaii\'s photog
   // request 4) the P-51D's is on its own card there, from its settings: "P-51D model: FlightGear, ..." is "Model: ...".
   // Since 0.0.85 (milestone 9, pull request 5) the P-51D's model is the owner's own, so its card has no credit; what was
   // measured from FlightGear's, and whose that is, stays in models/CREDITS.md (his answer, "Credits file only").
+  // Since 0.0.86 (milestone 9, pull request 6) the F-35A's is his own too, the last stand-in gone (the owner, 31 December
+  // 2026: "Make sure the credit line in the F-35 disappears"): no card has a credit, and the Airplane tab has no place
+  // for one, so no empty gap is left where it was. models/CREDITS.md still says whose the stand-in was, whose script
+  // (models/convert-f35a.py) stays in the repo as the record.
   const part = (from, to) => html.slice(html.indexOf(`id="${from}"`), html.indexOf(`id="${to}"`));
   const map = part('tab-map', 'tab-airplane'), settings = part('tab-settings', 'column');
   assert.ok(settings.includes(`<p class="about">FSG <span id="version"></span><br>JSBSim ${tag}, LGPL 2.1</p>`), `"FSG" and the version, then JSBSim ${tag} and its licence, in Settings`);
   assert.equal([...html.matchAll(/JSBSim \d/g)].length, 1, 'once');
   assert.ok(map.includes('<p id="photos" class="about">Photos: ESA WorldCover 2021, Copernicus Sentinel-2</p>'), 'the photographs, along the map\'s foot');
-  assert.equal(cardOf('f35a').credit, 'Model: Yi Tsung Lee, CC BY 4.0', 'the F-35A\'s model, on its card (milestone 8, pull request 6)');
-  assert.match(code(read('src/main.js')), /\$\('airplane-credit'\)\.textContent = card\.credit;/, 'which the Airplane tab writes');
+  for (const { aircraft, name } of LIST) assert.ok(!('credit' in cardOf(aircraft.model)) && !('credit' in aircraft.tab), `the ${name}'s card has no credit: every model is the owner's own`);
+  assert.doesNotMatch(html + read('src/main.js') + read('src/ui/airplane.js') + read('style.css'), /airplane-credit|card\.credit|tab\.credit/, 'and the Airplane tab has no place for one: no empty gap where the F-35A\'s was');
+  assert.doesNotMatch(html + LIST.map(({ aircraft }) => JSON.stringify(aircraft.tab)).join(''), /Yi Tsung Lee|CC BY/, 'nothing of the stand-in on the page or a card');
   assert.ok(JSON.parse(read('terrain/hawaii/index.json')).credits.some((line) => /ESA WorldCover[^]*Copernicus Sentinel/.test(line)), 'the photographs are the ones the tiles credit');
   assert.match(read('models/CREDITS.md'), /`p51d\.glb`[^]*Hal Van Engel[^]*GNU General Public License, version 2/, 'what the P-51D\'s was measured from, with its authors and licence, is in the repo');
   assert.match(read('models/p51d-COPYING.txt'), /GNU GENERAL PUBLIC LICENSE\s+Version 2/, 'and the licence\'s text beside it');
-  assert.deepEqual(LIST.filter(({ aircraft }) => cardOf(aircraft.model).credit).map(({ name }) => name), ['F-35A'], 'the one model that is not the owner\'s');
-  assert.match(read('models/CREDITS.md'), /`f35a\.glb`[^]*Yi Tsung Lee[^]*creativecommons\.org\/licenses\/by\/4\.0/, 'and the F-35A\'s with its licence\'s link and what was changed');
+  assert.match(read('models/CREDITS.md'), /`f35a\.glb`: the F-35A Lightning II[^]*The owner's own model[^]*Yi Tsung Lee[^]*creativecommons\.org\/licenses\/by\/4\.0/, 'the F-35A\'s is the owner\'s own, and the stand-in it replaced is on record with its author and licence');
   assert.doesNotMatch(html, /Cessna|c172p/, 'nothing of the Cessna on the page');
   assert.equal([...html.matchAll(/class="about credits"/g)].length, 0, 'no line of credits under the menu');
   assert.match(read('models/CREDITS.md'), /FlightGear's Cessna 172P[^]*GNU General Public License, version 2/, 'the Cessna model\'s credit is with it in the repo');

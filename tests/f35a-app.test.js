@@ -66,7 +66,7 @@ test('f35a plume: "One plume, lit by the afterburner, at the model\'s exit withi
 });
 
 for (const variant of VARIANTS) {
-  test(`${variant}, f35a in the app: parked level on its three wheels, the gear and flaps down; its engine's thrust, afterburner and RPM beside the state, through the Worker, as the page gets them; the HUD from IDLE to "RPM nn%", MIL and "AB 100%", and back`, async () => {
+  test(`${variant}, f35a in the app: parked on its three wheels as its model stands (1.05 degrees nose up since 0.0.86, on the owner's model's wheels; level to 0.0.85), the gear and flaps down; its engine's thrust, afterburner and RPM beside the state, through the Worker, as the page gets them; the HUD from IDLE to "RPM nn%", MIL and "AB 100%", and back`, async () => {
     const inSrc = (path) => new URL(path, new URL('../src/', import.meta.url));
     const timer = madeUpTimer(), states = [];
     let handle;
@@ -85,7 +85,7 @@ for (const variant of VARIANTS) {
     assert.equal(started.stateNames.length, 34 + F35A.contacts.length, 'the state is milestone 1\'s 34 numbers and the contact points: nothing added to it');
     assert.deepEqual(started.stateNames.slice(34).map((name) => of(started, name)), [1, 1, 1, ...F35A.contacts.slice(3).map(() => 0)], 'parked on its three wheels and nothing else');
     const pitchDeg = of(started, 'attitude/theta-rad') * 180 / Math.PI;
-    assert.ok(Math.abs(pitchDeg - F35A.standingPitchDeg) < 0.1 && Math.abs(of(started, 'position/h-agl-ft') - F35A.standingFt) < 0.05, `standing level: ${pitchDeg.toFixed(2)} degrees, its centre of gravity ${of(started, 'position/h-agl-ft').toFixed(3)} ft up`);
+    assert.ok(Math.abs(pitchDeg - F35A.standingPitchDeg) < 0.1 && Math.abs(of(started, 'position/h-agl-ft') - F35A.standingFt) < 0.05, `standing as its settings say: ${pitchDeg.toFixed(2)} degrees, its centre of gravity ${of(started, 'position/h-agl-ft').toFixed(3)} ft up`);
     assert.deepEqual([of(started, 'gear/gear-pos-norm'), of(started, 'fcs/flap-pos-norm'), of(started, 'fcs/speedbrake-pos-norm')], [1, 1, 0], 'gear and flaps down, the Boards in');
     assert.ok(started.propellerRpm === null && started.parts === null, 'no propeller; no moving part that is not in the state');
     assert.ok(started.engines.thrust.length === 1 && started.engines.thrust[0] === of(started, 'propulsion/engine[0]/thrust-lbs') && started.engines.afterburner[0] === 0, 'its engine beside the state, the afterburner out');

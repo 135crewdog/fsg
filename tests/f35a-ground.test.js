@@ -132,6 +132,27 @@
 //                     runway at every step and it is never banked more than 5 degrees. And the test can tell:
 //                     the same 4 s from 40 knots flown with the F-4C's 28 knots lifts a wheel.
 //
+// Since milestone 9's pull request 6 (0.0.86; docs/milestones/9.md, "Pull request 6") the airplane stands on the
+// owner's own model's wheels, the real jet's: the main wheels 3.44 ft behind the centre of gravity (the stand-in's:
+// 4.12) and 7.12 ft out (6.47), and it stands 1.05 degrees nose up. Four of the lines above could not stand as
+// written. Each was flown first on the new wheels and is on record in that plan's results, with the line in its place:
+//   1 "on its wheels, full back tilt is the stick full back"   with all of the stick the nosewheel lifts at 136.2
+//                     knots, outside the owner's 150 within 8. The file gives the tilt 0.44 of the stick on its
+//                     wheels (fbw/ground-pull): 147.5. In its place: on its wheels full back tilt is that share.
+//   2 the touch-and-go's "full back tilt from 150 knots"   the nose now stays up after the touch (it arrives 16.8
+//                     degrees nose up, and in full afterburner the nosewheel never comes down), and it flies off
+//                     at 151.5 knots, 3.5 s after the touch. In its place: full back tilt from 150 knots is the
+//                     file's share of the stick; or it has flown off before 150, and then there is no pull to check.
+//   3 "with the F-4C's 28 knots it lifts a wheel: the test can tell"   on the wider wheels it does not (banked 3.9
+//                     degrees at the most, on a roll, through a stop or in a taxi). In its place: with 28 it keeps
+//                     its three wheels too; and the test can still tell, as with a fade of 50 knots the slider held
+//                     through the stop on the brakes from 100 knots rolls it onto a wingtip (fades of 40, 60, 80
+//                     and 120 flown beside it: only 60 lifts a wheel, for 1.4 s).
+//   4 "it stands level"   1.05 degrees nose up, as the model is drawn (within milestone 8's "level within 2 degrees").
+// And one the patch changed besides: the nozzle's underside is no longer a point that reaches the ground first on
+// this model (the tails' undersides are on the runway at 20.7 degrees nose up, the nozzle not before 22.5), so it
+// is held to the model's skin within an inch, as the tops are, not to models/measure.mjs's list.
+//
 // Every measured number is printed and kept in jsbsim/build/results/checkride-f35a-ground.txt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -214,12 +235,13 @@ test('f35a ground: the file\'s wheels and airframe points are the model\'s; the 
   // first to touch (a pair a few inches either side of the centreline is one point on it).
   const glb = readGlb(new URL('../models/f35a.glb', import.meta.url).pathname), measured = contactPoints(glb).airframe;
   const inches = (a, b) => 12 * Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), onCentreline = (q) => (Math.abs(q[1]) < 0.6 ? [q[0], 0, q[2]] : q);
-  const tops = ['top of the left fin', 'top of the right fin', 'top of the canopy'];
+  // (The nozzle's underside is with the tops since milestone 9's pull request 6: on the owner's model the tails shield it.)
+  const tops = ['nozzle', 'top of the left fin', 'top of the right fin', 'top of the canopy'];
   for (const p of POINTS.filter((q) => q.type === 'STRUCTURE' && !tops.includes(q.reads))) {
     const off = Math.min(...measured.map((q) => inches(p.at, onCentreline(q))));
     assert.ok(off <= 1, `${p.reads} is ${off} in from a point of the model that reaches the ground first`);
   }
-  // The tops, which no such arrival reaches first, are points of the model's own skin, gear up.
+  // The tops and the nozzle's underside, which no such arrival reaches first, are points of the model's own skin, gear up.
   const up = worldMatrices(glb.json, poseOf(glb, { gear: 0 })), skin = glb.json.scenes[glb.json.scene ?? 0].nodes.flatMap((root) => verticesUnder(glb, root, up)).map(([x, y, z]) => [-z / M_PER_FT, x / M_PER_FT, -y / M_PER_FT]);
   for (const reads of tops) {
     const p = point(reads), off = Math.min(...skin.map((q) => inches(p.at, q)));
@@ -276,7 +298,7 @@ test('f35a ground: "Full afterburner, full back tilt from 100 knots: the nosewhe
   // The handover: the tilt moved the tails directly on the roll, and the FCS has them half a second after the liftoff.
   const before = t.around[0], after = t.around.find((r) => r.t >= t.liftoff.t + 0.5 - 1e-9), back = t.onRoll.filter((r) => r.kt >= 100.5);
   assert.ok(Math.abs(before.ground - 1) < 1e-9 && Math.abs(after.ground) < 1e-9, 'the control run\'s share for the ground: all of it half a second before the liftoff, none half a second after');
-  assert.ok(back.length > 1 / DT && back.every((r) => r.stick === -1), 'on its wheels, full back tilt is the stick full back: the tilt moves the tails directly');
+  assert.ok(back.length > 1 / DT && back.every((r) => Math.abs(r.stick + declared('fbw/ground-pull')) < 1e-9), 'on its wheels, full back tilt is the back stick the file gives it there: the tilt moves the tails directly');
   assert.ok(t.rows.every((r) => r.ground === 0 || r.integral === 0), 'and the FCS\'s integral is nothing while any of the ground\'s share is left');
   assert.ok(t.step <= 0.3, `the g changes by no more than 0.3 from the step before (${t.step})`);
   // Held on for 10 s.
@@ -371,8 +393,9 @@ test('f35a ground: "A touch-and-go: full afterburner at the touch, and it flies 
   report.line(`f35a ground: a touch-and-go: it touches at ${f1(l.down.kt)} kt sinking ${f0(l.touchdowns[0]?.sinkFpm)} ft/min; full afterburner from the touch, the phone level: the nosewheel is down ${f1(noseOn ? noseOn.t - l.down.t : null)} s later at ${f1(noseOn?.kt)} kt, the slowest it gets is ${f1(least(onRunway, (r) => r.kt))} kt; full back tilt from ${f1(at150?.kt)} kt, ${f1(at150 ? at150.t - l.down.t : null)} s after the touch: the nosewheel lifts at ${f1(noseUp?.kt)} kt and it flies off again at ${f1(again?.kt)} kt, ${f1(again ? again.t - l.down.t : null)} s and ${f0(again ? Math.hypot(again.north - l.down.north, again.east - l.down.east) : null)} ft after the touch, the nose ${f1(again?.pitch)} degrees up; the heading on the runway within ${f2(most(onRunway, (r) => Math.abs(r.off - l.down.off)))} degrees of the touch's; held on 5 s: the wing reaches ${f1(most(flying, (r) => r.alpha))} of ${f1(stall)} degrees, ${f0(flying.at(-1).agl)} ft up at ${f0(flying.at(-1).kt)} kt; the tail's underside never nearer the runway than ${f1(Math.min(...l.rows.map((r) => heightOf(point('right tail underside'), r))))} ft; touched besides the wheels: ${touched(l.rows).join(', ') || 'nothing'}`);
   assert.equal(l.ended, null, 'the flight goes on');
   assert.ok(off !== null && again && flying.length > 4.9 / DT && flying.every((r) => r.wheels === 0), 'it flies off again');
-  assert.ok(at150 && onRunway.filter((r) => r.t > at150.t).every((r) => r.stick === -1 || r.ground < 1), 'with full back tilt from 150 knots, which on its wheels is the stick full back');
-  assert.ok(l.down.kt < 150 && at150.t > l.down.t, 'it touches slower than 150 knots, and gets there again on the runway');
+  // On the real jet's wheels (3.44 ft behind the centre of gravity) the nose stays up after the touch, and full afterburner flies it off before 150 knots: then there is no pull to check.
+  assert.ok(at150 ? onRunway.filter((r) => r.t > at150.t).every((r) => Math.abs(r.stick + declared('fbw/ground-pull')) < 1e-9 || r.ground < 1) : again.kt < 150, 'with full back tilt from 150 knots, which on its wheels is the back stick the file gives it there; or it has flown off before 150');
+  assert.ok(l.down.kt < 150 && (!at150 || at150.t > l.down.t), 'it touches slower than 150 knots');
   assert.deepEqual(touched(l.rows), [], 'nothing but wheels touches');
   assert.ok(most(flying, (r) => r.alpha) < stall, 'the wing never past its stall angle');
   assert.ok(most(onRunway, (r) => Math.abs(r.off - l.down.off)) <= 2, 'straight on the runway within 2 degrees');
@@ -455,7 +478,7 @@ test('f35a ground: "The slider full for 3 s at 100 knots: the nose comes round 3
   }
 });
 
-test('f35a ground: "The slider held full over never lifts a wheel": for 4 s from 20, 40 and 60 knots on a roll at MIL, from 100 knots through a stop on the brakes, and for 15 s in a taxi at 10, 20 and 30 knots; and with the F-4C\'s 28 knots for the nosewheel it does: the test can tell', async () => {
+test('f35a ground: "The slider held full over never lifts a wheel": for 4 s from 20, 40 and 60 knots on a roll at MIL, from 100 knots through a stop on the brakes, and for 15 s in a taxi at 10, 20 and 30 knots; with the F-4C\'s 28 knots for the nosewheel neither, on its real track; with 50 knots, through the stop, it does: the test can tell', async () => {
   const m = await module();
   /** The slider full right and held from `at` knots on a roll at MIL, 4 s. */
   const onRoll = (at, start) => {
@@ -464,9 +487,9 @@ test('f35a ground: "The slider held full over never lifts a wheel": for 4 s from
     return rows.filter((r) => began !== null && r.t >= began);
   };
   /** Full afterburner to 100 knots, then idle and the Brakes with the slider full right, held until it stands still (or 40 s). */
-  const stopping = () => {
+  const stopping = (start) => {
     let began = null;
-    const { rows } = roll(m, (r) => { if (began === null && r.kt >= 100) began = r.t; if (began !== null && (r.groundKt < 0.5 || r.t > began + 40)) return false; return began === null ? {} : { throttle: 0, brake: true, rudder: 1 }; }, { seconds: 120 });
+    const { rows } = roll(m, (r) => { if (began === null && r.kt >= 100) began = r.t; if (began !== null && (r.groundKt < 0.5 || r.t > began + 40)) return false; return began === null ? {} : { throttle: 0, brake: true, rudder: 1 }; }, { seconds: 120, start });
     return rows.filter((r) => began !== null && r.t >= began);
   };
   /** A taxi held at `kt` by the throttle and a dab of brake, the slider full right for 15 s. */
@@ -490,9 +513,14 @@ test('f35a ground: "The slider held full over never lifts a wheel": for 4 s from
     assert.ok(bank <= 5, `${name}: never banked more than 5 degrees (${bank})`);
     assert.deepEqual(touched(rows), [], `${name}: nothing but wheels touches`);
   }
-  const f4cs = onRoll(40, { sets: [[FADE, 28]] });
-  report.line(`f35a ground: the slider held full over never lifts a wheel, with its nosewheel down to half of the pedals at ${declared(FADE)} kt. With the F-4C's 28 kt, from 40 kt on a roll at MIL: on ${least(f4cs, (r) => r.wheels)} wheel${least(f4cs, (r) => r.wheels) === 1 ? '' : 's'} at the least, banked ${f1(most(f4cs, (r) => Math.abs(r.bank)))} degrees; touched besides the wheels: ${touched(f4cs).join(', ') || 'nothing'}`);
-  assert.ok(least(f4cs, (r) => r.wheels) < 3 && most(f4cs, (r) => Math.abs(r.bank)) > 5, 'with the F-4C\'s number it lifts a wheel: the test can tell');
+  // On the stand-in's narrower wheels (6.47 ft out, 7.16 ft below) the F-4C's number lifted a wheel, and that was how this test
+  // could tell. On the real jet's (7.12 ft out, 6.76 ft below) it does not: milestone 9, pull request 6, where the line was flown
+  // and put on record, and what still lifts a wheel was looked for and found. A nosewheel still at half of the pedals at 50 knots,
+  // the slider held through the stop on the brakes from 100: it rolls onto a wingtip.
+  const f4cs = onRoll(40, { sets: [[FADE, 28]] }), tips = stopping({ sets: [[FADE, 50]] });
+  report.line(`f35a ground: the slider held full over never lifts a wheel, with its nosewheel down to half of the pedals at ${declared(FADE)} kt. With the F-4C's 28 kt, from 40 kt on a roll at MIL: on ${least(f4cs, (r) => r.wheels)} wheel${least(f4cs, (r) => r.wheels) === 1 ? '' : 's'} at the least, banked ${f1(most(f4cs, (r) => Math.abs(r.bank)))} degrees; touched besides the wheels: ${touched(f4cs).join(', ') || 'nothing'}. With 50 kt, from 100 kt through a stop on the brakes: on ${least(tips, (r) => r.wheels)} wheel${least(tips, (r) => r.wheels) === 1 ? '' : 's'} at the least, banked ${f1(most(tips, (r) => Math.abs(r.bank)))} degrees; touched besides the wheels: ${touched(tips).join(', ') || 'nothing'}`);
+  assert.ok(least(f4cs, (r) => r.wheels) === 3 && most(f4cs, (r) => Math.abs(r.bank)) <= 5, 'with the F-4C\'s number it keeps its three wheels down too, on its real track');
+  assert.ok(least(tips, (r) => r.wheels) < 3 && most(tips, (r) => Math.abs(r.bank)) > 5, 'with a nosewheel that fades by 50 knots it lifts a wheel through the stop: the test can tell');
 });
 
 // ---- banked on the runway ----

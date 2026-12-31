@@ -1872,8 +1872,9 @@ if (part(11)) {
   const flapsDown = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) < 1 && Math.abs(f.headingDeg - 90) < 0.1 && f.wheelsIn.length === 3 && f.wheelsIn.every((inches) => Math.abs(inches) <= 1) &&
     f.surfaces.gear === 1 && f.surfaces.flaps === 1 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 1) < 1e-5 && f.ended === null;
   const l = await flown(), lFramed = await k.evaluate(() => window.fsg.framed);
-  check(flapsDown(l) && Math.abs(noseUpDeg(l)) < 0.2 && l.pilot.brake === true,
-    'the F-35A on the numbers of 8R, level on its three wheels, its model\'s tyres on the runway within 1 in; gear and flaps down, brakes on', `${where(l)}; the nose ${noseUpDeg(l).toFixed(2)} degrees up`);
+  // (Since 0.0.86, milestone 9's pull request 6, on the owner's model's wheels: 1.05 degrees nose up, as the real jet stands. To 0.0.85 the line was "level", within 0.2.)
+  check(flapsDown(l) && Math.abs(noseUpDeg(l) - 1.05) < 0.2 && l.pilot.brake === true,
+    'the F-35A on the numbers of 8R, on its three wheels 1.05 degrees nose up as its model stands, its model\'s tyres on the runway within 1 in; gear and flaps down, brakes on', `${where(l)}; the nose ${noseUpDeg(l).toFixed(2)} degrees up`);
   check(l.buttons.join(', ') === 'Gear, Boards, Brakes' && l.rudder && l.stripes && l.engines?.afterburner.length === 1 && l.plumes.length === 1 && !l.plumes[0].lit && l.propellerRpm === null,
     'its own buttons: Gear, Boards and Brakes, no Flaps button and no rocker; the rudder slider; caution stripes on the throttle; one plume, out at idle',
     `${l.buttons.join(', ')}; the slider ${l.rudder ? 'shown' : 'NOT SHOWN'}; stripes ${l.stripes}; ${l.plumes.length} plume`);
@@ -1911,11 +1912,11 @@ if (part(11)) {
   await k.evaluate(() => { window.held = { back: 27, clockwise: 0, level: true }; });
   const lOff = await until(() => window.fsg.picture.wheelsDown === 0, null, 60000);
   await k.evaluate(() => { window.held = { back: 0, clockwise: 0, level: true }; });
-  const lUp = await until(() => window.fsg.picture.wheelsDown === 0 && window.fsg.picture.aboveGroundFt > 300 + 7.2, null, 60000);
+  const lUp = await until(() => window.fsg.picture.wheelsDown === 0 && window.fsg.picture.aboveGroundFt > 300 + 6.8, null, 60000);
   const la = await flown(), laFramed = await k.evaluate(() => window.fsg.framed);
   check(lRolled && lOff && lUp && la.ended === null && inPicture(laFramed),
     'in the air (off with full back tilt, then the phone level, 300 ft up): all of the F-35A is in the picture',
-    `${lRolled ? '' : 'NEVER REACHED 100 KT; '}${lOff ? '' : 'NEVER OFF; '}${(la.aboveGroundFt - 7.2).toFixed(0)} ft up at ${la.knots.toFixed(0)} kt, the nose ${la.pitchDeg.toFixed(1)} degrees up, banked ${la.rollDeg.toFixed(1)}; ${box(laFramed)}`);
+    `${lRolled ? '' : 'NEVER REACHED 100 KT; '}${lOff ? '' : 'NEVER OFF; '}${(la.aboveGroundFt - 6.8).toFixed(0)} ft up at ${la.knots.toFixed(0)} kt, the nose ${la.pitchDeg.toFixed(1)} degrees up, banked ${la.rollDeg.toFixed(1)}; ${box(laFramed)}`);
   if (shots) await k.screenshot({ path: join(shots, 'f35a-air.png') });
   // The gear up: the flaps go up with it, in JSBSim and on the model, by themselves.
   await k.click('#gear', { force: true });
@@ -3103,15 +3104,19 @@ if (part(20)) {
     check(await settled('p51d') && await on(p).ready() && (await settled('p51d')) && (await p.evaluate(() => window.fsg.aircraft)) === 'f4c', `${name}: stepped to the P-51D, it goes on turning as JSBSim starts and parks the F-4C`);
     await p.click('#airplane-next');
     // Once round forward, each looked at; then back; then twice round, and what the renderer holds at each.
-    const named = [], rooms = [];
+    const named = [], rooms = [], credits = [];
     for (const model of ORDER) {
       const drawn = await settled(model), card = await checkedOf(p);
+      // No card has a credit since 0.0.86 (milestone 9, pull request 6: the F-35A's was the last), nor a gap where one was: the card's last thing is its line, the padding under it.
+      credits.push(await p.evaluate(() => { const line = document.getElementById('airplane-line'), box = line.parentElement, r = line.getBoundingClientRect(), b = box.getBoundingClientRect(); return { none: !document.getElementById('airplane-credit') && !/Model:|CC BY|Yi Tsung/.test(box.textContent), last: box.lastElementChild === line, under: b.bottom - r.bottom }; }));
       named.push(drawn && card.value === model && card.reads === CARDS[model] && (await p.evaluate(() => localStorage.getItem('fsg.aircraft') ?? 'f4c')) === model);
       if (model !== 'random') rooms.push({ model, ...(await room()) });
       if (shots) await p.screenshot({ path: join(shots, `airplane-${name.replace(' ', '-')}-${model}.png`) });
       await p.click('#airplane-next');
     }
     check(named.every(Boolean), `${name}: the arrow steps through the five and Random, the model drawn is the one named, and each pick is kept`, ORDER.map((m, n) => `${m} ${named[n] ? 'drawn' : 'NOT'}`).join(', '));
+    check(credits.every((c) => c.none && c.last) && credits[ORDER.indexOf('f35a')].under <= Math.max(...credits.map((c) => c.under)) && credits[ORDER.indexOf('f35a')].under === credits[ORDER.indexOf('f4c')].under,
+      `${name}: no card has a credit line, the F-35A's neither, and no gap is left where its was: under its line is what is under the F-4C's`, ORDER.map((m, n) => `${m} ${credits[n].none && credits[n].last ? '' : 'HAS ONE, '}${credits[n].under.toFixed(1)} px`).join(', '));
     check(rooms.every((r) => r.least >= 0 && r.turned > 60), `${name}: each airplane is whole in the space over the card as it turns`, rooms.map((r) => `${r.model} ${r.least.toFixed(0)} px to spare over ${r.turned.toFixed(0)} degrees`).join('; '));
     const back = [];
     for (const model of ['f4c', ...ORDER.toReversed()]) { back.push(await settled(model) && (await checkedOf(p)).reads === CARDS[model]); if (back.length <= ORDER.length) await p.click('#airplane-before'); }

@@ -7,7 +7,7 @@
 // skips waiting on its own; the app offers the update and posts
 // "skip-waiting" when the pilot accepts.
 
-const VERSION = '0.0.85';   // the same value as APP_VERSION in src/version.js
+const VERSION = '0.0.86';   // the same value as APP_VERSION in src/version.js
 const CACHE = `fsg-${VERSION}`;
 // Hawaii's tiles (173 MB) live in a store of their own that no update touches:
 // src/hawaii.js fills it once, and replaces only the sheets that change. Its
@@ -80,7 +80,7 @@ const FILES = [
   './vendor/three/examples/jsm/loaders/GLTFLoader.js',
   './vendor/three/examples/jsm/utils/BufferGeometryUtils.js',
   './vendor/three/examples/jsm/utils/SkeletonUtils.js',
-  // Each airplane's model (models/CREDITS.md): the owner's own, and the F-35A's, Yi Tsung Lee's (CC BY 4.0).
+  // Each airplane's model (models/CREDITS.md): the owner's own, all five since 0.0.86.
   './models/b26b.glb',
   './models/f35a.glb',
   './models/f4c.glb',
