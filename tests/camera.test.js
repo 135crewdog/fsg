@@ -121,12 +121,17 @@ test('"The F-4C at rotation, 10 degrees nose up on its wheels, and 15 degrees up
   assert.deepEqual(off.camera.toArray(), off.was.toArray(), 'just off the runway, where 0.0.53 put it');
 });
 
-test('"The shake is the same size on screen for every airplane", and "the F-4C\'s shake is what it was: 0.14 m for each 17.7 m of airplane"', async () => {
+test('"The shake is the same size on screen for every airplane", and "half of what it was: 0.07 m for each 17.7 m of airplane" (milestone 8.5\'s feel round)', async () => {
   const shares = [];
   for (const plane of AIRPLANES) {
     const v = await look(plane, 1000, 0, 0, 1);
     shares.push(v.shake / v.behind);
-    say(`${plane.name}, ${f2(plane.size)} m, at full buffet: the camera moved ${f3(v.shake)} m at that moment, ${(v.shake / v.behind * 100).toFixed(2)}% of the ${f1(v.behind)} m it stands behind; at its worst ${f3(0.14 / 17.7 * plane.size)} m each way (0.0.53: 0.140)`);
+    say(`${plane.name}, ${f2(plane.size)} m, at full buffet: the camera moved ${f3(v.shake)} m at that moment, ${(v.shake / v.behind * 100).toFixed(2)}% of the ${f1(v.behind)} m it stands behind; at its worst ${f3(0.07 / 17.7 * plane.size)} m each way (to 0.0.77, ${f3(0.14 / 17.7 * plane.size)})`);
+    // The three sums of sines are 1.5 at the most each, so the camera is never moved further than this; and at some moment of a second it is moved most of it.
+    let most = 0;
+    for (let k = 1; k <= 120; k++) most = Math.max(most, (await look(plane, 1000, 0, 0, 1, k / 120)).shake);
+    const each = 0.07 / 17.7 * plane.size;
+    assert.ok(most <= 1.5 * Math.sqrt(3) * each * 1.02 && most > 1.5 * each, `${plane.name}: moved ${most} m at the most, by 0.07 m for each 17.7 m of airplane (${each})`);
   }
   assert.ok(Math.abs(shares[1] / shares[0] - 1) < 0.01, `the same share of the distance behind, within 1%: ${shares}`);
   assert.ok(Math.abs(AIRPLANES[0].size / 17.7 - 1) < 0.02, `the F-4C's is within 2% of 0.0.53's: its model is ${AIRPLANES[0].size} m`);

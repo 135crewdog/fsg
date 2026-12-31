@@ -17,15 +17,16 @@
 //   Cruise    10,000 ft above sea level over the numbers, on the runway's heading, clean, level, at the airplane's
 //             Simple Trim clean speed (its settings' `starts.cruiseKt`; the F-35A's, which has no trim, is 350 knots).
 //             The highest ground within 25 nm ahead of any runway end is 8,658 ft.
-//   Final     3 nautical miles back on the centreline, on a 3 degree glideslope ("1NM:300AGL. 2NM:600AGL.
-//             3NM:1000AGL."): 955 ft above the numbers; gear down, landing flaps, the approach speed (the settings'
-//             `tab.approach`, the Airplane tab's), descending. Never lower than 300 ft above the ground under the
-//             start: where that raises it, the flight starts already descending on the straight line from there to
-//             the numbers, steeper than 3 degrees ("Aimed at the numbers"; 4.8 at the most, Wheeler 06).
+//   Final     2 nautical miles back on the centreline (3 to 0.0.77; the owner, 30 December 2026, after flying it:
+//             "2 miles, every plane"), on a 3 degree glideslope: 637 ft above the numbers; gear down, landing flaps, the
+//             approach speed (the settings' `tab.approach`, the Airplane tab's), descending. His rule for hills, the same
+//             day: "3 degree glideslope or 304 feet AGL (152 feet per NM) over the starting ground", the higher (300 ft to
+//             0.0.77): where that raises it, the flight starts already descending on the straight line from there to
+//             the numbers, steeper than 3 degrees ("Aimed at the numbers"; 4.9 at the most, Bradshaw 27).
 //   Brakes off; the phone level; the throttle where JSBSim's trim found it.
 //   No end is left out, and at the five ends where ground just short of the runway stands above that straight
 //   line (Molokai 23, Bradshaw 27, Princeville 05, Kahului 02, Lihue 03) it is left honest: the pilot flies over
-//   the rise and lands a little long.
+//   the rise and lands a little long. So is Wheeler 06, whose line crosses a ridge 1.8 miles out by some 50 ft.
 import { drawOne } from './draw.js';
 import { FT, earthHeadingDeg, mapHeadingDeg } from './world.js';
 
@@ -47,8 +48,8 @@ export const kindOf = (choice, last, roll = Math.random) => (choice === RANDOM_S
 
 /** Cruise: this high above sea level, over the numbers. */
 export const CRUISE_FT = 10000;
-/** Final: this far back on the centreline, on this glideslope, and never lower than this above the ground under it. */
-export const FINAL = Object.freeze({ backNm: 3, slopeDeg: 3, leastAboveGroundFt: 300 });
+/** Final: this far back on the centreline, on this glideslope, and never lower than this above the ground under it: 152 ft for each mile back. */
+export const FINAL = Object.freeze({ backNm: 2, slopeDeg: 3, leastAboveGroundFt: 2 * 152 });
 
 /** True for a start in the air. Anything that is not one of the kinds is refused. */
 export function inTheAir(kind) {
@@ -59,7 +60,7 @@ export function inTheAir(kind) {
 /**
  * Where a start of a kind is, on the map: { north, east, headingDeg }, the heading the runway's own on JSBSim's
  * Earth at that place. `at` is the runway end's start, the numbers: { north, east, headingDeg }. A takeoff and a
- * cruise are at the numbers; a final is 3 nm back along the runway's line on the map. This is asked first, by
+ * cruise are at the numbers; a final is 2 nm back along the runway's line on the map. This is asked first, by
  * itself, because the ground under the place must be read before the rest can be worked out.
  */
 export function placeOf(kind, at) {
@@ -76,7 +77,7 @@ export function placeOf(kind, at) {
  *   at         the place and heading (placeOf)
  *   airborne   { heightFt, knots }: the height above sea level and the calibrated speed
  *   pathDeg    how steeply it descends, degrees below level: nothing in cruise, 3 on final, more where the
- *              300 ft rule raised the start
+ *              304 ft rule raised the start
  *   raised     true where it did
  *   aboveGroundFt   how high above the ground under it the flight starts
  *   controls   the gear, the flaps, the speedbrakes and the brakes it starts with

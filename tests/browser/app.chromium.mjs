@@ -163,9 +163,9 @@ const parked = (f) => f.wheelsDown === 3 && f.groundKt < 0.1 && fromStartFt(f) <
   f.surfaces.gear === 1 && f.surfaces.flaps === 0.5 && f.surfaces.speedbrake === 0 && Math.abs(f.model.gear - 1) < 1e-5 && Math.abs(f.model.flaps - 0.5) < 1e-5 &&
   f.engines?.thrust.every((lb) => lb > 100 && lb < 1000) && f.engines.afterburner.every((x) => x === 0) && f.reading?.power === 0 && f.ended === null;
 const where = (f) => `${fromStartFt(f).toFixed(2)} ft from the numbers, heading ${f.headingDeg.toFixed(2)}, ${f.wheelsDown} wheels down (${f.wheelsIn.map((x) => x.toFixed(2)).join(', ')} in), ${f.groundKt.toFixed(2)} kt, gear ${f.surfaces.gear}, flaps ${f.surfaces.flaps}, boards ${f.surfaces.speedbrake}, engines ${f.engines?.thrust.map((lb) => lb.toFixed(0)).join(' and ')} lb at power ${f.reading?.power}`;
-// The overlay with nothing wrong: its four lines (since 0.0.74, milestone 8.5, pull request 4, #181; twelve before). `faults`,
+// The overlay with nothing wrong: its three lines (since 0.0.78, milestone 8.5's feel round; four from 0.0.74, #181; twelve before). `faults`,
 // a pattern, is the lines over them. A visit with no service worker is never ready offline, so it always says that one.
-const overlaySays = (box, what, faults = '') => new RegExp(`^${faults}FSG [^ \n]+ {2}(browser tab|home-screen app) {2}F-4C {2}${what}\n\\d+ frames/s \\(least \\d+\\) {2}[\\d.]+ steps/s {2}\\d+ ms behind\ntilt -?[\\d.]+/-?[\\d.]+ {2}rudder -?[\\d.]+ {2}throttle [\\d.]+( {2}level (\\d+|-) kt)?\nlast touchdown: [^\n]+$`).test(box);
+const overlaySays = (box, what, faults = '') => new RegExp(`^${faults}FSG [^ \n]+ {2}(browser tab|home-screen app) {2}F-4C {2}${what}\n\\d+ frames/s \\(least \\d+\\) {2}[\\d.]+ steps/s {2}\\d+ ms behind\ntilt -?[\\d.]+/-?[\\d.]+ {2}rudder -?[\\d.]+ {2}throttle [\\d.]+( {2}level (\\d+|-) kt)?$`).test(box);
 const NOT_OFFLINE = 'not ready offline(?: yet)?\n';
 // Every text the overlay has shown on a page, written down as it changes: a fault's line is there only while it is wrong.
 const keepsBoxes = (p) => p.addInitScript(() => {
@@ -327,7 +327,7 @@ check(!(await visible('#dev')), 'the overlay is off until it is switched on');
 await page.click('#dev-switch');
 check((await text('#dev-switch')) === 'Debug overlay' && await visible('#dev'), 'the switch reads "Debug overlay", and on, it shows the overlay');
 let box = await text('#dev');
-check(box.includes(`FSG ${version}`) && overlaySays(box, 'parked'), 'the overlay says what it should, four lines, with nothing wrong', box.replace(/\n/g, ' | '));
+check(box.includes(`FSG ${version}`) && overlaySays(box, 'parked'), 'the overlay says what it should, three lines, with nothing wrong', box.replace(/\n/g, ' | '));
 check((await page.evaluate(() => localStorage.getItem('fsg.dev'))) === 'on', 'the choice is kept as fsg.dev');
 const keys = await page.evaluate(() => Object.keys(localStorage));
 check(keys.every((k) => k.startsWith('fsg.')), 'every storage key starts with fsg.', keys.join(', '));
@@ -353,7 +353,7 @@ if (shots) await page.screenshot({ path: join(shots, 'flying.png') });
     `${steps} steps in ${seconds.toFixed(3)} s (${inTen.toFixed(1)} in ten), ${to.states} states, ${to.missing} missing, ${to.outOfOrder} out of order, ${to.droppedSeconds.toFixed(2)} s dropped`);
   check(to.behindWithinMs > 0 && to.behindWithinMs <= 40, 'the picture trails the newest state (in this browser, drawing in software)', `99 frames in 100 within ${to.behindWithinMs} ms, most ${to.behindMostMs.toFixed(0)}; ${to.fps.toFixed(0)} frames a second`);
   box = await text('#dev');
-  check(overlaySays(box, 'flying'), 'in flight with nothing wrong the overlay is four lines: how it is running', box.replace(/\n/g, ' | '));
+  check(overlaySays(box, 'flying'), 'in flight with nothing wrong the overlay is three lines: how it is running', box.replace(/\n/g, ' | '));
   // In flight: the overlay's box against the throttle, the buttons and the pause button, and against what the HUD has drawn.
   overlayPlaces.flying = await overlayAt(page);
   const under = await page.evaluate(() => {
@@ -1193,7 +1193,7 @@ if (part(10)) {
   check(third.off && down && sinking < -1575 && survived.mode === 'flying' && !(await shown('#menu')) && (await c.getAttribute('#override', 'aria-checked')) === 'true',
     'crash override on: the same dive into the ground, and the flight carries on', `arriving at ${Math.round(-sinking).toLocaleString('en-US')} ft/min; at the ground (under 10 ft): ${down}; off at ${third.liftoff.knots.toFixed(1)} kt: ${third.off}; mode ${survived.mode} two seconds later, ${Math.round(survived.aboveGroundFt)} ft up`);
   const box10 = await c.locator('#dev').textContent();
-  check(/\ntilt -?[\d.]+\/-?[\d.]+ {2}rudder -?[\d.]+ {2}throttle [\d.]+\nlast touchdown: \d/.test(box10), 'the overlay shows the tilt, the rudder, the throttle and the last touchdown', box10.split('\n').slice(-2).join(' | '));
+  check(/\ntilt -?[\d.]+\/-?[\d.]+ {2}rudder -?[\d.]+ {2}throttle [\d.]+$/.test(box10) && (await now()).touchdown?.sinkFpm > 0, 'the overlay shows the tilt, the rudder and the throttle, and the last touchdown is kept', box10.split('\n').slice(-2).join(' | '));
   console.log(`     reported: the three takeoffs lifted off at ${[first, second, third].map((t) => t.liftoff.knots.toFixed(1)).join(', ')} kt`);
   check(errs.length === 0, 'no page errors or console errors in the flight', errs.join(' | '));
   await flown.close();
@@ -2763,8 +2763,8 @@ if (part(18)) {
     check(laid.devOver.length === 0, `on ${name}, the debug overlay covers none of the controls`, laid.devOver.join(', '));
     if (size.width === 852) {
       const box = await settledBox(p);
-      check(/ {2}throttle [\d.]+ {2}level \d+ kt\n/.test(box), 'the overlay says the speed the phone level holds', box.split('\n').find((l) => l.startsWith('tilt')));
-      check(overlaySays(box, 'flying', NOT_OFFLINE), 'and it is still the four lines', box.replaceAll('\n', ' | '));
+      check(/ {2}throttle [\d.]+ {2}level \d+ kt$/.test(box), 'the overlay says the speed the phone level holds', box.split('\n').find((l) => l.startsWith('tilt')));
+      check(overlaySays(box, 'flying', NOT_OFFLINE), 'and it is still the three lines', box.replaceAll('\n', ' | '));
       if (shots) await p.screenshot({ path: join(shots, 'copilot-trim.png') });
 
       // Held with one thumb while the other works the rudder, then the throttle: touches, two at once.
@@ -3139,11 +3139,12 @@ if (part(21)) {
   const cleared = await boxSays(g, '^(JSBSim|not ready offline|tiles)', false, 60000), launch = await g.evaluate(() => window.boxes);
   const ever = (pattern) => launch.some((said) => pattern.test(said));
   check(ever(new RegExp(`^JSBSim: waits for Hawaii, \\d+ of ${oahuMB} MB$`, 'm')) && ever(/^JSBSim: starting$/m) && ever(/^not ready offline yet$/m) && cleared && overlaySays((await g.locator('#dev').textContent()), 'parked'),
-    'at launch the overlay says JSBSim waits for Hawaii, then that it is starting, and that the app is not ready offline yet; each line goes, and four are left', `${[...new Set(launch.flatMap((said) => said.split('\n')).filter((line) => /^(JSBSim|not)/.test(line)))].join(' | ')}; then ${await now()}`);
+    'at launch the overlay says JSBSim waits for Hawaii, then that it is starting, and that the app is not ready offline yet; each line goes, and three are left', `${[...new Set(launch.flatMap((said) => said.split('\n')).filter((line) => /^(JSBSim|not)/.test(line)))].join(' | ')}; then ${await now()}`);
   check(await on(g).fly(), 'and it flies');
   await g.waitForTimeout(1500);
-  check(overlaySays(await g.locator('#dev').textContent(), 'flying'), 'nothing wrong: four lines', await now());
-  // Its foot stays where it is, and its four lines with it, as a fault comes; and its widest line keeps clear of the slider.
+  await boxSays(g, '^tiles still arriving', false, 60000);   // true for a while where the browser draws in software, and a fault while it is
+  { const read = await g.locator('#dev').textContent(); check(overlaySays(read, 'flying'), 'nothing wrong: three lines', read.replaceAll('\n', ' | ')); }
+  // Its foot stays where it is, and its three lines with it, as a fault comes; and its widest line keeps clear of the slider.
   const four = await overlayAt(g), slider = await g.evaluate(() => document.getElementById('rudder').getBoundingClientRect().left);
   // Steps lost: the Worker is kept busy for a second and a half, longer than it may catch up.
   const [worker] = g.workers();
@@ -3151,7 +3152,7 @@ if (part(21)) {
   const lost = await boxSays(g, '^steps lost: \\d+\\.\\d+ s of this flight$', true, 3000), five = await overlayAt(g), lostSays = await now();
   if (shots) await g.screenshot({ path: join(shots, 'overlay-fault.png') });
   check(lost && (await boxSays(g, '^steps lost', false, 15000)), 'the Worker held up for 1.5 s: "steps lost", and gone again some seconds later', `${lostSays}; then ${await now()}`);
-  check(Math.abs(five.fromBottom - four.fromBottom) < 0.5 && five.top < four.top - 10, 'the fault\'s line comes on top, and the four stay where they are', `its foot ${four.fromBottom.toFixed(1)} and ${five.fromBottom.toFixed(1)} px up, its top ${four.top.toFixed(0)} and ${five.top.toFixed(0)}`);
+  check(Math.abs(five.fromBottom - four.fromBottom) < 0.5 && five.top < four.top - 10, 'the fault\'s line comes on top, and the three stay where they are', `its foot ${four.fromBottom.toFixed(1)} and ${five.fromBottom.toFixed(1)} px up, its top ${four.top.toFixed(0)} and ${five.top.toFixed(0)}`);
   // Ground waited for: what the Worker says when a tile of its ground is late. (The wait itself is tests/worker-hawaii.test.js's.)
   await worker.evaluate(() => { const post = self.postMessage; self.postMessage = (message, transfer) => { if (message?.type === 'state') message.waitedSeconds += 1.2; post.call(self, message, transfer); }; });
   const waited = await boxSays(g, '^waited for ground: 1\\.2 s of this flight$', true, 3000);

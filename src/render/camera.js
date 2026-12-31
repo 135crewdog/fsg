@@ -54,7 +54,7 @@ const floorHeld = (knots) => {
 };
 /** The larger of x and nothing, its corner rounded over SOFT either side; never less than either. */
 const over = (x) => (x >= SOFT ? x : x <= -SOFT ? 0 : (x + SOFT) ** 2 / (4 * SOFT));
-const SHAKE = 0.14 / F4C;          // airplane sizes: how far buffet moves the camera at its worst (Wings' 0.14 m, for its F-4C)
+const SHAKE = 0.07 / F4C;          // airplane sizes: how far buffet moves the camera at its worst (half Wings' 0.14 m for its F-4C, which was "Too big, all of them": the owner, 30 December 2026, #128)
 
 /**
  * Returns { camera, reset(), update(position, quaternion, dt, groundY, buffet, look, knots) }.

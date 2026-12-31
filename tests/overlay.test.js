@@ -1,5 +1,5 @@
-// The debug overlay (src/ui/overlay.js; milestone 8.5, pull request 4, #181: docs/milestones/8.5.md): the four lines the
-// owner chose, word for word, and each fault's line there only while it is wrong. New in FSG.
+// The debug overlay (src/ui/overlay.js; milestone 8.5, pull request 4, #181: docs/milestones/8.5.md): the lines the owner
+// chose, word for word (four; three since the milestone's feel round, the last touchdown out), and each fault's line there only while it is wrong. New in FSG.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LATE, LINGERS, WIDEST, createOverlay } from '../src/ui/overlay.js';
@@ -7,18 +7,17 @@ import { LATE, LINGERS, WIDEST, createOverlay } from '../src/ui/overlay.js';
 const MB = 1e6;
 const FLIGHT = { flight: 1, time: 60, tilesWaiting: 0, fps: 59.9, leastFps: 56.2, stepsPerSecond: 120.02, behindMs: 17.4, droppedSeconds: 0, waitedSeconds: 0 };
 const GOOD = { now: 100, version: '0.0.74', installed: true, airplane: 'F-4C', mode: 'flying', offline: 'yes', hawaii: { have: 173 * MB, total: 173 * MB, ready: true }, jsbsim: { why: '' }, stopped: null,
-  flight: FLIGHT, tilt: { pitch: 3.24, roll: -1 }, rudder: 0, throttle: 0.55, level: null, touchdown: null };
+  flight: FLIGHT, tilt: { pitch: 3.24, roll: -1 }, rudder: 0, throttle: 0.55, level: null };
 const at = (change, flight = {}) => ({ ...GOOD, ...change, flight: { ...FLIGHT, ...flight } });
-const FOUR = ['FSG 0.0.74  home-screen app  F-4C  flying', '60 frames/s (least 56)  120.0 steps/s  17 ms behind', 'tilt 3.2/-1.0  rudder 0.00  throttle 0.55', 'last touchdown: none yet'];
-/** The fault lines alone: what stands over the four. */
-const faults = (lines) => { assert.match(lines.at(-4), /^FSG /, 'the four lines are the last four'); return lines.slice(0, -4); };
+const THREE = ['FSG 0.0.74  home-screen app  F-4C  flying', '60 frames/s (least 56)  120.0 steps/s  17 ms behind', 'tilt 3.2/-1.0  rudder 0.00  throttle 0.55'];
+/** The fault lines alone: what stands over the three. */
+const faults = (lines) => { assert.match(lines.at(-3), /^FSG /, 'the three lines are the last three'); return lines.slice(0, -3); };
 
-test('with nothing wrong the overlay is the four lines', () => {
+test('with nothing wrong the overlay is the three lines', () => {
   const says = createOverlay();
-  assert.deepEqual(says(GOOD), FOUR);
+  assert.deepEqual(says(GOOD), THREE);
   assert.deepEqual(says(at({ mode: 'paused' }))[0], 'FSG 0.0.74  home-screen app  F-4C  paused');
   assert.deepEqual(says(at({ mode: 'start', installed: false }))[0], 'FSG 0.0.74  browser tab  F-4C  parked');
-  assert.equal(says(at({ touchdown: { sinkFpm: 1234.4, knots: 138.2, g: 1.44 } })).at(-1), 'last touchdown: 1,234 ft/min, 138 kt, 1.4 g');
 });
 
 test('on Advanced Trim the third line says what the phone level holds; an airplane with no slider has no rudder there', () => {
@@ -29,9 +28,9 @@ test('on Advanced Trim the third line says what the phone level holds; an airpla
 });
 
 test('its widest line of readings is 59 characters or less', () => {
-  const lines = createOverlay()(at({ version: '0.10.100', airplane: 'KC-135R', mode: 'crashed', tilt: { pitch: -12.3, roll: -45.6 }, rudder: -1, throttle: 1, level: 450, touchdown: { sinkFpm: 12345, knots: 300, g: 12.3 } },
+  const lines = createOverlay()(at({ version: '0.10.100', airplane: 'KC-135R', mode: 'crashed', tilt: { pitch: -12.3, roll: -45.6 }, rudder: -1, throttle: 1, level: 450 },
     { fps: 120, leastFps: 100, behindMs: 250, droppedSeconds: 123.45, waitedSeconds: 1234.5 }));
-  assert.equal(lines.length, 6);
+  assert.equal(lines.length, 5);
   assert.equal(WIDEST, 59);
   for (const line of lines) assert.ok(line.length <= WIDEST, `${line.length}: ${line}`);
 });
@@ -43,7 +42,7 @@ test('JSBSim not started: a line while it waits, while it starts and if it canno
   assert.deepEqual(says({ ...before, jsbsim: null, hawaii: { have: 12 * MB, total: 173 * MB, ready: false } }), ['JSBSim: waits for Hawaii, 12 of 173 MB', first]);
   assert.deepEqual(says({ ...before, jsbsim: null }), ['JSBSim: starting', first]);
   assert.deepEqual(says({ ...before, jsbsim: { error: 'no memory' }, stopped: 'JSBSim did not start' }), ['JSBSim did not start: no memory', first], 'said once');
-  assert.deepEqual(says(GOOD), FOUR);
+  assert.deepEqual(says(GOOD), THREE);
   assert.deepEqual(faults(says(at({ jsbsim: { why: 'the fast build did not start' } }))), ['JSBSim fallback build: the fast build did not start']);
 });
 
@@ -52,7 +51,7 @@ test('not ready offline, and a flight stopped: a line each while they are so', (
   assert.deepEqual(faults(says(at({ offline: 'not yet' }))), ['not ready offline yet']);
   assert.deepEqual(faults(says(at({ offline: 'no' }))), ['not ready offline']);
   assert.deepEqual(faults(says(at({ stopped: 'the Worker failed' }))), ['stopped: the Worker failed']);
-  assert.deepEqual(says(GOOD), FOUR);
+  assert.deepEqual(says(GOOD), THREE);
 });
 
 for (const [what, key, line] of [

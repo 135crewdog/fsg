@@ -2,6 +2,12 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.78
+
+- A Final start is 2 miles out, not 3, in every airplane. It is on the 3° glideslope, or 304 ft above the ground under it where that is higher.
+- The shake near the stall is half as big in every airplane.
+- The debug overlay is three lines: the last touchdown is gone from it.
+
 ## 0.0.77
 
 - The P-51D stays put on the screen as it lifts off, where it used to slide up it. The raised view that shows the runway over its nose is there parked and at a taxi, eases away between 55 and 88 knots on the takeoff roll, and comes back the same way as a landing slows. The other airplanes' views are as they were.
