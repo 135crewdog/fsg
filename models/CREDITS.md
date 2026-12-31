@@ -62,6 +62,8 @@ It wears the markings of "Flak-Bait", the B-26B-25-MA 41-31773 of the 322nd Bomb
 
 It came into FSG on 22 December 2026 (milestone 7, pull request 2), checked against `docs/models.md` by `tests/model.test.js`. The owner attached the Blender file (its SHA-256 `d29497bfc62de65e2ebaae7535eb2f4c3ee1407b9bb39c4f490137c85c1a3af5`), and Claude Code ran its own script on it, in Blender 5.2.6 as a Python module, with nothing in the model changed. Its airplane's file, `aircraft/b26b/`, is written on its wheels and hubs (pull request 3), and it has been in the app since version 0.0.65 (pull request 5).
 
+Since version 0.0.83 (31 December 2026; milestone 9, pull request 3) it is his own export of 31 December 2026 (SHA-256 `99a4c78151522d1412f6a7657edfab728a5b3f31469e5e21759024ce5c6edf89`), taken as he finished it: the flaps, elevators and ailerons at the real airplane's travels, and a light mottling on the olive paint.
+
 ## `f35a.glb`: the stand-in F-35A Lightning II (milestone 8)
 
 "Low poly 1:1 USAF F35A" by Yi Tsung Lee (https://sketchfab.com/WTigerTw), made for Cities: Skylines: https://sketchfab.com/3d-models/low-poly-11-usaf-f35a-dc727cb5c1404f26b3a29a7e2d50bb2b.
