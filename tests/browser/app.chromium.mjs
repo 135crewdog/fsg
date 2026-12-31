@@ -189,7 +189,8 @@ const isPaused = (m) => onTheMap(m) && m.resume && m.recenter && m.newFlight && 
 // The Airplane tab (since 0.0.68, milestone 7.1, pull request 4, one airplane at a time, with an arrow either side; a list
 // of the names before it, and the lines that read its rows now read the card): each pick, in the arrows' order, by the
 // name on its card.
-const CARDS = { f4c: 'F-4C Phantom II', p51d: 'P-51D Mustang', kc135r: 'KC-135R Stratotanker', b26b: 'B-26B Marauder', f35a: 'F-35A Lightning II', random: 'Random' };
+// From the F-4C, which a new install is on, and round (since 0.0.81 oldest to youngest, then Random).
+const CARDS = { f4c: 'F-4C Phantom II', kc135r: 'KC-135R Stratotanker', f35a: 'F-35A Lightning II', random: 'Random', b26b: 'B-26B Marauder', p51d: 'P-51D Mustang' };
 /** The airplane the Airplane tab shows: its name for the app, and as its card reads. */
 const checkedOf = (p) => p.evaluate(() => ({ value: document.getElementById('airplane').dataset.model, reads: document.getElementById('airplane-name').textContent }));
 /** Pick an airplane on its tab, as a pilot does, by the arrow: it waits for New flight (since 0.0.67; to 0.0.66 the app opened afresh). */
@@ -1549,7 +1550,7 @@ if (part(10)) {
 //     airplane; one plume, lit by the afterburner; the HUD reads IDLE, "RPM nn%", MIL and "AB nn%"; a change to it and from
 //     it loads no page; it flies with the network off after one visit.
 if (part(11)) {
-  const NAMES = ['F-4C', 'P-51D', 'KC-135R', 'B-26B', 'F-35A', 'Random'], MODELS = ['f4c', 'p51d', 'kc135r', 'b26b', 'f35a', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
+  const NAMES = ['B-26B', 'P-51D', 'F-4C', 'KC-135R', 'F-35A', 'Random'], MODELS = ['b26b', 'p51d', 'f4c', 'kc135r', 'f35a', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
   const AIRPLANES = MODELS.slice(0, -1), TAKEOFF_READS = { f4c: '1/2', p51d: '1/2', kc135r: '20°', b26b: '30°', f35a: '' };   // each airplane's rocker as a flight starts: which one is parked (the F-35A has none, and its word is left empty)
   const P51D_STANDING_DEG = 14.79;   // src/sim/aircraft/p51d.js, standingPitchDeg: its nose up as it stands on its three wheels
   const KC135R_DETENT = Math.sqrt(((60 / 102) ** 2 - 0.07) / 0.93);   // src/sim/aircraft/kc135r.js, detent: the throttle at 60% N1
@@ -1633,12 +1634,12 @@ if (part(11)) {
   const watched = await k.evaluate(() => window.pickerWatch);
   const live = await row();
   check(early && watched.looks > 20 && watched.dead === 0 && !live.disabled, 'the airplanes can be picked from the first, while New flight is still faded', `${watched.looks} looks every 10 ms while New flight was not ready: dead in ${watched.dead}`);
-  check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the first in the list: the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
+  check((await k.evaluate(() => window.fsg.aircraft)) === 'f4c' && live.value === 'f4c', 'with nothing saved, the F-4C', `${await k.evaluate(() => window.fsg.aircraft)}, the picker reads ${live.value}`);
   // Its tab, before a flight: the arrow goes to every airplane by name, then Random, and round to the first again.
   const before = await row(), stepped11 = [];
   for (let n = 0; n < MODELS.length; n++) { await k.click('#airplane-next'); stepped11.push((await checkedOf(k)).reads); }
   check(before.shown && before.reads === CARDS.f4c && !before.disabled && before.least >= 44 && [before.reads, ...stepped11].join(' | ') === [...Object.values(CARDS), CARDS.f4c].join(' | '),
-    'the Airplane tab, before a flight: the F-4C, and by the arrow the P-51D, the KC-135R, the B-26B, the F-35A, Random and the F-4C again; each arrow 44 points or more', `${before.reads}, ${stepped11.join(', ')}; the arrows ${before.least} px at the least`);
+    'the Airplane tab, before a flight: the F-4C, and by the arrow the KC-135R, the F-35A, Random, the B-26B, the P-51D and the F-4C again; each arrow 44 points or more', `${before.reads}, ${stepped11.join(', ')}; the arrows ${before.least} px at the least`);
   if (shots) await k.screenshot({ path: join(shots, 'picker-settings.png') });
   check(await pick.fly(), 'New flight, from that tab: the F-4C\'s flight within 3 s');
   await k.waitForTimeout(800);
@@ -3025,7 +3026,7 @@ if (part(19)) {
         cards.push(await p.evaluate((model) => { const card = document.getElementById('airplane'), words = card.querySelector(':scope > div'), last = [...words.children].filter((el) => el.textContent).at(-1); return { model, tall: card.offsetHeight, words: last.getBoundingClientRect().bottom - card.getBoundingClientRect().top, cut: words.scrollHeight > words.clientHeight }; }, model));
         await p.click('#airplane-next');
       }
-      check(cards.every((c) => c.words <= c.tall && !c.cut && c.tall >= 128) && cards.at(-1).tall === 128, `${name}: each card is as tall as its words, Random's 128 points as before`, cards.map((c) => `${c.model} ${c.words.toFixed(0)} of ${c.tall}`).join(', '));
+      check(cards.every((c) => c.words <= c.tall && !c.cut && c.tall >= 128) && cards.find((c) => c.model === 'random').tall === 128, `${name}: each card is as tall as its words, Random's 128 points as before`, cards.map((c) => `${c.model} ${c.words.toFixed(0)} of ${c.tall}`).join(', '));
       await p.click('#to-settings');
       for (const [offered, overlay] of [[false, false], [true, false], [false, true], [true, true]]) {
         const at = await p.evaluate(([offered, overlay]) => {
@@ -3096,9 +3097,9 @@ if (part(20)) {
     await p.goto(base);
     await p.click('#to-airplane');   // while Hawaii downloads
     check(await settled('f4c') && !(await p.evaluate(() => window.fsg.hawaii.ready)), `${name}: the F-4C turns on its tab while Hawaii is still downloading`);
-    await p.click('#airplane-next');
-    check(await settled('p51d') && await on(p).ready() && (await settled('p51d')) && (await p.evaluate(() => window.fsg.aircraft)) === 'f4c', `${name}: stepped to the P-51D, it goes on turning as JSBSim starts and parks the F-4C`);
     await p.click('#airplane-before');
+    check(await settled('p51d') && await on(p).ready() && (await settled('p51d')) && (await p.evaluate(() => window.fsg.aircraft)) === 'f4c', `${name}: stepped to the P-51D, it goes on turning as JSBSim starts and parks the F-4C`);
+    await p.click('#airplane-next');
     // Once round forward, each looked at; then back; then twice round, and what the renderer holds at each.
     const named = [], rooms = [];
     for (const model of ORDER) {
@@ -3298,7 +3299,7 @@ if (part(22)) {
       const flaps = aircraft.flaps ? aircraft.flaps.settings.at(cruise ? 0 : -1).reads : null;
       check(c.gear === String(!cruise) && c.reads === flaps && c.brake === 'false' && c.faded === 'true' && !c.pilot.speedbrake && !c.trim, `${kind}, ${name}: Gear ${cruise ? 'up' : 'down'}, flaps ${flaps ?? '(its FCS\'s)'}, Brakes off and faded`, `${c.gear}, ${c.reads}, ${c.brake}`);
       if (shots) { await p.waitForTimeout(1500); await p.screenshot({ path: join(shots, `start-${kind}-${aircraft.model}.png`) }); }
-      if (aircraft === LIST[0].aircraft) {
+      if (name === 'F-4C') {
         // Paused, Recenter, Resume: the flight, its speed and the controls are as they were.
         await p.click('#pause');
         const still = () => p.evaluate(() => { const { flight, time, heightFt, knots } = window.fsg.picture; return JSON.stringify({ flight, time, heightFt, knots, pilot: window.fsg.pilot }); });

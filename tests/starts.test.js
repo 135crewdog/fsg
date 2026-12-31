@@ -37,6 +37,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { BUILDS, filesFor } from '../src/fdm.js';
+import { F4C } from '../src/sim/aircraft/f4c.js';
 import { LIST } from '../src/sim/aircraft/list.js';
 import { buildPack } from '../src/sim/files.js';
 import { flightRun } from '../src/sim/flight-run.js';
@@ -185,7 +186,7 @@ test('the rule: three kinds, takeoff the first; a cruise is over the numbers at 
     assert.ok(!airStart('final', at, aircraft, { numbersFt: 13, groundFt: 590, under: [{ nm: 2, ft: 590 }, { nm: 1, ft: 320 }] }).raised, name);
   }
   // The cruise speeds are the owner's (25 December 2026).
-  assert.deepEqual(LIST.map(({ aircraft }) => aircraft.starts.cruiseKt), [350, 220, 275, 174, 350]);
+  assert.deepEqual(LIST.map(({ aircraft }) => aircraft.starts.cruiseKt), [174, 220, 350, 275, 350]);
 });
 
 test('a final is laid 2 nm back along the runway\'s own line on the map, at every one of the 54 ends, from the heading on the Earth alone', () => {
@@ -312,7 +313,7 @@ test('at the raised ends, and two more over high ground, every airplane on each 
       worst.knots = Math.max(worst.knots, Math.abs(last.knots - want.airborne.knots)); worst.deg = Math.max(worst.deg, Math.abs(last.pathDeg - want.pathDeg)); worst.low = Math.min(worst.low, lowest);
       told.push(`${one.name}${one.advanced ? ' (Adv)' : ''} ${last.knots.toFixed(0)} kt ${last.pathDeg.toFixed(1)}`);
     }
-    const want = await expected(w.source, end, 'final', LIST[0].aircraft);
+    const want = await expected(w.source, end, 'final', F4C);
     console.log(`  ${name.padEnd(15)} ${want.pathDeg.toFixed(2)} deg from ${feet(want.airborne.heightFt)} ft; after 20 s: ${told.join(', ')}`);
   }
   console.log(`  at the worst: ${worst.knots.toFixed(1)} kt from its speed, ${worst.deg.toFixed(2)} deg from its path, ${feet(worst.low)} ft above the ground at the lowest`);
@@ -321,7 +322,7 @@ test('at the raised ends, and two more over high ground, every airplane on each 
 // ---- the Worker's other answers ----
 
 test('the Worker: a kind it does not know is refused and the flight there is goes on; over the flat test field a cruise and a final start too; controls sent with the "fly" are the flight\'s', async () => {
-  const w = await worker('weh'), F4C = LIST[0].aircraft;
+  const w = await worker('weh');
   const { reply: parked } = await w.fly(F4C, home);
   await assert.rejects(w.request({ type: 'fly', aircraft: 'f4c', start: sent(home.at), kind: 'hover' }), /unknown start: hover/);
   await w.request({ type: 'controls', controls: {} });   // the flight before is still there
@@ -340,7 +341,7 @@ test('the Worker: a kind it does not know is refused and the flight there is goe
 // ---- the ground under the whole path ----
 
 test('at all 54 ends the ground under the final, every 5 m from the start to the runway\'s end, is 48 ft or more below the path for each mile to go', async () => {
-  const source = hawaii({ most: 400 }), F4C = LIST[0].aircraft, close = [];
+  const source = hawaii({ most: 400 }), close = [];
   for (const end of ends) {
     const want = await expected(source, end, 'final', F4C), { at } = want, dist = FINAL.backNm * NM;
     let least = { spare: Infinity };

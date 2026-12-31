@@ -114,7 +114,7 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   assert.match(main, /try \{ choice = localStorage\.getItem\(AIRCRAFT_KEY\); flown = localStorage\.getItem\(FLOWN_KEY\); \} catch/);
   // Since 0.0.61 (milestone 6.5, pull request 2; #139): Random draws one of the list (src/sim/aircraft/list.js, aircraftOf), never the one flown before.
   // Since 0.0.67 (milestone 7.1, pull request 3) at each New flight, and a pick reloads nothing: only an update does.
-  assert.match(main, /let aircraft = aircraftOf\(choice, flown\);/, 'parked at launch: the saved choice, the one Random draws, or the first in the list');
+  assert.match(main, /let aircraft = aircraftOf\(choice, flown\);/, 'parked at launch: the saved choice, the one Random draws, or the F-4C');
   assert.match(main, /await newFlight\(first \? aircraft : aircraftOf\(choice, flown\), nextStart\(\), kind\);/, 'and at each New flight the choice as it is then');
   assert.match(main, /flown = aircraft\.model;\s*try \{ localStorage\.setItem\(FLOWN_KEY, flown\); localStorage\.setItem\(START_FLOWN_KEY, kindFlown\); \} catch/, 'what is flown is kept, for the next draw');
   assert.deepEqual([...main.matchAll(/.*location\.reload\(\).*/g)].map((m) => m[0].includes('updateAccepted')), [true], 'the page is reloaded for an update alone');
@@ -128,7 +128,8 @@ test('the app flies the airplane picked from the one list, and the Worker\'s lis
   // Version 0.0.52 (milestone 5, pull request 7): the F-4C and the P-51D. Version 0.0.56 (milestone 6, pull request 6): and the KC-135R.
   // Version 0.0.65 (milestone 7, pull request 5): and the B-26B.
   // Version 0.0.69 (milestone 8, pull request 6): and the F-35A.
-  assert.deepEqual(Object.keys(AIRCRAFT), ['f4c', 'p51d', 'kc135r', 'b26b', 'f35a']);
+  // Version 0.0.81: oldest to youngest.
+  assert.deepEqual(Object.keys(AIRCRAFT), ['b26b', 'p51d', 'f4c', 'kc135r', 'f35a']);
   assert.equal(AIRCRAFT.f4c, F4C);
   assert.equal(AIRCRAFT.p51d, P51D);
   assert.equal(AIRCRAFT.kc135r, KC135R);

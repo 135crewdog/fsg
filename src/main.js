@@ -67,7 +67,7 @@ function refresh() {
 
 // ---- the flight on screen, and the game in its Worker ----
 // `choice` is the pilot's on the menu's Airplane tab, kept between visits (milestone 3 re-planned, pull request 2): an
-// airplane of the one list (src/sim/aircraft/list.js) by its model name, the first in it if nothing is saved or the saved
+// airplane of the one list (src/sim/aircraft/list.js) by its model name, the F-4C if nothing is saved or the saved
 // one is no longer there, or Random (milestone 6.5, pull request 2; #139). `aircraft` is the airplane parked, paused or
 // flying. They part when the pilot picks another: a pick changes nothing until New flight, which flies the choice
 // (milestone 7.1, pull request 3; to 0.0.66 a pick reloaded the app). Random draws at each New flight, never the airplane
@@ -75,7 +75,7 @@ function refresh() {
 const AIRCRAFT_KEY = 'fsg.aircraft';
 const FLOWN_KEY = 'fsg.aircraftFlown';
 let choice = null, flown = null;
-try { choice = localStorage.getItem(AIRCRAFT_KEY); flown = localStorage.getItem(FLOWN_KEY); } catch { /* storage may be blocked: the first in the list */ }
+try { choice = localStorage.getItem(AIRCRAFT_KEY); flown = localStorage.getItem(FLOWN_KEY); } catch { /* storage may be blocked: the F-4C */ }
 let aircraft = aircraftOf(choice, flown);
 if (choice !== RANDOM.model) choice = aircraft.model;
 const launchedWith = choice;   // the choice the airplane parked at launch was made for

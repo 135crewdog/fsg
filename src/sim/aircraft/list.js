@@ -5,7 +5,7 @@
 // (tests/app.test.js). No DOM code: the Worker imports it too.
 //
 // The pilot's choice is kept between visits as the airplane's `model` (its JSBSim name, `f4c`). A saved name that
-// is not in the list (an airplane since taken out, or nothing saved) gives the first.
+// is not in the list (an airplane since taken out, or nothing saved) gives the F-4C, `DEFAULT`.
 //
 // Since version 0.0.28 the list is one airplane, the F-4C (the owner, 28 November 2026: "So, we have a picker but
 // only one plane to pick. That's fine."). JSBSim's C172 and the NASA F-4C have left it: a choice saved for either
@@ -28,6 +28,10 @@
 // once at the start and shown as what was drawn (Reasoned, from memory; the plan, section 1).
 // Since version 0.0.67 (milestone 7.1, docs/milestones/7.1.md, pull request 3) it draws at each New flight, never the
 // airplane just flown, and an airplane is changed without a reload.
+//
+// Since version 0.0.81 the list is oldest to youngest, then Random (the owner, 31 December 2026), by the year of the
+// version in the game: the B-26B 1942, the P-51D 1944, the F-4C 1963, the KC-135R 1984 and the F-35A 2016 (to 0.0.80 in
+// the order they were built here, the F-4C first). The F-4C is still what a new install gets, by name and not by place.
 import { drawOne } from '../draw.js';
 import { B26B } from './b26b.js';
 import { F35A } from './f35a.js';
@@ -35,12 +39,15 @@ import { F4C } from './f4c.js';
 import { KC135R } from './kc135r.js';
 import { P51D } from './p51d.js';
 
-/** The picker's list, first to last: each airplane's settings (src/sim/aircraft/) and the name the pilot reads. */
+/** What a new install flies, and what a saved name that is not in the list gives. */
+export const DEFAULT = F4C;
+
+/** The picker's list, oldest airplane to youngest: each airplane's settings (src/sim/aircraft/) and the name the pilot reads. */
 export const LIST = Object.freeze([
-  Object.freeze({ aircraft: F4C, name: 'F-4C' }),
-  Object.freeze({ aircraft: P51D, name: 'P-51D' }),
-  Object.freeze({ aircraft: KC135R, name: 'KC-135R' }),
   Object.freeze({ aircraft: B26B, name: 'B-26B' }),
+  Object.freeze({ aircraft: P51D, name: 'P-51D' }),
+  Object.freeze({ aircraft: F4C, name: 'F-4C' }),
+  Object.freeze({ aircraft: KC135R, name: 'KC-135R' }),
   Object.freeze({ aircraft: F35A, name: 'F-35A' }),
 ]);
 
@@ -50,8 +57,8 @@ export const nameOf = (aircraft) => LIST.find((one) => one.aircraft === aircraft
 /** The same airplanes by their model name, as the Worker is asked for them ("fly", { aircraft: model }). */
 export const BY_MODEL = Object.freeze(Object.fromEntries(LIST.map(({ aircraft }) => [aircraft.model, aircraft])));
 
-/** The airplane for a saved model name: that one if it is in the list, and otherwise the first. */
-export const aircraftFor = (model) => (typeof model === 'string' && Object.hasOwn(BY_MODEL, model) ? BY_MODEL[model] : LIST[0].aircraft);
+/** The airplane for a saved model name: that one if it is in the list, and otherwise the F-4C. */
+export const aircraftFor = (model) => (typeof model === 'string' && Object.hasOwn(BY_MODEL, model) ? BY_MODEL[model] : DEFAULT);
 
 /** The picker's last option, a choice and not an airplane: kept as this, and an airplane drawn from the list at each New flight. */
 export const RANDOM = Object.freeze({ model: 'random', name: 'Random' });

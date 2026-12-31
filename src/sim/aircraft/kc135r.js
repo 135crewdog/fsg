@@ -4,7 +4,7 @@
 // setting is.
 //
 // Flown headless in the air (tests/kc135r.test.js) since pull request 4 and on its wheels (tests/kc135r-ground.test.js)
-// since pull request 5. In the app's list (src/sim/aircraft/list.js), third, since version 0.0.56 (pull request 6),
+// since pull request 5. In the app's list (src/sim/aircraft/list.js) since version 0.0.56 (pull request 6),
 // wearing the owner's model (models/kc135r.glb), with its throttle's detent at 60% N1 and the HUD's power as N1, per cent
 // (tests/kc135r-app.test.js).
 import { WINGS_CRASH_FPM } from '../rules.js';
