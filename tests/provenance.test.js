@@ -27,8 +27,8 @@ test('every copied file is still the copy on record', () => {
     // (A byte-for-byte copy has nothing added at its top: it is the original at that commit, held by its hash below.)
     if (item.commit) {
       assert.match(item.commit, /^[0-9a-f]{40}$/, `${file}: the commit it was last brought up to is on record`);
-      assert.ok(item.how === 'byte for byte' || readFileSync(join(ROOT, file), 'utf8').split('\n').slice(0, 6).join('\n').includes(`commit ${item.commit.slice(0, 7)}`) || file.endsWith('.webmanifest'),
-        `${file} names commit ${item.commit.slice(0, 7)} at its top (a manifest is JSON and cannot)`);
+      assert.ok(item.how === 'byte for byte' || readFileSync(join(ROOT, file), 'utf8').split('\n').slice(0, 6).join('\n').includes(`commit ${item.commit.slice(0, 7)}`) || /\.(webmanifest|glb)$/.test(file),
+        `${file} names commit ${item.commit.slice(0, 7)} at its top (a manifest is JSON and a model is binary, and cannot; models/CREDITS.md names a model's)`);
     }
     if (item.how === 'adapted') continue;   // rewritten for FSG on purpose; it says at its top where it came from
     if (item.how === 'rebuilt') continue;   // a binary rebuilt here from changed sources; jsbsim/tests/build.test.js and the rebuild workflow guard it

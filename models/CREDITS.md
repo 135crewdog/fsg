@@ -22,9 +22,9 @@ It wears FlightGear's own default paint and registration. It was the stand-in fo
 
 The owner's own model, built in Blender with Claude in his Wings project, from his reference photos and drawings. Its Blender file, `f4c.blend`, is in the owner's Google Drive.
 
-It is painted as a USAF F-4C in Southeast Asia camouflage, loosely Robin Olds's jet.
+It is painted as Colonel Robin Olds's F-4C, 64-0829, "SCAT XXVII", in Southeast Asia camouflage.
 
-This file is Wings' `models/f4c.glb` (135crewdog/wings, commit `6d689b7`; it last changed there in `9006d56`), byte for byte: `provenance.json` holds its fingerprint, and `tests/model.test.js` checks it. Nothing was changed for FSG.
+It came from Wings, `models/f4c.glb` (135crewdog/wings, commit `6d689b7`; it last changed there in `9006d56`), and to version 0.0.83 was that file byte for byte; `provenance.json` keeps its fingerprint as the record of where this one came from. Since version 0.0.84 (31 December 2026; milestone 9, pull request 4) it is the owner's own export of 31 December 2026 (SHA-256 `b813a5fe926d60269266ec862b842b4abe89571a86211486d1d4fb85269dc29d`), which Wings does not have: the wing root's underside closed to the belly, and repainted, the camouflage after the Afterburner Decals four-view on Cybermodeler, the decals by the owner's artist. Its moving parts, wheels and engine exits are as they were.
 
 It has been the airplane on screen since version 0.0.19 (milestone 3, pull request 8). The F-4C built from NASA data wore it from then, and the F-4C on the simple physics from version 0.0.24; since version 0.0.28 that F-4C is the one airplane in the app, and this is its model. (The NASA F-4C, set aside in `archive/f4c-nasa/`, still has its row in the model's checks there.)
 

@@ -54,10 +54,12 @@ export const FILES = [
     .map((f) => adapted('wings', f, f, AT_WINGS_0_0_62.includes(f) ? WINGS_0_0_62 : undefined)),
   // The reader the model tools and tests use, from Wings (milestone 2). It is the same at Wings' later commits.
   adapted('wings', 'models/glb.mjs'),
-  // The owner's F-4C, from Wings' main at 0.0.62 (milestone 3, pull request 4): his model as it is, bit for bit (it
-  // last changed in Wings at 9006d56); the handoff a model is built to (FSG's own version since milestone 2,
+  // The owner's F-4C, from Wings' main at 0.0.62 (milestone 3, pull request 4; it last changed in Wings at 9006d56): his
+  // model as it was, bit for bit, to 0.0.83. Since 0.0.84 (milestone 9, pull request 4) it is his own later export, which
+  // Wings does not have, so it is 'adapted': Wings' commit and hash stay as where it came from (the owner, 31 December
+  // 2026: "Keep the old hash as the record"), and models/CREDITS.md says so, as a model has no top to say it at. The handoff a model is built to (FSG's own version since milestone 2,
   // brought up to that commit); the script that measures a model; and the test that checks every model.
-  { ...copy('wings', 'models/f4c.glb'), at: WINGS_0_0_62 },
+  adapted('wings', 'models/f4c.glb', 'models/f4c.glb', WINGS_0_0_62),
   ...['docs/models.md', 'models/measure.mjs', 'tests/model.test.js'].map((f) => adapted('wings', f, f, WINGS_0_0_62)),
   // The afterburner plumes, from the same commit (milestone 3, pull request 9): Wings' plume, and the airplane on
   // screen that puts one at each engine's exit (FSG's own version since milestone 2, brought up to that commit).

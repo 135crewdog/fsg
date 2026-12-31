@@ -33,7 +33,6 @@ const IN = 0.0254;
 // file      the model.
 // aircraft  the game's settings for the JSBSim airplane it is the picture of.
 // kind      'built' for the game in a model chat, or a 'borrowed' stand-in made for another simulator: the budget differs (below).
-// from      if it was copied from an older project: where, as provenance.json has it. The copy must be byte for byte.
 // real      the real airplane's length and span, metres, and how close the model must be to each. With `lengthOf`, the
 //           length is that part's alone (the B-26B's published length leaves out its gun barrels) and the whole is reported.
 // asBuilt   a model whose travels are its rig's, not yet the real airplane's: the degrees in `motions` are what it was

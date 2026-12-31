@@ -78,10 +78,9 @@
     },
     "models/f4c.glb": {
       "from": "wings:models/f4c.glb",
-      "how": "byte for byte",
+      "how": "adapted",
       "original": "a536b9dd567429a323b912d82877bb3ab257a08daf5f378026983cfbf2dd2475",
-      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e",
-      "copy": "a536b9dd567429a323b912d82877bb3ab257a08daf5f378026983cfbf2dd2475"
+      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
     "docs/models.md": {
       "from": "wings:docs/models.md",

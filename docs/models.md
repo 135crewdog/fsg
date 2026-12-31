@@ -120,7 +120,7 @@ Two things about it are not as this page asks, and are on record, not fixed:
 
 ### The owner's F-4C, in the app
 
-`models/f4c.glb` is the owner's own F-4C, built in Blender with Claude in a Wings project chat: the same file as Wings', bit for bit, locked in `provenance.json`. `models/CREDITS.md` has its history. It is 17.70 m long and 11.70 m in span, 3,669 triangles, with one material and two textures of 1,024 pixels. It has been the airplane in the app since milestone 3, pull request 8 (version 0.0.19), its six motions following JSBSim's own positions of the parts (`src/sim/aircraft/f4c.js`, `surfaces`).
+`models/f4c.glb` is the owner's own F-4C, built in Blender with Claude in a Wings project chat. To 0.0.83 it was the same file as Wings'; since 0.0.84 it is his export of 31 December 2026 (milestone 9, pull request 4), mended and repainted, which Wings does not have. `provenance.json` keeps where it came from, and `models/CREDITS.md` has its history. It is 17.70 m long and 11.70 m in span, 3,693 triangles, with one material and two textures of 1,024 pixels. It has been the airplane in the app since milestone 3, pull request 8 (version 0.0.19), its six motions following JSBSim's own positions of the parts (`src/sim/aircraft/f4c.js`, `surfaces`).
 
 It has six motions, each one second, measured by `tests/model.test.js` and each exactly the travel this page asks:
 

@@ -1670,9 +1670,11 @@ if (part(11)) {
   // New flight with another airplane: from the tap until it flies. (Drawn in software here: the phone's time is the owner's.)
   const changes = [];
   const change = async (model) => {
-    const { flight } = await now(), from = Date.now();
+    // The airplane parked since the app opened flies the flight it is parked in, so its number stays (milestone 9, pull
+    // request 4: which airplane that is, in the lines with the network off, is Random's draw, and the wait timed out on it).
+    const { flight, aircraft } = await now(), parkedHere = (await pick.mode()) === 'start' && aircraft === model, from = Date.now();
     await k.click('#new-flight');
-    const flew = await k.waitForFunction(([was, m]) => window.fsg.mode === 'flying' && window.fsg.picture.flight !== was && window.fsg.picture.states > 0 && (m === 'random' || window.fsg.aircraft === m), [flight, model], { timeout: 10000, polling: 20 }).then(() => true, () => false);
+    const flew = await k.waitForFunction(([was, m, parked]) => window.fsg.mode === 'flying' && (parked || window.fsg.picture.flight !== was) && window.fsg.picture.states > 0 && (m === 'random' || window.fsg.aircraft === m), [flight, model, parkedHere], { timeout: 10000, polling: 20 }).then(() => true, () => false);
     changes.push(Date.now() - from);
     return flew && (await now()).same;
   };
