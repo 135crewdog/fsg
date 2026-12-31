@@ -7,7 +7,6 @@ import { readFileSync, statSync } from 'node:fs';
 import { bounds, poseAt, poseOf, readAccessor, readGlb, verticesUnder, worldMatrices } from '../models/glb.mjs';
 import { SPOILERS, engineExits, propellersOf, speedbrakeAt } from '../models/measure.mjs';
 import { Flight } from '../src/sim/game.js';
-import { sha256 } from '../tools/from-fdm.mjs';
 import { bytesOf, moduleWith } from './checkride/files.js';
 
 const here = (path) => new URL(`../${path}`, import.meta.url);
@@ -29,7 +28,7 @@ const REST = { gear: 1, flaps: 0, speedbrake: 0, elevator: 0.5, aileron: 0.5, ru
  * row (tests/model.test.js) and the NASA F-4C's (archive/f4c-nasa/tests/model.test.js) are each this and their own.
  */
 export const F4C_MODEL = Object.freeze({
-  file: 'models/f4c.glb', kind: 'built', from: 'wings:models/f4c.glb',
+  file: 'models/f4c.glb', kind: 'built',
   real: { name: 'an F-4C\'s', lengthM: 17.7, spanM: 11.7, lengthWithin: 0.02, spanWithin: 0.02 },
   textures: ['f4c_skin', 'f4c_skin_orm'], keys: 25,
   // The degrees are docs/models.md's, the real jet's. It rolls with an aileron that only goes down and the other wing's spoiler.
@@ -123,19 +122,6 @@ export function checkModel(model) {
   // has no airplane yet: the checks against the file join in when it does.
   const wears = (name, ...rest) => { if (aircraft) test(`${label}: ${name}`, ...rest); };
   const pixels = model.pixels ?? 1024;
-
-  if (model.from) {
-    it('"The file is Wings\' byte for byte, locked in provenance.json"', () => {
-      const record = JSON.parse(readFileSync(here('provenance.json'), 'utf8')).files[file], is = sha256(readFileSync(path));
-      assert.ok(record, 'it is in provenance.json');
-      assert.equal(record.from, model.from);
-      assert.equal(record.how, 'byte for byte');
-      assert.match(record.commit, /^[0-9a-f]{40}$/, 'the commit it was copied from is on record');
-      say(`sha256 ${is}; the original at ${record.from}, commit ${record.commit.slice(0, 7)}: ${record.original}`);
-      assert.equal(is, record.original, 'the file is the original, bit for bit');
-      assert.equal(record.copy, record.original);
-    });
-  }
 
   it(`the budget: under 2 MB and 50,000 triangles; ${model.kind === 'built' ? `one material${hubs.length ? ", the propeller discs' see-through one" : ''} and two textures at most` : 'a borrowed stand-in\'s four textures'}, of ${pixels.toLocaleString('en-US')} pixels at most`, () => {
     const budget = BUDGET[model.kind], bytes = statSync(path).size;

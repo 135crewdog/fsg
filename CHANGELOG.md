@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.84
+
+- The F-4C is the owner's finished model: new Southeast Asia camouflage and markings for Robin Olds's "SCAT XXVII", and the gap under its wing roots closed. It flies exactly as it did.
+
 ## 0.0.83
 
 - The B-26B is the owner's finished model: its olive paint a little mottled, and flaps, elevators and ailerons that move as far as the real airplane's. It flies exactly as it did.

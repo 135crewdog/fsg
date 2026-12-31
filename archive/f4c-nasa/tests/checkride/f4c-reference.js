@@ -71,7 +71,7 @@ export const LEFT_ENGINE_EXIT = { value: [-16.16, -2.17, 0.61], unit: WHEEL_UNIT
 export const RIGHT_ENGINE_EXIT = { value: [-16.16, 2.17, 0.61], unit: WHEEL_UNIT, source: WINGS, where: `${CARD}, nozzles_ft[1]` };
 /**
  * The middle of the two speedbrake panels, fully open, on the centreline: where their drag acts. Measured from the
- * owner's model (models/f4c.glb, the same file as Wings') by models/measure.mjs; Wings' card has the same figure.
+ * owner's model (models/f4c.glb, to 0.0.83 the same file as Wings') by models/measure.mjs; Wings' card has the same figure.
  * tests/model.test.js holds this number to the model, and the aircraft file's speedbrake point to it (pull request 7).
  */
 export const SPEEDBRAKE_PANELS = { value: [-5.99, 0, 2.49], unit: WHEEL_UNIT, source: WINGS, where: `models/f4c.glb, measured by models/measure.mjs (speedbrakeAt); ${CARD}, speedbrake_ft` };
