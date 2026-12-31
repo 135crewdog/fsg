@@ -73,7 +73,7 @@ export const F35A = {
   /**
    * The afterburner plume (src/render/plume.js), one, lit by `afterburner` above; the F-4C's settings say what each number is.
    *   exits     the middle of the engine's exit, the nozzle's lip, ft forward, right and down from the centre
-   *             of gravity: the model's, as models/measure.mjs finds it (docs/models.md). tests/plume.test.js holds it to the
+   *             of gravity: the model's, as models/measure.mjs finds it (docs/models.md). tests/f35a-app.test.js holds it to the
    *             model within an inch.
    *   radiusFt  half of the exit's 2.73 ft
    *   flame     the F135's, by the plan (section 4, "Plume"): from two DVIDS photographs at dusk, pale pink-orange, whiter
