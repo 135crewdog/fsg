@@ -3003,18 +3003,19 @@ if (part(19)) {
       const button = () => p.evaluate(() => { const b = document.getElementById('recenter'); return { says: b.textContent, colour: getComputedStyle(b).backgroundColor, fits: b.scrollWidth <= b.clientWidth }; });
       const plain = await button(), GREEN = 'rgb(52, 199, 89)';
       // Each time its words are set, written down with the time and the colour: a tap, a second one while it is green, and grey again.
+      // A 1.2 s timer of the test's own is set at the second: drawing in software holds up every timer here, and it as much as the app's.
       const sets = await p.evaluate(() => new Promise((done) => {
         const b = document.getElementById('recenter'), sets = [];
         const watch = new MutationObserver(() => {
           sets.push({ at: performance.now(), says: b.textContent, colour: getComputedStyle(b).backgroundColor });
           if (sets.length === 1) setTimeout(() => b.click(), 500);
-          if (b.textContent === 'Recenter' || sets.length > 5) { watch.disconnect(); done(sets); }
+          if (sets.length === 2) setTimeout(() => { watch.disconnect(); done(sets); }, 1200);
         });
         watch.observe(b, { childList: true });
         b.click();
       }));
       const [first, second, last] = sets, lasted = last?.at - second?.at;
-      check(sets.length === 3 && [first, second].every((s) => s.says === 'Recentered ✓' && s.colour === GREEN) && last.colour === plain.colour && plain.says === 'Recenter' && lasted > 1150 && lasted < 1500, `${name}: Recenter is green while it says "Recentered ✓", a second tap starts the time again, and it is grey 1.2 s after that`, `tapped again ${(second?.at - first.at).toFixed(0)} ms on, grey ${lasted.toFixed(0)} ms later`);
+      check(sets.length === 3 && [first, second].every((s) => s.says === 'Recentered ✓' && s.colour === GREEN) && last.colour === plain.colour && plain.says === 'Recenter' && lasted > 1150, `${name}: Recenter is green while it says "Recentered ✓", a second tap starts the time again, and it is grey 1.2 s after that`, `tapped again ${(second?.at - first.at).toFixed(0)} ms on, grey ${lasted.toFixed(0)} ms later`);
       await p.click('#recenter');
       const said = await p.waitForFunction(() => document.getElementById('recenter').textContent === 'Recentered ✓', null, { polling: 20 }).then(button, button);
       check(said.fits && said.colour === GREEN, `${name}: "Recentered ✓" fits its button`, said.colour);
