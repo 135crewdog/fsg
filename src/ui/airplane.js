@@ -1,6 +1,6 @@
 // What the menu's Airplane tab says and where its arrows go. New in FSG (milestone 7.1, pull request 4:
 // docs/milestones/7.1.md, "The layout, as judged"): the airplanes of the one list and then Random, a card for each. An
-// airplane's name, its two speeds, the line on its paint and its model's credit are its own settings' (`tab`,
+// airplane's name, its two speeds, the line on what it is and how it is painted, and its model's credit are its own settings' (`tab`,
 // src/sim/aircraft/); the flap settings the speeds are at are the settings' too: rotate, or a taildragger's takeoff, at
 // the takeoff setting, and approach at the last. An airplane with no flap settings, the F-35A, whose FCS moves them, has
 // its speeds alone (milestone 8, pull request 6). No page code, so tests/airplane-tab.test.js reaches all of it;

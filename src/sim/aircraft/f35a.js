@@ -143,10 +143,10 @@ export const F35A = {
   starts: { cruiseKt: 350 },
   /**
    * What the menu's Airplane tab says of it (src/ui/airplane.js), as the F-4C's: his own two speeds, with no flap setting
-   * beside them, since the FCS has the flaps. The line on its paint is the stand-in's, whose tails read EG, 33FW
+   * beside them, since the FCS has the flaps. What it is, is #220's (31 December 2026); how it is painted is the stand-in's, whose tails read EG, 33FW
    * and 08-0747 (models/CREDITS.md): "like the P-51, the line should match the model" (the owner, 24 December 2026; 0.0.69 had
-   * the 65th Aggressor Squadron's splinter, the paint his own model will wear). The credit is the stand-in's.
+   * the 65th Aggressor Squadron's splinter, the paint his own model will wear, #213). The credit is the stand-in's.
    */
-  tab: { name: 'F-35A Lightning II', rotate: 150, approach: 150, paint: 'Painted as a jet of the 33rd Fighter Wing, Eglin.',
+  tab: { name: 'F-35A Lightning II', rotate: 150, approach: 150, paint: 'Low-observable multirole fighter with fly-by-wire flight controls. Painted as a jet of the 33rd Fighter Wing, Eglin.',
     credit: 'Model: Yi Tsung Lee, CC BY 4.0' },
 };

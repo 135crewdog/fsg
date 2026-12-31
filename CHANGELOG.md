@@ -2,6 +2,12 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.80
+
+- The Airplane tab says what each airplane is as well as how it is painted, and its card is as tall as its words need.
+- In Settings, the small print is at the foot of the screen.
+- The menu's buttons are evenly spaced, and Recenter turns green while it says it is done.
+
 ## 0.0.79
 
 - A Final start aims 1,000 ft down the runway, as a real glideslope does, and keeps 48 ft for each mile to go above the ground, all the way in from 2 miles. It is 3° wherever that clears; Bradshaw 27 and Wheeler 06 are a little steeper.

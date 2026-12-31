@@ -193,14 +193,14 @@ button:active { opacity: 0.6; }
 #tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.9); color: #1c1c1e; }
 #dot { position: absolute; right: 14px; top: 17px; width: 10px; height: 10px; border-radius: 5px; background: #ff3b30; }
 /* the status line: a bold title over plain words, in what height is left; the long ones in smaller type, from the left */
-#status { flex: 1; min-height: 0; margin: 0 6px; display: flex; flex-direction: column; justify-content: center; font-size: 15px; line-height: 18px; text-align: center; }
+#status { flex: 1; min-height: 0; margin: 0 6px 6px; display: flex; flex-direction: column; justify-content: center; font-size: 15px; line-height: 18px; text-align: center; }
 #status b { font-size: 17px; line-height: 21px; }
 #status b:empty { display: none; }
-#status[data-long] { display: block; font-size: 12px; line-height: 14px; text-align: left; margin: 3px 6px 0 8px; }
+#status[data-long] { display: block; font-size: 12px; line-height: 14px; text-align: left; margin: 3px 6px 6px 8px; }
 #status[data-long] b:not(:empty) { display: block; font-size: inherit; line-height: inherit; }
-#column .btn { width: auto; height: 44px; flex: none; margin: 0 6px; padding: 0; }
-#column #resume { margin: 6px 6px 10px; }   /* New flight ends a paused flight: a little farther from Resume than the rest */
-#column #new-flight { margin-bottom: 6px; }
+/* 6 points over each button and under the last (the owner, 31 December 2026; to 0.0.79 New flight stood 10 from Resume, and Recenter touched the status line's place) */
+#column .btn { width: auto; height: 44px; flex: none; margin: 0 6px 6px; padding: 0; }
+#recenter.done { background: #34c759; }   /* "Recentered ✓", for as long as it says so: the switches' green (the owner, 31 December 2026) */
 
 /* Map */
 .map { border-radius: 14px; overflow: hidden; background: #18466f; }
@@ -216,14 +216,15 @@ button:active { opacity: 0.6; }
 .map .about { position: absolute; left: 10px; right: 10px; bottom: 6px; margin: 0; font-size: 11px; color: rgba(255, 255, 255, 0.75); pointer-events: none; }
 #tab-map[data-empty] :is(#map, #zoom, #photos) { visibility: hidden; }   /* before Hawaii is on the device: plain sea */
 
-/* Airplane: the space the airplane turns in (the picture is behind the menu), and the card under it, 128 points tall, an arrow at each end */
+/* Airplane: the space the airplane turns in (the picture is behind the menu), and the card under it, as tall as its words need and 128 points at
+   the least (since 0.0.80, whose lines are up to three rows long, #220; to 0.0.79 always 128), an arrow at each end */
 #tab-airplane { display: flex; flex-direction: column; }
 #airplane-space { flex: 1; min-height: 0; display: grid; place-items: center; }
 #airplane-random { margin: 0; font-size: 130px; font-weight: 700; line-height: 1; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
-#airplane { position: relative; z-index: 1; height: 128px; flex: none; display: flex; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); text-align: center; }
+#airplane { position: relative; z-index: 1; box-sizing: border-box; min-height: 128px; flex: none; display: flex; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); text-align: center; }
 #airplane > button { width: 56px; flex: none; padding: 0; background: rgba(255, 255, 255, 0.1); display: grid; place-items: center; }
 #airplane svg { width: 12px; height: 20px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
-#airplane > div { flex: 1; min-width: 0; padding: 6px 4px 0; }
+#airplane > div { flex: 1; min-width: 0; padding: 6px 4px; }
 #airplane h2 { margin: 0; font-size: 20px; line-height: 24px; }
 #airplane p { margin: 0; font-size: 14px; line-height: 18px; }
 #airplane .about { font-size: 11px; line-height: 14px; color: #aeaeb2; text-shadow: none; }
@@ -233,7 +234,8 @@ button:active { opacity: 0.6; }
 #airplane-speeds dd { margin: 0; font-weight: 600; }
 
 /* Settings: a list on the left, its rows 50 points tall and each all one switch, as in iOS Settings, or for Start all one
-   pop-up menu, its choice in grey with iOS's two small chevrons; small print on the right. Six rows end 306 points down
+   pop-up menu, its choice in grey with iOS's two small chevrons. In the space on the right, the update offer at the top and the small print
+   at the foot (the owner, 31 December 2026; to 0.0.79 under the offer). Six rows end 306 points down
    on an iPhone 16, and a seventh would fit. */
 #tab-settings { display: flex; gap: 8px; align-items: flex-start; }
 #panel .list { position: relative; z-index: 1; width: 260px; flex: none; border-radius: 14px; overflow: hidden; background: rgba(28, 28, 30, 0.88); }
@@ -249,8 +251,10 @@ button:active { opacity: 0.6; }
 .list i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 27px; height: 27px; border-radius: 14px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); transition: transform 0.2s; }
 .list [aria-checked="true"] i { background: #34c759; }
 .list [aria-checked="true"] i::after { transform: translateX(20px); }
-#about { flex: 1; min-width: 0; margin-top: 60px; text-align: center; }
-#about .btn { min-height: 44px; padding: 10px 8px; margin-bottom: 10px; line-height: 21px; }
+#about { flex: 1; min-width: 0; align-self: stretch; padding-top: 60px; display: flex; flex-direction: column; text-align: center; }
+#about .about { margin-top: auto; }
+body:has(#dev:not([hidden])) #about { padding-bottom: 76px; }   /* the debug overlay lies along the foot: over its three lines and a fault's */
+#about .btn { min-height: 44px; padding: 10px 8px; line-height: 21px; }
 
 /* the rotate screen: iOS ignores orientation lock, so portrait gets this */
 #rotate {

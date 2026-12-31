@@ -2977,6 +2977,7 @@ if (part(19)) {
         DeviceOrientationEvent.requestPermission = () => { window.asked.push('motion'); return Promise.resolve(window.answer); };
         if (navigator.wakeLock) navigator.wakeLock.request = () => { window.asked.push('wake lock'); return Promise.reject(new Error('none here')); };
       });
+      await p.addInitScript(madeUpDevice);   // Recenter waits for the device's next reading
       await p.goto(base);
       await on(p).ready();
       await fits(p, 'ready');
@@ -2996,8 +2997,47 @@ if (part(19)) {
       check(await on(p).fly(), `${name}: allowed at the next tap, it flies`);
       await p.click('#pause');
       await fits(p, 'paused');
-      await p.evaluate(() => { document.getElementById('recenter').textContent = 'Recentered ✓'; });
-      check(await p.evaluate(() => { const b = document.getElementById('recenter'); return b.scrollWidth <= b.clientWidth; }), `${name}: "Recentered ✓" fits its button`);
+      // The four lines of 0.0.80 (the owner, 31 December 2026): the column's gaps, Recenter's green, the cards, and the small print.
+      const gaps = await p.evaluate(() => { const r = (id) => document.getElementById(id).getBoundingClientRect(), [s, a, b, c, all] = ['status', 'recenter', 'resume', 'new-flight', 'column'].map(r); return [a.top - s.bottom, b.top - a.bottom, c.top - b.bottom, all.bottom - c.bottom]; });
+      check(gaps.every((gap) => Math.abs(gap - 6) < 0.1), `${name}: over Recenter, Resume and New flight and under it, the gaps are all 6 points`, gaps.map((gap) => gap.toFixed(1)).join(', '));
+      const button = () => p.evaluate(() => { const b = document.getElementById('recenter'); return { says: b.textContent, colour: getComputedStyle(b).backgroundColor, fits: b.scrollWidth <= b.clientWidth }; });
+      const plain = await button(), GREEN = 'rgb(52, 199, 89)';
+      // Each time its words are set, written down with the time and the colour: a tap, a second one while it is green, and grey again.
+      const sets = await p.evaluate(() => new Promise((done) => {
+        const b = document.getElementById('recenter'), sets = [];
+        const watch = new MutationObserver(() => {
+          sets.push({ at: performance.now(), says: b.textContent, colour: getComputedStyle(b).backgroundColor });
+          if (sets.length === 1) setTimeout(() => b.click(), 500);
+          if (b.textContent === 'Recenter' || sets.length > 5) { watch.disconnect(); done(sets); }
+        });
+        watch.observe(b, { childList: true });
+        b.click();
+      }));
+      const [first, second, last] = sets, lasted = last?.at - second?.at;
+      check(sets.length === 3 && [first, second].every((s) => s.says === 'Recentered ✓' && s.colour === GREEN) && last.colour === plain.colour && plain.says === 'Recenter' && lasted > 1150 && lasted < 1500, `${name}: Recenter is green while it says "Recentered ✓", a second tap starts the time again, and it is grey 1.2 s after that`, `tapped again ${(second?.at - first.at).toFixed(0)} ms on, grey ${lasted.toFixed(0)} ms later`);
+      await p.click('#recenter');
+      const said = await p.waitForFunction(() => document.getElementById('recenter').textContent === 'Recentered ✓', null, { polling: 20 }).then(button, button);
+      check(said.fits && said.colour === GREEN, `${name}: "Recentered ✓" fits its button`, said.colour);
+      await p.click('#to-airplane');
+      const cards = [];
+      for (const model of Object.keys(CARDS)) {
+        cards.push(await p.evaluate((model) => { const card = document.getElementById('airplane'), words = card.querySelector(':scope > div'), last = [...words.children].filter((el) => el.textContent).at(-1); return { model, tall: card.offsetHeight, words: last.getBoundingClientRect().bottom - card.getBoundingClientRect().top, cut: words.scrollHeight > words.clientHeight }; }, model));
+        await p.click('#airplane-next');
+      }
+      check(cards.every((c) => c.words <= c.tall && !c.cut && c.tall >= 128) && cards.at(-1).tall === 128, `${name}: each card is as tall as its words, Random's 128 points as before`, cards.map((c) => `${c.model} ${c.words.toFixed(0)} of ${c.tall}`).join(', '));
+      await p.click('#to-settings');
+      for (const [offered, overlay] of [[false, false], [true, false], [false, true], [true, true]]) {
+        const at = await p.evaluate(([offered, overlay]) => {
+          document.getElementById('update').hidden = !offered;
+          if ((document.getElementById('dev-switch').getAttribute('aria-checked') === 'true') !== overlay) document.getElementById('dev-switch').click();
+          const r = (sel) => document.querySelector(sel).getBoundingClientRect(), print = r('#about .about'), list = r('#switches'), column = r('#column'), dev = r('#dev'), update = r('#update');
+          return { under: r('#panel').bottom - print.bottom, off: (print.left + print.right) / 2 - (list.right + column.left) / 2, clear: Math.min(print.left - list.right, column.left - print.right), offer: offered ? print.top - update.bottom : null, offerTop: offered ? update.top : null, overlay: overlay ? dev.top - print.bottom : null };
+        }, [offered, overlay]);
+        check((overlay ? at.overlay > 0 : Math.abs(at.under) < 0.5) && Math.abs(at.off) < 0.5 && at.clear >= 0 && (!offered || at.offer > 0), `${name}: the small print is at the foot of Settings${overlay ? ', over the debug overlay' : ''}, centred between the switches and the column${offered ? ', an update offered over it' : ''}`, JSON.stringify(at));
+        if (shots) await p.screenshot({ path: join(shots, `print-${name.replace(' ', '-')}-${offered}-${overlay}.png`) });
+      }
+      await p.click('#dev-switch');
+      await p.click('#to-map');
       for (const ended of [{ reason: 'hard impact', closingFpm: 28888 }, { reason: 'water' }]) {
         await p.evaluate(async (why) => {
           const { status } = (await import('./src/ui/menu.js')).menuFor({ hawaii: {}, mode: 'crashed', ended: why });
