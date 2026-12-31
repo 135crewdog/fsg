@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.82
+
+- The KC-135R is the owner's redesigned model: fillet flaps at the wing roots and leading-edge flaps that come out with the main flaps, a rounder boom pod and engine inlets, dark spinners, a duller silver, and sharper lettering and nose art. It flies exactly as it did.
+
 ## 0.0.81
 
 - The Airplane tab goes from the oldest airplane to the youngest, then Random: B-26B, P-51D, F-4C, KC-135R, F-35A.
