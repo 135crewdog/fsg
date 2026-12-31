@@ -45,7 +45,7 @@ Rules for the motions:
 - **One motion may move many parts.** `gear` moves all three legs and every door. `flaps` moves every flap panel, leading and trailing edge. `aileron` moves both ailerons, and the spoilers too if the airplane rolls with them, as the F-4 does.
 - **A part belongs to one motion only.** The app runs all five at once, so two motions moving the same part would fight.
 - **A surface that is flap and aileron in one,** as the F-35's flaperons are, is two parts, so that each has one motion: a parent in `flaps`, with no mesh in a borrowed stand-in, that droops it, and its child in `aileron`, which has the skin and rolls the airplane from wherever the droop has put it.
-- **Frame rate:** set the scene to 24 frames per second and key frames 0, 12 and 24. Use linear interpolation between keys, so half way in time is half way in travel. The exporter may write a key for every frame; that is fine.
+- **Frame rate:** set the scene to 24 frames per second and key frames 0, 12 and 24. Use linear interpolation between keys, so half way in time is half way in travel. The exporter may write a key for every frame; that is fine. But Blender's sometimes repeats a key, about one export in four, so that a part stands still for one step and goes twice as far in the next: read the file back against the action and export again until they match (#212 has the script). `tests/model.test.js` fails a file with a stale key.
 - **The file's own resting pose doesn't matter.** The app sets all five motions before it draws anything, and the tools and tests pose the model the same way: gear down, flaps up, controls at 0.5 s.
 - **Deflections are the real airplane's.** Check them against the references; for the F-4C they are about: stabilator 21° trailing edge up to 9° down; ailerons 30° down, with the spoiler on the other wing up 45°; rudder 30° each way; trailing-edge flaps 60° and leading-edge flaps 30°; speedbrakes 60°.
 - The gear should take its whole second: doors opening first, legs swinging down after.
@@ -187,15 +187,15 @@ What `models/measure.mjs` finds on it, in feet forward, right and down from its 
 
 `models/b26b.glb` is the owner's own B-26B Marauder, "Flak-Bait", built in Blender with Claude in his model chat (milestone 7, pull request 2). Its Blender file, `B-26B.blend`, is in the owner's Drive, and exports with its own script, `b26fsg.py`, which bakes the motions from the model's rig: not File → Export. It is 21.64 m in span (71 ft 0 in); the airframe is 17.16 m long (56 ft 3 in, the published length), 18.28 m over the gun barrels; 3,644 triangles in 0.7 MB, with two textures of 1,024 pixels, the skin's one material and the propeller discs' see-through one. Its aircraft file came in pull request 3, and it is in the app since version 0.0.65 (pull request 5), fourth in the airplane picker.
 
-It has five motions, each one second, with a key for every frame at 24 frames a second. **It is taken as built** (the owner, 22 December 2026): the control travels are the rig's placeholders, and what the model wants corrected is on issue #173 for his next Blender session. The aircraft file uses the public figures; the picture plays these.
+It has five motions, each one second, with a key for every frame at 24 frames a second. Since 0.0.83 it is his export of 31 December 2026 (milestone 9, pull request 3), whose control travels are the public figures the aircraft file flies; the first export's were its rig's own, and it was taken as built (#173).
 
-| Motion | What it moves | Travel, as built | The real airplane's |
+| Motion | What it moves | Travel | From |
 |---|---|---|---|
 | `gear` | two main legs, the nose leg and its fork, and six doors | up and closed to down and locked: the doors open over the first quarter and stay open, the legs swing down over the rest, the nosewheel turning upright on the way | |
-| `flaps` | inboard and outboard flaps | 45° down | 40° (AN 01-35EB-1) |
-| `elevator` | the two elevators | 15° trailing edge down (forward stick) to 25° up (back stick) | 12° down, 20° up (NACA ARR L4K07) |
-| `aileron` | the two ailerons | 20° each way | 20° up, 15° down (the E&M manual by Johnsen) |
-| `rudder` | the rudder | 25° each way | 25° each way (NACA ARR L4K07) |
+| `flaps` | inboard and outboard flaps | 40° down | AN 01-35EB-1 |
+| `elevator` | the two elevators | 12° trailing edge down (forward stick) to 20° up (back stick) | NACA ARR L4K07 |
+| `aileron` | the two ailerons | 20° up, 15° down | the E&M manual by Johnsen |
+| `rudder` | the rudder | 25° each way | NACA ARR L4K07 |
 
 What `models/measure.mjs` finds on it, in feet forward, right and down from its origin:
 - **Its wheels.** With the gear down the airplane sits level on its tyres. The nosewheel is 17.70 ft ahead of the origin, 0.95 ft wide; each main wheel 1.51 ft behind it and 10.96 ft out, 1.58 ft wide. All three meet the ground 7.70 ft below it.

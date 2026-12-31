@@ -25,8 +25,8 @@ export const B26B = {
     'aircraft/simple/controls.xml',
   ],
   /**
-   * Its picture: the owner's own model, "Flak-Bait", built to docs/models.md and taken as built (milestone 7, pull
-   * request 2; models/CREDITS.md; what it wants corrected is issue #173), as the app's page finds it. Its three
+   * Its picture: the owner's own model, "Flak-Bait", built to docs/models.md (milestone 7, pull request 2; his export
+   * of 31 December 2026 since milestone 9, pull request 3; models/CREDITS.md), as the app's page finds it. Its three
    * tyres are the handoff's usual names (wheel_nose, wheel_left, wheel_right); its two propellers are
    * `propeller_left` and `propeller_right`, which the app turns together (src/render/aircraft.js).
    */
@@ -125,8 +125,8 @@ export const B26B = {
    * The model's moving parts (src/render/surfaces.js), as the F-4C's: JSBSim's own position of each part as the
    * shared control run leaves it. The angles are the aircraft file's travel: the elevator 12 degrees trailing edge
    * down (JSBSim's positive) to 20 up, the ailerons 17.5 each way (the left less the right: 35), the rudder 25 each
-   * way. Each plays the whole of the model's own motion, whose travels are its rig's (25 up and 15 down, 20 each
-   * way, 25, and 45 of flap: issue #173): "the picture plays the model's own motions" (the plan, section 2).
+   * way. Each plays the whole of the model's own motion, whose travels are the same since milestone 9's pull
+   * request 3, but that each of its ailerons goes 20 up and 15 down, as the real ones do (17.5 is their mean).
    */
   surfaces: {
     gear: { from: 'gear/gear-pos-norm', at: [0, 0.5, 1] },

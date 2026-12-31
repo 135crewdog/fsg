@@ -48,6 +48,35 @@ export const F4C_MODEL = Object.freeze({
   engines: 2,
 });
 
+/**
+ * How far a moving part goes from each key of its motion to the next: degrees for a turn, metres for a slide. Worked from
+ * the turn between the two keys itself (its sine and its cosine both), which reads a step of nothing as nothing where the
+ * cosine alone, in a file's single precision, reads some hundredths of a degree.
+ */
+export function keySteps(path, keys) {
+  return keys.slice(1).map((b, k) => {
+    const a = keys[k];
+    if (path !== 'rotation') return Math.hypot(...b.map((x, i) => x - a[i]));
+    const across = [a[3] * b[0] - b[3] * a[0] - a[1] * b[2] + a[2] * b[1], a[3] * b[1] - b[3] * a[1] - a[2] * b[0] + a[0] * b[2], a[3] * b[2] - b[3] * a[2] - a[0] * b[1] + a[1] * b[0]];
+    return 2 * Math.atan2(Math.hypot(...across), Math.abs(a.reduce((sum, x, i) => sum + x * b[i], 0))) * DEG;
+  });
+}
+
+/**
+ * The stale keys in a part's steps (keySteps), by key, counted from 0: a key the exporter repeated, so that the part stands
+ * still for one step and goes twice as far in the next (#212: about one of Blender's exports in four had one, on some
+ * part). It is a step of nothing, then one within a quarter of twice the step on each side of the pair that moves at all.
+ * A part that waits, or has arrived, is not one: it moves off at its own pace. (A stale last key has no step after it. It
+ * leaves the part a step short of its travel, which the checks of each surface's travel and of the tyres' places catch.)
+ */
+export function staleKeys(steps) {
+  const least = 1e-3;   // of a degree, or a metre: less is standing still
+  return steps.flatMap((step, k) => {
+    const next = steps[k + 1], beside = [steps[k - 1], steps[k + 2]].filter((s) => s > least);
+    return step < least && next > least && beside.length && beside.every((s) => Math.abs(next / (2 * s) - 1) <= 0.25) ? [k + 1] : [];
+  });
+}
+
 /** Every check of one row of the table (tests/model.test.js), each a test of its own. */
 export function checkModel(model) {
   const { file, aircraft, real, motions } = model, path = here(file);
@@ -181,6 +210,12 @@ export function checkModel(model) {
       assert.deepEqual([...new Set(animation.channels.map((c) => json.nodes[c.target.node].name))].sort(), [...partsOf(animation.name)].sort());
     }
     say(Object.keys(motions).map((motion) => `${motion}: ${partsOf(motion).length} part${partsOf(motion).length === 1 ? '' : 's'}`).join(', '));
+  });
+
+  it('no motion has a stale key: a part that stands still for one key and goes twice as far in the next (#212)', () => {
+    const stale = json.animations.flatMap((animation) => animation.channels.flatMap((channel) =>
+      staleKeys(keySteps(channel.target.path, readAccessor(glb, animation.samplers[channel.sampler].output))).map((key) => `${animation.name}: ${json.nodes[channel.target.node].name}, key ${key}`)));
+    assert.deepEqual(stale, [], 'the keys the exporter repeated');
   });
 
   it(`each motion moves the right way, about its hinge, to ${model.asBuilt ? 'the travel it was built with (the real airplane\'s is reported)' : 'the real airplane\'s travel'} within 0.5 degrees`, () => {

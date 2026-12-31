@@ -24,7 +24,7 @@ import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
-import { F4C_MODEL, checkModel } from './model-checks.js';
+import { F4C_MODEL, checkModel, keySteps, staleKeys } from './model-checks.js';
 
 const here = (path) => new URL(`../${path}`, import.meta.url);
 const IN = 0.0254;
@@ -134,27 +134,24 @@ const MODELS = [
     hinged: ['elevator', 'aileron', 'rudder', 'spoiler_left', 'spoiler_right'], engines: 4,
     pods: [1, 2, 3, 4].flatMap((n) => ['Nacelle', 'N1_Fan', 'Fan_Disc'].map((part) => `Engine${n}_${part}`)),   // the fan's blades are the fan's children
   },
-  // The owner's B-26B, "Flak-Bait" (milestone 7, pull request 2), built in his model chat and taken as built: what it wants
-  // corrected is kept on issue #173 for his next Blender session. The plan's lines (docs/milestones/7.md): span 71 ft and
-  // the airframe 56 ft 3 in long, each within 2%; the gun barrels reach past the airframe at both ends, and the length over
-  // them is reported. The control travels are the rig's placeholders, so the degrees here are the model's own, and the
-  // public ones are reported beside them: no line holds the model to them. Its two propellers' discs, 13 ft 6 in within 5%,
-  // have a see-through material of their own. Its airplane's file is pull request 3's (aircraft/b26b/): its wheels are this
-  // model's, within an inch, and its two thrust points are at the model's hubs (tests/b26b.test.js).
+  // The owner's B-26B, "Flak-Bait" (milestone 7, pull request 2), built in his model chat. The plan's lines (docs/milestones/7.md):
+  // span 71 ft and the airframe 56 ft 3 in long, each within 2%; the gun barrels reach past the airframe at both ends, and the
+  // length over them is reported. Since milestone 9's pull request 3 its control travels are the public figures the aircraft file
+  // flies (aircraft/b26b/): flaps 40 (AN 01-35EB-1), elevators 20 up and 12 down and the rudder 25 (NACA ARR L4K07), ailerons 20 up
+  // and 15 down (the E&M manual by Johnsen, docs/milestones/7-data.md). Its first export had its rig's own, 45, 25 and 15, and 20
+  // each way, and was taken as built (#173). Its two propellers' discs, 13 ft 6 in within 5%, have a see-through material of
+  // their own. Its wheels in the aircraft file are this model's, within an inch, and its two thrust points are at the model's
+  // hubs (tests/b26b.test.js).
   {
     file: 'models/b26b.glb', aircraft: B26B, kind: 'built',
     real: { name: 'a B-26B\'s (56 ft 3 in, without its guns)', lengthM: (56 * 12 + 3) * IN, spanM: 71 * 12 * IN, lengthWithin: 0.02, spanWithin: 0.02, lengthOf: 'airframe' },
     textures: ['B26_skin', 'B26_skin_orm'], keys: 25,
     motions: {
       gear: ['MLG_Door_In_L', 'MLG_Door_In_R', 'MLG_Door_Out_L', 'MLG_Door_Out_R', 'MLG_L', 'MLG_R', 'NLG', 'NLG_Door_L', 'NLG_Door_R', 'NLG_Fork'],
-      flaps: { Flap_Inbd_L: [[0, 0], [-1, 45]], Flap_Inbd_R: [[0, 0], [-1, 45]], Flap_Outbd_L: [[0, 0], [-1, 45]], Flap_Outbd_R: [[0, 0], [-1, 45]] },
-      elevator: { Elevator_L: [[-1, 15], [1, 25]], Elevator_R: [[-1, 15], [1, 25]] },
-      aileron: { Aileron_L: [[1, 20], [-1, 20]], Aileron_R: [[-1, 20], [1, 20]] },
+      flaps: { Flap_Inbd_L: [[0, 0], [-1, 40]], Flap_Inbd_R: [[0, 0], [-1, 40]], Flap_Outbd_L: [[0, 0], [-1, 40]], Flap_Outbd_R: [[0, 0], [-1, 40]] },
+      elevator: { Elevator_L: [[-1, 12], [1, 20]], Elevator_R: [[-1, 12], [1, 20]] },
+      aileron: { Aileron_L: [[1, 20], [-1, 15]], Aileron_R: [[-1, 15], [1, 20]] },
       rudder: { rudder: [[-1, 25], [1, 25]] },
-    },
-    asBuilt: {
-      flaps: '40 full (AN 01-35EB-1)', elevator: '20 up and 12 down (NACA ARR L4K07, a short wing)',
-      aileron: '20 up and 15 down (the E&M manual by Johnsen, docs/milestones/7-data.md)', rudder: '25 each way (NACA ARR L4K07)',
     },
     hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the B-26B\'s, 13 ft 6 in', diameterM: 13.5 * 12 * IN, within: 0.05, hubs: ['propeller_left', 'propeller_right'] },
   },
@@ -197,6 +194,26 @@ test('every model in models/ is in the table above, and models/CREDITS.md says w
   const credits = readFileSync(here('models/CREDITS.md'), 'utf8');
   for (const file of found) assert.ok(credits.includes(`## \`${file.slice('models/'.length)}\``), `${file} has its heading in models/CREDITS.md`);
   console.log(`  ${found.join(', ')}`);
+});
+
+test('the stale-key check can tell (#212): a made-up motion with a repeated key is caught; one that waits, and one that arrives early, is not', () => {
+  // The old B-26B export's rudder: steps of 2.083 degrees, then nothing, 4.167, and 2.083 again (its key 19).
+  const about = (axis, degrees) => { const half = degrees / 2 / 180 * Math.PI; return [...axis.map((x) => Math.fround(x * Math.sin(half))), Math.fround(Math.cos(half))]; };
+  const turning = (degrees) => keySteps('rotation', degrees.map((d) => about([0.6, 0, 0.8], d)));
+  const steady = Array.from({ length: 25 }, (_, k) => -25 + 50 * k / 24);
+  const repeated = (keys, ...at) => keys.map((d, k) => (at.includes(k) ? keys[k - 1] : d));
+  assert.deepEqual(turning(repeated(steady, 19)).slice(17, 21).map((d) => Number(d.toFixed(3))), [2.083, 0, 4.167, 2.083], 'the old rudder\'s steps');
+  assert.deepEqual(staleKeys(turning(repeated(steady, 19))), [19]);
+  assert.deepEqual(staleKeys(turning(repeated(steady, 23))), [23], 'the old KC-135R\'s rudder');
+  assert.deepEqual(staleKeys(turning(repeated(steady, 1))), [1], 'the first step');
+  assert.deepEqual(staleKeys(turning(repeated(steady, 4, 12))), [4, 12], 'two of them');
+  assert.deepEqual(staleKeys(keySteps('translation', repeated(steady, 9).map((d) => [0, d / 100, 0]))), [9], 'a part that slides');
+  // Not stale: steady; a door that waits half of the motion, then swings; one that is there by a quarter; one that waits,
+  // opens, waits and shuts; the KC-135R's leading-edge flaps, out between flaps 8 and 18.
+  const door = steady.map((_, k) => 90 * Math.max(0, k - 12) / 12), early = steady.map((_, k) => 90 * Math.min(1, k / 6));
+  const twice = steady.map((_, k) => (k < 3 ? 0 : k < 9 ? 15 * (k - 3) : k < 15 ? 90 : k < 21 ? 90 - 15 * (k - 15) : 0));
+  const leading = steady.map((_, k) => 105 * Math.min(1, Math.max(0, (50 * k / 24 - 8) / 10)));
+  for (const keys of [steady, door, early, twice, leading]) assert.deepEqual(staleKeys(turning(keys)), []);
 });
 
 for (const model of MODELS) checkModel(model);
