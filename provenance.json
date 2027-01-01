@@ -65,12 +65,6 @@
       "original": "3a02528c0c70e930cfe298b3a04423016831c8e55211675d799d807f1786bd62",
       "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
     },
-    ".github/dependabot.yml": {
-      "from": "wings:.github/dependabot.yml",
-      "how": "adapted",
-      "original": "0daf60f182970f97849e6e518c3d31f871c65f02958151c7443b06a25f583308",
-      "commit": "6d689b789fedb783d7ad6ae8cc990904a12fe32e"
-    },
     "models/glb.mjs": {
       "from": "wings:models/glb.mjs",
       "how": "adapted",

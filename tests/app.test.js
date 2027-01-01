@@ -425,9 +425,10 @@ test('losing focus pauses, as leaving the app does', () => {
   assert.match(code(main), /document\.addEventListener\('visibilitychange', \(\) => \{\s*if \(document\.hidden\) pause\(\);/);
 });
 
-test('Dependabot keeps the workflow tools current, and they are at least where Wings has them', () => {
-  const dependabot = read('.github/dependabot.yml').replace(/^#.*\n/gm, '');
-  assert.equal(dependabot, 'version: 2\nupdates:\n  - package-ecosystem: github-actions\n    directory: /\n    schedule:\n      interval: monthly\n    groups:\n      workflow-tools:\n        patterns: ["*"]\n    commit-message:\n      prefix: "Workflow tools"\n');
+// To 0.0.86 Dependabot's file was here too (Wings', 3fdad59), opening a pull request a month. The project was finished
+// on 1 January 2027 with nobody left to test and merge them, so the owner turned it off: the file is gone.
+test('no Dependabot, and the workflow tools are at least where Wings has them', () => {
+  assert.equal(existsSync(join(root, '.github/dependabot.yml')), false, 'Dependabot is off: the project is finished');
   const wings = { checkout: 7, 'setup-node': 7, 'configure-pages': 6, 'upload-pages-artifact': 5, 'deploy-pages': 5 };   // Wings at 3fdad59
   const used = readdirSync(join(root, '.github/workflows')).flatMap((f) => [...read(`.github/workflows/${f}`).matchAll(/uses: actions\/([\w-]+)@v(\d+)/g)].map((m) => [f, m[1], Number(m[2])]));
   for (const [name, least] of Object.entries(wings)) assert.ok(used.some(([, n]) => n === name), `${name} is used`);
