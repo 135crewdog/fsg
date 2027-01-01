@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.87
+
+- New canopy glass on all five airplanes: dark, with the blue sky in it. The F-35A's is coated, and its colour shifts from violet to rose to amber as it turns.
+
 ## 0.0.86
 
 - The F-35A is the owner's own model: an adversary jet of the 65th Aggressor Squadron in splinter paint. The Boards toe its rudders in, its tails move in a roll, and its card has no credit line. It stands on the real jet's wheels, a little nose up; in the air it flies exactly as it did.

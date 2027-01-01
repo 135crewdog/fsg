@@ -137,6 +137,15 @@ function mirroredSky(renderer) {
 // (white above, the ground's green below, at AMBIENT; getHemisphereLightIrradiance).
 export const ENVIRONMENT_LIGHT = 'iblIrradiance += getIBLIrradiance( geometryNormal );';
 export const AIRPLANE_LIGHT = 'irradiance += mix( fillBelow, fillAbove, 0.5 * inverseTransformDirection( geometryNormal, viewMatrix ).y + 0.5 );';
+// A coated canopy's sheen (the F-35A's; the owner's pick of 1 January 2027, "Living sheen"): the glass is its painted
+// colour where a pane faces the eye, `mid` as it turns away and `edge` where it is seen nearly edge-on. Which texels are
+// glass is in the model's own roughness and metalness picture: its red, which glTF leaves free there, is 0 on glass and
+// 255 elsewhere. The colours are an airplane's settings (`sheen`, src/sim/aircraft/); an airplane without them has none.
+export const SHEEN_AFTER = '#include <normal_fragment_maps>';
+const SHEEN = `
+  float sheenAway = 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 );
+  vec3 sheenColor = mix( mix( diffuseColor.rgb, sheenMid, smoothstep( 0.05, 0.4, sheenAway ) ), sheenEdge, smoothstep( 0.4, 0.8, sheenAway ) );
+  diffuseColor.rgb = mix( sheenColor, diffuseColor.rgb, texture2D( metalnessMap, vMetalnessMapUv ).r );`;
 const airplaneChunk = () => THREE.ShaderChunk.lights_fragment_maps.replace(ENVIRONMENT_LIGHT, AIRPLANE_LIGHT);
 
 function canvas(width, height) {
@@ -246,19 +255,25 @@ export function createWorld(scene, renderer) {
     /**
      * Lights an airplane's model (src/render/aircraft.js's, once loaded): each of its materials mirrors the drawn
      * sky and takes the fill for its own colour. The world's own surfaces keep the light from all round.
+     * `sheen`, if the airplane's settings have one, is its coated glass's two colours, { mid, edge }.
      */
-    lightAirplane(root) {
+    lightAirplane(root, sheen = null) {
       root.traverse((part) => {
         const material = part.material;
         if (!material?.isMeshStandardMaterial || mirror.materials.has(material)) return;
         material.envMap = mirror.texture;
         material.envMapIntensity = 1;
+        const coated = sheen && material.metalnessMap;
         material.onBeforeCompile = (shader) => {
           shader.uniforms.fillAbove = { value: fillAbove };
           shader.uniforms.fillBelow = { value: fillBelow };
           shader.fragmentShader = 'uniform vec3 fillAbove, fillBelow;\n' + shader.fragmentShader.replace('#include <lights_fragment_maps>', chunk);
+          if (!coated) return;
+          shader.uniforms.sheenMid = { value: new THREE.Color(sheen.mid) };
+          shader.uniforms.sheenEdge = { value: new THREE.Color(sheen.edge) };
+          shader.fragmentShader = 'uniform vec3 sheenMid, sheenEdge;\n' + shader.fragmentShader.replace(SHEEN_AFTER, SHEEN_AFTER + SHEEN);
         };
-        material.customProgramCacheKey = () => 'fsg-airplane-light';
+        material.customProgramCacheKey = () => (coated ? 'fsg-airplane-light-sheen' : 'fsg-airplane-light');
         material.needsUpdate = true;
         mirror.materials.add(material);
       });

@@ -33,6 +33,12 @@ export const F35A = {
    * were elsewhere: the aircraft file has this one's.
    */
   glb: './models/f35a.glb',
+  /**
+   * Its canopy's coating: the glass is painted dark violet, and goes to rose (`mid`) and then amber (`edge`) as a pane
+   * turns away from the eye (src/render/world.js, `lightAirplane`). The owner's pick of 1 January 2027, drawn from Air
+   * Force photographs of F-35As (DVIDS 8866715, 8866693, 9974898, 9974899). No other airplane has one.
+   */
+  sheen: { mid: 0x503946, edge: 0x68523c },
   /** Height of its centre of gravity above the ground when it stands on its three wheels, ft (read back from a parked flight). The model's tyres are 7.12 ft (the nose) and 6.76 ft (the mains) below its origin. */
   standingFt: 6.8202,
   /** How far its nose is up as it stands there, degrees (read back the same way): the model is drawn so on its wheels, its nose tyre lower than its mains (to 0.0.85 the stand-in stood level). */
