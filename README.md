@@ -1,6 +1,6 @@
 # FSG: Flight Sim Game
 
-A flight sim game for the iPhone: a home-screen web app at <https://135crewdog.github.io/fsg/>. The flight model is JSBSim, compiled to WebAssembly and run unmodified. `CLAUDE.md` says what the game is and the rules it's built under.
+A flight sim game for the iPhone: a home-screen web app at <https://135crewdog.github.io/fsg/>. It is finished: 0.0.86, of 31 December 2026, is the last version. The flight model is JSBSim, compiled to WebAssembly and run unmodified. `CLAUDE.md` says what the game is and the rules it's built under.
 
 ## Where things are
 
@@ -8,8 +8,8 @@ A flight sim game for the iPhone: a home-screen web app at <https://135crewdog.g
 - `docs/hawaii.md`: the world. `terrain/hawaii/`: its tiles, made by `terrain/make-hawaii.py` (Wings'), never edited by hand. `src/hawaii.js` downloads them once into the store `fsg-hawaii`; `src/sim/hawaii.js` reads them, for JSBSim's ground and the picture alike. `src/map.js`: the menu screen's map.
 - `docs/models.md`: what the app needs from a 3D model. `models/`: the models, whose they are (`CREDITS.md`), the script that made the stand-in Cessna from FlightGear's (`convert-c172p.py`; it needs Python with Pillow, and is run by hand), and the script that measures where a model has its wheels, engine exits and speedbrakes, for its aircraft file (`node models/measure.mjs models/f4c.glb`).
 - `docs/speeds.md`: each airplane's speed card, every number with where it lives and where it came from, held to the files by `tests/speeds.test.js`.
-- `docs/milestones/`: each milestone's approved plan, its "done" lines and its results. Milestone 0 (setup) is done: `docs/milestones/0.md`. Milestone 1 (JSBSim as the game's core, headless) is done: `docs/milestones/1.md`. Milestone 2 (first flight) is done: `docs/milestones/2.md`. Milestone 3 (the F-4C) is done: `docs/milestones/3-replan.md` is its plan and results, with `3-feel-findings.md`, `3-feel-round-1.md`, and `3.md`, the record of the NASA F-4C. Milestone 4 (Hawaii) is done: `docs/milestones/4.md` is its plan and results. The next milestone is planned in its own chat.
-- Ideas are GitHub Issues labelled `idea`, not built until the owner picks one.
+- `docs/milestones/`: each milestone's approved plan, its "done" lines and its results. Milestone 0 (setup) is done: `docs/milestones/0.md`. Milestone 1 (JSBSim as the game's core, headless) is done: `docs/milestones/1.md`. Milestone 2 (first flight) is done: `docs/milestones/2.md`. Milestone 3 (the F-4C) is done: `docs/milestones/3-replan.md` is its plan and results, with `3-feel-findings.md`, `3-feel-round-1.md`, and `3.md`, the record of the NASA F-4C. Milestone 4 (Hawaii) is done: `docs/milestones/4.md` is its plan and results. Each later milestone's file is named for its number, to `9.md`, the last; `CLAUDE.md`'s table says what each was.
+- Ideas are GitHub Issues labelled `idea`. Those still open were never built, and are kept as the record of them.
 - `index.html`, `style.css`, `sw.js`, `manifest.webmanifest`, `icons/`, `src/`: the app. Plain HTML, CSS and JavaScript; nothing is built.
 - `start/index.html`: the page to share, <https://135crewdog.github.io/fsg/start/>: how to put FSG on a Home Screen, in English and French, and a button to the game. Not part of the app, so not in `sw.js`.
 - `jsbsim/`: everything about JSBSim, copied from `135crewdog/FDM`. Its `README.md` says where each piece came from.
@@ -50,12 +50,12 @@ Then open <http://localhost:8000/>.
 
 ## How JSBSim runs in the app
 
-- `src/fdm.js`, on the page, starts a module Worker, `src/sim/worker.js`, when the app opens, and posts it the JSBSim files the chosen airplane needs (its settings in `src/sim/aircraft/`), fetched as they are from FSG's own `aircraft/` (the F-4C) or, for an airplane of JSBSim's, its own data.
+- `src/fdm.js`, on the page, starts a module Worker, `src/sim/worker.js`, when the app opens, and posts it the JSBSim files every airplane of the fleet needs (their settings in `src/sim/aircraft/`), fetched as they are from FSG's own `aircraft/`, so an airplane can be changed without a reload (since 0.0.67).
 - The Worker imports the Emscripten file `jsbsim/dist-wasm/fdm-weh.mjs`, which fetches `fdm-weh.wasm` from beside itself. If that build doesn't start, a fresh Worker tries the fallback build, `fdm-jseh`, and the debug overlay says why.
 - Every one of those files is in `sw.js`, so it all works offline.
 - The Worker holds one flight at a time (`src/sim/flight-run.js`): the chosen airplane at a runway end in Hawaii (8R at Honolulu, or one picked at random), parked on the numbers, in cruise over them or on final (`src/sim/starts.js`), made only once the ground there is read from the store, held until New flight is tapped, then stepped 120 times a second by the Worker's own clock (`src/sim/clock.js`), with the state posted to the page after every batch of steps. Paused, the Worker's timer is stopped. Each New flight takes the last one's place. The Worker keeps the tiles round the airplane decoded and hands JSBSim a height patch of them; if a tile is not read yet, the flight waits rather than fly over ground that has not loaded.
 - The page draws it (`src/flight.js`): the picture's clock (`src/render/between.js`) trails the newest state by two steps, and the airplane is drawn between the two states either side of it.
-- With the debug overlay on (Settings), four lines (`src/ui/overlay.js`) show how the flight is running: frames a second, steps a second, how far the picture is behind, the controls and the last touchdown. Anything wrong adds a line of its own while it is wrong.
+- With the debug overlay on (Settings), three lines (`src/ui/overlay.js`) show how the flight is running: frames a second, steps a second, how far the picture is behind, and the controls. Anything wrong adds a line of its own while it is wrong.
 - The Worker's own clock was chosen over ticks from the page on the owner's phone (`docs/milestones/1.md`): it kept 120.0 steps a second, in Low Power Mode too.
 
 ## The one build
