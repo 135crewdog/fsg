@@ -92,7 +92,7 @@ export function startFlight(canvas, first, { onReadout, space } = {}) {
     const one = { aircraft, airplane: createAircraft(aircraft), silhouette: null, loaded: false, gone: false };
     one.ready = one.airplane.ready.then(() => {
       if (one.gone) return;   // replaced before its model came
-      world.lightAirplane(one.airplane);   // it mirrors the drawn sky (milestone 6.5, pull request 3; #158)
+      world.lightAirplane(one.airplane, aircraft.sheen);   // it mirrors the drawn sky (milestone 6.5, pull request 3; #158)
       one.silhouette = one.airplane.silhouette(renderer);
       one.loaded = true;
     });

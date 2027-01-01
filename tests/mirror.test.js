@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { three } from './three.js';
 
 const THREE = await three();
-const { AIRPLANE_LIGHT, ENVIRONMENT_LIGHT } = await import('../src/render/world.js');
+const { AIRPLANE_LIGHT, ENVIRONMENT_LIGHT, SHEEN_AFTER } = await import('../src/render/world.js');
 
 test('three.js lights a surface from its environment by the one line the airplane\'s light replaces', () => {
   const chunk = THREE.ShaderChunk.lights_fragment_maps;
@@ -27,4 +27,14 @@ test('the fill in its place is three.js\'s own hemisphere light, worked out the 
   // getHemisphereLightIrradiance: mix( groundColor, skyColor, 0.5 * dot( normal, direction ) + 0.5 ), the direction up.
   assert.ok(THREE.ShaderChunk.lights_pars_begin.includes('float hemiDiffuseWeight = 0.5 * dotNL + 0.5;'));
   assert.match(AIRPLANE_LIGHT, /^irradiance \+= mix\( fillBelow, fillAbove, 0\.5 \* inverseTransformDirection\( geometryNormal, viewMatrix \)\.y \+ 0\.5 \);$/);
+});
+
+test('the F-35A\'s sheen finds its place in three.js\'s shader: after the normal is known, before the light falls', () => {
+  const shader = THREE.ShaderLib.standard.fragmentShader;
+  assert.equal(shader.split(SHEEN_AFTER).length - 1, 1, 'the line it follows, once');
+  const at = shader.indexOf(SHEEN_AFTER);
+  assert.ok(shader.indexOf('#include <metalnessmap_fragment>') < at && at < shader.indexOf('#include <lights_physical_fragment>'));
+  // What it reads: the way to the eye, and the roughness and metalness picture at the surface's place on it.
+  assert.ok(shader.includes('varying vec3 vViewPosition;'));
+  assert.ok(THREE.ShaderChunk.metalnessmap_fragment.includes('texture2D( metalnessMap, vMetalnessMapUv )'));
 });
