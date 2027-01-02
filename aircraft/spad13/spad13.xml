@@ -2,7 +2,7 @@
 <!--
   The SPAD XIII, for JSBSim v1.3.3: the fleet's sixth airplane, its first biplane and its oldest. Frank Luke's "26"
   of the 27th Aero Squadron, 1918: a Bleriot-built S.XIII C.1 with the geared 220 hp Hispano-Suiza 8Be. FSG's own
-  aircraft file: new in FSG, milestone 10 (docs/milestones/10.md, pull request 4).
+  aircraft file: new in FSG, milestone 10 (docs/milestones/10.md, pull request 4; on its wheels and skid, pull request 5).
 
   What it is. A file of numbers on the shared simple physics (aircraft/simple/aero.xml, which says what each number
   means and where each rule came from) and the shared control run (aircraft/simple/controls.xml), as the P-51D is
@@ -42,7 +42,7 @@
  <fileheader>
   <author> FSG (135crewdog/fsg), written by Claude Code </author>
   <filecreationdate> 2027-01-02 </filecreationdate>
-  <version> milestone 10, pull request 4 </version>
+  <version> milestone 10, pull request 5 </version>
   <description> SPAD S.XIII C.1 on FSG's simple physics: a file of numbers. </description>
  </fileheader>
 
@@ -92,29 +92,42 @@
  </mass_balance>
 
  <!--
-  The skid and the wheels: where the model has them (the plan, "The model, as found"), so that it loads and stands
-  for the flights in the air. From the centre of gravity: the tailskid's foot 12.91 ft behind and 0.72 ft below;
-  the main wheels 1.71 ft ahead and 2.45 ft out, their tyres 4.55 ft below. Pull request 5 (on its wheels and skid)
-  sets the legs' length and give, the skid's drag and steering and the points of its airframe by flying them, and
-  holds them to the model; until then these are a first sitting and nothing on the ground is a line.
+  The skid and the wheels: the model's (models/spad13.glb, measured by models/measure.mjs; milestone 10, pull
+  request 5: to pull request 4 they were a first sitting). From the centre of gravity: the tailskid's foot 12.91 ft
+  behind and 0.72 ft below; the main wheels 1.71 ft ahead and 2.45 ft out, their tyres 4.55 ft below. The model
+  draws them with the airplane's weight on them; the legs here are longer by as much as JSBSim presses each in as
+  it stands (1.1 in, 1.5 in at the skid), so the tyres and the skid's foot JSBSim stands it on are the ones drawn,
+  within an inch (tests/model.test.js). So it stands 14.7 degrees nose up, as the model does, with a sixth of its
+  weight on the skid.
+
+  Springs and damping: set so that it gives about an inch standing, as an axle hung on rubber cord does, and a
+  firm arrival (500 ft/min) presses the legs about 5 in, which keeps the propeller 4 in clear; damped at about half
+  of critical. No source gives the real ones. Tyres on a paved runway: the fleet's friction.
 
   The skid is first because it is the steered one: the game reads the steering angle as the first wheel's
   (aircraft/simple/controls.xml). It is a BOGEY with no brake and a high rolling friction, which drags along its
-  heading and grips sideways, steered a little by the pedals, as JSBSim's own Camel's is (the plan, "A skid that
-  drags and still tracks": JSBSim v1.3.3, FGLGear.cpp). max_steer is negative: a tail's steered wheel turns the
-  other way from a nosewheel for the same turn. No wheel has a brake: the real one has none (the sheet, section 6).
-  Nothing retracts.
+  heading and grips sideways, steered by the pedals, as JSBSim's own Camel's is (the plan, "A skid that drags and
+  still tracks": JSBSim v1.3.3, FGLGear.cpp). max_steer is negative: a tail's steered wheel turns the other way
+  from a nosewheel for the same turn; 20 degrees, the Camel's. No wheel has a brake: the real one has none (the
+  sheet, section 6). Nothing retracts.
+
+  The skid's drag, 0.5 of the weight on it: set by flying it (tests/spad13-ground.test.js), inside what others use
+  (the plan: JSBSim's gliders, X-15 and AH-1 skids 0.2 to 0.65; FlightGear's Camel and SPAD VII 0.3 to 0.6). With
+  it the landing off a 65 knot final stops within the plan's 1,900 ft with the phone level (0.3: 1,907 ft; 0.4:
+  1,790; 0.5: 1,711; 0.6: 1,653: most of the stop is the coast with the tail still up, which the skid does not
+  shorten), a taxi at 10 knots takes 40% of the throttle (the plan: less than half; 0.6 takes 44%), and parked at
+  idle it does not move.
  -->
  <ground_reactions>
   <contact type="BOGEY" name="TAIL_SKID">
    <location unit="IN">
     <x> 154.9 </x>
     <y> 0.0 </y>
-    <z> -8.6 </z>
+    <z> -10.1 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
-   <rolling_friction> 0.3 </rolling_friction>
+   <rolling_friction> 0.5 </rolling_friction>
    <spring_coeff unit="LBS/FT"> 2600 </spring_coeff>
    <damping_coeff unit="LBS/FT/SEC"> 200 </damping_coeff>
    <max_steer unit="DEG"> -20 </max_steer>
@@ -125,13 +138,13 @@
    <location unit="IN">
     <x> -20.5 </x>
     <y> -29.4 </y>
-    <z> -54.6 </z>
+    <z> -55.7 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
    <rolling_friction> 0.02 </rolling_friction>
-   <spring_coeff unit="LBS/FT"> 4900 </spring_coeff>
-   <damping_coeff unit="LBS/FT/SEC"> 400 </damping_coeff>
+   <spring_coeff unit="LBS/FT"> 8000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 450 </damping_coeff>
    <max_steer unit="DEG"> 0 </max_steer>
    <brake_group> NONE </brake_group>
    <retractable> 0 </retractable>
@@ -140,16 +153,136 @@
    <location unit="IN">
     <x> -20.5 </x>
     <y> 29.4 </y>
-    <z> -54.6 </z>
+    <z> -55.7 </z>
    </location>
    <static_friction> 0.8 </static_friction>
    <dynamic_friction> 0.5 </dynamic_friction>
    <rolling_friction> 0.02 </rolling_friction>
-   <spring_coeff unit="LBS/FT"> 4900 </spring_coeff>
-   <damping_coeff unit="LBS/FT/SEC"> 400 </damping_coeff>
+   <spring_coeff unit="LBS/FT"> 8000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 450 </damping_coeff>
    <max_steer unit="DEG"> 0 </max_steer>
    <brake_group> NONE </brake_group>
    <retractable> 0 </retractable>
+  </contact>
+
+  <!--
+   The airframe: the points that reach the ground first, so that a scrape, a nose-over or a crash registers. The
+   model's (models/spad13.glb; tests/spad13-ground.test.js holds each to it within an inch), in feet from the
+   centre of gravity, forward, right and down:
+     the propeller            3.94 ahead, 3.77 below: the foot of its disc, 2.50 m across. With the tail up and
+                              level it clears the runway by 9.4 in; the nose 19 degrees down about the wheels
+                              would put it there
+     the nose                 4.26 ahead, 0.33 above: the front of the hub
+     the belly                1.38 ahead, 1.62 below: the lowest of the fuselage, between the legs
+     the lower wingtips       2.79 behind, 13.16 out, 1.05 below: the lower wing's tip at its trailing edge, the
+                              first of the airplane to reach the runway when it is banked on its wheels
+     the upper wingtips       1.11 ahead, 13.16 out, 2.97 above
+     the top of the upper wing   0.04 behind, 3.07 above, on the centreline
+     the top of the rudder    15.32 behind, 4.28 above
+   The tail has no point of its own: the skid is what is under it, and the skid's own shoe is the model's lowest
+   there.
+   Reasoned, as the other airplanes' are: how stiff the airframe is and how it slides. The P-51D's, by the two
+   airplanes' weights: 3,000 lb/ft under the body and 1,000 at the tips, damping about a quarter of critical,
+   friction 0.4.
+  -->
+  <contact type="STRUCTURE" name="PROPELLER">
+   <location unit="IN">
+    <x> -47.3 </x>
+    <y> 0 </y>
+    <z> -45.2 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 3000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="NOSE">
+   <location unit="IN">
+    <x> -51.1 </x>
+    <y> 0 </y>
+    <z> 4.0 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 3000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="BELLY">
+   <location unit="IN">
+    <x> -16.6 </x>
+    <y> 0 </y>
+    <z> -19.4 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 3000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_WINGTIP">
+   <location unit="IN">
+    <x> 33.5 </x>
+    <y> -157.9 </y>
+    <z> -12.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 1000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 110 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_WINGTIP">
+   <location unit="IN">
+    <x> 33.5 </x>
+    <y> 157.9 </y>
+    <z> -12.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 1000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 110 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="LEFT_UPPER_WINGTIP">
+   <location unit="IN">
+    <x> -13.3 </x>
+    <y> -157.9 </y>
+    <z> 35.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 1000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 110 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RIGHT_UPPER_WINGTIP">
+   <location unit="IN">
+    <x> -13.3 </x>
+    <y> 157.9 </y>
+    <z> 35.6 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 1000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 110 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="UPPER_WING_TOP">
+   <location unit="IN">
+    <x> 0.5 </x>
+    <y> 0 </y>
+    <z> 36.8 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 3000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 200 </damping_coeff>
+  </contact>
+  <contact type="STRUCTURE" name="RUDDER_TOP">
+   <location unit="IN">
+    <x> 183.8 </x>
+    <y> 0 </y>
+    <z> 51.4 </z>
+   </location>
+   <static_friction> 0.4 </static_friction>
+   <dynamic_friction> 0.4 </dynamic_friction>
+   <spring_coeff unit="LBS/FT"> 3000 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 200 </damping_coeff>
   </contact>
  </ground_reactions>
 
@@ -264,8 +397,11 @@
   <!-- Full back tilt when slow holds 1.2 times the stall angle: Wings' and the F-4C's. -->
   <property value="1.2"> simple/full-back-over-stall </property>
   <!--
-   The tail's power, elevator at full travel nose up. Pull request 5 sets it by the takeoff, tail up; until then,
-   the P-51D's.
+   The tail's power, elevator at full travel nose up: the P-51D's, kept by flying it on its wheels (pull request
+   5, tests/spad13-ground.test.js): full forward tilt lifts the skid at 30 knots and the phone level at 37; full
+   forward tilt held all the way never puts the propeller on the runway (the nose 7 degrees down at the most, of
+   the 19 that would). A weaker tail (0.3) kept the skid on the runway to 44 knots with the phone level, but full
+   back tilt at 110 knots then gave 4.2 g, under the plan's 4.5.
   -->
   <property value="0.6"> simple/tail-power </property>
   <!--
@@ -312,8 +448,14 @@
   <property value="0.0018"> simple/adverse-yaw </property>
 
   <!-- == On the ground == -->
-  <!-- The steered skid is down to half of the pedals at 20 knots on the ground, the P-51D's tailwheel's number. Pull request 5 sets it. -->
-  <property value="20"> simple/steer-fade-kt </property>
+  <!--
+   The steered skid is down to half of the pedals at 12 knots on the ground: the F-35A's number, for the F-35A's
+   reason. Its wheels are 2.45 ft out under a centre of gravity 4 ft up, so a turn of 0.6 g tips it; with the
+   P-51D's 20 knots the slider held full over from 10 or 15 knots on the takeoff roll rolled it onto a wingtip, and
+   with 12 it does not (tests/spad13-ground.test.js). A taxi at 10 knots still turns in a circle about 140 ft
+   across, and tighter slower.
+  -->
+  <property value="12"> simple/steer-fade-kt </property>
   <!--
    No brakes (the owner, 2 January 2027: "No brakes"): no wheel has a brake group, and the hold is nothing, so the
    Brakes control changes nothing. The rest of the brakes' numbers are the ones that do nothing: the same at every
