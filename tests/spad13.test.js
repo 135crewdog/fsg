@@ -39,9 +39,10 @@
 //                     reading, on record (the throwaway flights): it goes over never stalled, with anything from
 //                     75% to 95% of the back tilt, at 42 to 43 knots, under its 50 knot stall speed, floating at
 //                     less than 1 g. Its energy sets that, not a number of its file: 115 knots is 585 ft of
-//                     height, and the loop is 445 to 480 ft tall. The test asserts the failed reading as failed,
-//                     so a change that met it would say so. The line in its place, written before this file's
-//                     first run: entered at 115 knots with 85% of the back tilt held, the nose passes straight up
+//                     height, and the loop is 445 to 480 ft tall. The fleet's reading is printed, and asserted
+//                     neither way. The owner was asked before the merge whether a loop that floats over the top
+//                     is right for a SPAD: "Yes, floating is right" (2 January 2027). The line in its place,
+//                     written before this file's first run: entered at 115 knots with 85% of the back tilt held, the nose passes straight up
 //                     and comes on down to the horizon inverted, wings level, and the wing is never past its
 //                     stall angle; the speed over the top is printed. Full back tilt held is printed too (it
 //                     stalls in the pull: 115 knots is above its corner speed by 3). And the entry speed from
@@ -387,9 +388,8 @@ test('spad13: "A full-back turn through 180° from 100 knots loses speed."; "A l
   say(`by the fleet's reading (never stalled and never slower than its ${STALL_KT} kt stall speed): ${loop.overTheTop ? 'over the top' : 'NOT over the top'}. The plan's line, ${cite(BOOK.LOOP_ENTRY)}, is on record as not met by that reading`);
   say(`full back tilt held from ${f0(full.entry.kt)} kt: ${tellLoop(full)}`);
   for (const [knots, stick] of [[115, 0.75], [115, 0.95], [120, 0.85], [125, 0.85], [130, 0.85]]) { const l = loopFrom(m, knots, stick); say(`reported: ${f0(stick * 100)}% of the back tilt held from ${knots} kt: ${tellLoop(l)}: ${l.overTheTop ? 'over the top by the fleet\'s reading' : 'not by the fleet\'s reading'}`); }
-  // On record: the fleet's reading is not met at 115 knots. A change that met it would fail here, and say so.
-  assert.equal(loop.overTheTop, false, 'the fleet\'s reading is on record as not met: if this fails the loop now meets it, and the line in the plan wants changing back');
-  // The line in its place.
+  // The fleet's reading is printed above and not asserted either way: it is on record as not met at 115 knots, and a change that met it would be welcome.
+  // The line in its place, which the owner took before the merge (2 January 2027, asked whether a loop that floats over the top is right for a SPAD: "Yes, floating is right").
   assert.ok(loop.inverted, 'the nose passes straight up and comes on down to the horizon inverted, wings level');
   assert.equal(loop.stalled, null, 'never past its stall angle');
   assert.ok(loop.noseHighest > 89, 'through the vertical');
