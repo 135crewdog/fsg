@@ -250,6 +250,9 @@ export function startFlight(canvas, first, { onReadout, space } = {}) {
       airplane.set(drawnParts);
       airplane.propeller(newest.propellerRpm ?? 0, flying ? elapsed : 0);
       airplane.burner(newest.engines?.afterburner, flying ? elapsed : 0);
+      // Its wheels, if they roll (the SPAD's, milestone 10): at the speed over the ground along its nose, each while it is on the ground.
+      const now = newest.state, heading = now[at.heading];
+      airplane.roll(now[at.vn] * Math.cos(heading) + now[at.ve] * Math.sin(heading), at.wheels.map((i) => now[i] === 1), flying ? elapsed : 0);
       if (flying) {
         // For the overlay: frames a second, and how far the picture is behind the newest state.
         run.rate.tick(time);

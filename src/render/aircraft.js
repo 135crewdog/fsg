@@ -9,7 +9,8 @@
 // (milestone 7, pull request 2: the B-26B): every one the model has is turned, all at the one speed. And an airplane that
 // is replaced gives back what it holds on the graphics chip (`free`; milestone 7.1, pull request 3), as three.js's manual
 // says to (threejs.org/manual, "How to dispose of objects": nothing is released by itself, and disposing of a material
-// leaves its textures).
+// leaves its textures). And since milestone 10 (docs/milestones/10.md, pull request 3: the SPAD XIII), three things an
+// airplane's settings may name: a propeller that turns the other way, glass that is seen through, and wheels that roll.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -32,7 +33,12 @@ export const PROPELLERS = ['propeller', 'propeller_left', 'propeller_right'];
  * back or right. Motions left out stay where they are; one the model lacks (a fixed gear) is passed over.
  * `shown()` reads the motions back from the model: where each one it has stands, 0 to 1 (for the browser checks).
  * `propeller(rpm, dt)` turns every propeller it has, all at the one speed and the same way round, for a frame `dt`
- * seconds long; an airplane with none is passed over.
+ * seconds long; an airplane with none is passed over. They turn clockwise seen from the cockpit, or counter-clockwise
+ * where the settings say `leftHandedPropeller`.
+ * `roll(forwardFps, touching, dt)` rolls the wheels the settings name (`rolling`) along the ground for a frame `dt`
+ * seconds long: `forwardFps` is the airplane's speed over the ground along its nose, ft/s, and `touching` whether each of
+ * its three wheels is on the ground, in the order of the settings' `wheels`. One in the air stands still.
+ * The parts the settings name as `glass` are see-through, drawn with the propeller's disc, the farther of them first.
  * `burner(afterburners, dt)` lights the plume at each engine's exit (the settings' `plumes`) from what that
  * engine's afterburner gives, in the engines' order: 0 at dry power, up to 1 at full afterburner. `plumes` is
  * the plumes themselves (src/render/plume.js), for what they show. An airplane with no plumes has none.
@@ -51,7 +57,7 @@ export function createAircraft(aircraft) {
   airplane.plumes = plumes;
   airplane.burner = (afterburners, dt) => { plumes.forEach((plume, k) => plume.update(afterburners?.[k] ?? 0, dt)); };
   const actions = {};
-  let mixer = null, propellers = [], freed = false;
+  let mixer = null, propellers = [], rolling = [], freed = false;
   airplane.size = 0;
   airplane.ready = new GLTFLoader().loadAsync(aircraft.glb).then((gltf) => {
     mixer = new THREE.AnimationMixer(gltf.scene);
@@ -66,7 +72,19 @@ export function createAircraft(aircraft) {
     gltf.scene.traverse((part) => { part.renderOrder = 2; });
     propellers = PROPELLERS.map((name) => ['', '_blades', '_disc'].map((part) => gltf.scene.getObjectByName(name + part) ?? null))
       .filter(([hub]) => hub).map(([hub, blades, disc]) => ({ hub, blades, disc }));
-    for (const { disc } of propellers) disc?.traverse((part) => { if (part.material) { part.material.transparent = true; part.material.depthWrite = false; part.renderOrder = 3; } });
+    // What is seen through is drawn last, after the whole airplane, and all in one order: three.js then draws the farther
+    // first, by each part's own middle (WebGLRenderer, `projectObject`), so the SPAD's windscreen and its propeller's disc
+    // show through one another from ahead and from behind.
+    const seenThrough = (root) => root?.traverse((part) => { if (part.material) { part.material.transparent = true; part.material.depthWrite = false; part.renderOrder = 3; } });
+    for (const { disc } of propellers) seenThrough(disc);
+    for (const name of aircraft.glass ?? []) seenThrough(gltf.scene.getObjectByName(name));
+    // A rolling wheel's radius is its own, from its axle (its own Z axis) to its tyre's outside.
+    rolling = (aircraft.rolling ?? []).map((name) => {
+      const wheel = gltf.scene.getObjectByName(name), points = wheel.geometry.attributes.position;
+      let radius = 0;
+      for (let k = 0; k < points.count; k++) radius = Math.max(radius, Math.hypot(points.getX(k), points.getY(k)));
+      return { wheel, unit: aircraft.wheels.indexOf(name), radius };
+    });
     // Measured before it joins the airplane's group, which may already be turned: nose to tail is the model's
     // own z, wingtip to wingtip its x.
     const box = new THREE.Box3().setFromObject(gltf.scene);
@@ -152,7 +170,8 @@ export function createAircraft(aircraft) {
   // 500 RPM, turning at the engine's speed; the blurred disc above 400, more see-through the faster it
   // turns (up to half), and drifting round slowly, a thousandth of the real speed, so it does not strobe.
   // Clockwise seen from the cockpit: backwards about the hub's own Z axis, which points aft. A twin's two turn the
-  // same way, as the B-26's engines did.
+  // same way, as the B-26's engines did. The SPAD's geared Hispano-Suiza turns its the other way.
+  const way = aircraft.leftHandedPropeller ? 1 : -1;
   airplane.propeller = (rpm, dt) => {
     const fast = rpm > 400, solid = rpm < 500;
     for (const { hub, blades, disc } of propellers) {
@@ -161,8 +180,13 @@ export function createAircraft(aircraft) {
         disc.visible = fast;
         disc.traverse((part) => { if (part.material) part.material.opacity = 1 - Math.min(0.5, rpm * 0.0004); });
       }
-      hub.rotation.z -= (rpm / 60) * 2 * Math.PI * dt * (solid ? 1 : 0.001);
+      hub.rotation.z += way * (rpm / 60) * 2 * Math.PI * dt * (solid ? 1 : 0.001);
     }
+  };
+  // A wheel rolls its own radius along the ground for each radian it turns. Its own Z axis points to the left wingtip
+  // (docs/models.md), so forward is a positive turn about it.
+  airplane.roll = (forwardFps, touching, dt) => {
+    for (const { wheel, unit, radius } of rolling) if (touching[unit]) wheel.rotateZ((forwardFps * FT * dt) / radius);
   };
   return airplane;
 }
