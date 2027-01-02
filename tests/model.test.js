@@ -23,6 +23,7 @@ import { F35A } from '../src/sim/aircraft/f35a.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
+import { SPAD13 } from '../src/sim/aircraft/spad13.js';
 import * as REFERENCE from './checkride/f4c-reference.js';
 import { F4C_MODEL, checkModel, keySteps, staleKeys } from './model-checks.js';
 
@@ -196,10 +197,11 @@ const MODELS = [
   // (docs/milestones/10.md) and his sheet's (docs/milestones/10-data.md): 6.198 m long and 8.020 m in span (McCook Field,
   // Air Service Information Circular 286, 1921) within 2%, the propeller 2.50 m within 5%. No source gives its control
   // travels: they are his sheet's estimates, which its file will fly. It has no flaps and its gear is fixed, so it has
-  // three motions. Its `wheel_tail` is its tailskid's foot. Its airplane's file and settings are pull request 4's and 5's:
-  // `aircraft` is null until then, and its `glass`, `rolling` and left-handed propeller are then the settings' too.
+  // three motions. Its `wheel_tail` is its tailskid's foot. Its airplane's file and settings are pull request 4's and 5's
+  // (aircraft/spad13/): its skid and wheels are this model's since pull request 5, and its `glass`, `rolling` and left-handed
+  // propeller are the settings' too.
   {
-    file: 'models/spad13.glb', aircraft: null, kind: 'built',
+    file: 'models/spad13.glb', aircraft: SPAD13, kind: 'built',
     real: { name: 'a SPAD XIII\'s', lengthM: 6.198, spanM: 8.02, lengthWithin: 0.02, spanWithin: 0.02 },
     textures: ['SPAD_skin', 'SPAD_skin_orm'], keys: 25, wheels: ['wheel_tail', 'wheel_left', 'wheel_right'],
     motions: {

@@ -99,6 +99,7 @@ import { F35A } from '../src/sim/aircraft/f35a.js';
 import { F4C } from '../src/sim/aircraft/f4c.js';
 import { KC135R } from '../src/sim/aircraft/kc135r.js';
 import { P51D } from '../src/sim/aircraft/p51d.js';
+import { SPAD13 } from '../src/sim/aircraft/spad13.js';
 import { DEAD_IN_THE_AIR, DT, Flight, PARKED } from '../src/sim/game.js';
 import { sourceFrom } from '../src/sim/ground.js';
 import { FT } from '../src/sim/world.js';
@@ -700,6 +701,49 @@ test('brakes: "Both: in the air the brake command reads 0 whatever the button ..
   const airborne = P.inTheAir(await module(F4C), F4C, 5000, 300, { controls: { brake: true } });
   assert.ok(airborne.controls.brake === true && !airborne.onWheels && airborne.get(BUTTON) === 0 && JSBSIMS.every((name) => airborne.get(name) === 0), 'started in the air with the button on: 0');
   airborne.dispose();
+});
+
+// ---- an airplane with no brakes ----
+
+// Milestone 10, pull request 5 (docs/milestones/10.md, "PR 5: on its wheels and skid, headless"; the owner, 2 January
+// 2027: "No brakes"). Its line, written in the plan before anything was built:
+//   "The Brakes control changes nothing, to the last digit."
+//                     Read as: a recorded flight on the runway flown three times, in both builds: parked at full
+//                     throttle for 3 s, a roll to 45 knots, idle and the phone level until it has stood still 3 s.
+//                     Once with the Brakes control off throughout, once on throughout, once changed every second.
+//                     The inputs JSBSim is given and every state are the same bit for bit.
+test('brakes, the SPAD XIII, an airplane with no brakes: "The Brakes control changes nothing, to the last digit."', async () => {
+  const A = SPAD13, file = fileOf(A).replace(/<!--[^]*?-->/g, '');
+  assert.deepEqual(A.controls.brake, { to: [] }, 'its Brakes control drives nothing');
+  assert.deepEqual(file.match(/<brake_group> \w+ <\/brake_group>/g), Array(3).fill('<brake_group> NONE </brake_group>'), 'and no wheel of its file has a brake');
+  assert.equal(declared(A, HOLD), 0, 'nor have its brakes any hold');
+  for (const variant of VARIANTS) {
+    const m = await moduleWith(A, variant);
+    const flown = (button) => {
+      const flight = Flight.start(m, A, { record: true });
+      let idle = false, still = 0, seen = new Set(), reached = 0, k = 0;
+      for (; k < Math.round(200 / DT); k++) {
+        const r = P.seen(flight), groundKt = flight.value('velocities/vg-fps') / KT, brake = button(r.t);
+        idle ||= r.kt >= 45;
+        reached = Math.max(reached, groundKt);
+        still = idle && groundKt < 0.5 ? still + 1 : 0;
+        if (still > 3 / DT) break;
+        seen.add(brake);
+        flight.fly({ throttle: idle ? 0 : 1, brake, pitch: 0, roll: 0, rudder: 0 });
+        assert.equal(flight.step(1), 0, 'JSBSim stepped');
+        assert.equal(flight.ended, null, 'the flight goes on');
+        assert.ok(JSBSIMS.every((name) => flight.get(name) === 0), 'nothing reaches JSBSim\'s brakes');
+      }
+      const out = { tape: flight.tape(), seen, reached, seconds: k * DT, stopped: still > 3 / DT };
+      flight.dispose();
+      return out;
+    };
+    const off = flown(() => false), on = flown(() => true), changed = flown((t) => Math.floor(t) % 2 === 0);
+    assert.ok(off.stopped && off.reached > 40, 'it rolled to 45 knots and stopped on its skid');
+    assert.deepEqual([[...off.seen], [...on.seen], [...changed.seen].sort()], [[false], [true], [false, true]], 'the control off, on, and both');
+    for (const [name, other] of [['on', on], ['changed every second', changed]]) sameFlight(off.tape, other.tape, `${variant}, the SPAD XIII with the Brakes control ${name}, against off`);
+    report.line(`brakes, spad13, ${variant}: it has no brakes. A roll to 45 kt and a stop on its skid, ${f0(off.seconds)} s and ${off.tape.steps} steps, flown with the Brakes control off, on and changed every second: the same flight bit for bit`);
+  }
 });
 
 // ---- reported ----

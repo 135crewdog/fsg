@@ -5,8 +5,8 @@
 // says. The test pilots are the fleet's (tests/checkride/simple-pilot.js, tilt-pilot.js); the book's figures and
 // the owner's are tests/checkride/spad13-book.js. Not here: on its wheels and skid (the takeoff with the tail up,
 // the landing, the stop on its skid, the steering, the points of its airframe, its wheels against the model's:
-// pull request 5) and the app (6). Its wheels and skid here are a first sitting, enough to stand on and to leave
-// the runway from.
+// pull request 5, tests/spad13-ground.test.js) and the app (6). To pull request 4 its wheels and skid were a first
+// sitting; since pull request 5 they are the model's.
 //
 // How each line is read, where the plan's words leave a choice. Written before this file's first run, after the
 // throwaway flights the plan asks for first (their results are in docs/milestones/10.md, pull request 4, "As built"):
@@ -167,8 +167,11 @@ test('spad13: the settings name its skid and wheels, the skid first and the only
   const flight = Flight.start(await module(), A);
   assert.equal(flight.get('gear/num-units'), A.contacts.length);
   const contacts = [...file.matchAll(/<contact type="(BOGEY|STRUCTURE)" name="([A-Z_]+)">([^]*?)<\/contact>/g)].map(([, type, name, body]) => ({ type, name, steer: Number(body.match(/<max_steer unit="DEG"> (\S+) <\/max_steer>/)?.[1] ?? 0), brake: body.match(/<brake_group> (\S+) <\/brake_group>/)?.[1] ?? null, retractable: body.match(/<retractable> ?(\S+) ?<\/retractable>/)?.[1] ?? null }));
-  assert.deepEqual(contacts.map((c) => c.name), ['TAIL_SKID', 'LEFT_MAIN_WHEEL', 'RIGHT_MAIN_WHEEL'], 'the file\'s skid and wheels, in order (the points of its airframe are pull request 5\'s)');
-  assert.deepEqual(A.contacts, ['tail skid wheel', 'left main wheel', 'right main wheel'], 'and the settings\' names for them');
+  const airframe = contacts.splice(3);
+  assert.deepEqual(contacts.map((c) => c.name), ['TAIL_SKID', 'LEFT_MAIN_WHEEL', 'RIGHT_MAIN_WHEEL'], 'the file\'s skid and wheels, in order');
+  assert.ok(airframe.length === 9 && airframe.every((c) => c.type === 'STRUCTURE'), 'then the points of its airframe (pull request 5: tests/spad13-ground.test.js)');
+  assert.deepEqual(A.contacts.slice(0, 3), ['tail skid wheel', 'left main wheel', 'right main wheel'], 'and the settings\' names for them');
+  assert.equal(A.contacts.length, 12, 'a name for every point');
   assert.deepEqual(contacts.map((c) => c.steer !== 0), [true, false, false], 'the skid is first, and the only one that steers');
   assert.ok(contacts[0].steer < 0, 'a tail\'s way');
   assert.deepEqual(contacts.map((c) => c.brake), ['NONE', 'NONE', 'NONE'], 'no brakes, as the real one');
@@ -182,7 +185,7 @@ test('spad13: the settings name its skid and wheels, the skid first and the only
   assert.doesNotMatch(file, /copilot\//, 'no copilot\'s number in its file');
   // The copilot: the rudder in the air and the feet on the ground, as the P-51D's.
   assert.deepEqual(Object.keys(A.assists).sort(), ['feet', 'groundFeet', 'trim']);
-  assert.deepEqual([A.assists.feet, A.assists.groundFeet], [P51D.assists.feet, P51D.assists.groundFeet], 'the copilot\'s rudder and feet are the P-51D\'s, until pull request 5 flies them');
+  assert.deepEqual([A.assists.feet, A.assists.groundFeet], [P51D.assists.feet, P51D.assists.groundFeet], 'the copilot\'s rudder and feet are the P-51D\'s (flown on its skid in pull request 5: tests/spad13-ground.test.js)');
   const { copilotTrim, ...p51dAssists } = P51D.assists;
   assert.deepEqual(assistWrites(A.assists), assistWrites(p51dAssists), 'he writes what the P-51D\'s writes, less its trim');
   assert.deepEqual(A.assists.trim, { knots: BOOK.PHONE_LEVEL.value, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] });
@@ -248,12 +251,12 @@ for (const variant of VARIANTS) {
     assert.ok(Math.abs(at.aboveGroundFt - A.standingFt) < 0.01, `its centre of gravity stands ${at.aboveGroundFt} ft up; the settings say ${A.standingFt}`);
     assert.ok(Math.abs(pitch - A.standingPitchDeg) < 0.05, `it stands ${pitch} degrees nose up; the settings say ${A.standingPitchDeg}`);
     assert.deepEqual(flight.startSets.find(([name]) => name === 'ic/theta-deg'), ['ic/theta-deg', A.standingPitchDeg], 'a taildragger: its start has its standing angle');
-    assert.deepEqual(standing.touching, A.contacts, 'on its skid and its two wheels');
+    assert.deepEqual(standing.touching, A.contacts.slice(0, 3), 'on its skid and its two wheels');
     const ten = P.fly(flight, 10), then = flight.where(), movedFt = Math.hypot(then.north - at.north, then.east - at.east) / FT;
     assert.ok(movedFt < 1, `it moved ${movedFt} ft in 10 s at idle, with no brakes: its skid holds it`);
     assert.ok(ten.every((r) => r.touching.length === 3), 'still on all three');
     report.line(`spad13, ${variant}: loads from ${A.files.join(', ')}; not without any one of them`);
-    say(`${variant}: weight ${weight} lb (${cite(BOOK.WEIGHT)}); it stands with its centre of gravity ${f4(at.aboveGroundFt)} ft up, ${f3(pitch)} degrees nose up, on ${standing.touching.join(', ')} (a first sitting: pull request 5 sets its wheels and skid by the model's); idling at ${f0(flight.get('propulsion/engine[0]/thrust-lbs'))} lb with no brakes it moved ${f3(movedFt)} ft in 10 s`);
+    say(`${variant}: weight ${weight} lb (${cite(BOOK.WEIGHT)}); it stands with its centre of gravity ${f4(at.aboveGroundFt)} ft up, ${f3(pitch)} degrees nose up, on ${standing.touching.join(', ')} (the model's wheels and skid, since pull request 5); idling at ${f0(flight.get('propulsion/engine[0]/thrust-lbs'))} lb with no brakes it moved ${f3(movedFt)} ft in 10 s`);
     flight.dispose();
   });
 }
@@ -476,7 +479,7 @@ test('spad13: a two-minute tape replays in native JSBSim by milestone 1\'s lines
   assert.deepEqual(tape.sets.find(([name]) => name === 'ic/theta-deg'), ['ic/theta-deg', A.standingPitchDeg], 'and its nose-up start');
   assert.deepEqual([...controls].sort(), ['pitch', 'roll', 'rudder', 'throttle'], 'every control it has was moved');
   assert.ok(off > 60 && highest > 1000 && touched.size === 0, `it took off and climbed, and nothing but its skid and wheels touched (off at ${off} kt, up to ${highest} ft, touched ${[...touched].join(', ')})`);
-  report.line(`spad13: a ${tape.steps}-step tape (${SETTLE_SECONDS} s settling, then two minutes: full throttle with the phone level, off at ${f0(off)} kt (its wheels and skid are a first sitting: the takeoff is pull request 5's), up to ${f0(highest)} ft, a 45 degree banked turn with some rudder, then idle; it ends at ${f0(end.kt)} kt and ${f0(end.ft)} ft), ${tape.ins.length} inputs a step, ${tape.sets.length} values in the start`);
+  report.line(`spad13: a ${tape.steps}-step tape (${SETTLE_SECONDS} s settling, then two minutes: full throttle with the phone level, off at ${f0(off)} kt (the takeoff is tests/spad13-ground.test.js's), up to ${f0(highest)} ft, a 45 degree banked turn with some rudder, then idle; it ends at ${f0(end.kt)} kt and ${f0(end.ft)} ft), ${tape.ins.length} inputs a step, ${tape.sets.length} values in the start`);
   assert.ok(bitEqual(flown.weh.tape.states, flown.jseh.tape.states).equal, 'both builds recorded the same two minutes');
 
   // Matching native, by milestone 1's lines, as the other airplanes' tapes are judged.

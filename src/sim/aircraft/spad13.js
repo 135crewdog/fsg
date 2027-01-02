@@ -3,9 +3,9 @@
 // (docs/milestones/10.md, pull request 4), after the P-51D's settings (p51d.js); the F-4C's (f4c.js) say at more
 // length what each setting is.
 //
-// Flown headless in the air from pull request 4 (tests/spad13.test.js). Not yet in the app's list
-// (src/sim/aircraft/list.js): on its wheels and skid is pull request 5's, and the app pull request 6's, which gives
-// it what the menu and the starts in the air read (`tab`, `starts`).
+// Flown headless in the air from pull request 4 (tests/spad13.test.js) and on its wheels and skid from pull request
+// 5 (tests/spad13-ground.test.js). Not yet in the app's list (src/sim/aircraft/list.js): the app is pull request
+// 6's, which gives it what the menu and the starts in the air read (`tab`, `starts`).
 //
 // As the real one (the owner, 2 January 2027): no flaps, fixed gear, no brakes and no trim. So the game's gear,
 // flaps, speedbrake and brake controls go nowhere, it has no Trim button's control and no Advanced Trim, and it has
@@ -41,12 +41,12 @@ export const SPAD13 = {
   rolling: ['wheel_left', 'wheel_right'],
   /**
    * Height of its centre of gravity above the ground when it stands on its wheels and skid, ft (read back from a
-   * parked flight). A first sitting, on the model's wheels as measured: pull request 5 sets its legs and holds it to
-   * the model.
+   * parked flight; tests/model.test.js holds it). On the model's wheels and skid, its legs longer by what they give
+   * under its weight (milestone 10, pull request 5).
    */
-  standingFt: 3.828,
+  standingFt: 3.969,
   /** How far its nose is up as it stands there, degrees (read back the same way): a taildragger's, the model's. */
-  standingPitchDeg: 14.59,
+  standingPitchDeg: 14.69,
   /** A taildragger: a flight on the ground starts at its standing angle, not level (p51d.js). */
   startsNoseUp: true,
   /**
@@ -77,8 +77,8 @@ export const SPAD13 = {
    * The copilot (src/sim/assists.js): no trimming at all (the owner, 2 January 2027: "No trim at all"), so no
    * `copilotTrim`, and the phone level holds its one trim speed, 90 knots, his own; Wings' feet in the air, holding
    * the slip the pilot's rudder asks for; his feet on the ground (`groundFeet`), which hold the heading on the
-   * wheels with the slider centred and only resist the swing with it moved (`steadies`: the P-51D's 0.35 until
-   * pull request 5 flies it on its skid). `knots` and `heightFt` say where the trim speed is checked.
+   * wheels with the slider centred and only resist the swing with it moved (`steadies`: the P-51D's 0.35, a
+   * taildragger's, flown on its skid in pull request 5: tests/spad13-ground.test.js). `knots` and `heightFt` say where the trim speed is checked.
    */
   assists: {
     trim: { knots: 90, heightFt: 2000, sets: [['fcs/pitch-trim-cmd-norm', 0]] },
@@ -95,8 +95,8 @@ export const SPAD13 = {
    *   setDeg     3.5: the file's wing incidence
    */
   buffet: { onsetDeg: 13.65, fullDeg: 15.34, setDeg: 3.5 },
-  /** A name for each wheel and airframe contact point, in the aircraft file's order (tests/spad13.test.js checks it against the file). The skid is first: it is the steered one. The points of its airframe are pull request 5's. */
-  contacts: ['tail skid wheel', 'left main wheel', 'right main wheel'],
+  /** A name for each wheel and airframe contact point, in the aircraft file's order (tests/spad13.test.js checks it against the file). The skid is first: it is the steered one. Then the points of its airframe that reach the ground first, the model's (pull request 5; tests/spad13-ground.test.js). */
+  contacts: ['tail skid wheel', 'left main wheel', 'right main wheel', 'propeller', 'nose', 'belly', 'left wingtip', 'right wingtip', 'left upper wingtip', 'right upper wingtip', 'top of the upper wing', 'top of the rudder'],
   /** The crash line: closing with the ground faster than this at a touch is a hard impact. Wings' 8 m/s, one rule for every airplane. */
   crash: { closingFpm: WINGS_CRASH_FPM },
   /**
