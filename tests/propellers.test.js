@@ -11,6 +11,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readAccessor, readGlb } from '../models/glb.mjs';
 import * as MEASURE from '../models/measure.mjs';
+import { SPAD13 } from '../src/sim/aircraft/spad13.js';
 import { three } from './three.js';
 
 const THREE = await three();
@@ -40,8 +41,9 @@ async function airplaneOf(glb, settings = {}) {
 }
 const axis = (hub) => new THREE.Vector3(0, 0, 1).applyQuaternion(hub.quaternion);
 const RPM = 2 * Math.PI / 60;
-// What the SPAD's settings will say for the picture (its settings come with its file, pull request 4).
-const SPAD = { leftHandedPropeller: true, glass: ['Windscreen'], wheels: ['wheel_tail', 'wheel_left', 'wheel_right'], rolling: ['wheel_left', 'wheel_right'] };
+// What the SPAD's settings say for the picture (src/sim/aircraft/spad13.js, since milestone 10's pull request 4; to pull request 3 written out here).
+const SPAD = (({ leftHandedPropeller, glass, wheels, rolling }) => ({ leftHandedPropeller, glass, wheels, rolling }))(SPAD13);
+assert.deepEqual(SPAD, { leftHandedPropeller: true, glass: ['Windscreen'], wheels: ['wheel_tail', 'wheel_left', 'wheel_right'], rolling: ['wheel_left', 'wheel_right'] });
 
 // Each with the way its propellers turn, seen from the cockpit: -1 clockwise (backwards about an axis that points aft), 1 counter-clockwise.
 for (const [glb, hubs, way, settings] of [

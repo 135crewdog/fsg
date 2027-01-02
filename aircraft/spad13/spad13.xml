@@ -1,0 +1,362 @@
+<?xml version="1.0"?>
+<!--
+  The SPAD XIII, for JSBSim v1.3.3: the fleet's sixth airplane, its first biplane and its oldest. Frank Luke's "26"
+  of the 27th Aero Squadron, 1918: a Bleriot-built S.XIII C.1 with the geared 220 hp Hispano-Suiza 8Be. FSG's own
+  aircraft file: new in FSG, milestone 10 (docs/milestones/10.md, pull request 4).
+
+  What it is. A file of numbers on the shared simple physics (aircraft/simple/aero.xml, which says what each number
+  means and where each rule came from) and the shared control run (aircraft/simple/controls.xml), as the P-51D is
+  (aircraft/p51d/p51d.xml), with no shared file changed. As the real one (the owner, 2 January 2027): no flaps,
+  fixed gear, no brakes and no trim. So it has no Flaps and no Landing gear system: JSBSim's own flap position
+  stays at nothing and its gear position at 1, down; the numbers for flaps, gear and speedbrakes are declared as
+  nothing; the landing stall is the clean one; and it has one trim speed. Here are its size, its mass, its wheels
+  and skid, its engine and the propeller's shown speed; the block "The numbers" is everything about how it flies.
+
+  Where each number comes from. Every number below names one of these; tests/checkride/spad13-book.js has each
+  figure with where it is.
+    The sheet  docs/milestones/10-data.md: the owner's research sheet of 1 January 2027, each figure with the source
+               it names and a tag (sourced, measured on a drawing, or an estimate). Its sources, as it quotes them:
+      McCook   McCook Field's test of SPAD XIII 17956, Air Service Information Circular 286 (1921)
+      Loftin   L. K. Loftin, "Quest for Performance", NASA SP-468 (1985), table I and appendix C
+    The plan   docs/milestones/10.md: its lines, the owner's answers of 2 January 2027, and its starting numbers.
+    The model  models/spad13.glb, the owner's own (milestone 10, pull request 3), measured by models/measure.mjs:
+               its wheels, its skid's foot and its propeller.
+    Wings      135crewdog/wings, src/sim/card.js and src/sim/aero.js, commit 6d689b7: the rules its card.js works
+               an airplane's numbers out by, which the F-4C's file used first.
+    set so that ...  a number chosen so that a line of the plan is met; the test named flies it
+               (tests/spad13.test.js). These are Claude Code's engineering choices.
+
+  A biplane on one wing (the plan, "How others solved it"; Loftin's appendix C; JSBSim's own Camel and Dr.I do the
+  same): all of the wing area, the upper wing's span, and the two wings' own chord. The drag that comes with lift
+  carries the biplane in its one number.
+
+  Axes. JSBSim's structural frame, in inches: x aft, y to the right, z up. Its origin is the centre of gravity as
+  loaded, as every airplane of the fleet's is, so that a model's origin can be put there (docs/models.md): the
+  model's origin is there, so its places are written as measured. No source gives the real centre of gravity: the
+  model's is the sheet's estimate, 1.20 m behind the propeller and 0.10 m below the thrust line.
+-->
+<fdm_config name="SPAD XIII" version="2.0" release="ALPHA"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+
+ <fileheader>
+  <author> FSG (135crewdog/fsg), written by Claude Code </author>
+  <filecreationdate> 2027-01-02 </filecreationdate>
+  <version> milestone 10, pull request 4 </version>
+  <description> SPAD S.XIII C.1 on FSG's simple physics: a file of numbers. </description>
+ </fileheader>
+
+ <!--
+  The wings, as one: 227 sq ft (the sheet: McCook and Loftin), 26.3 ft across, the upper wing's span (McCook: 26 ft
+  3 3/4 in), and each wing's chord, 4.59 ft (McCook: 4 ft 7 1/8 in). The air's forces act at the centre of gravity:
+  the simple physics gives its turning moments directly, so nothing here has a lever arm.
+
+  The wing's incidence, 3.5 degrees: how far below the flight path the fuselage is when the wings make no lift,
+  taken as a whole (aircraft/simple/aero.xml, "Lift"). An estimate (the plan: "Wing set about 1.25 degrees (McCook:
+  1.5 upper, 1 lower), plus what its thin cambered section needs, an estimate"): 1.25 degrees of rigging and 2.25
+  for the camber of a thin section whose shape no source gives. With it the fuselage flies 1.2 degrees nose up at
+  90 knots, a little nose down flat out, and 5.6 degrees nose up at 65.
+ -->
+ <metrics>
+  <wingarea unit="FT2"> 227 </wingarea>
+  <wingspan unit="FT"> 26.3 </wingspan>
+  <chord unit="FT"> 4.59 </chord>
+  <wing_incidence unit="DEG"> 3.5 </wing_incidence>
+  <location name="AERORP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+  <location name="VRP" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </metrics>
+
+ <!--
+  1,852 lb (the owner's sheet and the plan: between Loftin's 1,807 lb and McCook's 2,036): 1,669 lb here and 183 lb
+  of fuel (McCook) in the one tank, which the game freezes. The inertias are the sheet's estimates: no source gives
+  them (JSBSim's own Dr.I, scaled to this weight, has 530, 750 and 1,050).
+ -->
+ <mass_balance>
+  <ixx unit="SLUG*FT2"> 620 </ixx>
+  <iyy unit="SLUG*FT2"> 860 </iyy>
+  <izz unit="SLUG*FT2"> 1190 </izz>
+  <emptywt unit="LBS"> 1669 </emptywt>
+  <location name="CG" unit="IN">
+   <x> 0 </x>
+   <y> 0 </y>
+   <z> 0 </z>
+  </location>
+ </mass_balance>
+
+ <!--
+  The skid and the wheels: where the model has them (the plan, "The model, as found"), so that it loads and stands
+  for the flights in the air. From the centre of gravity: the tailskid's foot 12.91 ft behind and 0.72 ft below;
+  the main wheels 1.71 ft ahead and 2.45 ft out, their tyres 4.55 ft below. Pull request 5 (on its wheels and skid)
+  sets the legs' length and give, the skid's drag and steering and the points of its airframe by flying them, and
+  holds them to the model; until then these are a first sitting and nothing on the ground is a line.
+
+  The skid is first because it is the steered one: the game reads the steering angle as the first wheel's
+  (aircraft/simple/controls.xml). It is a BOGEY with no brake and a high rolling friction, which drags along its
+  heading and grips sideways, steered a little by the pedals, as JSBSim's own Camel's is (the plan, "A skid that
+  drags and still tracks": JSBSim v1.3.3, FGLGear.cpp). max_steer is negative: a tail's steered wheel turns the
+  other way from a nosewheel for the same turn. No wheel has a brake: the real one has none (the sheet, section 6).
+  Nothing retracts.
+ -->
+ <ground_reactions>
+  <contact type="BOGEY" name="TAIL_SKID">
+   <location unit="IN">
+    <x> 154.9 </x>
+    <y> 0.0 </y>
+    <z> -8.6 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.3 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 2600 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 200 </damping_coeff>
+   <max_steer unit="DEG"> -20 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable> 0 </retractable>
+  </contact>
+  <contact type="BOGEY" name="LEFT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> -20.5 </x>
+    <y> -29.4 </y>
+    <z> -54.6 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 4900 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 400 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable> 0 </retractable>
+  </contact>
+  <contact type="BOGEY" name="RIGHT_MAIN_WHEEL">
+   <location unit="IN">
+    <x> -20.5 </x>
+    <y> 29.4 </y>
+    <z> -54.6 </z>
+   </location>
+   <static_friction> 0.8 </static_friction>
+   <dynamic_friction> 0.5 </dynamic_friction>
+   <rolling_friction> 0.02 </rolling_friction>
+   <spring_coeff unit="LBS/FT"> 4900 </spring_coeff>
+   <damping_coeff unit="LBS/FT/SEC"> 400 </damping_coeff>
+   <max_steer unit="DEG"> 0 </max_steer>
+   <brake_group> NONE </brake_group>
+   <retractable> 0 </retractable>
+  </contact>
+ </ground_reactions>
+
+ <!--
+  One Hispano-Suiza 8Be and its propeller (Engines/HS8Be.xml). Fore and aft its thrust acts at the propeller's
+  disc, 1.20 m ahead of the centre of gravity (the model; the sheet). In height and direction it is the fleet's
+  rule, Wings' (src/sim/sim.js: "thrust along the nose through the CG"): along the body's axis, at the centre of
+  gravity's height, so power does not pitch the nose; and no torque, P-factor, slipstream or gyroscopic effect, for
+  any airplane of the fleet (the plan, "Not in it"). The real thrust line is 0.10 m above the centre of gravity as
+  the sheet estimates it.
+  One tank at the centre of gravity holds the fuel that makes up the weight; the game freezes it.
+ -->
+ <propulsion>
+  <engine file="HS8Be">
+   <feed> 0 </feed>
+   <thruster file="direct">
+    <location unit="IN">
+     <x> -47.2 </x>
+     <y> 0 </y>
+     <z> 0 </z>
+    </location>
+    <orient unit="DEG">
+     <roll> 0 </roll>
+     <pitch> 0 </pitch>
+     <yaw> 0 </yaw>
+    </orient>
+   </thruster>
+  </engine>
+  <tank type="FUEL">
+   <location unit="IN">
+    <x> 0 </x>
+    <y> 0 </y>
+    <z> 0 </z>
+   </location>
+   <capacity unit="LBS"> 200 </capacity>
+   <contents unit="LBS"> 183 </contents>
+  </tank>
+ </propulsion>
+
+ <!--
+  THE NUMBERS: how it flies. aircraft/simple/aero.xml says what each one does.
+ -->
+ <system name="numbers">
+  <!-- == Lift == -->
+  <!--
+   Stall speed, knots: 50. The plan's starting number was 52, and flown (pull request 4's throwaway flights) it
+   failed the plan's own line: full back tilt at 110 knots must give 4.5 to 5.5 g, and a wing that stalls at 52
+   knots has at most 110 / 52 squared, 4.47 g, there (4.28 flown). The sources bracket it at this weight: Loftin's
+   56 mph (49 knots) at 1,807 lb is 49.6 knots at 1,852 lb, and McCook's lowest speed, 65 mph (56 knots) at
+   2,036 lb, is 53.4. 50 is Loftin's, and puts the corner speed at 112 knots.
+  -->
+  <property value="50"> simple/stall-clean-kt </property>
+  <!-- It has no flaps: the landing stall is the clean one, so the flaps' lift is nothing. -->
+  <property value="50"> simple/stall-landing-kt </property>
+  <!--
+   Lift for each radian of the wing's angle: the sheet's 3.6, a low number for a low aspect ratio (Loftin: 3.69
+   with the biplane's span factor). With the stall speed it puts the stall at 15.3 degrees of the wing's angle,
+   11.8 of the fuselage's.
+  -->
+  <property value="3.6"> simple/lift-slope </property>
+  <!--
+   The lift falls away over 4 degrees past the stall angle: sharp (Wings' card runs 10 to 2; the P-51D has 10, the
+   F-4C 6). The sheet: "sharp stall", 3 to 4; the operator of a flying SPAD XIII: "brutal stalls" (the plan). The
+   owner judges it in the feel round.
+  -->
+  <property value="4"> simple/stall-width-deg </property>
+  <!-- Fully stalled it still makes a flat plate's lift: Wings (card.js, plateLift). -->
+  <property value="0.85"> simple/mush-lift </property>
+
+  <!-- == Drag == -->
+  <!-- Its own drag, fixed gear, struts and wires and all: Loftin's zero-lift drag coefficient for the SPAD XIII, 0.0367 (table I). -->
+  <property value="0.0367"> simple/drag-clean </property>
+  <!-- Its own drag above the drag rise, which it never meets: four times as much, as the other airplanes' is of their own. Reasoned. -->
+  <property value="0.147"> simple/drag-supersonic </property>
+  <!--
+   The drag that comes with lift: from Loftin's best lift over drag, 7.4 (table I): one over four times the clean
+   drag times 7.4 squared. Above the drag rise, three times as much, as the other airplanes' is of their own.
+  -->
+  <property value="0.124"> simple/drag-in-a-pull </property>
+  <property value="0.372"> simple/drag-in-a-pull-supersonic </property>
+  <!-- No flaps and no speedbrakes; its gear is fixed, and its drag is in the clean drag above. -->
+  <property value="0"> simple/drag-gear </property>
+  <property value="0"> simple/drag-flaps </property>
+  <property value="0"> simple/drag-boards </property>
+  <!-- A sideslip's drag, for each radian of it: the sheet's estimate (the F-4C's is 0.19; JSBSim's c172p has 0.17). -->
+  <property value="0.20"> simple/drag-in-a-slip </property>
+  <property value="0"> simple/boards-pitch </property>
+
+  <!-- == Pitch == -->
+  <!-- No flaps: nothing for them to pitch. -->
+  <property value="0"> simple/flaps-pitch </property>
+  <!--
+   Phone level holds 90 knots, always (the owner, 2 January 2027): one trim speed, and no trim of any kind. Slowing
+   to land is back tilt held ("Hold back tilt"). Set by flying it (tests/spad13.test.js, the phone-level line): the
+   engine's thrust, along the nose, carries a little of the weight.
+  -->
+  <property value="90"> simple/trim-speed-kt </property>
+  <!--
+   Which trim speed belongs to which flap setting (aircraft/simple/aero.xml, "The flap settings": "An airplane with
+   no flaps declares the function as its clean trim speed alone"). The shared physics reads this.
+  -->
+  <function name="simple/trim-speed-flaps-kt" type="post">
+   <property> simple/trim-speed-kt </property>
+  </function>
+  <!--
+   Full back tilt above corner speed (112 knots: 50 times the square root of 5): 5 g. An estimate, reported and
+   never enforced: no primary figure exists (the plan; the sheet's first guess was 6).
+  -->
+  <property value="5"> simple/g-limit </property>
+  <!-- Full forward tilt when fast: half of that, as the sheet's pair is. An estimate. -->
+  <property value="2.5"> simple/g-limit-push </property>
+  <!-- Full back tilt when slow holds 1.2 times the stall angle: Wings' and the F-4C's. -->
+  <property value="1.2"> simple/full-back-over-stall </property>
+  <!--
+   The tail's power, elevator at full travel nose up. Pull request 5 sets it by the takeoff, tail up; until then,
+   the P-51D's.
+  -->
+  <property value="0.6"> simple/tail-power </property>
+  <!--
+   The elevator's travel: 25 degrees up and 20 down, the sheet's estimates, which the model was built to (no source
+   gives the SPAD's travels). Forward tilt has the share of the back tilt's power that the travel down is of the
+   travel up (aircraft/simple/controls.xml): 0.8.
+  -->
+  <property value="25"> simple/elevator-up-deg </property>
+  <property value="20"> simple/elevator-down-deg </property>
+  <!--
+   Pitch damping: on the pitch rate, and on the angle of attack changing. Light, for a short airplane that answers
+   the stick at once: set by flying it, so that a step of the stick settles with no swing (tests/spad13.test.js
+   prints it) and full back tilt at 110 knots has its g before the speed has bled (the P-51D's -14 and -32 gave
+   4.57 g there with a 49 knot stall, and these 4.86).
+  -->
+  <property value="-10"> simple/pitch-damping </property>
+  <property value="-20"> simple/pitch-damping-alpha </property>
+
+  <!-- == Roll == -->
+  <!--
+   Full tilt rolls it 45 degrees a second at 90 knots: an estimate, the middle of the plan's "about 40 to 50 degrees
+   a second at 90 knots": ailerons on the upper wing only, "not overly maneuverable". No source gives a figure.
+  -->
+  <property value="45"> simple/roll-rate-dps </property>
+  <property value="90"> simple/roll-rate-at-kt </property>
+  <!-- Each aileron's travel, for the picture: 17.5 degrees, the middle of the model's 20 up and 15 down (the sheet's estimates). The shared control run moves both ailerons alike. -->
+  <property value="17.5"> simple/aileron-deg </property>
+  <!-- The wing's roll damping: Wings' rule for a straight wing (card.js: -2 times the lift slope times 0.23 squared). -->
+  <property value="-0.38"> simple/roll-damping </property>
+  <!-- A stalled wing keeps a quarter of its ailerons' power, as the F-4C's and the P-51D's do. -->
+  <property value="0.25"> simple/stalled-aileron </property>
+  <!-- A sideslip rolls it away from the slip, a little: the real airplane has no dihedral (McCook), so the sheet's -0.03 (Wings' card has -0.08). -->
+  <property value="-0.03"> simple/dihedral </property>
+
+  <!-- == Yaw == -->
+  <!-- The fin's and body's sideways push, the fin's swing into a sideslip, and its damping: Wings (card.js: CYb, Cnb, Cnr), as the P-51D has them. -->
+  <property value="-0.7"> simple/side-force </property>
+  <property value="0.12"> simple/yaw-stiffness </property>
+  <property value="-0.3"> simple/yaw-damping </property>
+  <!-- Full rudder holds about 10 degrees of sideslip, as the P-51D's: a big rudder on a short tail. Its travel is the sheet's estimate, 25 degrees either way, the model's. -->
+  <property value="0.021"> simple/rudder-power </property>
+  <property value="25"> simple/rudder-deg </property>
+  <!-- Full aileron swings the nose the wrong way a little: Wings (card.js, adverseYaw: 0.07 of the aileron's roll power). -->
+  <property value="0.0018"> simple/adverse-yaw </property>
+
+  <!-- == On the ground == -->
+  <!-- The steered skid is down to half of the pedals at 20 knots on the ground, the P-51D's tailwheel's number. Pull request 5 sets it. -->
+  <property value="20"> simple/steer-fade-kt </property>
+  <!--
+   No brakes (the owner, 2 January 2027: "No brakes"): no wheel has a brake group, and the hold is nothing, so the
+   Brakes control changes nothing. The rest of the brakes' numbers are the ones that do nothing: the same at every
+   speed, never eased.
+  -->
+  <property value="0"> simple/brakes-hold </property>
+  <property value="1"> simple/brakes-start </property>
+  <property value="0"> simple/brakes-ease-tail-ft </property>
+  <property value="0"> simple/brakes-ease-none-deg </property>
+  <property value="0"> simple/brakes-ease-all-deg </property>
+ </system>
+
+ <!--
+  The airplane's own system: the propeller's shown speed. It has no flaps and its gear is fixed, so there is no
+  Flaps and no Landing gear channel: JSBSim's own fcs/flap-pos-norm stays at nothing and gear/gear-pos-norm at 1.
+ -->
+ <flight_control name="SPAD XIII systems">
+
+  <!--
+   The propeller's shown speed, rpm, for the picture (src/sim/aircraft/spad13.js, propellerRpm): a propeller on
+   the simple physics has no speed of its own, so it is worked out from the engine's (Engines/HS8Be.xml: the
+   turbine's spool, 26% at idle and 100% at full power, stands for the engine's 2,300 rpm). The propeller turns at
+   0.75 of the engine (the sheet: the 8Be's gearing). So 448 rpm at idle and 1,725 at full power. It changes
+   nothing in the flight.
+  -->
+  <channel name="Propeller">
+   <fcs_function name="fcs/propeller-rpm">
+    <function>
+     <product>
+      <property> propulsion/engine[0]/n2 </property>
+      <value> 23 </value>
+      <value> 0.75 </value>
+     </product>
+    </function>
+   </fcs_function>
+  </channel>
+
+ </flight_control>
+
+ <!-- The shared control run: stick to elevator, ailerons and rudder, through one curve against speed; the pilot's rudder; the steering on the ground. -->
+ <system file="../simple/controls"/>
+
+ <!-- The shared simple physics. -->
+ <aerodynamics file="../simple/aero.xml"/>
+
+</fdm_config>

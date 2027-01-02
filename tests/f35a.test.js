@@ -145,7 +145,7 @@ function speedAt(m, heightFt, deg, controls = {}, from = 170) {
 
 test('f35a: "`F135.xml` is the tool\'s own output; `J79.xml`, `Merlin.xml`, `F108.xml` and `R2800.xml` are unchanged"; standing still at sea level it gives 28,000 lb at MIL and 43,000 lb in full afterburner within 2%, and 5% of MIL at idle; no afterburner at dry power; the thrust does not pitch the nose; the spool, reported', async () => {
   for (const [path, { rule, machs, says }] of Object.entries(THRUST.ENGINES)) assert.equal(THRUST.inFile(path).tables, THRUST.asXml(THRUST.thrustTables(rule, machs), says), `node tools/simple-thrust.mjs --write would change nothing in ${path}`);
-  assert.deepEqual(Object.keys(THRUST.ENGINES), [F4C.files[1], P51D.files[1], KC135R.files[1], B26B.files[1], A.files[1]], 'the tool writes the J79, the Merlin, the F108, the R-2800 and the F135, and nothing else');
+  assert.deepEqual(Object.keys(THRUST.ENGINES).slice(0, 5), [F4C.files[1], P51D.files[1], KC135R.files[1], B26B.files[1], A.files[1]], 'the tool writes the J79, the Merlin, the F108, the R-2800 and the F135, as it did (the SPAD XIII\'s Hispano-Suiza since milestone 10: tests/spad13.test.js holds the whole list)');
   assert.equal(THRUST.ENGINES[A.files[1]].rule, THRUST.ENGINES[F4C.files[1]].rule, 'the F135 is on the jet\'s rule, as the J79 is');
   // The four older engines' files are the ones of the commit before this pull request. A pull request that changes one on purpose changes its line.
   const sha = (path) => createHash('sha256').update(readFileSync(join(REPO, path))).digest('hex');
