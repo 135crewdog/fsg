@@ -396,6 +396,9 @@ test('Copilot\'s Trim: off until turned on, kept as fsg.copilotTrim; a flight st
   assert.match(m, /game\.fly\(\{ aircraft: next, held: true, crashOverride: overrideOn, copilotTrim: copilot\.on, start, kind \}\)/, 'and every new flight');
   // To 0.0.52: "the switch itself sends nothing to a flight under way". The owner, 10 December 2026: it changes the trim right away.
   assert.match(m, /copilotSwitch\.addEventListener\('click', \(\) => \{ setCopilotTrim\(copilotSwitch\.getAttribute\('aria-checked'\) !== 'true'\); tellTrim\(\); \}\);/, 'a tap sets the switch and tells the flight that is there');
+  // Since 0.0.88 (milestone 10, pull request 2; the owner, 2 January 2027: "Always there"): whatever airplane is flying or picked.
+  assert.doesNotMatch(m, /(\$\('copilot-trim'\)|copilotSwitch)\.(hidden|disabled)/, 'nothing hides the switch or puts it out of use');
+  assert.match(m, /if \(!game \|\| game\.failed\) return;\s*game\.copilotTrim\(/, 'and any flight is told: with the F-35A flying, the one waiting for its ground may be the F-4C\'s');
   assert.match(m, /game\.copilotTrim\(copilot\.on\)\.then\(\(reply\) => \{ if \('copilotTrim' in reply\) trimIs\(reply\); \}/, 'the flight answers with what it now flies, and the Trim button comes or goes with it');
   assert.match(code(read('src/fdm.js')), /copilotTrim: \(on\) => request\(\{ type: 'copilot-trim', on \}\)/, 'through the Worker\'s message');
   assert.doesNotMatch(m, /copilot\.asked/, 'and the first flight is not made again for it');

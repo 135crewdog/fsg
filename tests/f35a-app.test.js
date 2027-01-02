@@ -5,7 +5,8 @@
 //
 // The plan's lines here: "It starts on 8R with the gear and flaps down and the brakes on, with Gear, Boards and Brakes, the
 // rudder slider, and the throttle's stripes above MIL. No flap rocker, no Trim button, and no Advanced trim row in Settings
-// while it is the airplane."; "One plume, lit by the afterburner, at the model's exit within an inch. The HUD reads IDLE,
+// while it is the airplane." (that row is always there since 0.0.88, milestone 10's pull request 2, docs/milestones/10.md:
+// "the F-35A flies the same bit for bit with it on or off"); "One plume, lit by the afterburner, at the model's exit within an inch. The HUD reads IDLE,
 // "RPM nn%", MIL and "AB nn%"." On the numbers of 8R, the page's own buttons and rows, the plume as drawn and offline are the
 // browser run's (tests/browser/app.chromium.mjs, parts 11 and 20).
 import { test } from 'node:test';
@@ -31,11 +32,11 @@ const THREE = await three();
 const { createAircraft } = await import('../src/render/aircraft.js');
 const FT = 0.3048, IN = 1 / 12, LENGTH_M = 15.73;   // its model's length (docs/models.md)
 
-test('f35a in the app: last in the picker before Random; its buttons are Gear, Boards and Brakes, with no Flaps button or rocker, and the rudder slider; no Trim button and no Advanced trim switch; MIL at 80%; what the page sends it', () => {
+test('f35a in the app: last in the picker before Random; its buttons are Gear, Boards and Brakes, with no Flaps button or rocker, and the rudder slider; no Trim button; MIL at 80%; what the page sends it', () => {
   assert.deepEqual([...LIST, RANDOM].map(({ name }) => name), ['B-26B', 'P-51D', 'F-4C', 'KC-135R', 'F-35A', 'Random']);
   assert.deepEqual(buttonsFor(F35A).map(([, name]) => name), ['Gear', 'Boards', 'Brakes']);
   assert.equal(flapSettings(F35A), null, 'no rocker');
-  assert.ok(F35A.controls.rudder && !F35A.controls.trim && !F35A.assists, 'the rudder slider; no Trim button, and no copilot, so the page hides the switch (src/main.js, fitControls)');
+  assert.ok(F35A.controls.rudder && !F35A.controls.trim && !F35A.assists, 'the rudder slider; no Trim button, and no copilot, so the Advanced trim switch does nothing in it');
   assert.ok(F35A.mil === 0.8 && F35A.detent === undefined, 'the detent and the stripes at MIL');
   // Parked, and flown as the page flies it: the controls sent have every number a flight takes, half the slider a quarter, the pitch straight and the roll softer.
   const parked = parkedFor(F35A);
@@ -66,6 +67,41 @@ test('f35a plume: "One plume, lit by the afterburner, at the model\'s exit withi
 });
 
 for (const variant of VARIANTS) {
+  test(`${variant}, f35a and the Advanced trim switch (milestone 10, pull request 2): "the F-35A flies the same bit for bit with it on or off", started with it, and switched in flight`, async () => {
+    const inSrc = (path) => new URL(path, new URL('../src/', import.meta.url));
+    /** Half a minute through the Worker: full afterburner, off, a climbing turn, MIL, and hands off. `on` at the start; `taps`: the switch is changed every second. */
+    const flown = async ({ on, taps }) => {
+      const timer = madeUpTimer(), states = [];
+      let handle;
+      const client = new WorkerClient((message) => void handle(message));
+      handle = createHandler((message) => {
+        if (message.type === 'state') states.push(message);
+        else queueMicrotask(() => client.receive(message));
+      }, flightRun(timer));
+      const pack = buildPack(new Map(F35A.files.map((path) => [path, readFileSync(fileURLToPath(inSrc(pageHomeOf(F35A) + path)))])));
+      await client.request({ type: 'init', moduleUrl: inSrc(BUILDS[variant].module).href, packs: [['/data', pack]] });
+      await client.request({ type: 'fly', aircraft: 'f35a', copilotTrim: on });
+      const pilot = { ...parkedFor(F35A), brake: false };
+      timer.fire();
+      for (let second = 0; second < 30; second++) {
+        pilot.throttle = second < 20 ? 1 : 0.8;
+        const tilt = second < 8 ? { pitch: 0, roll: 0 } : second < 14 ? { pitch: 0.6, roll: 0 } : second < 20 ? { pitch: 0.3, roll: 0.5 } : { pitch: 0, roll: 0 };
+        await client.request({ type: 'controls', controls: controlsFrom(pilot, tilt, F35A) });
+        if (taps) {
+          const { copilotTrim, trim } = await client.request({ type: 'copilot-trim', on: second % 2 === 0 });
+          assert.deepEqual([copilotTrim, trim], [false, null], 'it answers that it has none');
+        }
+        timer.run(1000);
+      }
+      await client.request({ type: 'end' });
+      return states;
+    };
+    const off = await flown({ on: false }), bits = (states) => states.map(({ state }) => Buffer.from(state.buffer).toString('hex'));
+    const wheels = off.at(-1).state.slice(34, 37);
+    assert.ok(off.length > 1000 && off.at(-1).ended === null && wheels.every((down) => down === 0), 'it flew, and is in the air');
+    for (const how of [{ on: true }, { on: false, taps: true }, { on: true, taps: true }]) assert.deepEqual(bits(await flown(how)), bits(off), `the same, ${JSON.stringify(how)}`);
+  });
+
   test(`${variant}, f35a in the app: parked on its three wheels as its model stands (1.05 degrees nose up since 0.0.86, on the owner's model's wheels; level to 0.0.85), the gear and flaps down; its engine's thrust, afterburner and RPM beside the state, through the Worker, as the page gets them; the HUD from IDLE to "RPM nn%", MIL and "AB 100%", and back`, async () => {
     const inSrc = (path) => new URL(path, new URL('../src/', import.meta.url));
     const timer = madeUpTimer(), states = [];
