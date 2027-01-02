@@ -9,7 +9,9 @@
      and the owner's B-26B. In milestone 8 (docs/milestones/8.md, pull request 2): surfaces that are flap and aileron in
      one, a nozzle with teeth, and the stand-in F-35A. In milestone 9 (docs/milestones/9.md, pull request 6), three
      rules the owner accepted for his own F-35A, which took the stand-in's place: speedbrakes with no panels, tails
-     that also move in a roll, and leading-edge flaps on a motion of their own. -->
+     that also move in a roll, and leading-edge flaps on a motion of their own. In milestone 10 (docs/milestones/10.md,
+     pull request 3), for the owner's SPAD XIII: an airplane with no flaps, see-through glass, wheels that roll, a
+     left-handed propeller, a tailskid, and two checks that are shares of the airplane's length. -->
 # What the app needs from a 3D model
 
 This is the handoff between a model chat and the app: what an airplane's model must be.
@@ -30,7 +32,7 @@ Claude Code writes this page and keeps it current. If a rule here is impractical
 
 Every moving part is its own object, with its origin on its hinge line, so it rotates where the real one does. It may have a parent that only places it.
 
-The app does not know any airplane's hinges or angles. It only knows **five named motions**, which every model must have. One exception: an airplane with fixed gear has no `gear` motion. (An airplane may have others the rules below name: `speedbrake`, a spoiler motion for each wing, `leflap`.) Each is an animation (a Blender action, exported as a glTF animation) of **exactly one second**, and the app sets the time to say where the part is. The time is the position:
+The app does not know any airplane's hinges or angles. It only knows **five named motions**, which every model must have. Two exceptions: an airplane with fixed gear has no `gear` motion, and one with no flaps, as the SPAD XIII, has no `flaps` motion. `tests/model.test.js` holds the motions a model has to the ones its airplane's settings drive (`surfaces` in `src/sim/aircraft/`), no more and no fewer. (An airplane may have others the rules below name: `speedbrake`, a spoiler motion for each wing, `leflap`.) Each is an animation (a Blender action, exported as a glTF animation) of **exactly one second**, and the app sets the time to say where the part is. The time is the position:
 
 | Name | 0 s | 0.5 s | 1 s |
 |---|---|---|---|
@@ -51,7 +53,7 @@ Rules for the motions:
 - **The file's own resting pose doesn't matter.** The app sets all five motions before it draws anything, and the tools and tests pose the model the same way: gear down, flaps up, controls at 0.5 s.
 - **Deflections are the real airplane's.** Check them against the references; for the F-4C they are about: stabilator 21° trailing edge up to 9° down; ailerons 30° down, with the spoiler on the other wing up 45°; rudder 30° each way; trailing-edge flaps 60° and leading-edge flaps 30°; speedbrakes 60°.
 - The gear should take its whole second: doors opening first, legs swinging down after.
-- **A model may carry other motions.** The app leaves any it doesn't know at 0 s, so 0 s must be the closed, flush position. No spinning wheels, no pilots' heads.
+- **A model may carry other motions.** The app leaves any it doesn't know at 0 s, so 0 s must be the closed, flush position. No spinning wheels (the app rolls those itself, below), no pilots' heads that move: a pilot sitting still is a fixed part.
 - **Spoilers that are the speedbrakes too,** as the KC-135's are: each wing's spoilers rise to roll the airplane, and both wings' rise together to slow it. A part belongs to one motion only, so such an airplane has no `speedbrake` motion and its spoilers are not in `aileron`: each wing's are a motion of their own, `spoiler_left` and `spoiler_right`, 0 s flush and 1 s fully up. `aileron` moves only the ailerons. The aircraft file's control run gives each wing's spoiler position, mixing the roll and the speedbrake as the real airplane does, and the airplane's settings drive each motion from it (`surfaces` in `src/sim/aircraft/`). The speedbrakes' drag acts where both wings' spoilers are, fully up: `models/measure.mjs` measures their middle as it does a `speedbrake` motion's.
 - **Leading-edge flaps on a motion of their own, `leflap`,** for an airplane whose leading-edge flaps do not go with its trailing-edge ones, as the F-35's follow its angle of attack and not its gear (the owner, 31 December 2026): 0 s up and flush, 1 s fully down, and they are then not in `flaps`. The airplane's settings say what drives it (`surfaces`).
 - **Tails that also move in a roll,** as the F-35's do, the two moving apart: each tail has a parent in `aileron` that turns it about the tail's own axis, and the tail itself pitches from there in `elevator`, so each part still has one motion. Picture only: the roll the airplane flies is its file's.
@@ -78,11 +80,17 @@ It holds two parts. `propeller_blades` is the solid blades and spinner, drawn wh
 
 The hub itself carries no mesh: it is the one kind of empty a model may have. The disc may have a material of its own, see-through (Blend), beside the skin's; both may use the same picture.
 
+**A propeller that turns the other way,** counter-clockwise seen from the cockpit, as the SPAD XIII's geared Hispano-Suiza turned its, is built the same, its hub's Z axis aft, with its blades twisted for it: the upright blade's leading edge is to the left and ahead. The airplane's settings say `leftHandedPropeller`; without it the app turns every propeller clockwise.
+
+The propeller is at the front: the blades' middle is at least 15% of the airplane's length ahead of the origin (to milestone 9, 1.5 m, which the SPAD, 6.2 m long, is too small for). By the same measure its rudder is at least 10% of its length above its steered wheel (it was 1 m).
+
 The disc is the real propeller's size: `tests/model.test.js` holds it to the real airplane's figure, given in each model's row there.
 
 ## The wheels
 
-Three objects named exactly `wheel_nose`, `wheel_left` and `wheel_right`: the tyres. A taildragger's are `wheel_tail`, `wheel_left` and `wheel_right`. If a leg has two tyres, as the F-4's nose leg does, join them into one object; a truck of four, as each of the KC-135's main legs has, is one object too, and JSBSim's wheel for it is the truck's middle, as JSBSim's own `737` and `B747` have theirs. They may be children of their gear legs: they are measured where they end up with the gear down. Each tyre must touch the ground where the airplane's JSBSim file has that wheel, with the gear down, so that the airplane sits and rolls on the wheels you can see. `tests/model.test.js` stands the airplane in JSBSim and checks all three, within an inch.
+Three objects named exactly `wheel_nose`, `wheel_left` and `wheel_right`: the tyres. A taildragger's are `wheel_tail`, `wheel_left` and `wheel_right`; with a tailskid in the place of a tailwheel, `wheel_tail` is the skid's foot, where it meets the ground. If a leg has two tyres, as the F-4's nose leg does, join them into one object; a truck of four, as each of the KC-135's main legs has, is one object too, and JSBSim's wheel for it is the truck's middle, as JSBSim's own `737` and `B747` have theirs. They may be children of their gear legs: they are measured where they end up with the gear down. Each tyre must touch the ground where the airplane's JSBSim file has that wheel, with the gear down, so that the airplane sits and rolls on the wheels you can see. `tests/model.test.js` stands the airplane in JSBSim and checks all three, within an inch.
+
+**Wheels that roll.** The app rolls the wheels an airplane's settings name (`rolling`; the SPAD XIII's two main wheels, whose painted covers would show that they did not): by the airplane's speed over the ground, each only while it is on the ground. Such a wheel is one object with its origin on its axle, in the middle of its tyre, and its own Z axis (in the exported file) along the axle, pointing to the left wingtip, so that a positive turn rolls it forward; it is round about that axis and in no motion. The app reads its radius from it. An airplane whose settings name none keeps its wheels still.
 
 Model the gear at its length with the airplane's weight on it, not hanging fully extended: JSBSim's springs are squeezed that far when it stands.
 
@@ -97,8 +105,9 @@ Model the gear at its length with the airplane's weight on it, not hanging fully
 
 - The `.glb` is under **2 MB**.
 - Under **50,000 triangles.**
-- **One material, single-sided (a propeller's disc may have a second, see-through), and up to two textures**, each up to 1024 × 1024 pixels, packed into the file: base colour, and optionally roughness with metalness in the standard glTF layout. No normal or emission maps. (The KC-135R's are 2,048, the owner's choice for an airplane that big: its row in `tests/model.test.js` allows them.)
+- **One material, single-sided (a propeller's disc may have a second, see-through, and so may the glass, below), and up to two textures**, each up to 1024 × 1024 pixels, packed into the file: base colour, and optionally roughness with metalness in the standard glTF layout. No normal or emission maps. (The KC-135R's are 2,048, the owner's choice for an airplane that big: its row in `tests/model.test.js` allows them.)
 - **Red in the roughness and metalness picture marks coated glass** (since 0.0.87, the F-35A's alone). glTF reads roughness from green and metalness from blue and leaves red free: 255 everywhere, and 0 on glass whose colour shifts with the viewing angle. The app shifts it only on an airplane whose settings give the colours (`sheen`; `src/render/world.js`, `lightAirplane`): the F-35A's canopy goes from its painted violet to rose and then amber as a pane turns from the eye. Every other airplane's picture is 255 all over.
+- **Glass is painted, or seen through.** A canopy is painted on the skin (the fleet's are). An open cockpit's windscreen may be real glass: a part of its own in a see-through material of its own (Blend), which nothing else wears, and the airplane's settings name the part (`glass`; the SPAD XIII's `Windscreen`). Make it a closed piece, single-sided. The app draws it with the propeller's disc, after the rest of the airplane, the farther of the two first.
 - No cameras, lights, empties left over from modelling (a propeller's hub is not one), or hidden objects.
 - **A borrowed stand-in** (a model made for another simulator, converted by a script) may keep its own materials, and up to four textures of 1,024 pixels. The 2 MB and the 50,000 triangles hold for it too.
 
@@ -232,3 +241,22 @@ What `models/measure.mjs` finds on it, in feet forward, right and down from its 
 - **Its lowest points.** Gear up, the belly, 8.37 ft behind the origin and 3.79 ft below it.
 - **Its wingtips:** 17.50 ft out, 3.27 to 8.43 ft behind the origin and at its height. Banked on its wheels, one reaches the ground at 33.5°.
 - **Its tail's underside:** the booms under the tails, 21.83 ft behind the origin and 3.28 ft out, 0.11 ft above it: on the runway at 20.7° nose up with the airplane standing on its main wheels. The nozzle's underside, 16.6 ft behind and 1.38 ft below, would not be until 22.5°, so the tails shield it; the aircraft file keeps a point there all the same, held to the model's skin.
+
+### The owner's SPAD XIII, not yet in the app
+
+`models/spad13.glb` is the owner's own SPAD XIII, Frank Luke's "26" of the 27th Aero Squadron, built in Blender with Claude in his model chat (milestone 10, pull request 3). Its Blender file, `SPAD XIII.blend`, is in the owner's Drive, and exports with its own script, `spadfsg.py`: not File → Export. It is 6.21 m long and 8.02 m in span (McCook Field's 6.198 m and 8.020 m), 4,244 triangles in 0.7 MB, with two textures of 1,024 pixels, the skin's one material, the propeller disc's see-through one and the windscreen's. Its origin is his estimate of the centre of gravity, 1.20 m behind the propeller and 0.10 m below the thrust line: no source gives it. Its airplane's file comes in pull requests 4 and 5, and the app has it from pull request 6.
+
+It has three motions, each one second, with a key for every frame at 24 frames a second: no flaps, and its gear is fixed. No source gives the real travels; these are his sheet's estimates (`docs/milestones/10-data.md`, section 7):
+
+| Motion | What it moves | Travel |
+|---|---|---|
+| `elevator` | the elevators, one piece | 20° trailing edge down (forward stick) to 25° up (back stick) |
+| `aileron` | two ailerons, on the upper wing | 20° up, 15° down |
+| `rudder` | the rudder | 25° each way |
+
+What the airplane's settings are to say for its picture: `leftHandedPropeller`, `glass: ['Windscreen']` and `rolling: ['wheel_left', 'wheel_right']`.
+
+What `models/measure.mjs` finds on it, in feet forward, right and down from its origin:
+- **Its wheels.** The main tyres' feet [1.71, ±2.45, 4.55], 0.43 ft wide; the tailskid's foot [-12.91, 0, 0.72]. On them it stands about 14.7° nose-up. The tyres have twelve flat sides, one of them on the ground as it stands: 0.325 m from the axle there and 0.336 m at a corner.
+- **Its propeller.** The hub [3.94, 0, -0.33], its axis level on the fuselage, the disc and the blades 8.20 ft across (2.50 m).
+- **Lowest besides the tyres:** the lower wing's tips [1.02, ±13.16, 1.03] and [-2.79, ±13.16, 1.05], and the tail [-13.12, 0, 0.65].

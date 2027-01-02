@@ -48,6 +48,16 @@ export const F4C_MODEL = Object.freeze({
 });
 
 /**
+ * Which way round a model is, by two heights and lengths that were fixed distances to milestone 9 (a rudder 1 m above the
+ * steered wheel, a propeller 1.5 m ahead of the origin) and are shares of the airplane's length since milestone 10 (pull
+ * request 3): the SPAD XIII, 6.2 m long, is right and had neither. `length` in metres; the others are places in the
+ * model's own axes, up and aft.
+ */
+export const RUDDER_ABOVE = 0.1, PROPELLER_AHEAD = 0.15;
+export const rudderIsUp = (rudderUp, wheelUp, length) => rudderUp > wheelUp + RUDDER_ABOVE * length;
+export const propellerIsAhead = (bladesAft, length) => bladesAft < -PROPELLER_AHEAD * length;
+
+/**
  * How far a moving part goes from each key of its motion to the next: degrees for a turn, metres for a slide. Worked from
  * the turn between the two keys itself (its sine and its cosine both), which reads a step of nothing as nothing where the
  * cosine alone, in a file's single precision, reads some hundredths of a degree.
@@ -123,7 +133,7 @@ export function checkModel(model) {
   const wears = (name, ...rest) => { if (aircraft) test(`${label}: ${name}`, ...rest); };
   const pixels = model.pixels ?? 1024;
 
-  it(`the budget: under 2 MB and 50,000 triangles; ${model.kind === 'built' ? `one material${hubs.length ? ", the propeller discs' see-through one" : ''} and two textures at most` : 'a borrowed stand-in\'s four textures'}, of ${pixels.toLocaleString('en-US')} pixels at most`, () => {
+  it(`the budget: under 2 MB and 50,000 triangles; ${model.kind === 'built' ? `one material${hubs.length ? ", the propeller discs' see-through one" : ''}${model.glass ? ", its glass's see-through one" : ''} and two textures at most` : 'a borrowed stand-in\'s four textures'}, of ${pixels.toLocaleString('en-US')} pixels at most`, () => {
     const budget = BUDGET[model.kind], bytes = statSync(path).size;
     assert.ok(bytes < 2e6, `${bytes} bytes`);
     const triangles = json.meshes.reduce((sum, m) => sum + m.primitives.reduce((s, p) => s + json.accessors[p.indices ?? p.attributes.POSITION].count / 3, 0), 0);
@@ -132,8 +142,12 @@ export function checkModel(model) {
     // A propeller's disc may have a material of its own, see-through, which nothing else wears (docs/models.md).
     const wearing = (material) => json.nodes.filter((n) => n.mesh !== undefined && json.meshes[n.mesh].primitives.some((p) => p.material === material)).map((n) => n.name);
     const discs = json.materials.filter((m, k) => m.alphaMode === 'BLEND' && wearing(k).every((name) => hubs.some((hub) => name === `${hub}_disc`)));
-    assert.ok(json.materials.length - (model.kind === 'built' ? discs.length : 0) <= budget.materials && (model.kind !== 'built' || discs.length <= 1), `${json.materials.length} materials, ${discs.length} of them a propeller disc's`);
-    if (model.kind === 'built') assert.ok(json.materials.every((m) => discs.includes(m) || (m.alphaMode ?? 'OPAQUE') === 'OPAQUE'), 'nothing but a propeller\'s disc is see-through');
+    // And so may the glass its settings name (`glass`; milestone 10, pull request 3: the SPAD's windscreen).
+    const panes = json.materials.filter((m, k) => m.alphaMode === 'BLEND' && !discs.includes(m) && wearing(k).every((name) => model.glass?.includes(name)));
+    assert.equal(panes.length, model.glass ? 1 : 0, `its glass has a see-through material of its own`);
+    assert.ok((model.glass ?? []).every((name) => panes.includes(json.materials[json.meshes[json.nodes[named(name)].mesh].primitives[0].material])), 'every part named as glass wears it');
+    assert.ok(json.materials.length - (model.kind === 'built' ? discs.length + panes.length : 0) <= budget.materials && (model.kind !== 'built' || discs.length <= 1), `${json.materials.length} materials, ${discs.length} of them a propeller disc's, ${panes.length} its glass's`);
+    if (model.kind === 'built') assert.ok(json.materials.every((m) => discs.includes(m) || panes.includes(m) || (m.alphaMode ?? 'OPAQUE') === 'OPAQUE'), 'nothing but a propeller\'s disc, and glass its settings name, is see-through');
     const sizes = [];
     for (const image of json.images) {
       const view = json.bufferViews[image.bufferView], data = glb.bin.subarray(view.byteOffset, view.byteOffset + view.byteLength);
@@ -175,7 +189,11 @@ export function checkModel(model) {
     // behind them), the rudder at the back and above the wheels, and it is the same either side.
     const behind = (list) => (middle(list, 2) - box.min[2]) / length, back = (name) => behind(points(name));
     assert.ok((steered === 'wheel_tail' ? back(steered) > back('wheel_left') : back(steered) < back('wheel_left')) && behind(rudders()) > 0.8, 'nose to -Z: the rudder is in the last fifth of its length');
-    assert.ok(middle(rudders(), 1) > middle(points(steered), 1) + 1, 'up along +Y: the rudder is above the wheels');
+    const rudderUp = middle(rudders(), 1), wheelUp = middle(points(steered), 1);
+    say(`its rudder is ${(rudderUp - wheelUp).toFixed(2)} m above its steered wheel, ${((rudderUp - wheelUp) / length * 100).toFixed(1)}% of its length`);
+    assert.ok(rudderIsUp(rudderUp, wheelUp, length), 'up along +Y: the rudder is above the wheels');
+    // And the check can fail: the same airplane turned over, nose to tail (about its wingtips), is the wrong way up.
+    assert.ok(!rudderIsUp(-rudderUp, -wheelUp, length), 'turned over, the check says so');
     assert.ok(Math.abs(middle(all, 0)) < 0.05 && Math.abs(middle(points('airframe'), 0)) < 0.05, 'the centreline is x = 0');
     assert.ok(box.min[1] < 0 && box.max[1] > 0 && box.min[2] < 0 && box.max[2] > 0, 'the origin is inside the airplane');
   });
@@ -353,7 +371,10 @@ export function checkModel(model) {
       for (const [part, list] of [['disc', disc], ...(sized ? [['blades', blades]] : [])]) assert.ok(Math.abs(across(list) / diameterM - 1) < within, `the ${part} ${across(list)} m across`);
       const material = json.materials[json.meshes[json.nodes[named(`${hub}_disc`)].mesh].primitives[0].material];
       assert.equal(material.alphaMode, 'BLEND');
-      assert.ok(middle(points(`${hub}_blades`), 2) < -1.5, 'the propeller is at the front');
+      const all = everyPoint(motions.gear ? { gear: 0 } : {}), length = span(all, 2), aft = middle(points(`${hub}_blades`), 2);
+      say(`${hub}: ${(-aft).toFixed(2)} m ahead of the origin, ${(-aft / length * 100).toFixed(1)}% of its length`);
+      assert.ok(propellerIsAhead(aft, length), 'the propeller is at the front');
+      assert.ok(!propellerIsAhead(-aft, length), 'and turned back to front, the check says so');
     });
 
     it(`models/measure.mjs finds ${hubs.length > 1 ? 'both propellers, the same either side of the centreline within 2 cm' : 'its propeller, on the centreline within 2 cm'}, and no jet's exit`, () => {
@@ -366,6 +387,32 @@ export function checkModel(model) {
       assert.deepEqual(engineExits(glb), []);
     });
   }
+
+  if (model.rolling) {
+    it(`its wheels that roll (${model.rolling.join(', ')}): each its own object, its origin on its axle, its own Z axis along it to the left wingtip, and round about it, with no motion of its own`, () => {
+      const at = world(), driven = new Set(json.animations.flatMap((a) => a.channels.map((c) => c.target.node)));
+      for (const name of model.rolling) {
+        const index = named(name), m = at[index];   // its third column is its own Z axis; its fourth, its origin
+        assert.ok(Math.abs(m[8] + 1) < 1e-4 && Math.hypot(m[9], m[10]) < 1e-3, `${name}'s own Z axis points to the left wingtip (${[m[8], m[9], m[10]].map((v) => v.toFixed(4)).join(', ')})`);
+        assert.ok(!driven.has(index), `${name} is in no motion: the app turns it`);
+        const tyre = json.meshes[json.nodes[index].mesh].primitives.flatMap((p) => readAccessor(glb, p.attributes.POSITION)), radius = Math.max(...tyre.map(([x, y]) => Math.hypot(x, y)));
+        assert.ok(Math.abs(middle(tyre, 2)) < 0.01, `${name}'s origin is in the middle of its tyre`);
+        // Turned through a whole turn in steps of 5 degrees, how far its lowest point is below its axle: the same, but for its tyre's flat sides.
+        const reach = Array.from({ length: 72 }, (_, k) => k * 5 / DEG).map((turn) => Math.max(...tyre.map(([x, y]) => x * Math.sin(turn) + y * Math.cos(turn))));
+        say(`${name}: ${(2 * radius).toFixed(3)} m across; as it turns, its foot is ${Math.min(...reach).toFixed(3)} to ${Math.max(...reach).toFixed(3)} m below its axle`);
+        assert.ok(Math.max(...reach) - Math.min(...reach) < 0.02, `${name} turns true`);
+      }
+    });
+  }
+
+  // What the airplane's settings name for the picture is what the model has (milestone 10, pull request 3): the motions they
+  // drive (so a model has no `flaps` only where its airplane has none), its glass, its wheels that roll and the way its propeller turns.
+  wears('its settings drive every motion the model has and no other, and name its glass, its wheels that roll and a left-handed propeller as the model has them', () => {
+    assert.deepEqual(Object.keys(aircraft.surfaces).sort(), Object.keys(motions).sort());
+    assert.deepEqual(aircraft.glass ?? [], model.glass ?? []);
+    assert.deepEqual(aircraft.rolling ?? [], model.rolling ?? []);
+    assert.equal(aircraft.leftHandedPropeller ?? false, model.propeller?.leftHanded ?? false);
+  });
 
   // JSBSim's own answer: the airplane stood on its wheels on level ground as the game parks it (engines idling,
   // brakes on, flaps down or at its takeoff setting) for ten seconds, with none of the copilot's trim. Read back.

@@ -49,10 +49,13 @@ const IN = 0.0254;
 // wheels    its three tyres' names, the steered wheel first, if they are not a nosewheel airplane's (docs/models.md): a
 //           taildragger's (milestone 5, pull request 6).
 // propeller its propeller's size: whose, metres across, and how close the disc must be to it (and the blades, with `blades`);
-//           and a twin's `hubs`, by name, if it is not the one `propeller` (docs/models.md).
+//           and a twin's `hubs`, by name, if it is not the one `propeller` (docs/models.md); `leftHanded` if it turns
+//           counter-clockwise seen from the cockpit, as the settings' `leftHandedPropeller` says.
 // allMoving the parts of a hinged motion that turn about their own axis, not a leading edge: tails that also move in a roll
 //           (milestone 9, pull request 6; docs/models.md).
 // brakes    'surfaces' for an airplane whose `speedbrake` motion moves its control surfaces and has no panels to hang (the same).
+// glass     the parts that are see-through glass, as the airplane's settings name them (milestone 10, pull request 3; docs/models.md).
+// rolling   its wheels that the app rolls along the ground, as the settings name them (the same).
 // leftOut   what a borrowed model must not have brought with it.
 // script    the script that made a borrowed model, which holds the numbers it was sat to.
 // engines   how many jet engines: the model has that many exits and the aircraft file that many thrust points.
@@ -188,6 +191,25 @@ const MODELS = [
     },
     asBuilt: { flaps: '30: an F-35C\'s half flap is 15 (Tegler, 2012)', elevator: 'no public figure found', aileron: 'no public figure found', rudder: 'no public figure found', leflap: 'no public figure found', speedbrake: 'no public figure found' },
     leading: ['leflap_left', 'leflap_right'], hinged: ['aileron', 'rudder'], allMoving: ['tailroll_left', 'tailroll_right'], brakes: 'surfaces', engines: 1, exitM: { across: 0.832, within: 0.02 },
+  },
+  // The owner's SPAD XIII, Frank Luke's "26" (milestone 10, pull request 3), built in his model chat. The plan's lines
+  // (docs/milestones/10.md) and his sheet's (docs/milestones/10-data.md): 6.198 m long and 8.020 m in span (McCook Field,
+  // Air Service Information Circular 286, 1921) within 2%, the propeller 2.50 m within 5%. No source gives its control
+  // travels: they are his sheet's estimates, which its file will fly. It has no flaps and its gear is fixed, so it has
+  // three motions. Its `wheel_tail` is its tailskid's foot. Its airplane's file and settings are pull request 4's and 5's:
+  // `aircraft` is null until then, and its `glass`, `rolling` and left-handed propeller are then the settings' too.
+  {
+    file: 'models/spad13.glb', aircraft: null, kind: 'built',
+    real: { name: 'a SPAD XIII\'s', lengthM: 6.198, spanM: 8.02, lengthWithin: 0.02, spanWithin: 0.02 },
+    textures: ['SPAD_skin', 'SPAD_skin_orm'], keys: 25, wheels: ['wheel_tail', 'wheel_left', 'wheel_right'],
+    motions: {
+      elevator: { elevator: [[-1, 20], [1, 25]] },
+      aileron: { aileron_left: [[1, 20], [-1, 15]], aileron_right: [[-1, 15], [1, 20]] },
+      rudder: { rudder: [[-1, 25], [1, 25]] },
+    },
+    asBuilt: { elevator: 'no public figure found', aileron: 'no public figure found', rudder: 'no public figure found' },
+    hinged: ['elevator', 'aileron', 'rudder'], propeller: { name: 'the SPAD XIII\'s, 2.50 m', diameterM: 2.5, within: 0.05, blades: true, leftHanded: true },
+    glass: ['Windscreen'], rolling: ['wheel_left', 'wheel_right'],
   },
   // The owner's F-4C as the F-4C wears it (since version 0.0.28 its first and only airplane; from milestone 3 re-planned,
   // pull request 3, the simple F-4C wore it as a second row, after the NASA F-4C's): the model's own particulars
