@@ -2,6 +2,10 @@
 
 What changed in each version a player can see, newest first.
 
+## 0.0.88
+
+- The Advanced trim switch is always there in Settings, whatever airplane is flying or picked. It does nothing in the F-35A, which has no trim.
+
 ## 0.0.87
 
 - New canopy glass on all five airplanes: dark, with the blue sky in it. The F-35A's is coated, and its colour shifts from violet to rose to amber as it turns.

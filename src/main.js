@@ -164,7 +164,6 @@ function fitControls() {
   // held, it sends `trim`; let go after the copilot took the elevator, the phone's angle in pitch is the new level
   // (src/ui/trim.js). Let go whenever the flight is not running, as the rudder is centred.
   trimButton = aircraft.controls.trim ? createTrimButton($('trim'), { tilt, said: () => copilot.said, onChange(held) { pilot.trim = held; return send(); } }) : null;
-  $('copilot-trim').hidden = !(aircraft.assists?.copilotTrim && trimButton);   // its switch in Settings, only for an airplane whose copilot can trim
 }
 const showButtons = () => {
   for (const [control] of buttons) $(control).setAttribute('aria-pressed', String(Boolean(pilot[control])));   // on or off, also when a parked setting came as a number
@@ -207,10 +206,12 @@ const began = (reply, next) => {
  * docs/milestones/5.md; the owner, 10 December 2026: "the Advanced trim switch should change the trim right away in
  * flight, not wait for the next Restart"). The flight answers with what it now flies, and the Trim button comes or
  * goes with it. A new flight still waiting for its ground answers nothing: its own start says (`began`). Answers come
- * in the order the flights were told, so the last word is the newest.
+ * in the order the flights were told, so the last word is the newest. Any airplane's flight is told (since 0.0.88; the
+ * owner, 2 January 2027: the switch is "Always there"): one whose copilot cannot trim answers that it does not, and
+ * flies on as it was, and the flight waiting for its ground may be another airplane's than the one that is flying.
  */
 const tellTrim = () => {
-  if (!game || game.failed || !trimButton) return;
+  if (!game || game.failed) return;
   game.copilotTrim(copilot.on).then((reply) => { if ('copilotTrim' in reply) trimIs(reply); }, () => {});
 };
 // The slider and the buttons as a flight starts, from the controls the Worker says it has (milestone 8.5, pull request 6;
@@ -401,7 +402,8 @@ startSelect.addEventListener('change', () => {
 });
 // Advanced Trim (milestone 4.5, pull request 12): off, the flight flies Simple Trim, the configuration's trim speeds;
 // on, the copilot trims off the tilt the pilot holds steady, and the Trim button shows. Off until the pilot turns it
-// on, kept between visits. A flight starts with it as it is, and a tap tells the flight that is there (`tellTrim`):
+// on, kept between visits. In Settings always, whatever airplane is flying or picked (since 0.0.88; to 0.0.87 it went by
+// the one flying): it does nothing in one that cannot trim. A flight starts with it as it is, and a tap tells the flight that is there (`tellTrim`):
 // it takes hold at once, on a paused flight too (milestone 5, feel round 1; to 0.0.52 it waited for the next flight).
 const COPILOT_TRIM_KEY = 'fsg.copilotTrim';
 const copilotSwitch = $('copilot-trim');

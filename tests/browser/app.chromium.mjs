@@ -1547,7 +1547,7 @@ if (part(10)) {
 //     Version 0.0.69 (milestone 8, docs/milestones/8.md, pull request 6): the F-35A joins them, fifth. The plan's lines: it
 //     starts on 8R with the gear and flaps down and the brakes on, with Gear, Boards and Brakes, the rudder slider and the
 //     throttle's stripes above MIL; no flap rocker, no Trim button, and no Advanced trim row in Settings while it is the
-//     airplane; one plume, lit by the afterburner; the HUD reads IDLE, "RPM nn%", MIL and "AB nn%"; a change to it and from
+//     airplane (since 0.0.88 the row is always there: milestone 10, pull request 2, below); one plume, lit by the afterburner; the HUD reads IDLE, "RPM nn%", MIL and "AB nn%"; a change to it and from
 //     it loads no page; it flies with the network off after one visit.
 if (part(11)) {
   const NAMES = ['B-26B', 'P-51D', 'F-4C', 'KC-135R', 'F-35A', 'Random'], MODELS = ['b26b', 'p51d', 'f4c', 'kc135r', 'f35a', 'random'];   // src/sim/aircraft/list.js, and since 0.0.61 Random last (#139)
@@ -1881,16 +1881,18 @@ if (part(11)) {
   check(inPicture(lFramed), 'parked: all of the F-35A is in the picture', box(lFramed));
   const lIdleLine = await powerLine();
   if (shots) await k.screenshot({ path: join(shots, 'f35a-start.png') });
-  // Settings has no Advanced trim row while it is the airplane, and with that switch left on by another airplane it has no Trim button.
+  // The Advanced trim switch is in Settings whatever is flying (0.0.88: milestone 10, docs/milestones/10.md, pull request 2;
+  // the owner, 2 January 2027: "Always there"). To 0.0.87 the line was "no Advanced trim row while it is the airplane". In
+  // the F-35A, on, it does nothing: no Trim button.
   await k.click('#pause'); await k.click('#to-settings');
   const lRow = await k.evaluate(() => ({ shown: document.getElementById('copilot-trim').checkVisibility(), others: ['hud-switch', 'random-switch', 'dev-switch'].every((id) => document.getElementById(id).checkVisibility()) }));
   if (shots) await k.screenshot({ path: join(shots, 'f35a-settings.png') });
-  await k.evaluate(() => { document.getElementById('copilot-trim').click(); });   // on, as a visit with another airplane leaves it
+  await k.click('#copilot-trim');
   await k.click('#new-flight');
   await k.waitForFunction(() => window.fsg.mode === 'flying' && window.fsg.picture.states > 0, null, { timeout: 10000 });
   await k.waitForTimeout(500);
   const lTrim = await k.evaluate(() => ({ ...window.fsg.copilotTrim, button: document.getElementById('trim').checkVisibility() }));
-  check(!lRow.shown && lRow.others && lTrim.on && !lTrim.flying && !lTrim.button, 'Settings has no Advanced trim row while the F-35A is the airplane; with that switch left on by another airplane, it still has no Trim button', `${JSON.stringify(lRow)}; ${JSON.stringify(lTrim)}`);
+  check(lRow.shown && lRow.others && lTrim.on && !lTrim.flying && !lTrim.button, 'the F-35A flying, paused: the Advanced trim switch is in Settings and can be turned on; on, the F-35A still has no Trim button', `${JSON.stringify(lRow)}; ${JSON.stringify(lTrim)}`);
   await k.evaluate(() => { document.getElementById('copilot-trim').click(); });   // off again, as it was
   // MIL, on the brakes: no plume, the HUD through its RPM to MIL. Then all of the throttle: one plume, and AB.
   await k.evaluate(() => { window.said = new Set(); window.sayer = setInterval(() => { for (const w of window.hudSays) if (/^(RPM \d+%|AB \d+%|IDLE|MIL)$/.test(w)) window.said.add(w); }, 20); });
@@ -1928,10 +1930,18 @@ if (part(11)) {
   check((await row()).value === 'f35a', 'paused: the Airplane tab is on the F-35A');
 
   // Back to the F-4C: its five buttons and the caution stripes, on the numbers. (Picked on the pause screen in flight since
-  // 0.0.54; to 0.0.53 in Settings, the only place the row was.)
+  // 0.0.54; to 0.0.53 in Settings, the only place the row was.) The Advanced trim switch is turned on first, the F-35A still
+  // the airplane: the F-4C's flight flies Advanced Trim (0.0.88). Then off again, as it was.
+  await k.click('#to-settings');
+  await k.click('#copilot-trim');
+  await k.click('#to-map');
   await pickPaused('f4c');
   await k.evaluate(() => { window.held = { back: 0, clockwise: 0 }; });
   check(await change('f4c'), 'New flight: the F-4C flies, with no page loaded', `${changes.at(-1)} ms`);
+  const setThere = await k.evaluate(() => ({ ...window.fsg.copilotTrim, button: document.getElementById('trim').checkVisibility() }));
+  check(setThere.on && setThere.flying && setThere.button, 'the Advanced trim switch turned on with the F-35A flying: the next New flight, in the F-4C, flies Advanced Trim, with its Trim button', JSON.stringify(setThere));
+  await k.evaluate(() => { document.getElementById('copilot-trim').click(); });
+  await k.waitForFunction(() => !window.fsg.copilotTrim.flying, null, { timeout: 10000 });
   await k.waitForTimeout(800);
   const f4 = await flown();
   // Its MIL detent as it was: a thumb at the mark gives MIL, the knob turns orange past it (0.0.56: the KC-135R's detent changed nothing here).
