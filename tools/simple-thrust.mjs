@@ -6,8 +6,8 @@
 //
 //   node tools/simple-thrust.mjs            print the tables
 //   node tools/simple-thrust.mjs --write    write them into the engine files
-// tests/f4c.test.js, tests/p51d.test.js, tests/kc135r.test.js, tests/b26b.test.js and tests/f35a.test.js work them
-// out again and hold each engine file to them, character for character.
+// tests/f4c.test.js, tests/p51d.test.js, tests/kc135r.test.js, tests/b26b.test.js, tests/f35a.test.js and
+// tests/spad13.test.js work them out again and hold each engine file to them, character for character.
 //
 // The plan (docs/milestones/3-replan.md, section 1): "Thrust is JSBSim's turbine and `direct` thruster for
 // every airplane, jet or propeller: a table shaped like that engine's thrust, times the throttle." And for the
@@ -170,6 +170,14 @@ export const MERLIN = { horsepower: 1720, efficiency: 0.8, staticLb: 4500, fullT
  */
 export const R2800 = { horsepower: 2000, efficiency: 0.82, staticLb: 7000, fullToFt: 2700, idle: 0.03 };
 
+/**
+ * The SPAD XIII's Hispano-Suiza 8Be and its propeller (aircraft/spad13/Engines/HS8Be.xml has where each number came
+ * from): 220 hp, with no supercharger, so less with the air's density from sea level up; a propeller that turns 69%
+ * of it into thrust, 900 lb standing still, 5% of it at idle. Milestone 10, pull request 4: the propeller's rule as
+ * the Merlin has it, unchanged.
+ */
+export const HS8BE = { horsepower: 220, efficiency: 0.69, staticLb: 900, fullToFt: 0, idle: 0.05 };
+
 /** A fan's rows: every tenth of a Mach number to 1. A tanker goes no faster. */
 export const FAN_MACHS = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
 
@@ -193,6 +201,8 @@ export const ENGINES = {
   'aircraft/b26b/Engines/R2800.xml': { rule: propeller(R2800), machs: PROPELLER_MACHS, says: { full: '7,000 lb', idle: '3%' } },
   // The F-35A's F135 (milestone 8, docs/milestones/8.md, pull request 3): the jet's rule as the J79 has it, unchanged, on its own two ratings.
   'aircraft/f35a/Engines/F135.xml': { rule: wingsJet, says: { mil: '28,000 lb', afterburner: '43,000 lb' } },
+  // The SPAD XIII's Hispano-Suiza 8Be (milestone 10, docs/milestones/10.md, pull request 4): the propeller's rule, unchanged.
+  'aircraft/spad13/Engines/HS8Be.xml': { rule: propeller(HS8BE), machs: PROPELLER_MACHS, says: { full: '900 lb', idle: '5%' } },
 };
 
 /** Four decimals, as JSBSim's own tables are written. */

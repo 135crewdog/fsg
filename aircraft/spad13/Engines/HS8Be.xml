@@ -1,0 +1,100 @@
+<?xml version="1.0"?>
+<!--
+  The SPAD XIII's engine and propeller, a geared Hispano-Suiza 8Be and its two-blade wooden propeller, for JSBSim
+  v1.3.3's turbine. FSG's own file: new in FSG, milestone 10 (docs/milestones/10.md, pull request 4). JSBSim finds
+  it in the aircraft's own Engines folder before it looks in its shared engine folder.
+
+  Why a turbine, for a piston engine: the Merlin's file says (aircraft/p51d/Engines/Merlin.xml). Thrust is a vector
+  scaled by the throttle, falling off with speed and height, and nothing else: no propeller torque, P-factor,
+  slipstream or gyroscopic effect, for any airplane of the fleet.
+
+  The one rating is the most the propeller gives, standing still at sea level: 900 lb, the owner's sheet's estimate
+  (docs/milestones/10-data.md, section 8, "Thrust rule"). How thrust changes with speed and height is the fleet's
+  propeller rule (tools/simple-thrust.mjs has it and its sources): the power the propeller delivers over the true
+  airspeed, never more than the static thrust. Its numbers, the sheet's and the plan's:
+    220 hp      at 2,300 rpm (the sheet: This Day in Aviation; Loftin, NASA SP-468). The game's full throttle is
+                all the engine has.
+    69%         of it turned into thrust by the propeller, at speed: the share that makes the sourced top speed
+                come out with the sourced drag (the sheet). tests/spad13.test.js flies it. A fixed-pitch propeller
+                gives less of it in a climb, and this rule does not: its climb is strong beside McCook Field's,
+                reported by the same test.
+    0 ft        the height the engine holds all of its power to: it has no supercharger, so its power falls with
+                the air's density from sea level up.
+    5%          of the full thrust at idle (the sheet). A windmilling propeller's drag is not modelled.
+  The tool makes the two tables from the rule; they are written there and nowhere by hand, and
+  tests/spad13.test.js holds this file to the tool.
+
+  The rest. No afterburner: the game's whole throttle runs from idle to full power. JSBSim's turbine gives thrust
+  by the square of how far its spool is from idle to full, and spools up by itself; the "spool" here stands for the
+  engine's speed, idle at 26% (the sheet: the propeller "about 450" rpm at idle, of its 1,725 at full power: an
+  estimate, no source gives the idle), and the aircraft file turns it into the propeller's shown speed. The fuel
+  figures change nothing while the game freezes the fuel.
+-->
+<turbine_engine name="HS8Be">
+  <milthrust>     900.0 </milthrust>
+  <bypassratio>     0.0 </bypassratio>
+  <tsfc>            0.5 </tsfc>
+  <idlen1>          0.0 </idlen1>
+  <idlen2>         26.0 </idlen2>
+  <maxn1>         100.0 </maxn1>
+  <maxn2>         100.0 </maxn2>
+  <augmented>         0 </augmented>
+  <injected>          0 </injected>
+
+  <!-- THRUST TABLES: made by tools/simple-thrust.mjs. Not edited by hand. -->
+  <!-- idle thrust, a fraction of the static thrust (900 lb): 5% of the rule's thrust at full power. Rows: Mach. Columns: density height, ft. -->
+  <function name="IdleThrust">
+   <table>
+    <independentVar lookup="row">velocities/mach</independentVar>
+    <independentVar lookup="column">atmosphere/density-altitude</independentVar>
+    <tableData>
+            -10000       0   10000   20000   30000   40000   50000   60000
+     0.00   0.0549  0.0500  0.0369  0.0266  0.0187  0.0123  0.0076  0.0047
+     0.05   0.0549  0.0500  0.0369  0.0266  0.0187  0.0123  0.0076  0.0047
+     0.10   0.0402  0.0415  0.0318  0.0238  0.0174  0.0118  0.0073  0.0045
+     0.15   0.0268  0.0277  0.0212  0.0159  0.0116  0.0079  0.0049  0.0030
+     0.20   0.0201  0.0208  0.0159  0.0119  0.0087  0.0059  0.0036  0.0023
+     0.25   0.0161  0.0166  0.0127  0.0095  0.0070  0.0047  0.0029  0.0018
+     0.30   0.0134  0.0138  0.0106  0.0079  0.0058  0.0039  0.0024  0.0015
+     0.35   0.0115  0.0119  0.0091  0.0068  0.0050  0.0034  0.0021  0.0013
+     0.40   0.0100  0.0104  0.0079  0.0060  0.0044  0.0029  0.0018  0.0011
+     0.45   0.0089  0.0092  0.0071  0.0053  0.0039  0.0026  0.0016  0.0010
+     0.50   0.0080  0.0083  0.0064  0.0048  0.0035  0.0024  0.0015  0.0009
+     0.60   0.0067  0.0069  0.0053  0.0040  0.0029  0.0020  0.0012  0.0008
+     0.70   0.0057  0.0059  0.0045  0.0034  0.0025  0.0017  0.0010  0.0006
+     0.80   0.0050  0.0052  0.0040  0.0030  0.0022  0.0015  0.0009  0.0006
+     0.90   0.0045  0.0046  0.0035  0.0026  0.0019  0.0013  0.0008  0.0005
+     1.00   0.0040  0.0042  0.0032  0.0024  0.0017  0.0012  0.0007  0.0005
+    </tableData>
+   </table>
+  </function>
+
+  <!-- thrust at full power: the rule's fraction of 900 lb, written as JSBSim adds it to the idle thrust (tools/simple-thrust.mjs). Rows: Mach. Columns: density height, ft. -->
+  <function name="MilThrust">
+   <table>
+    <independentVar lookup="row">velocities/mach</independentVar>
+    <independentVar lookup="column">atmosphere/density-altitude</independentVar>
+    <tableData>
+            -10000       0   10000   20000   30000   40000   50000   60000
+     0.00   1.1047  1.0000  0.7285  0.5200  0.3622  0.2368  0.1457  0.0899
+     0.05   1.1047  1.0000  0.7285  0.5200  0.3622  0.2368  0.1457  0.0899
+     0.10   0.7955  0.8236  0.6239  0.4639  0.3374  0.2268  0.1396  0.0861
+     0.15   0.5230  0.5412  0.4114  0.3068  0.2236  0.1506  0.0928  0.0573
+     0.20   0.3896  0.4031  0.3069  0.2292  0.1672  0.1127  0.0695  0.0429
+     0.25   0.3104  0.3211  0.2447  0.1829  0.1335  0.0901  0.0556  0.0343
+     0.30   0.2580  0.2668  0.2035  0.1522  0.1111  0.0750  0.0463  0.0286
+     0.35   0.2207  0.2282  0.1742  0.1303  0.0952  0.0642  0.0397  0.0245
+     0.40   0.1928  0.1994  0.1522  0.1139  0.0832  0.0562  0.0347  0.0214
+     0.45   0.1712  0.1770  0.1352  0.1012  0.0740  0.0499  0.0308  0.0191
+     0.50   0.1539  0.1592  0.1216  0.0910  0.0665  0.0449  0.0278  0.0172
+     0.60   0.1281  0.1325  0.1012  0.0758  0.0554  0.0374  0.0231  0.0143
+     0.70   0.1097  0.1134  0.0867  0.0649  0.0475  0.0321  0.0198  0.0123
+     0.80   0.0959  0.0992  0.0758  0.0568  0.0415  0.0281  0.0173  0.0107
+     0.90   0.0852  0.0881  0.0674  0.0505  0.0369  0.0249  0.0154  0.0095
+     1.00   0.0767  0.0793  0.0606  0.0454  0.0332  0.0224  0.0139  0.0086
+    </tableData>
+   </table>
+  </function>
+  <!-- END OF THRUST TABLES -->
+
+</turbine_engine>
